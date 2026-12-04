@@ -81,6 +81,14 @@ function validateOpenPayload(payload) {
     return { ok: false, message: 'session/open autoReconnect must be a boolean' };
   }
 
+  if (payload.maxLines !== undefined && (!Number.isInteger(payload.maxLines) || payload.maxLines <= 0)) {
+    return { ok: false, message: 'session/open maxLines must be a positive integer' };
+  }
+
+  if (payload.maxBytes !== undefined && (!Number.isInteger(payload.maxBytes) || payload.maxBytes <= 0)) {
+    return { ok: false, message: 'session/open maxBytes must be a positive integer' };
+  }
+
   return {
     ok: true,
     value: {
@@ -89,6 +97,8 @@ function validateOpenPayload(payload) {
       ...payload.kind === undefined ? {} : { kind: payload.kind },
       ...payload.stableId === undefined ? {} : { stableId: payload.stableId.trim() },
       ...payload.autoReconnect === undefined ? {} : { autoReconnect: payload.autoReconnect },
+      ...payload.maxLines === undefined ? {} : { maxLines: payload.maxLines },
+      ...payload.maxBytes === undefined ? {} : { maxBytes: payload.maxBytes },
     },
   };
 }

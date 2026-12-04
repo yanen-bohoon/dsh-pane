@@ -1,0 +1,92 @@
+const DEFAULT_MAX_LINES = 100000;
+const DEFAULT_MAX_BYTES = 32 * 1024 * 1024;
+
+/**
+ * Bounded FIFO log storage. Both line count and UTF-8 byte size are enforced;
+ * the oldest lines are discarded until the new lines fit. `droppedLines` is
+ * cumulative until `clear()`.
+ */
+export class LogRingBuffer {
+  #lines = [];
+  #head = 0;
+  #bytes = 0;
+  #droppedLines = 0;
+
+  constructor({ maxLines = DEFAULT_MAX_LINES, maxBytes = DEFAULT_MAX_BYTES } = {}) {
+    if (!Number.isInteger(maxLines) || maxLines <= 0) {
+      throw new TypeError('LogRingBuffer maxLines must be a positive integer');
+    }
+    if (!Number.isInteger(maxBytes) || maxBytes <= 0) {
+      throw new TypeError('LogRingBuffer maxBytes must be a positive integer');
+    }
+    this.maxLines = maxLines;
+    this.maxBytes = maxBytes;
+  }
+
+  /**
+   * Append logical lines. Returns the number of lines dropped from the buffer
+   * as a result of this append.
+   *
+   * @param {Array<{text: string, hostTime: number}>} lines
+   * @returns {number}
+   */
+  append(lines) {
+    if (!Array.isArray(lines)) throw new TypeError('LogRingBuffer.append requires an array');
+
+    for (const line of lines) {
+      const text = typeof line?.text === 'string' ? line.text : String(line?.text ?? '');
+      this.#lines.push({ text, hostTime: line?.hostTime });
+      this.#bytes += Buffer.byteLength(text, 'utf8');
+    }
+
+    let dropped = 0;
+    while (this.#lineCount() > this.maxLines || this.#bytes > this.maxBytes) {
+      const removed = this.#lines[this.#head++];
+      this.#bytes -= Buffer.byteLength(removed.text, 'utf8');
+      dropped += 1;
+    }
+
+    if (dropped > 0) {
+      this.#droppedLines += dropped;
+      this.#compact();
+    }
+
+    return dropped;
+  }
+
+  snapshot() {
+    return {
+      lines: this.#lines.slice(this.#head).map((line) => ({
+        text: line.text,
+        hostTime: line.hostTime,
+      })),
+      droppedLines: this.#droppedLines,
+    };
+  }
+
+  clear() {
+    this.#lines = [];
+    this.#head = 0;
+    this.#bytes = 0;
+    this.#droppedLines = 0;
+  }
+
+  getStats() {
+    return {
+      lines: this.#lineCount(),
+      bytes: this.#bytes,
+      droppedLines: this.#droppedLines,
+    };
+  }
+
+  #lineCount() {
+    return this.#lines.length - this.#head;
+  }
+
+  #compact() {
+    if (this.#head === 0) return;
+    if (this.#head < 1024 && this.#head * 2 < this.#lines.length) return;
+    this.#lines = this.#lines.slice(this.#head);
+    this.#head = 0;
+  }
+}

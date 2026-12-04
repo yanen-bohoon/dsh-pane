@@ -37,10 +37,10 @@ export class SerialLogService {
   /**
    * Open the single active session. Any existing session is closed first.
    *
-   * @param {{ path: string, baudRate: number, kind?: string, stableId?: string, autoReconnect?: boolean }} options
+   * @param {{ path: string, baudRate: number, kind?: string, stableId?: string, autoReconnect?: boolean, maxLines?: number, maxBytes?: number }} options
    * @returns {Promise<SerialSession>}
    */
-  async open({ path, baudRate, kind, stableId, autoReconnect } = {}) {
+  async open({ path, baudRate, kind, stableId, autoReconnect, maxLines, maxBytes } = {}) {
     const previous = this.#session;
     if (previous !== null) {
       this.#session = null;
@@ -67,6 +67,8 @@ export class SerialLogService {
       };
     }
     if (autoReconnect !== undefined) sessionOptions.autoReconnect = autoReconnect === true;
+    if (maxLines !== undefined) sessionOptions.maxLines = maxLines;
+    if (maxBytes !== undefined) sessionOptions.maxBytes = maxBytes;
 
     const session = this.createSession(sessionOptions);
     this.#session = session;

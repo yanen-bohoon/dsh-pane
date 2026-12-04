@@ -9,6 +9,49 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const clientPath = path.join(root, 'client.js');
 const clientSource = readFileSync(clientPath, 'utf8');
 
+const savedDownloads = {
+  blobs: [],
+  anchors: [],
+  revoked: [],
+  bodyAppends: 0,
+};
+
+class FakeBlob {
+  constructor(parts, options) {
+    this.parts = parts;
+    this.type = options?.type;
+  }
+}
+
+const fakeDocument = {
+  createElement(tag) {
+    const element = {
+      tag,
+      clicked: false,
+      click() {
+        element.clicked = true;
+      },
+    };
+    savedDownloads.anchors.push(element);
+    return element;
+  },
+  body: {
+    appendChild() {
+      savedDownloads.bodyAppends += 1;
+    },
+  },
+};
+
+const fakeUrl = {
+  createObjectURL(blob) {
+    savedDownloads.blobs.push(blob);
+    return 'blob:serial-log-test';
+  },
+  revokeObjectURL(url) {
+    savedDownloads.revoked.push(url);
+  },
+};
+
 function createElement(type, props, ...children) {
   return {
     type,
@@ -34,6 +77,9 @@ function loadEntry() {
       },
     },
     AbortController,
+    document: fakeDocument,
+    Blob: FakeBlob,
+    URL: fakeUrl,
   };
   vm.runInNewContext(clientSource, sandbox, { filename: clientPath });
   assert.ok(captured, 'client.js must call window.__ModuleLoader__.load');
@@ -285,6 +331,13 @@ function expectedTime(value) {
   const date = new Date(value);
   const pad = (number, length = 2) => String(number).padStart(length, '0');
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
+}
+
+function dataFrame(texts, baseTime = 1700000000000) {
+  return {
+    type: 'data',
+    lines: texts.map((text, index) => ({ text, hostTime: baseTime + index })),
+  };
 }
 
 const NATIVE = {
@@ -923,5 +976,179 @@ test('a port list error keeps the selected port, port rows, and existing log lin
   const callsBefore = harness.calls.length;
   await findAll(card, node => node.type === 'button')[0].props.onClick();
   assert.ok(harness.calls.slice(callsBefore).some(call => call.endpoint === 'serialLog/ports/list'));
+  unsubscribe();
+});
+
+test('pause stops UI appends while the model keeps receiving, and resume reveals the backlog', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['one']));
+  harness.logModel.pause();
+  assert.equal(harness.logModel.getSnapshot().paused, true);
+
+  socket.message(dataFrame(['two', 'three']));
+  const paused = harness.logModel.getSnapshot();
+  assert.equal(paused.paused, true);
+  assert.equal(paused.lines.length, 1, 'the visible lines must stay frozen while paused');
+  assert.equal(paused.pendingLines, 2);
+  assert.equal(paused.lineCount, 3);
+  assert.equal(socket.closed, false, 'pause must not stop the WebSocket');
+  assert.equal(harness.logModel.exportText(), 'one\ntwo\nthree');
+
+  harness.logModel.resume();
+  const resumed = harness.logModel.getSnapshot();
+  assert.equal(resumed.paused, false);
+  assert.equal(resumed.pendingLines, 0);
+  assert.equal(resumed.lines.length, 3);
+  assert.equal(resumed.lines[2].text, 'three');
+  unsubscribe();
+});
+
+test('clear empties the model without closing the session and new lines still arrive', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['old']));
+  const sessionId = harness.logModel.getSnapshot().session.id;
+
+  harness.logModel.clear();
+  const cleared = harness.logModel.getSnapshot();
+  assert.equal(cleared.lines.length, 0);
+  assert.equal(cleared.lineCount, 0);
+  assert.equal(cleared.pendingLines, 0);
+  assert.equal(cleared.status, 'connected');
+  assert.equal(cleared.session.id, sessionId);
+  assert.equal(socket.closed, false);
+  assert.equal(
+    harness.calls.filter(call => call.endpoint === 'serialLog/session/close').length,
+    0,
+    'clear must not close the serial session',
+  );
+
+  socket.message(dataFrame(['new']));
+  assert.equal(harness.logModel.getSnapshot().lines.length, 1);
+  assert.equal(harness.logModel.getSnapshot().lines[0].text, 'new');
+  unsubscribe();
+});
+
+test('snapshot, dropped, and stats frames update the drop counter and rates', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+
+  socket.message({
+    type: 'snapshot',
+    session: { id: 'session-1', path: 'COM5', baudRate: 115200, kind: 'bridge' },
+    lines: [{ text: 'snapshot', hostTime: 1 }],
+    droppedLines: 3,
+  });
+  let snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.droppedLines, 3);
+  assert.equal(snapshot.lineCount, 1);
+
+  socket.message({ type: 'dropped', count: 2, total: 5 });
+  assert.equal(harness.logModel.getSnapshot().droppedLines, 5);
+
+  socket.message({
+    type: 'stats',
+    bytesPerSecond: 1234.6,
+    linesPerSecond: 67.8,
+    totalBytes: 999999,
+    totalLines: 321,
+    droppedLines: 7,
+  });
+  snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.bytesPerSecond, 1234.6);
+  assert.equal(snapshot.linesPerSecond, 67.8);
+  assert.equal(snapshot.droppedLines, 7);
+  assert.equal(snapshot.lines[0].text, 'snapshot', 'stats must not alter log lines');
+
+  socket.message({ type: 'dropped', count: 4 });
+  assert.equal(harness.logModel.getSnapshot().droppedLines, 11, 'a dropped frame without total adds its count');
+  unsubscribe();
+});
+
+test('the log toolbar offers pause, resume, clear, save, auto-scroll and status metrics', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['one']));
+  socket.message({
+    type: 'stats',
+    bytesPerSecond: 12345.6,
+    linesPerSecond: 67.8,
+    droppedLines: 5,
+  });
+
+  let tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  let text = flattenText(tree);
+  assert.match(text, /Bytes\/s: 12345.6/);
+  assert.match(text, /Lines\/s: 67.8/);
+  assert.match(text, /Dropped 5 lines/);
+  assert.match(text, /Pause/);
+  assert.match(text, /Clear/);
+  assert.match(text, /Save/);
+  assert.match(text, /Auto-scroll/);
+  assert.equal(findButtons(tree).some(button => flattenText(button) === 'Pause'), true);
+  assert.equal(findButtons(tree).some(button => flattenText(button) === 'Clear'), true);
+  assert.equal(findButtons(tree).some(button => flattenText(button) === 'Save'), true);
+  const toggle = findAll(tree, node => node.type === 'input')[0];
+  assert.ok(toggle);
+  assert.equal(toggle.props.type, 'checkbox');
+  assert.equal(toggle.props.checked, true);
+
+  toggle.props.onChange({ target: { checked: false } });
+  assert.equal(harness.logModel.getSnapshot().autoScroll, false);
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const unfollowed = findAll(tree, node => node.props?.className === 'dsl-log-viewport')[0];
+  assert.equal(unfollowed.props.ref, undefined, 'auto-scroll off must not force the viewport down');
+
+  const pause = findButtons(tree).find(button => flattenText(button) === 'Pause');
+  pause.props.onClick();
+  assert.equal(harness.logModel.getSnapshot().paused, true);
+  socket.message(dataFrame(['two']));
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  text = flattenText(tree);
+  assert.match(text, /Paused · 1 new lines/);
+  assert.ok(!text.includes('two'), 'paused lines must not be appended to the visible log');
+  const pausedViewport = findAll(tree, node => node.props?.className === 'dsl-log-viewport')[0];
+  assert.equal(pausedViewport.props.ref, undefined, 'paused mode must not force scroll');
+
+  const resume = findButtons(tree).find(button => flattenText(button) === 'Resume');
+  resume.props.onClick();
+  assert.equal(harness.logModel.getSnapshot().paused, false);
+  assert.equal(harness.logModel.getSnapshot().lines.length, 2);
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  assert.ok(flattenText(tree).includes('two'));
+
+  const clear = findButtons(tree).find(button => flattenText(button) === 'Clear');
+  clear.props.onClick();
+  assert.equal(harness.logModel.getSnapshot().lineCount, 0);
+  assert.equal(harness.logModel.getSnapshot().session.id, 'session-1');
+  assert.equal(socket.closed, false);
+  unsubscribe();
+});
+
+test('exportText and the Save button download the raw UTF-8 log without touching document.body', async () => {
+  savedDownloads.blobs.length = 0;
+  savedDownloads.anchors.length = 0;
+  savedDownloads.revoked.length = 0;
+  savedDownloads.bodyAppends = 0;
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['\x1b[31mred\x1b[0m', 'plain']));
+  assert.equal(harness.logModel.exportText(), '\x1b[31mred\x1b[0m\nplain');
+
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const save = findButtons(tree).find(button => flattenText(button) === 'Save');
+  assert.ok(save, 'the Save button must be present');
+  assert.equal(save.props.disabled, false);
+  assert.equal(save.props.onClick(), true);
+
+  assert.equal(savedDownloads.blobs.length, 1);
+  assert.equal(String(savedDownloads.blobs[0].parts[0]), '\x1b[31mred\x1b[0m\nplain');
+  assert.equal(savedDownloads.blobs[0].type, 'text/plain;charset=utf-8');
+  assert.equal(savedDownloads.anchors.length, 1);
+  assert.equal(savedDownloads.anchors[0].download, 'serial-log.txt');
+  assert.equal(savedDownloads.anchors[0].clicked, true);
+  assert.equal(savedDownloads.bodyAppends, 0, 'download must not append anything to document.body');
+  assert.equal(savedDownloads.revoked[0], 'blob:serial-log-test');
   unsubscribe();
 });

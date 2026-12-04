@@ -28,3 +28,8 @@ Covers 20, 21, 22, 23, 28, 36, 44, 46, 48.
 
 - [0003](0003-uart-bridge-log-stream.md)
 - [0004](0004-native-usb.md)
+
+## Implementation status
+
+Implemented. Host uses a 100000-line/32 MiB ring buffer with `dropped` and `stats` frames; the Client supports pause/resume (hidden backlog), clear without closing, UTF-8 save, auto-scroll, dropped count, and bytes/lines per second. `npm test` passes 122/122. See [verification](../docs/VERIFICATION-0007.md). A real 10-minute 1 MB/s soak and visual controls remain for issue 0011/user acceptance.
+

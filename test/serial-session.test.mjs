@@ -73,6 +73,7 @@ test('SerialSession: open publishes connecting then connected and disables DTR/R
       type: 'snapshot',
       session: { id: 's1', path: 'COM3', baudRate: 115200 },
       lines: [],
+      droppedLines: 0,
     },
     { type: 'state', state: 'connecting' },
     { type: 'state', state: 'connected' },
@@ -100,6 +101,7 @@ test('SerialSession: data frames carry assembled lines and subscriber snapshots 
       type: 'snapshot',
       session: { id: 's2', path: 'COM4', baudRate: 9600 },
       lines: [],
+      droppedLines: 0,
     },
     {
       type: 'data',
@@ -497,6 +499,96 @@ test('SerialSession: transport errors enter reconnecting when autoReconnect is e
     state: 'reconnecting',
     message: 'read failed',
   });
+  await session.close();
+});
+
+test('SerialSession: bounded buffer emits dropped frames and snapshots include droppedLines', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({
+    id: 'buffer-1',
+    path: 'COM11',
+    baudRate: 115200,
+    transport,
+    maxLines: 2,
+  });
+  await session.open();
+
+  const frames = [];
+  session.subscribe((frame) => frames.push(frame));
+  transport.emitData(Buffer.from('one\r\ntwo\r\nthree\r\n'));
+
+  const dataFrame = frames.find((frame) => frame.type === 'data');
+  assert.deepEqual(dataFrame.lines.map((entry) => entry.text), ['one', 'two', 'three']);
+  const droppedFrame = frames.find((frame) => frame.type === 'dropped');
+  assert.deepEqual(droppedFrame, { type: 'dropped', count: 1, total: 1 });
+
+  const snapshot = [];
+  session.subscribe((frame) => snapshot.push(frame));
+  assert.deepEqual(snapshot[0].lines.map((entry) => entry.text), ['two', 'three']);
+  assert.equal(snapshot[0].droppedLines, 1);
+  assert.deepEqual(session.getStats(), {
+    totalBytes: 11,
+    totalLines: 3,
+    currentBufferLines: 2,
+    currentBufferBytes: 8,
+    droppedLines: 1,
+  });
+
+  await session.close();
+});
+
+test('SerialSession: stats frames report rates and cumulative totals', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({
+    id: 'stats-1',
+    path: 'COM12',
+    baudRate: 115200,
+    transport,
+    statsIntervalMs: 10,
+  });
+  await session.open();
+
+  const frames = [];
+  session.subscribe((frame) => frames.push(frame));
+  transport.emitData(Buffer.from('one\r\ntwo\r\n'));
+  await waitFor(() => frames.some((frame) => frame.type === 'stats'));
+
+  const stats = frames.find((frame) => frame.type === 'stats');
+  assert.equal(typeof stats.bytesPerSecond, 'number');
+  assert.equal(typeof stats.linesPerSecond, 'number');
+  assert.equal(stats.totalBytes, 6);
+  assert.equal(stats.totalLines, 2);
+  assert.equal(stats.droppedLines, 0);
+
+  await session.close();
+});
+
+test('SerialSession: 1 MB simulated stream stays within the configured buffer bounds', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({
+    id: 'stress-1',
+    path: 'COM13',
+    baudRate: 921600,
+    transport,
+    maxLines: 2000,
+    maxBytes: 128 * 1024,
+  });
+  await session.open();
+
+  const lineText = `${'x'.repeat(1023)}\n`;
+  const payload = Buffer.from(lineText.repeat(1024), 'utf8');
+  assert.equal(payload.byteLength, 1024 * 1024);
+
+  for (let offset = 0; offset < payload.length; offset += 64 * 1024) {
+    transport.emitData(payload.subarray(offset, offset + 64 * 1024));
+  }
+
+  const stats = session.getStats();
+  assert.ok(stats.currentBufferLines <= 2000);
+  assert.ok(stats.currentBufferBytes <= 128 * 1024);
+  assert.ok(stats.totalLines >= 1024);
+  assert.ok(stats.droppedLines > 0);
+
   await session.close();
 });
 

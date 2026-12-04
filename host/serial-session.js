@@ -1,9 +1,11 @@
 import { LineAssembler } from './line-assembler.js';
+import { LogRingBuffer } from './log-ring-buffer.js';
 
 const OPEN_FAILED = 'port/open-failed';
 const CLOSE_FAILED = 'session/close-failed';
 const STREAM_FAILED = 'session/stream-failed';
 const DEFAULT_RECONNECT_DELAYS = [500, 1000, 2000];
+const DEFAULT_STATS_INTERVAL_MS = 1000;
 
 const OPEN_ERROR_PATTERNS = [
   { code: 'port/busy', pattern: /access (?:is )?denied|\bebusy\b|\bbusy\b|被占用/i },
@@ -79,6 +81,14 @@ export class SerialSession {
   #listeners = new Set();
   #state = 'disconnected';
   #assembler = new LineAssembler();
+  #buffer;
+  #totalBytes = 0;
+  #totalLines = 0;
+  #statsTimer = null;
+  #statsIntervalMs = DEFAULT_STATS_INTERVAL_MS;
+  #statsLastAt = 0;
+  #statsLastBytes = 0;
+  #statsLastLines = 0;
   #autoReconnect = false;
   #stableId = null;
   #resolvePort = null;
@@ -99,6 +109,9 @@ export class SerialSession {
     stableId,
     resolvePort,
     reconnectDelaysMs = DEFAULT_RECONNECT_DELAYS,
+    maxLines = 100000,
+    maxBytes = 32 * 1024 * 1024,
+    statsIntervalMs = DEFAULT_STATS_INTERVAL_MS,
   } = {}) {
     if (typeof id !== 'string' || id.length === 0) {
       throw new TypeError('SerialSession requires a non-empty id');
@@ -111,7 +124,10 @@ export class SerialSession {
     this.path = path;
     this.baudRate = baudRate;
     this.kind = kind;
-    this.lines = [];
+    this.#buffer = new LogRingBuffer({ maxLines, maxBytes });
+    this.#statsIntervalMs = typeof statsIntervalMs === 'number' && Number.isFinite(statsIntervalMs) && statsIntervalMs > 0
+      ? statsIntervalMs
+      : DEFAULT_STATS_INTERVAL_MS;
     this.#fixedTransport = transport ?? null;
     this.#transportFactory = transportFactory ?? null;
     this.#autoReconnect = autoReconnect === true;
@@ -132,6 +148,17 @@ export class SerialSession {
 
   getState() {
     return this.#state;
+  }
+
+  getStats() {
+    const buffer = this.#buffer.getStats();
+    return {
+      totalBytes: this.#totalBytes,
+      totalLines: this.#totalLines,
+      currentBufferLines: buffer.lines,
+      currentBufferBytes: buffer.bytes,
+      droppedLines: buffer.droppedLines,
+    };
   }
 
   subscribe(listener) {
@@ -170,6 +197,7 @@ export class SerialSession {
         await transport.setSignals({ dtr: false, rts: false });
       }
       this.#setState('connected');
+      this.#startStats();
       return this;
     } catch (error) {
       this.#detachTransport();
@@ -190,6 +218,7 @@ export class SerialSession {
     this.#closing = true;
     this.#reconnectGeneration += 1;
     this.#cancelReconnect();
+    this.#stopStats();
 
     if (this.#state === 'disconnected' && this.#transport === null) {
       this.#closing = false;
@@ -276,6 +305,7 @@ export class SerialSession {
     }
     if (this.#state === 'disconnected' || this.#state === 'error') return;
     this.#flush();
+    this.#stopStats();
     this.#setState('disconnected');
   }
 
@@ -403,11 +433,26 @@ export class SerialSession {
   }
 
   #appendLines(lines) {
-    this.lines.push(...lines);
+    let bytes = 0;
+    for (const line of lines) {
+      bytes += Buffer.byteLength(line.text, 'utf8');
+    }
+    this.#totalLines += lines.length;
+    this.#totalBytes += bytes;
+
+    const dropped = this.#buffer.append(lines);
     this.#emit({ type: 'data', lines });
+    if (dropped > 0) {
+      this.#emit({
+        type: 'dropped',
+        count: dropped,
+        total: this.#buffer.getStats().droppedLines,
+      });
+    }
   }
 
   #snapshotFrame() {
+    const snapshot = this.#buffer.snapshot();
     return {
       type: 'snapshot',
       session: {
@@ -415,8 +460,49 @@ export class SerialSession {
         path: this.path,
         baudRate: this.baudRate,
       },
-      lines: this.lines.map((line) => ({ text: line.text, hostTime: line.hostTime })),
+      lines: snapshot.lines,
+      droppedLines: snapshot.droppedLines,
     };
+  }
+
+  #startStats() {
+    this.#stopStats();
+    this.#statsLastAt = Date.now();
+    this.#statsLastBytes = this.#totalBytes;
+    this.#statsLastLines = this.#totalLines;
+    this.#statsTimer = setInterval(() => this.#emitStats(), this.#statsIntervalMs);
+    this.#statsTimer.unref?.();
+  }
+
+  #stopStats() {
+    if (this.#statsTimer !== null) {
+      clearInterval(this.#statsTimer);
+      this.#statsTimer = null;
+    }
+  }
+
+  #emitStats() {
+    const now = Date.now();
+    const elapsed = Math.max(0, now - this.#statsLastAt) / 1000;
+    const bytesPerSecond = elapsed > 0
+      ? Math.round((this.#totalBytes - this.#statsLastBytes) / elapsed)
+      : 0;
+    const linesPerSecond = elapsed > 0
+      ? Math.round((this.#totalLines - this.#statsLastLines) / elapsed)
+      : 0;
+
+    this.#statsLastAt = now;
+    this.#statsLastBytes = this.#totalBytes;
+    this.#statsLastLines = this.#totalLines;
+
+    this.#emit({
+      type: 'stats',
+      bytesPerSecond,
+      linesPerSecond,
+      totalBytes: this.#totalBytes,
+      totalLines: this.#totalLines,
+      droppedLines: this.#buffer.getStats().droppedLines,
+    });
   }
 
   #setState(state, message) {

@@ -83,7 +83,14 @@ test('session/open validates its payload and returns the opened session', async 
     service: {
       async open(options) {
         openedOptions = options;
-        return { getInfo: () => ({ id: 'session-1', ...options }) };
+        return {
+          getInfo: () => ({
+            id: 'session-1',
+            path: options.path,
+            baudRate: options.baudRate,
+            kind: options.kind,
+          }),
+        };
       },
       async close() {
         return true;
@@ -95,6 +102,8 @@ test('session/open validates its payload and returns the opened session', async 
     path: ' COM3 ',
     baudRate: 115200,
     kind: 'bridge',
+    maxLines: 500,
+    maxBytes: 65536,
   }, undefined, {});
 
   assert.deepEqual(result, {
@@ -103,7 +112,13 @@ test('session/open validates its payload and returns the opened session', async 
       session: { id: 'session-1', path: 'COM3', baudRate: 115200, kind: 'bridge' },
     },
   });
-  assert.deepEqual(openedOptions, { path: 'COM3', baudRate: 115200, kind: 'bridge' });
+  assert.deepEqual(openedOptions, {
+    path: 'COM3',
+    baudRate: 115200,
+    kind: 'bridge',
+    maxLines: 500,
+    maxBytes: 65536,
+  });
 });
 
 test('session/open forwards stableId and autoReconnect and keeps the stable id in session info', async () => {
@@ -178,6 +193,8 @@ test('session/open rejects invalid payloads with session/validation-failed', asy
     { path: 'COM3', baudRate: 115200, kind: 'usb' },
     { path: 'COM3', baudRate: 115200, stableId: 42 },
     { path: 'COM3', baudRate: 115200, autoReconnect: 'yes' },
+    { path: 'COM3', baudRate: 115200, maxLines: 0 },
+    { path: 'COM3', baudRate: 115200, maxBytes: '1024' },
   ];
 
   for (const payload of invalidPayloads) {

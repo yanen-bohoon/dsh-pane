@@ -163,10 +163,14 @@ test('SerialLogService: stableId resolves the current path through the catalog',
     kind: 'native',
     stableId: 'usb-stable',
     autoReconnect: true,
+    maxLines: 500,
+    maxBytes: 65536,
   });
 
   assert.equal(session.options.stableId, 'usb-stable');
   assert.equal(session.options.autoReconnect, true);
+  assert.equal(session.options.maxLines, 500);
+  assert.equal(session.options.maxBytes, 65536);
   assert.deepEqual(await session.options.resolvePort(), { path: 'COM7' });
 
   ports = [{ stableId: 'usb-stable', path: 'COM9' }];

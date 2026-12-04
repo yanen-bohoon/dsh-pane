@@ -75,6 +75,16 @@ window.__ModuleLoader__.load({
       logEmpty: '连接后开始查看日志。',
       logWaiting: '正在等待日志数据…',
       linesCount: '行数：{count}',
+      pause: '暂停',
+      resume: '继续',
+      clear: '清空',
+      save: '保存',
+      autoScroll: '自动滚动',
+      paused: '已暂停',
+      pausedPending: '已暂停 · {count} 条新日志',
+      statsBytes: '字节/秒：{value}',
+      statsLines: '行/秒：{value}',
+      droppedLines: '已丢弃 {count} 行',
       timeUnavailable: '--:--:--.---',
       disconnectToSwitch: '请先断开连接再切换端口。',
     };
@@ -148,6 +158,16 @@ window.__ModuleLoader__.load({
       logEmpty: 'Connect to start viewing logs.',
       logWaiting: 'Waiting for log data…',
       linesCount: 'Lines: {count}',
+      pause: 'Pause',
+      resume: 'Resume',
+      clear: 'Clear',
+      save: 'Save',
+      autoScroll: 'Auto-scroll',
+      paused: 'Paused',
+      pausedPending: 'Paused · {count} new lines',
+      statsBytes: 'Bytes/s: {value}',
+      statsLines: 'Lines/s: {value}',
+      droppedLines: 'Dropped {count} lines',
       timeUnavailable: '--:--:--.---',
       disconnectToSwitch: 'Disconnect before switching ports.',
     };
@@ -230,6 +250,13 @@ window.__ModuleLoader__.load({
       selectedPort: null,
       baudRate: DEFAULT_BAUD_RATE,
       lines: EMPTY_LINES,
+      lineCount: 0,
+      pendingLines: 0,
+      paused: false,
+      autoScroll: true,
+      droppedLines: 0,
+      bytesPerSecond: 0,
+      linesPerSecond: 0,
       error: null,
       statusMessage: '',
     });
@@ -240,6 +267,11 @@ window.__ModuleLoader__.load({
       connect: () => Promise.resolve(),
       disconnect: () => Promise.resolve(),
       setBaudRate: () => {},
+      pause: () => {},
+      resume: () => {},
+      clear: () => {},
+      setAutoScroll: () => {},
+      exportText: () => '',
       dispose: () => {},
     });
 
@@ -534,6 +566,13 @@ window.__ModuleLoader__.load({
       #closeController = null;
       #socket = null;
       #baudByPort = new Map();
+      #lines = EMPTY_LINES;
+      #pendingLineCount = 0;
+      #paused = false;
+      #autoScroll = true;
+      #droppedLines = 0;
+      #bytesPerSecond = 0;
+      #linesPerSecond = 0;
 
       constructor(options = {}) {
         const portModel = options.portModel;
@@ -580,6 +619,37 @@ window.__ModuleLoader__.load({
         if (baudRate === this.#snapshot.baudRate) return;
         this.#publish({ ...this.#snapshot, baudRate });
       };
+
+      pause = () => {
+        if (this.#disposed || this.#paused) return;
+        this.#paused = true;
+        this.#pendingLineCount = 0;
+        this.#publish(this.#snapshot);
+      };
+
+      resume = () => {
+        if (this.#disposed || !this.#paused) return;
+        this.#paused = false;
+        this.#pendingLineCount = 0;
+        this.#publish(this.#snapshot);
+      };
+
+      clear = () => {
+        if (this.#disposed) return;
+        this.#lines = EMPTY_LINES;
+        this.#pendingLineCount = 0;
+        this.#publish(this.#snapshot);
+      };
+
+      setAutoScroll = (value) => {
+        if (this.#disposed) return;
+        const autoScroll = Boolean(value);
+        if (autoScroll === this.#autoScroll) return;
+        this.#autoScroll = autoScroll;
+        this.#publish(this.#snapshot);
+      };
+
+      exportText = () => this.#lines.map(line => line.text).join('\n');
 
       connect = () => {
         if (this.#disposed) return Promise.resolve();
@@ -716,13 +786,17 @@ window.__ModuleLoader__.load({
             return;
           }
           if (port.kind !== 'native') this.#baudByPort.set(port.stableId, baudRate);
+          this.#lines = EMPTY_LINES;
+          this.#pendingLineCount = 0;
+          this.#droppedLines = 0;
+          this.#bytesPerSecond = 0;
+          this.#linesPerSecond = 0;
           this.#publish({
             ...this.#snapshot,
             status: 'connecting',
             session,
             baudRate,
             selectedPort: port,
-            lines: EMPTY_LINES,
             error: null,
           });
           this.#openSocket(session);
@@ -806,11 +880,15 @@ window.__ModuleLoader__.load({
         if (frame === null || typeof frame !== 'object' || typeof frame.type !== 'string') return;
         if (frame.type === 'snapshot') {
           const session = normalizeSession(frame.session);
+          const lines = Object.freeze(capLines(normalizeLines(frame.lines)));
+          this.#lines = lines;
+          this.#pendingLineCount = this.#paused ? lines.length : 0;
+          const dropped = Number(frame.droppedLines);
+          if (Number.isFinite(dropped)) this.#droppedLines = Math.max(0, Math.round(dropped));
           this.#publish({
             ...this.#snapshot,
             status: 'connected',
             session: session ?? this.#snapshot.session,
-            lines: Object.freeze(capLines(normalizeLines(frame.lines))),
             error: null,
           });
           return;
@@ -818,12 +896,33 @@ window.__ModuleLoader__.load({
         if (frame.type === 'data') {
           const incoming = normalizeLines(frame.lines);
           if (incoming.length === 0) return;
+          this.#lines = Object.freeze(capLines([...this.#lines, ...incoming]));
+          if (this.#paused) this.#pendingLineCount += incoming.length;
           this.#publish({
             ...this.#snapshot,
             status: 'connected',
-            lines: Object.freeze(capLines([...this.#snapshot.lines, ...incoming])),
             error: null,
           });
+          return;
+        }
+        if (frame.type === 'dropped') {
+          const count = Number(frame.count);
+          const total = Number(frame.total);
+          const next = Number.isFinite(total)
+            ? total
+            : this.#droppedLines + (Number.isFinite(count) ? count : 0);
+          this.#droppedLines = Math.max(0, Math.round(next));
+          this.#publish(this.#snapshot);
+          return;
+        }
+        if (frame.type === 'stats') {
+          const bytesPerSecond = Number(frame.bytesPerSecond);
+          const linesPerSecond = Number(frame.linesPerSecond);
+          const droppedLines = Number(frame.droppedLines);
+          if (Number.isFinite(bytesPerSecond)) this.#bytesPerSecond = Math.max(0, bytesPerSecond);
+          if (Number.isFinite(linesPerSecond)) this.#linesPerSecond = Math.max(0, linesPerSecond);
+          if (Number.isFinite(droppedLines)) this.#droppedLines = Math.max(0, Math.round(droppedLines));
+          this.#publish(this.#snapshot);
           return;
         }
         if (frame.type === 'state') {
@@ -906,7 +1005,20 @@ window.__ModuleLoader__.load({
         const next = snapshot.status === 'reconnecting'
           ? snapshot
           : { ...snapshot, statusMessage: '' };
-        this.#snapshot = Object.freeze(next);
+        const visibleLines = this.#paused
+          ? this.#lines.slice(0, Math.max(0, this.#lines.length - this.#pendingLineCount))
+          : this.#lines;
+        this.#snapshot = Object.freeze({
+          ...next,
+          lines: visibleLines,
+          lineCount: this.#lines.length,
+          pendingLines: this.#paused ? this.#pendingLineCount : 0,
+          paused: this.#paused,
+          autoScroll: this.#autoScroll,
+          droppedLines: this.#droppedLines,
+          bytesPerSecond: this.#bytesPerSecond,
+          linesPerSecond: this.#linesPerSecond,
+        });
         for (const listener of [...this.#listeners]) {
           try {
             listener();
@@ -1513,6 +1625,50 @@ window.__ModuleLoader__.load({
   font-size: 12px;
   line-height: 18px;
 }
+.dsl-log-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dsl-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  cursor: pointer;
+}
+.dsl-toggle input {
+  margin: 0;
+  accent-color: var(--dsw-alias-state-business-primary);
+}
+.dsl-paused-note {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-state-warn-secondary);
+  border-radius: 8px;
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-label);
+  font-size: 12px;
+  line-height: 18px;
+}
+.dsl-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 17px;
+}
+.dsl-stat {
+  color: var(--dsw-alias-label-secondary);
+}
+.dsl-dropped {
+  color: var(--dsw-alias-state-warn-primary);
+}
 .dsl-log {
   display: flex;
   flex-direction: column;
@@ -1719,6 +1875,33 @@ window.__ModuleLoader__.load({
       return logModel.connect();
     }
 
+    function formatMetric(value) {
+      const number = Number(value);
+      if (!Number.isFinite(number)) return '0';
+      const bounded = Math.max(0, number);
+      return Number.isInteger(bounded) ? String(bounded) : bounded.toFixed(1);
+    }
+
+    function downloadLogText(text, filename) {
+      if (typeof document === 'undefined'
+        || typeof Blob === 'undefined'
+        || typeof URL === 'undefined'
+        || typeof URL.createObjectURL !== 'function'
+        || typeof document.createElement !== 'function') return false;
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.rel = 'noopener';
+      anchor.click();
+      if (typeof URL.revokeObjectURL === 'function') {
+        if (typeof setTimeout === 'function') setTimeout(() => URL.revokeObjectURL(url), 0);
+        else URL.revokeObjectURL(url);
+      }
+      return true;
+    }
+
     function selectedPortFrom(snapshot) {
       if (snapshot.selectedStableId === null || !Array.isArray(snapshot.ports)) return null;
       return snapshot.ports.find(port => port.stableId === snapshot.selectedStableId) || null;
@@ -1878,6 +2061,15 @@ window.__ModuleLoader__.load({
       const baudRate = native ? DEFAULT_BAUD_RATE : logSnapshot.baudRate;
       const statusKey = CONNECTION_STATUS_KEY[status] ?? 'connectionIdle';
       const lines = Array.isArray(logSnapshot.lines) ? logSnapshot.lines : [];
+      const paused = logSnapshot.paused === true;
+      const autoScroll = logSnapshot.autoScroll !== false;
+      const lineCount = Number.isFinite(logSnapshot.lineCount)
+        ? logSnapshot.lineCount
+        : lines.length + (Number.isFinite(logSnapshot.pendingLines) ? logSnapshot.pendingLines : 0);
+      const pendingLines = Number.isFinite(logSnapshot.pendingLines) ? logSnapshot.pendingLines : 0;
+      const droppedLines = Number.isFinite(logSnapshot.droppedLines) ? logSnapshot.droppedLines : 0;
+      const bytesPerSecond = Number.isFinite(logSnapshot.bytesPerSecond) ? logSnapshot.bytesPerSecond : 0;
+      const linesPerSecond = Number.isFinite(logSnapshot.linesPerSecond) ? logSnapshot.linesPerSecond : 0;
       const errorInfo = logSnapshot.error ? connectionErrorInfo(t, logSnapshot.error.code) : null;
       const rawErrorMessage = logSnapshot.error && logSnapshot.error.message
         ? logSnapshot.error.message
@@ -1887,6 +2079,11 @@ window.__ModuleLoader__.load({
           node.scrollTop = node.scrollHeight;
         }
       };
+      const emptyLogText = paused
+        ? (pendingLines > 0 ? t('pausedPending', { count: pendingLines }) : t('paused'))
+        : (status === 'connecting' || status === 'connected' || status === 'reconnecting'
+          ? t('logWaiting')
+          : t('logEmpty'));
 
       return h('section', { className: 'dsl-connection', 'aria-label': t('connectionHeading') },
         h('div', { className: 'dsl-conn-head' },
@@ -1921,6 +2118,42 @@ window.__ModuleLoader__.load({
             onClick: () => canDisconnect ? logModel.disconnect() : logModel.connect(),
           }, buttonLabel),
         ),
+        h('div', { className: 'dsl-log-actions' },
+          h('button', {
+            type: 'button',
+            className: 'dsl-button',
+            'aria-pressed': paused ? 'true' : 'false',
+            onClick: () => paused ? logModel.resume() : logModel.pause(),
+          }, paused ? t('resume') : t('pause')),
+          h('button', {
+            type: 'button',
+            className: 'dsl-button',
+            disabled: lineCount === 0,
+            onClick: () => logModel.clear(),
+          }, t('clear')),
+          h('button', {
+            type: 'button',
+            className: 'dsl-button',
+            disabled: lineCount === 0,
+            onClick: () => downloadLogText(logModel.exportText(), 'serial-log.txt'),
+          }, t('save')),
+          h('label', { className: 'dsl-toggle' },
+            h('input', {
+              type: 'checkbox',
+              checked: autoScroll,
+              onChange: event => logModel.setAutoScroll(event.target.checked),
+            }),
+            h('span', null, t('autoScroll')),
+          ),
+        ),
+        paused ? h('p', { className: 'dsl-paused-note', role: 'status' },
+          pendingLines > 0 ? t('pausedPending', { count: pendingLines }) : t('paused'),
+        ) : null,
+        h('div', { className: 'dsl-stats' },
+          h('span', { className: 'dsl-stat' }, t('statsBytes', { value: formatMetric(bytesPerSecond) })),
+          h('span', { className: 'dsl-stat' }, t('statsLines', { value: formatMetric(linesPerSecond) })),
+          droppedLines > 0 ? h('span', { className: 'dsl-stat dsl-dropped' }, t('droppedLines', { count: droppedLines })) : null,
+        ),
         logSnapshot.error ? h('div', { className: 'dsl-error', role: 'alert' },
           h('div', { className: 'dsl-error-copy' },
             h('p', { className: 'dsl-error-title' }, errorInfo.title),
@@ -1945,15 +2178,15 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dsl-log' },
           h('div', { className: 'dsl-log-head' },
             h('h3', { className: 'dsl-log-title' }, t('logHeading')),
-            h('span', { className: 'dsl-log-count' }, t('linesCount', { count: lines.length })),
+            h('span', { className: 'dsl-log-count' }, t('linesCount', { count: lineCount })),
           ),
-          h('div', { className: 'dsl-log-viewport', ref: attachLogViewport },
+          h('div', {
+            className: 'dsl-log-viewport',
+            ref: autoScroll && !paused ? attachLogViewport : undefined,
+          },
             lines.length > 0
               ? lines.map((line, index) => renderLogLine(t, line, index))
-              : h('p', { className: 'dsl-log-empty' },
-                status === 'connecting' || status === 'connected' || status === 'reconnecting'
-                  ? t('logWaiting')
-                  : t('logEmpty')),
+              : h('p', { className: 'dsl-log-empty' }, emptyLogText),
           ),
         ),
       );
@@ -1972,6 +2205,11 @@ window.__ModuleLoader__.load({
         && typeof props.logModel.connect === 'function'
         && typeof props.logModel.disconnect === 'function'
         && typeof props.logModel.setBaudRate === 'function'
+        && typeof props.logModel.pause === 'function'
+        && typeof props.logModel.resume === 'function'
+        && typeof props.logModel.clear === 'function'
+        && typeof props.logModel.setAutoScroll === 'function'
+        && typeof props.logModel.exportText === 'function'
         ? props.logModel
         : NO_LOG_MODEL;
       const portSnapshot = React.useSyncExternalStore(model.subscribe, model.getSnapshot);

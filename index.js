@@ -56,6 +56,5 @@ export function apply(ctx) {
 
   registerSerialLogTool(ctx, { catalog, service });
   registerSerialSessionTool(ctx, { service });
-  const approval = typeof ctx.get === 'function' ? ctx.get('approval') : undefined;
-  registerSerialFlashTool(ctx, { service, approval });
+  registerSerialFlashTool(ctx, { service });
 }

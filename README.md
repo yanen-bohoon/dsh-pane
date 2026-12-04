@@ -4,7 +4,7 @@ A Windows-first DeepSeek Harness (DSH) bundle for viewing serial logs from both 
 
 ## Status
 
-Issues 0001–0010, 0012, and 0013 are implemented: plugin shell, port discovery, live serial sessions, native USB reconnect, error diagnostics, bounded buffering and controls, ESP-IDF parsing/filters, settings persistence, keyboard/accessibility polish, the read-only AI `serial_log` tool plus Copy AI summary, and human-approved `serial_flash` with live flash output in the same human-visible session. Issue 0011 remains the real-hardware acceptance/release gate.
+Issues 0001–0010, 0012, and 0013 are implemented: plugin shell, port discovery, live serial sessions, native USB reconnect, error diagnostics, bounded buffering and controls, ESP-IDF parsing/filters, settings persistence, keyboard/accessibility polish, the read-only AI `serial_log` tool plus Copy AI summary, AI `serial_session` connection parity, and AI/human-equal `serial_flash` with live flash output in the same human-visible session. Issue 0011 remains the real-hardware acceptance/release gate.
 
 ## Development
 
@@ -18,15 +18,15 @@ Install the local bundle from DSH's Plugins page using **Add plugin**, or point 
 
 ## AI and human use
 
-The panel is the human-facing view; the `serial_log` Agent tool provides bounded read-only `ports`, `tail`, `search`, and `wait` access to the same buffer. `serial_session` lets AI open/close the same Host serial session as a human, and the panel auto-attaches to an AI-created session. `serial_flash` can probe/plan and, after panel-local one-time human approval, flash or erase while the Host suspends and resumes the same session so human and AI keep seeing the same live output. Hardware connection and disconnect remain available to both human and AI through the same service.
+The panel is the human-facing view; the `serial_log` Agent tool provides bounded read-only `ports`, `tail`, `search`, and `wait` access to the same buffer. `serial_session` lets AI open/close the same Host serial session as a human, and the panel auto-attaches to an AI-created session. `serial_flash` can probe/plan and directly flash or erase without approval, same as a human, while the Host suspends and resumes the same session so human and AI keep seeing the same live output. Hardware connection, flashing, and disconnect use the same service for both.
 
-`serial_flash` execution needs `esptool` available to the DSH Host (`python -m esptool`); `plan` works without it. The flashing workflow never lets AI open a separate COM port, and every flash/erase requires human approval.
+`serial_flash` execution needs `esptool` available to the DSH Host (`python -m esptool`); `plan` works without it. The flashing workflow never lets AI open a separate COM port; AI and human have the same flash/erase rights with no approval prompt.
 
 ## Firmware Flashing
 
 - `esptool` must be installed for the Python used by DSH; `serial_flash` reports `flash/esptool-missing` otherwise.
 - AI prepares `plan` with firmware path, SHA-256, size, port, offset, and command preview.
-- Human approval is one-shot per flash/erase.
+- No approval prompt: `flash` / `erase` run directly under the same rights as the human.
 - During flashing, the same Serial Log session is suspended and resumed; esptool output appears live in the panel with a `flash` source marker.
 
 

@@ -16,7 +16,7 @@ This release provides port discovery, one live serial session, bounded raw loggi
 - pause/resume with a hidden backlog, clear-without-disconnect, UTF-8 save, auto-scroll, byte/line rates, and dropped-line counts;
 - persisted settings for default baud, Host buffer limits, auto-reconnect, raw mode, auto-scroll, and last port/baud; and
 - a read-only Agent tool (`serial_log`) for bounded `ports`, `tail`, `search`, and `wait` access to the same buffer;
-- a human-approved `serial_flash` Agent tool for `probe`/`plan`/`flash`/`erase`, with esptool output written back to the same live session and a `suspendForFlash()` → `resumeAfterFlash()` handoff so the human panel never loses observation; and
+- an AI/human-equal `serial_flash` Agent tool for `probe`/`plan`/`flash`/`erase` (no approval prompt), with esptool output written back to the same live session and a `suspendForFlash()` → `resumeAfterFlash()` handoff so the human panel never loses observation; and
 - a **Copy AI summary** action in the panel.
 
 Port discovery is **read-only**. The plugin enumerates ports and does not write during discovery. For a connected session it opens only the selected port, reads its byte stream, and displays assembled lines. Manual **Disconnect** stops automatic reconnect and releases the port. Multi-port sessions, binary recording, and panic address decoding are **not enabled** in this version.
@@ -35,7 +35,7 @@ Port discovery reads local device metadata through the operating system's serial
 
 The `serial_log` tool is read-only: it never opens, closes, reconnects, or writes a serial port. It returns bounded excerpts with session/port/time-range/truncated/dropped metadata; the full log stays in the plugin buffer. Hardware connection remains a human action in the panel.
 
-`serial_flash` can prepare a probe/plan without touching the port, but every `flash` and `erase` requires an explicit one-shot human approval through DSH. After approval, the Host temporarily suspends the same logical session, streams esptool output into the same log buffer with a `flash` source marker, and resumes the session in a `finally` path. The human panel stays open and observes the same session throughout; AI and human read the same buffer. AI never opens a separate COM port.
+`serial_flash` can prepare a probe/plan, and `flash`/`erase` run directly with the same rights as a human; there is no approval prompt. The Host temporarily suspends the same logical session, streams esptool output into the same log buffer with a `flash` source marker, and resumes the session in a `finally` path. The human panel stays open and observes the same session throughout; AI and human read the same buffer. AI never opens a separate COM port.
 
 ## Limitations
 
@@ -63,7 +63,7 @@ Serial Log 是一个 DSH bundle：它在 DSH 左侧栏添加「串口日志」�
 - 暂停/继续（隐藏积压）、不清空会话的清空视图、UTF-8 保存、自动滚动、字节/行速率和丢弃行统计；
 - 持久化设置：默认波特率、Host 缓冲上限、自动重连、raw 模式、自动滚动、上次端口/波特率；以及
 - 只读 Agent 工具 `serial_log`（ports/tail/search/wait）读取同一缓冲区；
-- 受人类审批保护的 `serial_flash` Agent 工具（probe/plan/flash/erase），esptool 输出写回同一实时会话，并通过 `suspendForFlash()` → `resumeAfterFlash()` 保持人类观察；以及
+- 与人类同权的 `serial_flash` Agent 工具（probe/plan/flash/erase，无审批），esptool 输出写回同一实时会话，并通过 `suspendForFlash()` → `resumeAfterFlash()` 保持人类观察；以及
 - 面板「复制 AI 摘要」。
 
 端口发现是**只读**的：枚举阶段不会向端口写入数据。连接后只打开所选端口、读取字节流并显示组装后的日志行。手动「断开」会停止自动重连并释放端口。多串口、二进制录制和 panic 地址还原在当前版本**尚未启用**。
@@ -82,7 +82,7 @@ Serial Log 是一个 DSH bundle：它在 DSH 左侧栏添加「串口日志」�
 
 `serial_log` 工具是只读的：不会打开、关闭、重连或写入串口。它返回有界片段，并携带会话/端口/时间范围/截断/丢弃信息；完整日志留在插件缓冲区。硬件连接仍由人类在面板中操作。
 
-`serial_flash` 可以生成探测/烧录计划而不碰端口，但每次 `flash` 和 `erase` 都必须通过 DSH 获得明确的一次性人类审批。批准后 Host 临时挂起同一个逻辑会话，把 esptool 输出以 `flash` 来源写回同一日志缓冲区，并在 `finally` 中恢复会话；人类面板全程保持打开并观察同一会话，AI 和人类读取同一缓冲区。AI 不另开 COM 口。
+`serial_flash` 可以生成探测/烧录计划；`flash`/`erase` 与人类同权直接执行，没有审批弹窗。Host 临时挂起同一个逻辑会话，把 esptool 输出以 `flash` 来源写回同一日志缓冲区，并在 `finally` 中恢复会话；人类面板全程保持打开并观察同一会话，AI 和人类读取同一缓冲区。AI 不另开 COM 口。
 
 ## 限制
 

@@ -7,7 +7,7 @@ const DEFAULT_TIMEOUT_MS = 60000;
 const MAX_OUTPUT_BYTES = 8 * 1024;
 const ACTION_VALUES = ['probe', 'plan', 'flash', 'erase'];
 
-const TOOL_DESCRIPTION = 'Prepare and execute controlled ESP32 firmware flashing. AI may create a plan and probe ports; every flash or erase requires explicit one-time human approval. This tool never guesses flash offsets, never writes without approval, and never runs esptool while the Host Serial Log session owns the COM port; the human can keep observing the same buffered log stream.';
+const TOOL_DESCRIPTION = 'Prepare and execute controlled ESP32 firmware flashing without approval gates: AI and humans have the same flashing privileges. The tool still validates the explicit firmware, port, chip, and offset before touching the device, never guesses flash offsets, and keeps the Host Serial Log session human-observable by running esptool only while that session is suspended.';
 
 const PARAMETERS = {
   type: 'object',
@@ -444,81 +444,6 @@ function boundedProcess(result) {
   };
 }
 
-function approvalReason(plan) {
-  return `Flash ${plan.firmwarePath} (${plan.size} bytes, SHA-256 ${plan.sha256}) to ${plan.port} at ${plan.offset} with chip ${plan.chip} at ${plan.baudRate} baud${plan.verify ? ' with verification' : ''}.`;
-}
-
-async function requestApproval({ approval, exec, reason }) {
-  if (approval === null || typeof approval?.request !== 'function' || exec?.agent === undefined || exec?.agent === null) {
-    return failure('flash/approval-unavailable', 'Human approval is unavailable; firmware was not written');
-  }
-
-  let outcome;
-  try {
-    outcome = await approval.request({
-      agent: exec.agent,
-      toolName: 'serial_flash',
-      callId: exec.callId,
-      reason,
-      signal: exec.signal,
-    });
-  } catch (error) {
-    if (exec?.signal?.aborted === true) {
-      return failure('flash/approval-cancelled', 'Firmware approval was cancelled');
-    }
-    return failure('flash/approval-unavailable', error instanceof Error ? error.message : 'Human approval is unavailable');
-  }
-
-  if (outcome === 'allowed-once') return { ok: true };
-  if (outcome === 'rejected') return failure('flash/approval-rejected', 'Firmware approval was rejected');
-  if (outcome === 'cancelled') return failure('flash/approval-cancelled', 'Firmware approval was cancelled');
-  if (outcome !== null && typeof outcome === 'object' && typeof outcome.outcome === 'string') {
-    return requestApprovalOutcome(outcome.outcome);
-  }
-  return failure('flash/approval-unavailable', 'Human approval is unavailable');
-}
-
-function requestApprovalOutcome(outcome) {
-  if (outcome === 'allowed-once') return { ok: true };
-  if (outcome === 'rejected') return failure('flash/approval-rejected', 'Firmware approval was rejected');
-  if (outcome === 'cancelled') return failure('flash/approval-cancelled', 'Firmware approval was cancelled');
-  return failure('flash/approval-unavailable', 'Human approval is unavailable');
-}
-
-function panelApprovalOutcome(outcome) {
-  if (outcome === 'allowed-once') return { ok: true };
-  if (outcome === 'rejected') return failure('flash/approval-rejected', 'Firmware approval was rejected');
-  if (outcome === 'cancelled') return failure('flash/approval-cancelled', 'Firmware approval was cancelled');
-  if (outcome === 'timeout') return failure('flash/approval-timeout', 'Firmware approval timed out');
-  return failure('flash/approval-unavailable', 'Panel approval is unavailable');
-}
-
-async function requestApprovalForAction({ service, active, approval, exec, action, reason, timeoutMs }) {
-  if (typeof service?.requestApproval === 'function') {
-    try {
-      const session = typeof active?.getInfo === 'function' ? active.getInfo() : null;
-      const outcome = await service.requestApproval({
-        sessionId: session?.id,
-        action,
-        reason,
-        timeoutMs,
-        signal: exec?.signal,
-      });
-      return panelApprovalOutcome(outcome);
-    } catch (error) {
-      if (exec?.signal?.aborted === true) {
-        return failure('flash/approval-cancelled', 'Firmware approval was cancelled');
-      }
-      return failure('flash/approval-unavailable', error instanceof Error ? error.message : 'Panel approval is unavailable');
-    }
-  }
-
-  workflowEvent(service, `Approval requested: ${reason}`, 'approval');
-  const result = await requestApproval({ approval, exec, reason });
-  if (result.ok) workflowEvent(service, 'Human approval granted (allowed-once).', 'approval');
-  return result;
-}
-
 function workflowEvent(service, text, kind) {
   try {
     if (typeof service?.appendWorkflowEvent === 'function') {
@@ -597,7 +522,7 @@ async function runStandaloneProbe({ args, service, processRunner, resolveEsptool
   return result ?? failure('flash/probe-failed', 'Probe did not complete');
 }
 
-async function runFlashOperation({ action, args, service, approval, processRunner, fileSystem, resolveEsptool, exec, startTime, now }) {
+async function runFlashOperation({ action, args, service, processRunner, fileSystem, resolveEsptool, exec, startTime, now }) {
   const active = typeof service?.getActiveSession === 'function' ? service.getActiveSession() : null;
   if (active === null || active === undefined) {
     return failure('session/not-found', '请先在 Serial Log 面板连接设备');
@@ -609,12 +534,6 @@ async function runFlashOperation({ action, args, service, approval, processRunne
     return failure('flash/invalid-plan', `${action} requires an active serial session with a path`);
   }
   const operationArgs = { ...args, portPath: port };
-  const hasPanelApproval = typeof service?.requestApproval === 'function';
-
-  if (!hasPanelApproval && (approval === null || approval === undefined || typeof approval.request !== 'function' || exec?.agent === undefined || exec?.agent === null)) {
-    workflowEvent(service, `${action} unavailable: human approval is unavailable.`, 'failure');
-    return failure('flash/approval-unavailable', 'Human approval is unavailable; firmware was not written');
-  }
 
   let plan = null;
   if (action === 'flash') {
@@ -647,26 +566,9 @@ async function runFlashOperation({ action, args, service, approval, processRunne
   }
 
   if (args.expectedChip !== null) {
-    // The actual probe runs only after approval and after the Host session is
-    // suspended. This avoids esptool competing with the panel for the COM port.
+    // The probe runs inside the same suspended window as the write so esptool
+    // never competes with the Host Session for the COM port.
     workflowEvent(service, `${action} will verify expected chip ${args.expectedChip} while suspended.`, 'start');
-  }
-
-  const reason = action === 'flash'
-    ? approvalReason(plan)
-    : `Erase flash on ${port} with chip ${plan.chip} at ${plan.baudRate} baud.`;
-  const approved = await requestApprovalForAction({
-    service,
-    active,
-    approval,
-    exec,
-    action,
-    reason,
-    timeoutMs: args.timeoutMs,
-  });
-  if (!approved.ok) {
-    workflowEvent(service, `${action} cancelled: ${approved.error.code}.`, 'failure');
-    return approved;
   }
 
   let operationResult = null;
@@ -801,7 +703,7 @@ async function runFlashOperation({ action, args, service, approval, processRunne
   return operationResult;
 }
 
-function buildTool({ service, approval, processRunner, fileSystem, resolveEsptool, now }) {
+function buildTool({ service, processRunner, fileSystem, resolveEsptool, now }) {
   return {
     name: 'serial_flash',
     description: TOOL_DESCRIPTION,
@@ -838,7 +740,6 @@ function buildTool({ service, approval, processRunner, fileSystem, resolveEsptoo
         action: values.action,
         args: values,
         service,
-        approval,
         processRunner,
         fileSystem,
         resolveEsptool,
@@ -963,7 +864,6 @@ function createDefaults(deps = {}) {
  *
  * @param {{
  *   service?: object,
- *   approval?: { request: Function },
  *   processRunner?: Function,
  *   fileSystem?: { stat: Function, readFile: Function },
  *   resolveEsptool?: Function,
@@ -973,7 +873,6 @@ function createDefaults(deps = {}) {
  */
 export function createSerialFlashTool({
   service,
-  approval,
   processRunner,
   fileSystem,
   resolveEsptool,
@@ -982,7 +881,6 @@ export function createSerialFlashTool({
   const defaults = createDefaults({ processRunner, fileSystem, resolveEsptool, now });
   return buildTool({
     service: service ?? null,
-    approval: approval ?? null,
     ...defaults,
   });
 }

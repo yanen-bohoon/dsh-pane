@@ -35,7 +35,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | Chinese/English | all visible copy | PASS (unit) | Runtime dictionaries checked; no live locale switch |
 | Error states | busy/driver-missing/not-found | PASS (unit) | Code-specific tests; no physical driver removal |
 | AI tool | ports/tail/search/wait live | PASS | `serial_log ports` returned COM15/COM18; live `serial-log-1` on COM18 returned `tail` 33 lines, `search` 7 matches, `wait` 1 match; no dropped lines |
-| AI flash | probe/plan/flash/erase with human approval; flash output visible to human | PARTIAL | `esptool 5.7.0` installed; probe actually connected to ESP32-S3 MAC `cc:68:c7:8d:b3:e8`, but tool reported `flash/timeout`; flash plan was generated, then `flash/approval-rejected`; no real flash |
+| AI flash | probe/plan/flash/erase; AI/human equal rights, no approval; flash output visible to human | PARTIAL | `esptool 5.7.0` installed; probe actually connected to ESP32-S3 MAC `cc:68:c7:8d:b3:e8`; probe partial output now accepted; real flash not yet re-run |
 | Human observation during flash | panel stays mounted, same session id, flash source lines | PARTIAL | Shared buffer recorded `Probe started` / `flash` source lines / `Serial session resumed` under `serial-log-1`; no actual firmware write |
 | Copy AI summary | clipboard + visible status | PASS (unit) | Fake clipboard test; no live clipboard check |
 | Release | no P0/P1, docs, version | NOT READY | Hardware matrix above incomplete |
@@ -56,7 +56,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 - `serial_log ports` live: **PASS**; returned COM15 (`0483:5740`, unknown STM32 CDC) and COM18 (`303A:1001`, native ESP32 USB Serial/JTAG).
 - Live Host session `serial-log-1` on COM18: **API PASS, DATA EMPTY**; `tail` returned 0 lines, `search` 0 matches, `wait` finished with `timeout=true`. The receiver was silent; a reset/power cycle is needed to generate boot/output data.
 - `serial_flash probe` on COM18: **PARTIAL/BUG**; `esptool 5.7.0` was installed into the plugin Python, probe connected to ESP32-S3 (MAC `cc:68:c7:8d:b3:e8`) but the tool returned `flash/timeout` after the successful probe output.
-- `serial_flash flash`: **BLOCKED**; plan generated for `TEVAE_RX_KEEPALIVE_full.bin`, then the tool returned `flash/approval-rejected`. No bytes were written.
+- `serial_flash flash`: **historical block**; plan generated for `TEVAE_RX_KEEPALIVE_full.bin`, then the old approval path returned `flash/approval-rejected`. Approval has since been removed; re-test pending. No bytes were written during the old attempt.
 - Hardware blockers: no CP210x/CH340/FTDI, ESP32-C3/S2, Windows 11, or hub.
 
 ## P0 finding: AI connection parity
@@ -76,19 +76,17 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 ## P0 finding: approval prompt not visible
 
-**Finding (2026-12-04):** `serial_flash flash` returned `flash/approval-rejected` immediately. No DSH approval dialog appeared in the UI, so the human could not approve even after explicitly authorizing the flash in chat.
+**Finding (2026-12-04, historical):** `serial_flash flash` returned `flash/approval-rejected` immediately. No DSH approval dialog appeared in the UI.
 
-**Cause:** the Host `approval.request()` path is wired to the DSH approval service; this session's approval prompts are disabled, so the request is rejected before a dialog can render. This is not a device or firmware failure and no bytes were written.
+**Resolution:** product decision changed to **no approval, AI/human equal rights**. Current `serial_flash` does not call `approval.request`, `service.requestApproval`, or `ctx.approval`; it runs `flash`/`erase` directly after plan and chip/offset validation.
 
-**Required behavior:** either enable the DSH approval prompt for the session, or provide a panel-local approval dialog that uses the same one-time approval token and is visible to the human. The rejection must not be silent.
-
-**Status: FIXED IN CODE — LIVE RE-TEST PENDING.** Panel-local approval banner and `/api/serialLog/flash/approval` implemented; DSH approval is not required.
+**Status: REMOVED / NO APPROVAL.** Live flash re-test remains part of issue 0011.
 
 ## P0 fix status (code)
 
-- **AI connection parity:** `serial_session` (`open`/`close`/`status`) and `/api/serialLog/session/current` implemented. AI can open COM18 without a human click; the panel auto-attaches to the same session. Automated: 202/202 tests pass. Live re-test pending.
-- **Panel approval:** `serial_flash` uses `service.requestApproval` and a panel-local one-time banner; DSH approval is no longer required. Approve/Reject call `/api/serialLog/flash/approval`; rejection/timeout/close cleans up without writing. Automated: 202/202 tests pass. Live re-test pending.
+- **AI connection parity:** `serial_session` (`open`/`close`/`status`) and `/api/serialLog/session/current` implemented. AI can open COM18 without a human click; the panel auto-attaches to the same session. Automated: 198/198 tests pass. Live re-test pending.
 - **Probe timeout:** a timed-out esptool process that already emitted `Chip is ...` is accepted as a partial successful probe; no output still reports `flash/timeout`. Automated coverage passes. Live re-test pending.
+- **Approval:** intentionally removed by user decision; no panel or DSH approval prompt.
 
 ## Final status
 

@@ -157,7 +157,8 @@ export function createSerialLogRpcHandler({ catalog, service } = {}) {
           const session = await service.open(validation.value);
           return { ok: true, value: { session: sessionInfo(session) } };
         } catch (error) {
-          const code = typeof error?.code === 'string' && error.code.startsWith('session/')
+          const code = typeof error?.code === 'string'
+            && (error.code.startsWith('session/') || error.code.startsWith('port/'))
             ? error.code
             : OPEN_FAILED;
           return failure(code, errorMessage(error));

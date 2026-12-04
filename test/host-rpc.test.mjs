@@ -207,6 +207,26 @@ test('session/open converts service failures into session/open-failed', async ()
   assert.match(result.error.message, /port is busy/);
 });
 
+test('session/open passes through mapped port error codes', async () => {
+  const handler = createSerialLogRpcHandler({
+    catalog: { list: async () => PORTS },
+    service: {
+      async open() {
+        throw Object.assign(new Error('Opening COM3: Access denied'), { code: 'port/busy' });
+      },
+      async close() {
+        return true;
+      },
+    },
+  });
+
+  const result = await handler('session/open', { path: 'COM3', baudRate: 115200 }, undefined, {});
+
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'port/busy');
+  assert.match(result.error.message, /Access denied/);
+});
+
 test('session/close closes the matching session and reports missing sessions', async () => {
   const handler = createSerialLogRpcHandler({
     catalog: { list: async () => PORTS },

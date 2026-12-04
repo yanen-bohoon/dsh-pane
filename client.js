@@ -50,6 +50,26 @@ window.__ModuleLoader__.load({
       connectionIdle: '未连接',
       connectionError: '连接错误',
       connectionFailed: '无法打开串口。',
+      errorPortBusyTitle: '串口被占用',
+      errorPortBusyBody: '串口正被其他程序占用。请关闭占用该 COM 口的程序（如串口助手、烧录工具或其他 IDE），然后重试。',
+      errorPortNotFoundTitle: '串口已不存在',
+      errorPortNotFoundBody: '该端口已从系统中移除。请重新插拔开发板，或刷新端口列表后重新选择。',
+      errorDriverMissingTitle: '串口驱动缺失',
+      errorDriverMissingBody: '设备存在，但 CP210x/CH340 驱动尚未就绪。请安装对应驱动后刷新端口。',
+      errorUnsupportedTitle: '不支持的串口设备',
+      errorUnsupportedBody: '该设备没有提供可用的 COM/CDC 接口，无法作为串口打开；请选择其他端口。',
+      errorOpenFailedTitle: '无法打开串口',
+      errorOpenFailedBody: '串口打开失败；请查看下面的原始错误信息并重试。',
+      errorCloseFailedTitle: '无法关闭串口',
+      errorCloseFailedBody: '会话关闭失败，端口可能仍被占用；请重试或检查设备状态。',
+      errorStreamTitle: '串口流错误',
+      errorStreamBody: '连接中断或日志流报告错误；已有日志会保留。',
+      errorSessionClosedTitle: '会话已关闭',
+      errorSessionClosedBody: '串口会话已经结束；请重新连接以继续查看日志。',
+      errorOverflowTitle: '日志数据被丢弃',
+      errorOverflowBody: '客户端消费过慢，部分日志数据已丢弃；已有日志会保留。',
+      errorReconnectTimeoutTitle: '重连超时',
+      errorReconnectTimeoutBody: '在超时时间内未能重新连接设备；请检查连接后重试。',
       baudIgnored: 'USB CDC，波特率忽略。',
       logHeading: '实时日志',
       logEmpty: '连接后开始查看日志。',
@@ -103,6 +123,26 @@ window.__ModuleLoader__.load({
       connectionIdle: 'Not connected',
       connectionError: 'Connection error',
       connectionFailed: 'Could not open the serial port.',
+      errorPortBusyTitle: 'Serial port is busy',
+      errorPortBusyBody: 'Another program is using this COM port. Close that program (serial assistant, flashing tool, or IDE), then retry.',
+      errorPortNotFoundTitle: 'Serial port is gone',
+      errorPortNotFoundBody: 'The port has been removed from this computer. Reconnect the board or refresh the port list and select it again.',
+      errorDriverMissingTitle: 'Serial driver missing',
+      errorDriverMissingBody: 'The device exists but its CP210x/CH340 driver is not ready. Install the matching driver, then refresh the ports.',
+      errorUnsupportedTitle: 'Unsupported serial device',
+      errorUnsupportedBody: 'This device does not expose a usable COM/CDC interface and cannot be opened as a serial port; choose another port.',
+      errorOpenFailedTitle: 'Could not open the serial port',
+      errorOpenFailedBody: 'Opening the port failed. Check the raw error details below and retry.',
+      errorCloseFailedTitle: 'Could not close the serial port',
+      errorCloseFailedBody: 'The session did not close cleanly and the port may still be held. Retry or check the device state.',
+      errorStreamTitle: 'Serial stream error',
+      errorStreamBody: 'The connection or log stream reported an error; existing log lines are kept.',
+      errorSessionClosedTitle: 'Session closed',
+      errorSessionClosedBody: 'The serial session has ended. Reconnect to continue viewing logs.',
+      errorOverflowTitle: 'Log data was dropped',
+      errorOverflowBody: 'The client could not keep up and some log data was dropped; existing log lines are kept.',
+      errorReconnectTimeoutTitle: 'Reconnect timed out',
+      errorReconnectTimeoutBody: 'The device did not reconnect within the timeout. Check the connection and retry.',
       baudIgnored: 'USB CDC, baud rate is ignored.',
       logHeading: 'Live log',
       logEmpty: 'Connect to start viewing logs.',
@@ -143,6 +183,28 @@ window.__ModuleLoader__.load({
       disconnected: 'disconnected',
       error: 'connectionError',
     };
+
+    const CONNECTION_ERROR_INFO = Object.freeze({
+      'port/busy': { title: 'errorPortBusyTitle', body: 'errorPortBusyBody', action: 'retry' },
+      'port/not-found': { title: 'errorPortNotFoundTitle', body: 'errorPortNotFoundBody', action: 'refresh' },
+      'port/driver-missing': { title: 'errorDriverMissingTitle', body: 'errorDriverMissingBody', action: 'refresh' },
+      'port/unsupported': { title: 'errorUnsupportedTitle', body: 'errorUnsupportedBody', action: 'retry' },
+      'port/open-failed': { title: 'errorOpenFailedTitle', body: 'errorOpenFailedBody', action: 'retry' },
+      'session/open-failed': { title: 'errorOpenFailedTitle', body: 'errorOpenFailedBody', action: 'retry' },
+      'serialLog/session-open-failed': { title: 'errorOpenFailedTitle', body: 'errorOpenFailedBody', action: 'retry' },
+      'session/close-failed': { title: 'errorCloseFailedTitle', body: 'errorCloseFailedBody', action: 'retry' },
+      'serialLog/session-close-failed': { title: 'errorCloseFailedTitle', body: 'errorCloseFailedBody', action: 'retry' },
+      'serialLog/stream-error': { title: 'errorStreamTitle', body: 'errorStreamBody', action: 'retry' },
+      'session/closed': { title: 'errorSessionClosedTitle', body: 'errorSessionClosedBody', action: 'retry' },
+      'stream/overflow': { title: 'errorOverflowTitle', body: 'errorOverflowBody', action: 'retry' },
+      'reconnect/timeout': { title: 'errorReconnectTimeoutTitle', body: 'errorReconnectTimeoutBody', action: 'retry' },
+    });
+
+    const DEFAULT_CONNECTION_ERROR = Object.freeze({
+      title: 'connectionError',
+      body: 'connectionFailed',
+      action: 'retry',
+    });
 
     const EMPTY_SNAPSHOT = Object.freeze({
       status: 'idle',
@@ -543,7 +605,6 @@ window.__ModuleLoader__.load({
           status: 'connecting',
           session: null,
           baudRate,
-          lines: EMPTY_LINES,
           error: null,
           selectedPort: port,
         });
@@ -661,6 +722,7 @@ window.__ModuleLoader__.load({
             session,
             baudRate,
             selectedPort: port,
+            lines: EMPTY_LINES,
             error: null,
           });
           this.#openSocket(session);
@@ -1067,6 +1129,27 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
   line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.dsl-error-raw {
+  margin: 4px 0 0;
+  padding: 7px 9px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.dsl-error-code {
+  margin: 4px 0 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  line-height: 16px;
   overflow-wrap: anywhere;
 }
 .dsl-empty {
@@ -1619,6 +1702,23 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function connectionErrorInfo(t, code) {
+      const info = CONNECTION_ERROR_INFO[code] ?? DEFAULT_CONNECTION_ERROR;
+      return {
+        title: t(info.title),
+        body: t(info.body),
+        action: info.action,
+        actionLabel: info.action === 'refresh' ? t('refreshPorts') : t('retry'),
+      };
+    }
+
+    function retryConnection(logModel) {
+      if (logModel.getSnapshot().session !== null) {
+        return Promise.resolve(logModel.disconnect()).then(() => logModel.connect());
+      }
+      return logModel.connect();
+    }
+
     function selectedPortFrom(snapshot) {
       if (snapshot.selectedStableId === null || !Array.isArray(snapshot.ports)) return null;
       return snapshot.ports.find(port => port.stableId === snapshot.selectedStableId) || null;
@@ -1722,6 +1822,9 @@ window.__ModuleLoader__.load({
             h('p', { className: 'dsl-error-title' }, t('loadFailed')),
             h('p', { className: 'dsl-error-body' },
               snapshot.error && snapshot.error.message ? snapshot.error.message : t('errorNoPorts')),
+            snapshot.error && snapshot.error.code
+              ? h('p', { className: 'dsl-error-code' }, snapshot.error.code)
+              : null,
           ),
           h('button', { type: 'button', className: 'dsl-button', onClick: () => model.refresh() }, t('retry')),
         ) : null,
@@ -1748,7 +1851,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function renderConnectionSection(t, portSnapshot, logSnapshot, logModel) {
+    function renderConnectionSection(t, portSnapshot, logSnapshot, logModel, portModel) {
       if (!logModel) return null;
       const selectedPort = logSnapshot.selectedPort ?? selectedPortFrom(portSnapshot);
       const session = logSnapshot.session;
@@ -1775,9 +1878,10 @@ window.__ModuleLoader__.load({
       const baudRate = native ? DEFAULT_BAUD_RATE : logSnapshot.baudRate;
       const statusKey = CONNECTION_STATUS_KEY[status] ?? 'connectionIdle';
       const lines = Array.isArray(logSnapshot.lines) ? logSnapshot.lines : [];
-      const errorMessage = logSnapshot.error && logSnapshot.error.message
+      const errorInfo = logSnapshot.error ? connectionErrorInfo(t, logSnapshot.error.code) : null;
+      const rawErrorMessage = logSnapshot.error && logSnapshot.error.message
         ? logSnapshot.error.message
-        : t('connectionFailed');
+        : '';
       const attachLogViewport = (node) => {
         if (node && typeof node.scrollTop === 'number' && typeof node.scrollHeight === 'number') {
           node.scrollTop = node.scrollHeight;
@@ -1819,9 +1923,22 @@ window.__ModuleLoader__.load({
         ),
         logSnapshot.error ? h('div', { className: 'dsl-error', role: 'alert' },
           h('div', { className: 'dsl-error-copy' },
-            h('p', { className: 'dsl-error-title' }, t('connectionError')),
-            h('p', { className: 'dsl-error-body' }, errorMessage),
+            h('p', { className: 'dsl-error-title' }, errorInfo.title),
+            h('p', { className: 'dsl-error-body' }, errorInfo.body),
+            logSnapshot.error.code
+              ? h('p', { className: 'dsl-error-code' }, logSnapshot.error.code)
+              : null,
+            rawErrorMessage
+              ? h('p', { className: 'dsl-error-raw' }, rawErrorMessage)
+              : null,
           ),
+          h('button', {
+            type: 'button',
+            className: 'dsl-button',
+            onClick: () => errorInfo.action === 'refresh'
+              ? portModel.refresh()
+              : retryConnection(logModel),
+          }, errorInfo.actionLabel),
         ) : null,
         status === 'reconnecting' ? h('p', { className: 'dsl-reconnect' },
           logSnapshot.statusMessage || t('reconnectHint')) : null,
@@ -1886,7 +2003,13 @@ window.__ModuleLoader__.load({
             h('p', { className: 'dsl-note-text' }, t('limitation')),
           ),
           renderPortSection(t, portSnapshot, model, portLocked),
-          renderConnectionSection(t, portSnapshot, logSnapshot, logModel === NO_LOG_MODEL ? null : logModel),
+          renderConnectionSection(
+            t,
+            portSnapshot,
+            logSnapshot,
+            logModel === NO_LOG_MODEL ? null : logModel,
+            model,
+          ),
         ),
       );
     }

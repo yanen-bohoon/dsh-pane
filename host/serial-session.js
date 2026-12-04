@@ -1,9 +1,16 @@
 import { LineAssembler } from './line-assembler.js';
 
-const OPEN_FAILED = 'session/open-failed';
+const OPEN_FAILED = 'port/open-failed';
 const CLOSE_FAILED = 'session/close-failed';
 const STREAM_FAILED = 'session/stream-failed';
 const DEFAULT_RECONNECT_DELAYS = [500, 1000, 2000];
+
+const OPEN_ERROR_PATTERNS = [
+  { code: 'port/busy', pattern: /access (?:is )?denied|\bebusy\b|\bbusy\b|被占用/i },
+  { code: 'port/driver-missing', pattern: /driver|驱动/i },
+  { code: 'port/not-found', pattern: /not found|cannot find|\benoent\b|no such file/i },
+  { code: 'port/unsupported', pattern: /unsupported|not a serial|not a com/i },
+];
 
 /** Error with a stable Serial Log error code. */
 export class SerialSessionError extends Error {
@@ -15,12 +22,37 @@ export class SerialSessionError extends Error {
   }
 }
 
+function errorMessage(error) {
+  if (error instanceof Error) return error.message;
+  if (error !== null && typeof error === 'object' && typeof error.message === 'string') return error.message;
+  return String(error);
+}
+
 function normalizeError(error, fallbackCode) {
-  const message = error instanceof Error ? error.message : String(error);
+  const message = errorMessage(error);
   const code = error !== null && typeof error === 'object' && typeof error.code === 'string' && error.code.startsWith('session/')
     ? error.code
     : fallbackCode;
   return new SerialSessionError(code, message, {
+    cause: error instanceof Error ? error.name : undefined,
+  });
+}
+
+function mapOpenErrorCode(error, message) {
+  if (error !== null && typeof error === 'object' && typeof error.code === 'string' && error.code.startsWith('port/')) {
+    return error.code;
+  }
+
+  const text = `${message} ${error !== null && typeof error === 'object' && typeof error.code === 'string' ? error.code : ''}`;
+  for (const rule of OPEN_ERROR_PATTERNS) {
+    if (rule.pattern.test(text)) return rule.code;
+  }
+  return OPEN_FAILED;
+}
+
+function normalizeOpenError(error) {
+  const message = errorMessage(error);
+  return new SerialSessionError(mapOpenErrorCode(error, message), message, {
     cause: error instanceof Error ? error.name : undefined,
   });
 }
@@ -147,7 +179,7 @@ export class SerialSession {
       } catch {
         // Preserve the original open failure.
       }
-      const normalized = normalizeError(error, OPEN_FAILED);
+      const normalized = normalizeOpenError(error);
       this.#setState('error', normalized.message);
       throw normalized;
     }

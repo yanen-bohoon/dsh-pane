@@ -148,16 +148,50 @@ test('SerialSession: close flushes a final partial line, disposes the transport,
   assert.deepEqual(frames.at(-1), { type: 'state', state: 'disconnected' });
 });
 
-test('SerialSession: open failures are normalized to session/open-failed', async () => {
-  const transport = new FakeTransport({ openError: new Error('access denied') });
-  const session = new SerialSession({ id: 's5', path: 'COM7', baudRate: 115200, transport });
+test('SerialSession: open failures map to distinct port error codes and preserve the original message', async () => {
+  const cases = [
+    { message: 'Opening COM3: Access denied', code: 'port/busy' },
+    { message: 'EBUSY: resource busy', code: 'port/busy' },
+    { message: '端口被占用', code: 'port/busy' },
+    { message: 'Error: not found', code: 'port/not-found' },
+    { message: 'cannot find COM3', code: 'port/not-found' },
+    { message: 'ENOENT: no such file or directory', code: 'port/not-found' },
+    { message: 'driver missing', code: 'port/driver-missing' },
+    { message: '未安装驱动', code: 'port/driver-missing' },
+    { message: 'unsupported device', code: 'port/unsupported' },
+    { message: 'not a serial port', code: 'port/unsupported' },
+    { message: 'not a COM port', code: 'port/unsupported' },
+    { message: 'something else went wrong', code: 'port/open-failed' },
+  ];
+
+  for (const testCase of cases) {
+    const transport = new FakeTransport({ openError: new Error(testCase.message) });
+    const session = new SerialSession({ id: 's5', path: 'COM7', baudRate: 115200, transport });
+
+    await assert.rejects(session.open(), (error) => {
+      assert.equal(error.code, testCase.code, testCase.message);
+      assert.equal(error.message, testCase.message);
+      return true;
+    });
+    assert.equal(session.getState(), 'error');
+    assert.equal(transport.closed, true);
+    assert.equal(transport.dataListener, null);
+    assert.equal(transport.errorListener, null);
+    assert.equal(transport.closeListener, null);
+  }
+});
+
+test('SerialSession: open failure accepts an already-normalized port error code', async () => {
+  const transport = new FakeTransport({
+    openError: Object.assign(new Error('port is busy'), { code: 'port/busy' }),
+  });
+  const session = new SerialSession({ id: 's5b', path: 'COM7', baudRate: 115200, transport });
 
   await assert.rejects(session.open(), (error) => {
-    assert.equal(error.code, 'session/open-failed');
-    assert.match(error.message, /access denied/);
+    assert.equal(error.code, 'port/busy');
+    assert.equal(error.message, 'port is busy');
     return true;
   });
-  assert.equal(session.getState(), 'error');
 });
 
 test('SerialSession: transportFactory receives session options when no transport is supplied', async () => {

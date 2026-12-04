@@ -71,6 +71,9 @@ function createLocaleService() {
       },
     },
     dictionaries,
+    setActive(locale) {
+      active = locale;
+    },
   };
 }
 
@@ -693,4 +696,232 @@ test('dispose closes the socket, stops late frames, and prevents new connections
   await harness.logModel.connect();
   assert.equal(harness.calls.length, callsBefore, 'a disposed model must not start another RPC');
   assert.doesNotThrow(() => unsubscribe());
+});
+
+const PORT_ERROR_CASES = [
+  { code: 'port/busy', title: 'errorPortBusyTitle', body: 'errorPortBusyBody', action: 'retry' },
+  { code: 'port/not-found', title: 'errorPortNotFoundTitle', body: 'errorPortNotFoundBody', action: 'refresh' },
+  { code: 'port/driver-missing', title: 'errorDriverMissingTitle', body: 'errorDriverMissingBody', action: 'refresh' },
+  { code: 'port/unsupported', title: 'errorUnsupportedTitle', body: 'errorUnsupportedBody', action: 'retry' },
+  { code: 'port/open-failed', title: 'errorOpenFailedTitle', body: 'errorOpenFailedBody', action: 'retry' },
+];
+
+function errorCard(tree) {
+  return findAll(tree, node => node.props?.className === 'dsl-error')[0] ?? null;
+}
+
+test('each port error code renders its own title, body, raw message, and action', async () => {
+  for (const testCase of PORT_ERROR_CASES) {
+    const request = ({ endpoint }) => {
+      if (endpoint === 'serialLog/ports/list') return Promise.resolve(ok({ ports: [BRIDGE] }));
+      if (endpoint === 'serialLog/session/open') {
+        return Promise.resolve(failure(testCase.code, `raw message for ${testCase.code}`));
+      }
+      return Promise.resolve(ok({ closed: true }));
+    };
+    const harness = boot({ request });
+    const unsubscribe = await selectPort(harness, 'bridge-1');
+    await harness.logModel.connect();
+
+    const dict = harness.locales.dictionaries.get('serialLog').en;
+    const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+    const card = errorCard(tree);
+    assert.ok(card, `${testCase.code} must render an error card`);
+    const cardText = flattenText(card);
+    assert.ok(cardText.includes(dict[testCase.title]), `${testCase.code} title`);
+    assert.ok(cardText.includes(dict[testCase.body]), `${testCase.code} body`);
+    assert.ok(cardText.includes(testCase.code), `${testCase.code} code should be visible for diagnostics`);
+    assert.ok(cardText.includes(`raw message for ${testCase.code}`), `${testCase.code} raw message`);
+
+    const action = findAll(card, node => node.type === 'button')[0];
+    assert.ok(action, `${testCase.code} must render an action`);
+    assert.equal(
+      flattenText(action),
+      testCase.action === 'refresh' ? dict.refreshPorts : dict.retry,
+      `${testCase.code} action label`,
+    );
+
+    const callsBefore = harness.calls.length;
+    await action.props.onClick();
+    const endpoints = harness.calls.slice(callsBefore).map(call => call.endpoint);
+    assert.ok(
+      endpoints.includes(testCase.action === 'refresh' ? 'serialLog/ports/list' : 'serialLog/session/open'),
+      `${testCase.code} action must call the right endpoint`,
+    );
+    unsubscribe();
+  }
+});
+
+test('connection diagnostics are localized in Chinese', async () => {
+  const request = ({ endpoint }) => {
+    if (endpoint === 'serialLog/ports/list') return Promise.resolve(ok({ ports: [BRIDGE] }));
+    if (endpoint === 'serialLog/session/open') return Promise.resolve(failure('port/busy', 'Chinese raw message'));
+    return Promise.resolve(ok({ closed: true }));
+  };
+  const harness = boot({ request });
+  const unsubscribe = await selectPort(harness, 'bridge-1');
+  await harness.logModel.connect();
+  harness.locales.setActive('zh');
+
+  const dict = harness.locales.dictionaries.get('serialLog').zh;
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const card = errorCard(tree);
+  assert.ok(card);
+  const text = flattenText(card);
+  assert.ok(text.includes(dict.errorPortBusyTitle));
+  assert.ok(text.includes(dict.errorPortBusyBody));
+  assert.ok(text.includes('Chinese raw message'));
+  assert.ok(text.includes(dict.retry));
+  unsubscribe();
+});
+
+test('session/close-failed shows close diagnostics, keeps logs, and retry can reconnect', async () => {
+  let failClose = false;
+  const request = ({ endpoint, payload }) => {
+    if (endpoint === 'serialLog/ports/list') return Promise.resolve(ok({ ports: [BRIDGE] }));
+    if (endpoint === 'serialLog/session/open') {
+      return Promise.resolve(ok({
+        session: { id: 'session-1', path: payload.path, baudRate: payload.baudRate, kind: payload.kind },
+      }));
+    }
+    if (endpoint === 'serialLog/session/close') {
+      return Promise.resolve(failClose
+        ? failure('session/close-failed', 'raw close failure')
+        : ok({ closed: true }));
+    }
+    return Promise.resolve(failure('serialLog/unknown-endpoint', 'unknown'));
+  };
+  const harness = boot({ request });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message({ type: 'data', lines: [{ text: 'kept before close error', hostTime: 1 }] });
+
+  failClose = true;
+  await harness.logModel.disconnect();
+  const snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'error');
+  assert.equal(snapshot.error.code, 'session/close-failed');
+  assert.equal(snapshot.lines.length, 1, 'a close error must keep existing logs');
+  assert.equal(snapshot.selectedPort.stableId, 'bridge-1', 'a close error must keep the selected port');
+
+  const dict = harness.locales.dictionaries.get('serialLog').en;
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const card = errorCard(tree);
+  assert.ok(card);
+  const cardText = flattenText(card);
+  assert.ok(cardText.includes(dict.errorCloseFailedTitle));
+  assert.ok(cardText.includes(dict.errorCloseFailedBody));
+  assert.ok(cardText.includes('session/close-failed'));
+  assert.ok(cardText.includes('raw close failure'));
+
+  const callsBefore = harness.calls.length;
+  await findAll(card, node => node.type === 'button')[0].props.onClick();
+  const endpoints = harness.calls.slice(callsBefore).map(call => call.endpoint);
+  assert.ok(endpoints.includes('serialLog/session/open'), 'Retry after a close error must reopen the session');
+  unsubscribe();
+});
+
+test('serialLog/stream-error shows stream diagnostics, keeps logs and session, and retry reconnects', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message({ type: 'data', lines: [{ text: 'kept before stream error', hostTime: 1 }] });
+  socket.message({ type: 'state', state: 'error', message: 'raw stream failure' });
+
+  let snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'error');
+  assert.equal(snapshot.session.id, 'session-1', 'a stream error must retain the session');
+  assert.equal(snapshot.lines.length, 1, 'a stream error must keep existing logs');
+
+  const dict = harness.locales.dictionaries.get('serialLog').en;
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const card = errorCard(tree);
+  assert.ok(card);
+  const cardText = flattenText(card);
+  assert.ok(cardText.includes(dict.errorStreamTitle));
+  assert.ok(cardText.includes(dict.errorStreamBody));
+  assert.ok(cardText.includes('serialLog/stream-error'));
+  assert.ok(cardText.includes('raw stream failure'));
+
+  const callsBefore = harness.calls.length;
+  await findAll(card, node => node.type === 'button')[0].props.onClick();
+  const endpoints = harness.calls.slice(callsBefore).map(call => call.endpoint);
+  assert.ok(endpoints.includes('serialLog/session/close'), 'stream Retry must close the current session first');
+  assert.ok(endpoints.includes('serialLog/session/open'), 'stream Retry must reopen the session');
+  unsubscribe();
+});
+
+test('an open error keeps the selected port and existing log lines', async () => {
+  let failOpen = false;
+  const request = ({ endpoint, payload }) => {
+    if (endpoint === 'serialLog/ports/list') return Promise.resolve(ok({ ports: [BRIDGE] }));
+    if (endpoint === 'serialLog/session/open') {
+      return Promise.resolve(failOpen
+        ? failure('port/open-failed', 'raw open failure')
+        : ok({ session: { id: 'session-1', path: payload.path, baudRate: payload.baudRate, kind: payload.kind } }));
+    }
+    if (endpoint === 'serialLog/session/close') return Promise.resolve(ok({ closed: true }));
+    return Promise.resolve(failure('serialLog/unknown-endpoint', 'unknown'));
+  };
+  const harness = boot({ request });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message({ type: 'data', lines: [{ text: 'kept log line', hostTime: 1 }] });
+  await harness.logModel.disconnect();
+
+  failOpen = true;
+  await harness.logModel.connect();
+  const snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'error');
+  assert.equal(snapshot.error.code, 'port/open-failed');
+  assert.equal(snapshot.lines.length, 1, 'an open error must keep existing log lines');
+  assert.equal(snapshot.selectedPort.stableId, 'bridge-1', 'an open error must keep the selected port');
+  assert.equal(harness.model.getSnapshot().selectedStableId, 'bridge-1');
+
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  assert.match(flattenText(tree), /kept log line/);
+  const card = errorCard(tree);
+  assert.ok(card);
+  assert.ok(flattenText(card).includes('raw open failure'));
+  unsubscribe();
+});
+
+test('a port list error keeps the selected port, port rows, and existing log lines', async () => {
+  let failPorts = false;
+  const request = ({ endpoint, payload }) => {
+    if (endpoint === 'serialLog/ports/list') {
+      return Promise.resolve(failPorts
+        ? failure('port/list-failed', 'raw list failure')
+        : ok({ ports: [BRIDGE] }));
+    }
+    if (endpoint === 'serialLog/session/open') {
+      return Promise.resolve(ok({ session: { id: 'session-1', path: payload.path, baudRate: payload.baudRate, kind: payload.kind } }));
+    }
+    if (endpoint === 'serialLog/session/close') return Promise.resolve(ok({ closed: true }));
+    return Promise.resolve(failure('serialLog/unknown-endpoint', 'unknown'));
+  };
+  const harness = boot({ request });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message({ type: 'data', lines: [{ text: 'kept while ports fail', hostTime: 1 }] });
+
+  failPorts = true;
+  await harness.model.refresh();
+  const portSnapshot = harness.model.getSnapshot();
+  assert.equal(portSnapshot.status, 'error');
+  assert.equal(portSnapshot.ports.length, 1, 'a port-list error must keep known ports');
+  assert.equal(portSnapshot.selectedStableId, 'bridge-1', 'a port-list error must keep selection');
+  assert.equal(harness.logModel.getSnapshot().lines.length, 1, 'a port-list error must not clear logs');
+
+  const dict = harness.locales.dictionaries.get('serialLog').en;
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const text = flattenText(tree);
+  assert.ok(text.includes(dict.loadFailed));
+  assert.ok(text.includes('port/list-failed'));
+  assert.ok(text.includes('raw list failure'));
+  assert.ok(text.includes('kept while ports fail'));
+  assert.equal(findRows(tree).filter(row => row.props['aria-selected'] === true).length, 1);
+
+  const card = errorCard(tree);
+  assert.ok(card);
+  const callsBefore = harness.calls.length;
+  await findAll(card, node => node.type === 'button')[0].props.onClick();
+  assert.ok(harness.calls.slice(callsBefore).some(call => call.endpoint === 'serialLog/ports/list'));
+  unsubscribe();
 });

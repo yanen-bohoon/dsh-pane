@@ -126,6 +126,25 @@ test('SerialLogService: dispose closes the active session once', async () => {
   assert.deepEqual(events, ['open:serial-log-1', 'close:serial-log-1']);
 });
 
+test('SerialLogService: open rethrows normalized port errors instead of swallowing them', async () => {
+  const service = new SerialLogService({
+    createSession: (options) => ({
+      options,
+      getInfo: () => ({ id: options.id, path: options.path, baudRate: options.baudRate }),
+      async open() {
+        throw Object.assign(new Error('port is busy'), { code: 'port/busy' });
+      },
+      async close() {},
+    }),
+  });
+
+  await assert.rejects(service.open({ path: 'COM1', baudRate: 115200 }), (error) => {
+    assert.equal(error.code, 'port/busy');
+    return true;
+  });
+  assert.equal(service.getActiveSession(), null);
+});
+
 test('SerialLogService: stableId resolves the current path through the catalog', async () => {
   let ports = [
     { stableId: 'usb-stable', path: 'COM7' },

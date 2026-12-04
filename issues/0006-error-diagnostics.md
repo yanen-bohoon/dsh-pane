@@ -27,3 +27,8 @@ Covers 32, 33, 50.
 - [0003](0003-uart-bridge-log-stream.md)
 - [0004](0004-native-usb.md)
 - [0005](0005-auto-reconnect.md)
+
+## Implementation status
+
+Implemented. Host open errors map to `port/busy`, `port/not-found`, `port/driver-missing`, `port/unsupported`, or `port/open-failed` with the original message preserved; the Client shows code-specific localized title/body/action and retains logs/selection. `npm test` passes 108/108. See [verification](../docs/VERIFICATION-0006.md). Real busy/driver-loss hardware remains for issue 0011.
+

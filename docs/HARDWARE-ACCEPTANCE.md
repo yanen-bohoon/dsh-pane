@@ -36,7 +36,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | Error states | busy/driver-missing/not-found | PASS (unit) | Code-specific tests; no physical driver removal |
 | AI tool | ports/tail/search/wait live | PASS | `serial_log ports` returned COM15/COM18; live `serial-log-1` on COM18 returned `tail` 33 lines, `search` 7 matches, `wait` 1 match; no dropped lines |
 | AI flash | probe/plan/flash/erase; AI/human equal rights, no approval; flash output visible to human | **PASS (live, verify:false before fix)** | Probe matched ESP32-S3; flash wrote 315072 bytes and esptool reported `Hash of data verified`; code now omits the obsolete `--verify` flag (esptool verifies by default) |
-| AI flash default verify | real flash with default `verify:true` and no `--verify` flag | NOT RUN | Live pass used `verify:false` before the P2 fix; default-path live re-test pending |
+| AI flash default verify | real flash with default `verify:true` and no `--verify` flag | **PASS (live)** | `serial_flash flash` default path wrote 315072 bytes, esptool reported `Hash of data verified`, tool returned `verification: passed`; session resumed and receiver booted |
 | Entry placement | header utilities button opens right-sidebar Serial Log tab; no left `sidebar.panellist` entry | PASS (code/unit) | `5ee8201`; slot registrations tested, bundle installed; no live visual screenshot |
 | Human observation during flash | panel stays mounted, same session id, flash source lines | **PASS** | Shared buffer recorded flash plan, `flash` source lines, `flash succeeded`, and `Serial session resumed` under the same session; receiver booted and printed `RX_KEEPALIVE READY` |
 | Copy AI summary | clipboard + visible status | PASS (unit) | Fake clipboard test; no live clipboard check |
@@ -59,8 +59,9 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 - `serial_session` live: **PASS**; AI opened COM18 without a human click, `tail`/`search`/`wait` usable; close returned success.
 - `serial_log` live: **PASS API**; after AI open, tail/search/wait returned valid empty results (receiver silent); no `session/not-found`.
 - `serial_flash probe` on COM18: **PASS**; detected ESP32-S3, MAC `cc:68:c7:8d:b3:e8` (after adding esptool 5.7 `Chip type:` parser).
-- `serial_flash flash` on COM18: **PASS with verify:false**; wrote 315072 bytes at 0x0; esptool reported `Verifying written data... Hash of data verified`; session resumed and receiver booted.
+- `serial_flash flash` on COM18: **PASS with default verify:true**; plan command omitted the removed `--verify` flag, wrote 315072 bytes at 0x0, esptool reported `Hash of data verified`, tool returned `verification: passed`; session resumed and receiver booted.
 - Receiver boot log live: `RX_KEEPALIVE READY`, then `RX_ALIVE n=...` every 5s; `RX_DATA` observed.
+- AI session lifecycle: 3 consecutive COM18 open/close/reopen cycles; `serial_log wait` on the reopened session received `RX_ALIVE`.
 - Hardware blockers: no CP210x/CH340/FTDI, ESP32-C3/S2, Windows 11, or hub.
 
 ## P1 lifecycle re-test 2026-12-04
@@ -115,9 +116,22 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 **Finding (2026-12-04):** `serial_flash flash` with default `verify:true` fails before writing with `No such option '--verify'` because esptool 5.7 removed that flag. `verify:false` writes successfully and esptool still verifies the written data by default.
 
-**Action:** fixed in code: `serial_flash` no longer passes `--verify`; esptool's default verification remains. The live pass used `verify:false` before this fix; default-flag live re-test pending. No data loss.
+**Action:** fixed in code: `serial_flash` no longer passes `--verify`; esptool's default verification remains. Live re-test with default `verify:true` passed: 315072 bytes written, `Hash of data verified`, tool returned `verification: passed`, session resumed, receiver booted.
+
+## Stop reason 2026-12-04
+
+The remaining checks cannot be executed on this machine:
+
+- No CP210x / CH340 / FTDI bridge board.
+- No ESP32-C3 / ESP32-S2 board.
+- No Windows 11 machine.
+- No USB hub for direct-USB + hub matrix.
+- No controllable 1 MB/s log source for a 10-minute wall-clock UI soak; only the simulated soak is available.
+- No live visual/screenshot harness for theme, locale, shortcut, clipboard, and approval-popup review.
+- Physical hot-plug / reset / deep-sleep reconnect requires human manipulation; the receiver is currently connected and must not be power-cycled remotely.
 
 ## Final status
 
-- Release remains **NOT READY**.
+- All software tests and available COM18 live tests pass.
+- Release remains **NOT READY** until the hardware matrix above is completed.
 - Issue 0011 remains open.

@@ -8,7 +8,7 @@ export class SerialLogService {
   #session = null;
   #nextId = 0;
 
-  constructor({ createSession, sessionFactory, idFactory, transportFactory } = {}) {
+  constructor({ createSession, sessionFactory, idFactory, transportFactory, catalog } = {}) {
     if (createSession !== undefined && typeof createSession !== 'function') {
       throw new TypeError('createSession must be a function');
     }
@@ -18,7 +18,11 @@ export class SerialLogService {
     if (idFactory !== undefined && typeof idFactory !== 'function') {
       throw new TypeError('idFactory must be a function');
     }
+    if (catalog !== undefined && (catalog === null || typeof catalog.list !== 'function')) {
+      throw new TypeError('catalog must provide a list function');
+    }
 
+    this.catalog = catalog ?? null;
     this.createSession = createSession ?? sessionFactory ?? ((options) => new SerialSession({
       ...options,
       transportFactory: transportFactory ?? ((transportOptions) => new SerialPortTransport(transportOptions)),
@@ -33,22 +37,38 @@ export class SerialLogService {
   /**
    * Open the single active session. Any existing session is closed first.
    *
-   * @param {{ path: string, baudRate: number, kind?: string }} options
+   * @param {{ path: string, baudRate: number, kind?: string, stableId?: string, autoReconnect?: boolean }} options
    * @returns {Promise<SerialSession>}
    */
-  async open({ path, baudRate, kind } = {}) {
+  async open({ path, baudRate, kind, stableId, autoReconnect } = {}) {
     const previous = this.#session;
     if (previous !== null) {
       this.#session = null;
       await previous.close();
     }
 
-    const session = this.createSession({
+    const sessionOptions = {
       id: String(this.idFactory()),
       path,
       baudRate,
       kind,
-    });
+    };
+
+    if (typeof stableId === 'string' && stableId.length > 0) {
+      sessionOptions.stableId = stableId;
+      sessionOptions.resolvePort = async () => {
+        if (this.catalog === null) return null;
+        const ports = await this.catalog.list();
+        if (!Array.isArray(ports)) return null;
+        const match = ports.find((port) => port !== null && typeof port === 'object' && port.stableId === stableId);
+        return match !== undefined && typeof match.path === 'string' && match.path.length > 0
+          ? { path: match.path }
+          : null;
+      };
+    }
+    if (autoReconnect !== undefined) sessionOptions.autoReconnect = autoReconnect === true;
+
+    const session = this.createSession(sessionOptions);
     this.#session = session;
 
     try {

@@ -120,6 +120,7 @@ test('docs/DETAIL.md exists and states the read-only port-discovery scope and pr
   assert.ok(detail.trim().length > 0, 'docs/DETAIL.md must not be empty');
   assert.match(detail, /read-only/i, 'the document must describe the read-only port discovery');
   assert.match(detail, /port discovery/i, 'the document must describe port discovery');
+  assert.match(detail, /reconnect/i, 'the document must describe native USB auto-reconnect');
   assert.match(detail, /sidebar/i, 'the document must describe the sidebar entry');
   assert.match(detail, /panel/i, 'the document must describe the global panel');
   assert.match(detail, /empty state/i, 'the document must describe the empty state');

@@ -338,6 +338,8 @@ test('connect opens only the selected port, then opens the stream after the sock
     path: 'COM5',
     baudRate: 115200,
     kind: 'bridge',
+    stableId: 'bridge-1',
+    autoReconnect: false,
   }));
   assert.equal(typeof openCall.signal.aborted, 'boolean');
 
@@ -485,6 +487,63 @@ test('stream error, state error, and remote close are surfaced in the model stat
   close.unsubscribe();
 });
 
+test('reconnecting keeps the session, shows the reconnect state, locks switching, and can be disconnected', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  const session = harness.logModel.getSnapshot().session;
+
+  socket.message({ type: 'state', state: 'reconnecting', message: 'Device disappeared' });
+  let snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'reconnecting');
+  assert.equal(snapshot.session, session, 'reconnecting must retain the session');
+  assert.equal(snapshot.error, null);
+  assert.equal(snapshot.statusMessage, 'Device disappeared');
+
+  let tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  let text = flattenText(tree);
+  assert.match(text, /Reconnecting…/);
+  assert.match(text, /Device disappeared/);
+  assert.ok(findAll(tree, node => node.props?.className === 'dsl-conn-badge dsl-conn-reconnecting')[0]);
+  const disconnectButton = findButtons(tree).find(button => flattenText(button) === 'Disconnect');
+  assert.ok(disconnectButton, 'reconnecting must still allow Disconnect');
+  assert.equal(findAll(tree, node => node.type === 'select')[0].props.disabled, true);
+  assert.ok(findRows(tree).every(row => row.props['aria-disabled'] === true));
+
+  socket.message({ type: 'state', state: 'connected' });
+  snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'connected');
+  assert.equal(snapshot.session, session);
+  assert.equal(snapshot.statusMessage, '');
+
+  socket.message({
+    type: 'snapshot',
+    session: { ...session, path: 'COM9' },
+    lines: [],
+  });
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  assert.match(flattenText(tree), /COM9/, 'the toolbar must show a new COM path after reconnect');
+
+  socket.message({ type: 'state', state: 'reconnecting' });
+  snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'reconnecting');
+  assert.equal(snapshot.statusMessage, '');
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  assert.match(flattenText(tree), /Waiting for it to come back/);
+  const reconnectDisconnect = findButtons(tree).find(button => flattenText(button) === 'Disconnect');
+  assert.ok(reconnectDisconnect, 'reconnecting must keep the Disconnect action');
+
+  const pending = reconnectDisconnect.props.onClick();
+  assert.equal(harness.logModel.getSnapshot().status, 'disconnecting');
+  await pending;
+  snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'disconnected');
+  assert.equal(snapshot.session, null);
+  assert.equal(socket.closed, true);
+  const closeCall = harness.calls.find(call => call.endpoint === 'serialLog/session/close');
+  assert.equal(JSON.stringify(closeCall.payload), JSON.stringify({ sessionId: session.id }));
+  unsubscribe();
+});
+
 test('native USB fixes the baud rate at 115200 and disables the selector', async () => {
   const harness = boot({ ports: [NATIVE] });
   const unsubscribe = await selectPort(harness, 'native-1');
@@ -507,6 +566,8 @@ test('native USB fixes the baud rate at 115200 and disables the selector', async
     path: 'COM3',
     baudRate: 115200,
     kind: 'native',
+    stableId: 'native-1',
+    autoReconnect: true,
   }));
   unsubscribe();
 });
@@ -528,6 +589,8 @@ test('bridge baud selection reaches session/open and is remembered for that port
     path: 'COM5',
     baudRate: 921600,
     kind: 'bridge',
+    stableId: 'bridge-1',
+    autoReconnect: false,
   }));
 
   await harness.logModel.disconnect();

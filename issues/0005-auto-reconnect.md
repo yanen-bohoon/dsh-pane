@@ -26,3 +26,8 @@ Covers 29, 30, 31, 34, 35.
 
 - [0003](0003-uart-bridge-log-stream.md)
 - [0004](0004-native-usb.md)
+
+## Implementation status
+
+Implemented. Native sessions request `autoReconnect` with a stable ID; the Host retries at 500ms/1s/2s (then 2s) and re-resolves the port path through the catalog, so a new COM number recovers. Manual close cancels retries. The Client shows `reconnecting`, keeps the session, locks port/baud changes, and allows Disconnect. `npm test` passes 99/99. See [verification](../docs/VERIFICATION-0005.md). Physical unplug/replug remains for issue 0011.
+

@@ -3,6 +3,7 @@ import { LineAssembler } from './line-assembler.js';
 const OPEN_FAILED = 'session/open-failed';
 const CLOSE_FAILED = 'session/close-failed';
 const STREAM_FAILED = 'session/stream-failed';
+const DEFAULT_RECONNECT_DELAYS = [500, 1000, 2000];
 
 /** Error with a stable Serial Log error code. */
 export class SerialSessionError extends Error {
@@ -24,9 +25,19 @@ function normalizeError(error, fallbackCode) {
   });
 }
 
+function normalizeReconnectDelays(value) {
+  if (!Array.isArray(value)) return [...DEFAULT_RECONNECT_DELAYS];
+  const delays = value.filter((delay) => typeof delay === 'number' && Number.isFinite(delay) && delay >= 0);
+  return delays.length > 0 ? delays : [...DEFAULT_RECONNECT_DELAYS];
+}
+
 /**
  * One active serial session. The session owns the line assembler, the
  * transport lifecycle, and the frame stream consumed by subscribers.
+ *
+ * When `autoReconnect` is enabled, a transport close or error starts a
+ * reconnect loop. Every attempt resolves the stable port identity again, so a
+ * native USB device that returns under a different COM port can be reopened.
  */
 export class SerialSession {
   #transport = null;
@@ -36,6 +47,14 @@ export class SerialSession {
   #listeners = new Set();
   #state = 'disconnected';
   #assembler = new LineAssembler();
+  #autoReconnect = false;
+  #stableId = null;
+  #resolvePort = null;
+  #reconnectDelaysMs = [...DEFAULT_RECONNECT_DELAYS];
+  #reconnectTimer = null;
+  #reconnectGeneration = 0;
+  #manualClose = false;
+  #closing = false;
 
   constructor({
     id,
@@ -44,6 +63,10 @@ export class SerialSession {
     kind = 'unknown',
     transport,
     transportFactory,
+    autoReconnect = false,
+    stableId,
+    resolvePort,
+    reconnectDelaysMs = DEFAULT_RECONNECT_DELAYS,
   } = {}) {
     if (typeof id !== 'string' || id.length === 0) {
       throw new TypeError('SerialSession requires a non-empty id');
@@ -59,14 +82,20 @@ export class SerialSession {
     this.lines = [];
     this.#fixedTransport = transport ?? null;
     this.#transportFactory = transportFactory ?? null;
+    this.#autoReconnect = autoReconnect === true;
+    this.#stableId = typeof stableId === 'string' && stableId.length > 0 ? stableId : null;
+    this.#resolvePort = typeof resolvePort === 'function' ? resolvePort : null;
+    this.#reconnectDelaysMs = normalizeReconnectDelays(reconnectDelaysMs);
   }
 
   getInfo() {
-    return {
+    const info = {
       id: this.id,
       path: this.path,
       baudRate: this.baudRate,
     };
+    if (this.#stableId !== null) info.stableId = this.#stableId;
+    return info;
   }
 
   getState() {
@@ -83,24 +112,17 @@ export class SerialSession {
   }
 
   async open() {
-    if (this.#state === 'connecting' || this.#state === 'connected') {
+    if (this.#state === 'connecting' || this.#state === 'connected' || this.#state === 'reconnecting') {
       throw new SerialSessionError('session/already-open', `Session ${this.id} is already open`);
     }
 
+    this.#manualClose = false;
+    this.#closing = false;
+    this.#cancelReconnect();
+    this.#reconnectGeneration += 1;
     this.#setState('connecting');
 
-    let transport = this.#transport;
-    if (transport === null) {
-      transport = this.#fixedTransport;
-    }
-    if (transport === null && this.#transportFactory !== null) {
-      transport = this.#transportFactory({
-        id: this.id,
-        path: this.path,
-        baudRate: this.baudRate,
-        kind: this.kind,
-      });
-    }
+    const transport = this.#createTransport();
     if (transport === null || typeof transport.open !== 'function') {
       const error = new SerialSessionError(OPEN_FAILED, 'No serial transport is available');
       this.#setState('error', error.message);
@@ -132,7 +154,16 @@ export class SerialSession {
   }
 
   async close() {
-    if (this.#state === 'disconnected' && this.#transport === null) return;
+    this.#manualClose = true;
+    this.#closing = true;
+    this.#reconnectGeneration += 1;
+    this.#cancelReconnect();
+
+    if (this.#state === 'disconnected' && this.#transport === null) {
+      this.#closing = false;
+      this.#setState('disconnected');
+      return;
+    }
 
     this.#flush();
     const transport = this.#transport;
@@ -144,12 +175,26 @@ export class SerialSession {
         await transport.close();
       } catch (error) {
         const normalized = normalizeError(error, CLOSE_FAILED);
+        this.#closing = false;
         this.#setState('error', normalized.message);
         throw normalized;
       }
     }
 
+    this.#closing = false;
     this.#setState('disconnected');
+  }
+
+  #createTransport() {
+    if (this.#transportFactory !== null) {
+      return this.#transportFactory({
+        id: this.id,
+        path: this.path,
+        baudRate: this.baudRate,
+        kind: this.kind,
+      });
+    }
+    return this.#fixedTransport;
   }
 
   #attachTransport(transport) {
@@ -180,14 +225,144 @@ export class SerialSession {
   }
 
   #handleError(error) {
+    if (this.#state === 'reconnecting' || this.#manualClose || this.#closing) return;
+
     const normalized = normalizeError(error, STREAM_FAILED);
+    if (this.#autoReconnect && this.#state === 'connected') {
+      this.#beginReconnect(normalized.message, true);
+      return;
+    }
     this.#setState('error', normalized.message);
   }
 
   #handleClose() {
+    if (this.#state === 'reconnecting' || this.#manualClose || this.#closing) return;
+
+    if (this.#autoReconnect && (this.#state === 'connecting' || this.#state === 'connected')) {
+      this.#beginReconnect();
+      return;
+    }
     if (this.#state === 'disconnected' || this.#state === 'error') return;
     this.#flush();
     this.#setState('disconnected');
+  }
+
+  #beginReconnect(message, releaseTransport = false) {
+    if (!this.#autoReconnect || this.#manualClose || this.#closing) return;
+
+    this.#reconnectGeneration += 1;
+    const generation = this.#reconnectGeneration;
+    this.#cancelReconnect();
+    this.#flush();
+
+    const transport = this.#transport;
+    this.#transport = null;
+    this.#detachTransport();
+    if (releaseTransport && transport !== null && typeof transport.close === 'function') {
+      try {
+        const closing = transport.close();
+        if (closing !== null && closing !== undefined && typeof closing.then === 'function') {
+          closing.catch(() => {});
+        }
+      } catch {
+        // Releasing the failed transport is best effort.
+      }
+    }
+
+    this.#setState('reconnecting', message);
+    this.#scheduleReconnect(generation, 0);
+  }
+
+  #isReconnectCurrent(generation) {
+    return generation === this.#reconnectGeneration && !this.#manualClose && !this.#closing;
+  }
+
+  #scheduleReconnect(generation, attempt) {
+    if (!this.#isReconnectCurrent(generation)) return;
+    const delays = this.#reconnectDelaysMs;
+    const delay = attempt < delays.length ? delays[attempt] : delays[delays.length - 1];
+    this.#reconnectTimer = setTimeout(() => {
+      this.#reconnectTimer = null;
+      void this.#attemptReconnect(generation, attempt);
+    }, delay);
+  }
+
+  #cancelReconnect() {
+    if (this.#reconnectTimer !== null) {
+      clearTimeout(this.#reconnectTimer);
+      this.#reconnectTimer = null;
+    }
+  }
+
+  async #attemptReconnect(generation, attempt) {
+    if (!this.#isReconnectCurrent(generation)) return;
+
+    let resolved = null;
+    try {
+      if (this.#resolvePort !== null) resolved = await this.#resolvePort();
+    } catch {
+      resolved = null;
+    }
+    if (!this.#isReconnectCurrent(generation)) return;
+
+    if (
+      resolved === null
+      || typeof resolved !== 'object'
+      || typeof resolved.path !== 'string'
+      || resolved.path.length === 0
+    ) {
+      this.#scheduleReconnect(generation, attempt + 1);
+      return;
+    }
+
+    this.path = resolved.path;
+    if (Number.isInteger(resolved.baudRate) && resolved.baudRate > 0) {
+      this.baudRate = resolved.baudRate;
+    }
+
+    const transport = this.#createTransport();
+    if (transport === null || typeof transport.open !== 'function') {
+      this.#scheduleReconnect(generation, attempt + 1);
+      return;
+    }
+
+    this.#transport = transport;
+    this.#attachTransport(transport);
+
+    try {
+      await transport.open();
+      if (!this.#isReconnectCurrent(generation)) {
+        await this.#discardTransport(transport);
+        return;
+      }
+      if (typeof transport.setSignals === 'function') {
+        await transport.setSignals({ dtr: false, rts: false });
+      }
+      if (!this.#isReconnectCurrent(generation)) {
+        await this.#discardTransport(transport);
+        return;
+      }
+      this.#setState('connected');
+    } catch {
+      if (!this.#isReconnectCurrent(generation)) {
+        await this.#discardTransport(transport);
+        return;
+      }
+      await this.#discardTransport(transport);
+      this.#scheduleReconnect(generation, attempt + 1);
+    }
+  }
+
+  async #discardTransport(transport) {
+    if (this.#transport === transport) {
+      this.#transport = null;
+      this.#detachTransport();
+    }
+    try {
+      if (typeof transport.close === 'function') await transport.close();
+    } catch {
+      // A failed reconnect attempt has no useful close error.
+    }
   }
 
   #flush() {

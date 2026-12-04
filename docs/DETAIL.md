@@ -12,10 +12,11 @@ This release provides read-only port discovery and raw serial logging inside the
 - a refreshable list of the COM ports reported by the operating system;
 - device metadata for each port, including friendly name, VID, PID, serial number, PNP device ID, and a stable identity derived from the PNP ID or serial number;
 - classification badges for native ESP32 USB devices, UART bridge chips (CP210x, CH340, FTDI), and unknown serial devices;
-- one active serial session, opened from the selected port with DTR and RTS held low so ESP32 boards are not reset; and
+- one active serial session, opened from the selected port with DTR and RTS held low so ESP32 boards are not reset;
+- automatic reconnect for native USB ports by their stable identity, retrying from 500 ms up to a 2-second interval while the device is unavailable; and
 - a raw log stream with host receive timestamps, preserved ANSI colors, correct CR/LF handling, and streaming UTF-8 decoding across reads.
 
-Port discovery is **read-only**. The plugin enumerates serial ports and lists their metadata; it does not write data to a port or change device state during discovery. For a connected serial session, the plugin opens only the selected port, reads its byte stream, and displays the assembled raw log lines. Filtering, search, log saving, auto-reconnect, ESP-IDF parsing, and multi-port sessions are **not enabled** in this version.
+Port discovery is **read-only**. The plugin enumerates serial ports and lists their metadata; it does not write data to a port or change device state during discovery. For a connected serial session, the plugin opens only the selected port, reads its byte stream, and displays the assembled raw log lines. Manual **Disconnect** stops automatic reconnect and releases the port. Filtering, search, log saving, ESP-IDF parsing, and multi-port sessions are **not enabled** in this version.
 
 ## Usage
 
@@ -27,7 +28,8 @@ Port discovery reads local device metadata through the operating system's serial
 
 ## Limitations
 
-- No filtering, search, log saving, auto-reconnect, or ESP-IDF parsing yet.
+- No filtering, search, log saving, or ESP-IDF parsing yet.
+- Automatic reconnect applies to native USB sessions; UART bridge sessions reconnect only when opened manually.
 - Only one active serial session is supported at a time.
 - The target platform is DSH Desktop on Windows 10/11 x64.
 
@@ -47,10 +49,11 @@ Serial Log 是一个 DSH bundle：它在 DSH 左侧栏添加「串口日志」�
 - 可通过「刷新端口」重新枚举系统报告的 COM 口；
 - 每个端口的设备信息，包括友好名称、VID、PID、序列号、PNP 设备 ID，以及基于 PNP ID 或序列号生成的稳定身份；
 - 原生 ESP32 USB 设备、UART 桥芯片（CP210x、CH340、FTDI）和未知串口设备的分类徽标；
-- 同一时间一个活动串口会话，打开所选端口时保持 DTR 和 RTS 为低电平，避免 ESP32 被复位；以及
+- 同一时间一个活动串口会话，打开所选端口时保持 DTR 和 RTS 为低电平，避免 ESP32 被复位；
+- 原生 USB 端口按稳定身份自动重连，设备不可用时从 500 毫秒开始退避，最长保持 2 秒重试间隔；以及
 - 带主机接收时间戳的原始日志流，保留 ANSI 颜色，正确处理 CR/LF，并以流式 UTF-8 解码处理跨读取块的多字节字符。
 
-端口发现是**只读**的：插件只枚举串口并列出其设备信息，不会在发现阶段向端口写入数据或改变设备状态。连接串口会话后，插件只打开所选端口、读取字节流，并在面板中显示组装后的原始日志行。过滤、搜索、日志保存、自动重连、ESP-IDF 解析和多串口会话在当前版本**尚未启用**。
+端口发现是**只读**的：插件只枚举串口并列出其设备信息，不会在发现阶段向端口写入数据或改变设备状态。连接串口会话后，插件只打开所选端口、读取字节流，并在面板中显示组装后的原始日志行。手动「断开」会停止自动重连并释放端口。过滤、搜索、日志保存、ESP-IDF 解析和多串口会话在当前版本**尚未启用**。
 
 ## 使用方式
 
@@ -62,6 +65,7 @@ Serial Log 是一个 DSH bundle：它在 DSH 左侧栏添加「串口日志」�
 
 ## 限制
 
-- 尚无过滤、搜索、日志保存、自动重连或 ESP-IDF 解析。
+- 尚无过滤、搜索、日志保存或 ESP-IDF 解析。
+- 自动重连适用于原生 USB 会话；UART 桥会话仍需手动打开。
 - 同一时间只支持一个活动串口会话。
 - 目标平台为 Windows 10/11 x64 上的 DSH Desktop。

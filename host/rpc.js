@@ -73,12 +73,22 @@ function validateOpenPayload(payload) {
     return { ok: false, message: 'session/open kind must be native, bridge, or unknown' };
   }
 
+  if (payload.stableId !== undefined && (typeof payload.stableId !== 'string' || payload.stableId.trim().length === 0)) {
+    return { ok: false, message: 'session/open stableId must be a non-empty string' };
+  }
+
+  if (payload.autoReconnect !== undefined && typeof payload.autoReconnect !== 'boolean') {
+    return { ok: false, message: 'session/open autoReconnect must be a boolean' };
+  }
+
   return {
     ok: true,
     value: {
       path,
       baudRate: payload.baudRate,
       ...payload.kind === undefined ? {} : { kind: payload.kind },
+      ...payload.stableId === undefined ? {} : { stableId: payload.stableId.trim() },
+      ...payload.autoReconnect === undefined ? {} : { autoReconnect: payload.autoReconnect },
     },
   };
 }

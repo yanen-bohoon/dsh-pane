@@ -22,6 +22,7 @@ export function apply(ctx) {
   };
 
   const service = new SerialLogService({
+    catalog,
     transportFactory: (options) => new SerialPortTransport(options),
   });
 

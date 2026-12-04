@@ -292,3 +292,178 @@ test('SerialPortTransport: close resolves via destroy fallback when close hangs'
   assert.equal(transport.isOpen, false);
 });
 
+class ReconnectTransport {
+  constructor() {
+    this.opened = false;
+    this.closed = false;
+    this.dataListener = null;
+    this.errorListener = null;
+    this.closeListener = null;
+  }
+
+  async open() {
+    this.opened = true;
+  }
+
+  async close() {
+    this.closed = true;
+  }
+
+  onData(listener) {
+    this.dataListener = listener;
+    return () => {
+      this.dataListener = null;
+    };
+  }
+
+  onError(listener) {
+    this.errorListener = listener;
+    return () => {
+      this.errorListener = null;
+    };
+  }
+
+  onClose(listener) {
+    this.closeListener = listener;
+    return () => {
+      this.closeListener = null;
+    };
+  }
+
+  async setSignals() {}
+
+  emitClose() {
+    this.closeListener?.();
+  }
+
+  emitError(error) {
+    this.errorListener?.(error);
+  }
+}
+
+async function waitFor(predicate, timeoutMs = 250) {
+  const started = Date.now();
+  while (!predicate()) {
+    if (Date.now() - started > timeoutMs) throw new Error('timed out waiting for condition');
+    await new Promise((resolve) => setTimeout(resolve, 2));
+  }
+}
+
+test('SerialSession: autoReconnect follows resolvePort to a new COM path and reconnects', async () => {
+  const transports = [new ReconnectTransport(), new ReconnectTransport()];
+  let factoryCalls = 0;
+  let resolveCalls = 0;
+  const session = new SerialSession({
+    id: 'reconnect-1',
+    path: 'COM3',
+    baudRate: 115200,
+    kind: 'native',
+    autoReconnect: true,
+    stableId: 'usb-stable-1',
+    reconnectDelaysMs: [5, 5],
+    transportFactory: () => transports[factoryCalls++],
+    resolvePort: async () => {
+      resolveCalls += 1;
+      if (resolveCalls === 1) return null;
+      return { path: 'COM9', baudRate: 921600 };
+    },
+  });
+
+  await session.open();
+  const frames = [];
+  session.subscribe((frame) => frames.push(frame));
+  transports[0].emitClose();
+
+  await waitFor(() => session.getState() === 'connected');
+  assert.ok(resolveCalls >= 2);
+  assert.equal(transports[0].closed, false, 'the session should not manually close the old transport again');
+  assert.equal(transports[1].opened, true);
+  assert.equal(session.getInfo().path, 'COM9');
+  assert.equal(session.getInfo().baudRate, 921600);
+  assert.ok(frames.some((frame) => frame.type === 'state' && frame.state === 'reconnecting'));
+  assert.deepEqual(frames.at(-1), { type: 'state', state: 'connected' });
+
+  await session.close();
+});
+
+test('SerialSession: autoReconnect off leaves the session disconnected after transport close', async () => {
+  const transport = new ReconnectTransport();
+  let resolveCalls = 0;
+  const session = new SerialSession({
+    id: 'reconnect-2',
+    path: 'COM4',
+    baudRate: 115200,
+    autoReconnect: false,
+    stableId: 'usb-stable-2',
+    transport,
+    resolvePort: async () => {
+      resolveCalls += 1;
+      return { path: 'COM10' };
+    },
+  });
+
+  await session.open();
+  transport.emitClose();
+
+  assert.equal(session.getState(), 'disconnected');
+  assert.equal(resolveCalls, 0);
+});
+
+test('SerialSession: manual close cancels a pending reconnect timer', async () => {
+  const first = new ReconnectTransport();
+  let resolveCalls = 0;
+  const session = new SerialSession({
+    id: 'reconnect-3',
+    path: 'COM5',
+    baudRate: 115200,
+    autoReconnect: true,
+    stableId: 'usb-stable-3',
+    transport: first,
+    reconnectDelaysMs: [50],
+    resolvePort: async () => {
+      resolveCalls += 1;
+      return null;
+    },
+  });
+
+  await session.open();
+  first.emitClose();
+  assert.equal(session.getState(), 'reconnecting');
+
+  await session.close();
+  const callsAtClose = resolveCalls;
+  await new Promise((resolve) => setTimeout(resolve, 80));
+
+  assert.equal(session.getState(), 'disconnected');
+  assert.equal(resolveCalls, callsAtClose, 'manual close must stop resolvePort calls');
+});
+
+test('SerialSession: transport errors enter reconnecting when autoReconnect is enabled', async () => {
+  const transport = new ReconnectTransport();
+  const session = new SerialSession({
+    id: 'reconnect-4',
+    path: 'COM6',
+    baudRate: 115200,
+    autoReconnect: true,
+    stableId: 'usb-stable-4',
+    transport,
+    reconnectDelaysMs: [50],
+    resolvePort: async () => null,
+  });
+
+  await session.open();
+  const frames = [];
+  session.subscribe((frame) => frames.push(frame));
+  transport.emitError(new Error('read failed'));
+
+  assert.equal(session.getState(), 'reconnecting');
+  assert.equal(transport.closed, true);
+  assert.deepEqual(frames.at(-1), {
+    type: 'state',
+    state: 'reconnecting',
+    message: 'read failed',
+  });
+  await session.close();
+});
+
+

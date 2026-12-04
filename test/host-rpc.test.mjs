@@ -106,6 +106,56 @@ test('session/open validates its payload and returns the opened session', async 
   assert.deepEqual(openedOptions, { path: 'COM3', baudRate: 115200, kind: 'bridge' });
 });
 
+test('session/open forwards stableId and autoReconnect and keeps the stable id in session info', async () => {
+  let openedOptions;
+  const handler = createSerialLogRpcHandler({
+    catalog: { list: async () => PORTS },
+    service: {
+      async open(options) {
+        openedOptions = options;
+        return {
+          getInfo: () => ({
+            id: 'session-stable',
+            path: options.path,
+            baudRate: options.baudRate,
+            stableId: options.stableId,
+          }),
+        };
+      },
+      async close() {
+        return true;
+      },
+    },
+  });
+
+  const result = await handler('session/open', {
+    path: 'COM3',
+    baudRate: 115200,
+    kind: 'native',
+    stableId: 'usb-stable-1',
+    autoReconnect: true,
+  }, undefined, {});
+
+  assert.deepEqual(openedOptions, {
+    path: 'COM3',
+    baudRate: 115200,
+    kind: 'native',
+    stableId: 'usb-stable-1',
+    autoReconnect: true,
+  });
+  assert.deepEqual(result, {
+    ok: true,
+    value: {
+      session: {
+        id: 'session-stable',
+        path: 'COM3',
+        baudRate: 115200,
+        stableId: 'usb-stable-1',
+      },
+    },
+  });
+});
+
 test('session/open rejects invalid payloads with session/validation-failed', async () => {
   const handler = createSerialLogRpcHandler({
     catalog: { list: async () => PORTS },
@@ -126,6 +176,8 @@ test('session/open rejects invalid payloads with session/validation-failed', asy
     { path: 'COM3', baudRate: '115200' },
     { path: 'COM3', baudRate: 0 },
     { path: 'COM3', baudRate: 115200, kind: 'usb' },
+    { path: 'COM3', baudRate: 115200, stableId: 42 },
+    { path: 'COM3', baudRate: 115200, autoReconnect: 'yes' },
   ];
 
   for (const payload of invalidPayloads) {

@@ -43,6 +43,8 @@ window.__ModuleLoader__.load({
       disconnect: '断开',
       connecting: '正在连接…',
       connected: '已连接',
+      reconnecting: '正在重连…',
+      reconnectHint: '设备已断开，正在等待它重新出现…',
       disconnecting: '正在断开…',
       disconnected: '已断开',
       connectionIdle: '未连接',
@@ -94,6 +96,8 @@ window.__ModuleLoader__.load({
       disconnect: 'Disconnect',
       connecting: 'Connecting…',
       connected: 'Connected',
+      reconnecting: 'Reconnecting…',
+      reconnectHint: 'The device disconnected. Waiting for it to come back…',
       disconnecting: 'Disconnecting…',
       disconnected: 'Disconnected',
       connectionIdle: 'Not connected',
@@ -134,6 +138,7 @@ window.__ModuleLoader__.load({
       idle: 'connectionIdle',
       connecting: 'connecting',
       connected: 'connected',
+      reconnecting: 'reconnecting',
       disconnecting: 'disconnecting',
       disconnected: 'disconnected',
       error: 'connectionError',
@@ -164,6 +169,7 @@ window.__ModuleLoader__.load({
       baudRate: DEFAULT_BAUD_RATE,
       lines: EMPTY_LINES,
       error: null,
+      statusMessage: '',
     });
 
     const NO_LOG_MODEL = Object.freeze({
@@ -591,6 +597,7 @@ window.__ModuleLoader__.load({
       #isActive() {
         return this.#snapshot.status === 'connecting'
           || this.#snapshot.status === 'connected'
+          || this.#snapshot.status === 'reconnecting'
           || this.#snapshot.status === 'disconnecting';
       }
 
@@ -622,7 +629,13 @@ window.__ModuleLoader__.load({
 
       async #runOpen(generation, controller, port, baudRate) {
         try {
-          const result = await this.#openSession({ path: port.path, baudRate, kind: port.kind }, controller.signal);
+          const result = await this.#openSession({
+            path: port.path,
+            baudRate,
+            kind: port.kind,
+            stableId: port.stableId,
+            autoReconnect: port.kind === 'native',
+          }, controller.signal);
           if (this.#disposed || generation !== this.#generation || controller.signal.aborted) return;
           if (result === null || typeof result !== 'object' || result.ok !== true) {
             this.#publish({
@@ -761,6 +774,14 @@ window.__ModuleLoader__.load({
                 message: typeof frame.message === 'string' ? frame.message : '',
               }, 'serialLog/stream-error'),
             });
+          } else if (frame.state === 'reconnecting') {
+            this.#publish({
+              ...this.#snapshot,
+              status: 'reconnecting',
+              session: this.#snapshot.session,
+              error: null,
+              statusMessage: typeof frame.message === 'string' ? frame.message : '',
+            });
           } else if (frame.state === 'connecting' || frame.state === 'connected' || frame.state === 'disconnected') {
             if (frame.state === 'disconnected') this.#closeSocket();
             this.#publish({
@@ -820,7 +841,10 @@ window.__ModuleLoader__.load({
 
       #publish(snapshot) {
         if (this.#disposed) return;
-        this.#snapshot = Object.freeze(snapshot);
+        const next = snapshot.status === 'reconnecting'
+          ? snapshot
+          : { ...snapshot, statusMessage: '' };
+        this.#snapshot = Object.freeze(next);
         for (const listener of [...this.#listeners]) {
           try {
             listener();
@@ -1321,6 +1345,14 @@ window.__ModuleLoader__.load({
 .dsl-conn-disconnecting::before {
   background: var(--dsw-alias-state-warn-primary);
 }
+.dsl-conn-reconnecting {
+  border-color: var(--dsw-alias-state-warn-secondary);
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-label);
+}
+.dsl-conn-reconnecting::before {
+  background: var(--dsw-alias-state-warn-primary);
+}
 .dsl-conn-error {
   border-color: var(--dsw-alias-state-error-primary);
   background: var(--dsw-alias-bg-layer-1);
@@ -1386,6 +1418,17 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-tertiary);
   font-size: 11px;
   line-height: 17px;
+}
+.dsl-reconnect {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--dsw-alias-state-warn-secondary);
+  border-left: 3px solid var(--dsw-alias-state-warn-primary);
+  border-radius: 8px;
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-label);
+  font-size: 12px;
+  line-height: 18px;
 }
 .dsl-log {
   display: flex;
@@ -1709,15 +1752,20 @@ window.__ModuleLoader__.load({
       if (!logModel) return null;
       const selectedPort = logSnapshot.selectedPort ?? selectedPortFrom(portSnapshot);
       const session = logSnapshot.session;
-      const displayPort = selectedPort ?? (session === null ? null : {
-        path: session.path || session.id,
-        name: session.path || session.id,
-        kind: session.kind,
-      });
+      const displayPort = session === null
+        ? selectedPort
+        : {
+          path: session.path || selectedPort?.path || session.id,
+          name: selectedPort?.name || session.path || session.id,
+          kind: session.kind || selectedPort?.kind,
+        };
       if (displayPort === null) return null;
       const status = logSnapshot.status;
       const native = displayPort.kind === 'native';
-      const active = status === 'connecting' || status === 'connected' || status === 'disconnecting';
+      const active = status === 'connecting'
+        || status === 'connected'
+        || status === 'reconnecting'
+        || status === 'disconnecting';
       const hasSession = session !== null;
       const canDisconnect = active || (status === 'error' && hasSession);
       const buttonDisabled = status === 'disconnecting';
@@ -1775,6 +1823,8 @@ window.__ModuleLoader__.load({
             h('p', { className: 'dsl-error-body' }, errorMessage),
           ),
         ) : null,
+        status === 'reconnecting' ? h('p', { className: 'dsl-reconnect' },
+          logSnapshot.statusMessage || t('reconnectHint')) : null,
         h('div', { className: 'dsl-log' },
           h('div', { className: 'dsl-log-head' },
             h('h3', { className: 'dsl-log-title' }, t('logHeading')),
@@ -1784,7 +1834,9 @@ window.__ModuleLoader__.load({
             lines.length > 0
               ? lines.map((line, index) => renderLogLine(t, line, index))
               : h('p', { className: 'dsl-log-empty' },
-                status === 'connecting' || status === 'connected' ? t('logWaiting') : t('logEmpty')),
+                status === 'connecting' || status === 'connected' || status === 'reconnecting'
+                  ? t('logWaiting')
+                  : t('logEmpty')),
           ),
         ),
       );
@@ -1810,6 +1862,7 @@ window.__ModuleLoader__.load({
       const portLocked = logModel !== NO_LOG_MODEL && (
         logSnapshot.status === 'connecting'
         || logSnapshot.status === 'connected'
+        || logSnapshot.status === 'reconnecting'
         || logSnapshot.status === 'disconnecting'
         || logSnapshot.session !== null
       );

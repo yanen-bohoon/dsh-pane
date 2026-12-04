@@ -125,3 +125,34 @@ test('SerialLogService: dispose closes the active session once', async () => {
   await service.dispose();
   assert.deepEqual(events, ['open:serial-log-1', 'close:serial-log-1']);
 });
+
+test('SerialLogService: stableId resolves the current path through the catalog', async () => {
+  let ports = [
+    { stableId: 'usb-stable', path: 'COM7' },
+    { stableId: 'other', path: 'COM8' },
+  ];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, []),
+    catalog: {
+      list: async () => ports,
+    },
+  });
+
+  const session = await service.open({
+    path: 'COM7',
+    baudRate: 115200,
+    kind: 'native',
+    stableId: 'usb-stable',
+    autoReconnect: true,
+  });
+
+  assert.equal(session.options.stableId, 'usb-stable');
+  assert.equal(session.options.autoReconnect, true);
+  assert.deepEqual(await session.options.resolvePort(), { path: 'COM7' });
+
+  ports = [{ stableId: 'usb-stable', path: 'COM9' }];
+  assert.deepEqual(await session.options.resolvePort(), { path: 'COM9' });
+
+  ports = [];
+  assert.equal(await session.options.resolvePort(), null);
+});

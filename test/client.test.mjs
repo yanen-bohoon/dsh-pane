@@ -52,6 +52,8 @@ const SERIAL_KEYS = [
   'disconnect',
   'connecting',
   'connected',
+  'reconnecting',
+  'reconnectHint',
   'disconnecting',
   'disconnected',
   'connectionIdle',

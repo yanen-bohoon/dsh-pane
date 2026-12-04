@@ -250,12 +250,12 @@ async function runEsptool({ processRunner, esptool, extraArgs, signal, timeoutMs
     if (result.stderr === '' && streamedStderr !== '') result.stderr = streamedStderr;
     return { ...result, stdoutStreamed, stderrStreamed };
   } catch (error) {
-    if (error?.code === 'ENOENT' || error?.name === 'AbortError') {
+    if (error?.code === 'ENOENT' || error?.name === 'AbortError' || error?.code === 'ETIMEDOUT' || error?.name === 'TimeoutError') {
       return {
         exitCode: null,
         stdout: '',
         stderr: error.message ?? String(error),
-        timedOut: false,
+        timedOut: error?.code === 'ETIMEDOUT' || error?.name === 'TimeoutError',
         aborted: error?.name === 'AbortError',
         errorCode: error?.code,
         stdoutStreamed,
@@ -715,10 +715,12 @@ async function runFlashOperation({ action, args, service, approval, processRunne
       }
     }
   } catch (error) {
-    operationResult = failure(
-      'flash/write-failed',
-      error instanceof Error ? error.message : String(error),
-    );
+    const code = error?.code === 'ENOENT'
+      ? 'flash/esptool-missing'
+      : typeof error?.code === 'string' && error.code.startsWith('port/')
+        ? 'flash/port-busy'
+        : 'flash/write-failed';
+    operationResult = failure(code, error instanceof Error ? error.message : String(error));
     workflowEvent(service, `${action} failed: ${operationResult.error.message}`, 'failure');
   } finally {
     if (suspended) {

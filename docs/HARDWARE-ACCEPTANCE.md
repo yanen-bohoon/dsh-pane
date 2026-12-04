@@ -74,6 +74,16 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 **Status: OPEN P0.**
 
+## P0 finding: approval prompt not visible
+
+**Finding (2026-12-04):** `serial_flash flash` returned `flash/approval-rejected` immediately. No DSH approval dialog appeared in the UI, so the human could not approve even after explicitly authorizing the flash in chat.
+
+**Cause:** the Host `approval.request()` path is wired to the DSH approval service; this session's approval prompts are disabled, so the request is rejected before a dialog can render. This is not a device or firmware failure and no bytes were written.
+
+**Required behavior:** either enable the DSH approval prompt for the session, or provide a panel-local approval dialog that uses the same one-time approval token and is visible to the human. The rejection must not be silent.
+
+**Status: OPEN P0.**
+
 ## Final status
 
 - Release remains **NOT READY**.

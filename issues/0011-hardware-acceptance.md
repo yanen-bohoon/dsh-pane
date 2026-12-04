@@ -44,5 +44,5 @@ Covers 9–13, 29–34, 43.
 
 ## Implementation status
 
-Code for all prior issues is complete and installed. Current-machine partial acceptance: Windows 10, COM18 native ESP32-S3 open/close, simulated 1 MB/s, and unit/VM coverage pass. Windows 11, CP210x/CH340/FTDI, C3/S2, hub, hot-plug/deep-sleep, 10-minute wall-clock soak, and live visual/AI review remain **pending human hardware acceptance**. See [HARDWARE-ACCEPTANCE.md](../docs/HARDWARE-ACCEPTANCE.md). Do not release until the matrix is complete.
+Code for all prior issues is complete and installed. Current-machine partial acceptance: Windows 10, COM18 native ESP32-S3 open/close, three-cycle AI session lifecycle, real probe and receiver firmware flash (verify:false), and 210 automated tests pass. Windows 11, CP210x/CH340/FTDI, C3/S2, hub, hot-plug/deep-sleep, and 10-minute wall-clock soak remain **pending human hardware acceptance**. See [HARDWARE-ACCEPTANCE.md](../docs/HARDWARE-ACCEPTANCE.md). Do not release until the matrix is complete.
 

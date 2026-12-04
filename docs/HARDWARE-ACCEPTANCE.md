@@ -54,6 +54,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 - `npm test`: **184/184 passed**.
 - `node scripts/soak-1mbps.mjs 600`: **PASS** simulated; max heap **317 MB**, retained 100000 lines / 14.3 MB, dropped 4,268,000 lines.
 - `serial_log ports` live: **PASS**; returned COM15 (`0483:5740`, unknown STM32 CDC) and COM18 (`303A:1001`, native ESP32 USB Serial/JTAG).
-- Live serial session: **NOT RUN**; no Host Serial Log session was open, so `serial_log tail/search/wait` could not be tested live. Direct COM18 open from a separate process hung; connect through the Serial Log panel is required.
+- Live Host session `serial-log-1` on COM18: **API PASS, DATA EMPTY**; `tail` returned 0 lines, `search` 0 matches, `wait` finished with `timeout=true`. The receiver was silent; a reset/power cycle is needed to generate boot/output data.
+- `serial_flash probe` on COM18: **BLOCKED**; plugin uses `C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe`, which has no `esptool` module.
 - Hardware blockers unchanged: no CP210x/CH340/FTDI, ESP32-C3/S2, Windows 11, hub, or real esptool installation.
 - Release remains **NOT READY**.

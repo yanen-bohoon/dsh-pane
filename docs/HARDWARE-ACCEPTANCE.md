@@ -34,9 +34,9 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | Dark/light themes | visual readability | PARTIAL | CSS token tests pass; no screenshot |
 | Chinese/English | all visible copy | PASS (unit) | Runtime dictionaries checked; no live locale switch |
 | Error states | busy/driver-missing/not-found | PASS (unit) | Code-specific tests; no physical driver removal |
-| AI tool | ports/tail/search/wait live | PARTIAL | Tool unit tests pass; live `serial_log ports` passed on COM15/COM18, but no Host session was connected so tail/search/wait could not be exercised live |
-| AI flash | probe/plan/flash/erase with human approval; flash output visible to human | PARTIAL | Unit tests cover suspend/resume, approval gates, and shared buffer; esptool is not installed on this machine |
-| Human observation during flash | panel stays mounted, same session id, flash source lines | PARTIAL | Client tests cover flashing/resuming and source markers; no real esptool flash |
+| AI tool | ports/tail/search/wait live | PASS | `serial_log ports` returned COM15/COM18; live `serial-log-1` on COM18 returned `tail` 33 lines, `search` 7 matches, `wait` 1 match; no dropped lines |
+| AI flash | probe/plan/flash/erase with human approval; flash output visible to human | PARTIAL | `esptool 5.7.0` installed; probe actually connected to ESP32-S3 MAC `cc:68:c7:8d:b3:e8`, but tool reported `flash/timeout`; flash plan was generated, then `flash/approval-rejected`; no real flash |
+| Human observation during flash | panel stays mounted, same session id, flash source lines | PARTIAL | Shared buffer recorded `Probe started` / `flash` source lines / `Serial session resumed` under `serial-log-1`; no actual firmware write |
 | Copy AI summary | clipboard + visible status | PASS (unit) | Fake clipboard test; no live clipboard check |
 | Release | no P0/P1, docs, version | NOT READY | Hardware matrix above incomplete |
 
@@ -55,6 +55,26 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 - `node scripts/soak-1mbps.mjs 600`: **PASS** simulated; max heap **317 MB**, retained 100000 lines / 14.3 MB, dropped 4,268,000 lines.
 - `serial_log ports` live: **PASS**; returned COM15 (`0483:5740`, unknown STM32 CDC) and COM18 (`303A:1001`, native ESP32 USB Serial/JTAG).
 - Live Host session `serial-log-1` on COM18: **API PASS, DATA EMPTY**; `tail` returned 0 lines, `search` 0 matches, `wait` finished with `timeout=true`. The receiver was silent; a reset/power cycle is needed to generate boot/output data.
-- `serial_flash probe` on COM18: **BLOCKED**; plugin uses `C:\Users\Administrator\AppData\Local\Programs\Python\Python311\python.exe`, which has no `esptool` module.
-- Hardware blockers unchanged: no CP210x/CH340/FTDI, ESP32-C3/S2, Windows 11, hub, or real esptool installation.
+- `serial_flash probe` on COM18: **PARTIAL/BUG**; `esptool 5.7.0` was installed into the plugin Python, probe connected to ESP32-S3 (MAC `cc:68:c7:8d:b3:e8`) but the tool returned `flash/timeout` after the successful probe output.
+- `serial_flash flash`: **BLOCKED**; plan generated for `TEVAE_RX_KEEPALIVE_full.bin`, then the tool returned `flash/approval-rejected`. No bytes were written.
+- Hardware blockers: no CP210x/CH340/FTDI, ESP32-C3/S2, Windows 11, or hub.
+
+## P0 finding: AI connection parity
+
+**Finding (2026-12-04):** the Host serial session had to be created manually by the human clicking Connect in the panel. Before that, `serial_log tail/search/wait` returned `session/not-found`. This is not acceptable for autonomous AI acceptance.
+
+**Required behavior:** AI must have the same ability as the human to create and close a serial session on a free port. Add an agent-callable connect/disconnect path (for example `serialLog/connect` and `serialLog/disconnect`, or a `serial_log` action that opens a session), with the same port permissions, lifecycle, and shared buffer as the human panel.
+
+**Acceptance:**
+
+1. From a clean state, AI can open COM18 without a human click.
+2. AI can run `tail`, `search`, and `wait` immediately after connecting.
+3. AI can disconnect and reconnect; the panel reflects the same session id.
+4. No human-only gate exists for connection initiation.
+
+**Status: OPEN P0.**
+
+## Final status
+
 - Release remains **NOT READY**.
+- Issue 0011 remains open.

@@ -62,8 +62,10 @@ window.__ModuleLoader__.load({
       flashHint: 'AI 正在通过这个串口会话烧录；烧录输出实时显示，串口只是临时暂停，并未断开。',
       resumeFlashHint: '烧录已完成，正在恢复串口会话；人工观察保持中。',
       humanObservationActive: '人工观察保持中 · 会话 {session}',
+      sessionId: '会话 {id}',
       flashSource: '烧录',
       agentSource: 'AI',
+      humanSource: '人工',
       reconnectHint: '设备已断开，正在等待它重新出现…',
       disconnecting: '正在断开…',
       disconnected: '已断开',
@@ -214,8 +216,10 @@ window.__ModuleLoader__.load({
       flashHint: 'AI is flashing through this serial session. Flashing output is live; the serial port is temporarily suspended, not disconnected.',
       resumeFlashHint: 'Flashing finished. Restoring the serial session; human observation remains active.',
       humanObservationActive: 'Human observation active · session {session}',
+      sessionId: 'Session {id}',
       flashSource: 'flash',
       agentSource: 'AI',
+      humanSource: 'Human',
       reconnectHint: 'The device disconnected. Waiting for it to come back…',
       disconnecting: 'Disconnecting…',
       disconnected: 'Disconnected',
@@ -608,15 +612,24 @@ window.__ModuleLoader__.load({
       return null;
     }
 
+    function normalizeSource(value) {
+      if (value === 'flash' || value === 'agent' || value === 'human') return value;
+      if (value === 'user') return 'human';
+      return null;
+    }
+
     function normalizeLine(value) {
       if (value === null || typeof value !== 'object') return null;
       const line = {
         text: typeof value.text === 'string' ? value.text : String(value.text ?? ''),
         hostTime: value.hostTime === undefined ? null : value.hostTime,
       };
-      if (value.source === 'flash' || value.source === 'agent') {
+      const source = normalizeSource(value.source)
+        || normalizeSource(value.kind)
+        || (value.direction === 'tx' ? 'human' : null);
+      if (source !== null) {
         Object.defineProperty(line, 'source', {
-          value: value.source,
+          value: source,
           enumerable: false,
           configurable: false,
           writable: false,
@@ -1616,6 +1629,7 @@ window.__ModuleLoader__.load({
           : 'none';
         const flashCount = lines.filter(line => line.source === 'flash').length;
         const agentCount = lines.filter(line => line.source === 'agent').length;
+        const humanCount = lines.filter(line => line.source === 'human').length;
         const header = [
           'Serial Log AI Summary',
           `status: ${snapshot.status || 'unknown'}`,
@@ -1629,6 +1643,7 @@ window.__ModuleLoader__.load({
           `totalMatches: ${totalLines}`,
           `flashLines: ${flashCount}`,
           `agentLines: ${agentCount}`,
+          `humanLines: ${humanCount}`,
           `droppedLines: ${Number.isFinite(snapshot.droppedLines) ? snapshot.droppedLines : 0}`,
           `bytesPerSecond: ${formatNumber(snapshot.bytesPerSecond)}`,
           `linesPerSecond: ${formatNumber(snapshot.linesPerSecond)}`,
@@ -1645,7 +1660,7 @@ window.__ModuleLoader__.load({
         }
         if (included.length === 0) return header.join('\n');
         return `${header.join('\n')}\n----\n${included.map(line => {
-          const source = line.source === 'flash' ? '[flash] ' : (line.source === 'agent' ? '[AI] ' : '');
+          const source = line.source === 'flash' ? '[flash] ' : (line.source === 'agent' ? '[AI] ' : (line.source === 'human' ? '[human] ' : ''));
           return `[${formatHostTime(line.hostTime, '--:--:--.---')}] ${source}${line.text}`;
         }).join('\n')}`;
       };
@@ -1860,7 +1875,7 @@ window.__ModuleLoader__.load({
       #adoptLines(lines) {
         return Object.freeze(lines.map(line => {
           const next = { ...line };
-          if (line.source === 'flash' || line.source === 'agent') {
+          if (line.source === 'flash' || line.source === 'agent' || line.source === 'human') {
             Object.defineProperty(next, 'source', {
               value: line.source,
               enumerable: false,
@@ -2429,8 +2444,15 @@ window.__ModuleLoader__.load({
 }
 `;
 
-    const PANEL_CSS = `
-.dsl-panel {
+    const PANEL_CSS = `.dsl-panel {
+  --dsl-radius-card: 14px;
+  --dsl-radius-control: 8px;
+  --dsl-space-1: 4px;
+  --dsl-space-2: 8px;
+  --dsl-space-3: 12px;
+  --dsl-space-4: 16px;
+  --dsl-font-ui: "Inter", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --dsl-font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
@@ -2439,176 +2461,348 @@ window.__ModuleLoader__.load({
   flex: 1 1 auto;
   overflow-y: auto;
   color: var(--dsw-alias-label-primary);
-  font: inherit;
+  background: var(--dsw-alias-bg-layer-1);
+  font-family: var(--dsl-font-ui);
+  font-size: 13px;
+  line-height: 1.45;
 }
 .dsl-page {
   box-sizing: border-box;
   width: 100%;
-  max-width: 880px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: calc(24px + var(--dsh-frame-top-clearance, 0px)) clamp(20px, 4vw, 44px) 48px;
+  padding: calc(14px + var(--dsh-frame-top-clearance, 0px)) clamp(12px, 2.4vw, 24px) 28px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--dsl-space-3);
+  container-type: inline-size;
+  container-name: dsl;
 }
 .dsl-head {
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--dsl-space-3);
   flex-wrap: wrap;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsl-radius-card);
+  background: var(--dsw-alias-card-fill);
+}
+.dsl-appbar {
+  position: relative;
+}
+.dsl-appbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 260px;
 }
 .dsl-mark {
-  display: flex;
-  flex: 0 0 auto;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 12px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-brand-primary);
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--dsw-alias-state-success-secondary);
+  border-radius: 10px;
+  background: var(--dsw-alias-state-success-tertiary);
+  color: var(--dsw-alias-state-success-primary);
 }
 .dsl-heading {
-  flex: 1 1 260px;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 .dsl-title {
   margin: 0;
   color: var(--dsw-alias-label-primary);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 28px;
-  letter-spacing: -0.2px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 20px;
+  letter-spacing: -0.01em;
 }
 .dsl-desc {
-  margin: 0;
+  margin: 2px 0 0;
   color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.dsl-appbar-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+  margin-left: auto;
 }
 .dsl-status {
   display: inline-flex;
-  flex: 0 0 auto;
   align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 5px 10px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  gap: 5px;
+  min-height: 44px;
+  padding: 2px 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.dsl-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 2px 8px;
+  border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 999px;
   background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
-  line-height: 18px;
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
 }
 .dsl-status-dot {
-  flex: 0 0 auto;
+  display: inline-block;
   width: 6px;
   height: 6px;
+  flex: 0 0 auto;
   border-radius: 50%;
+  background: var(--dsw-alias-label-tertiary);
+}
+.dsl-status-pill-connected,
+.dsl-status-pill-flashing,
+.dsl-status-pill-resuming {
+  border: 1px solid var(--dsw-alias-state-success-secondary);
+  background: var(--dsw-alias-state-success-tertiary);
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsl-status-pill-connected .dsl-status-dot,
+.dsl-status-pill-flashing .dsl-status-dot,
+.dsl-status-pill-resuming .dsl-status-dot {
+  background: var(--dsw-alias-state-success-primary);
+}
+.dsl-status-pill-connecting,
+.dsl-status-pill-reconnecting,
+.dsl-status-pill-disconnecting {
+  border: 1px solid var(--dsw-alias-state-warn-secondary);
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-primary);
+}
+.dsl-status-pill-connecting .dsl-status-dot,
+.dsl-status-pill-reconnecting .dsl-status-dot,
+.dsl-status-pill-disconnecting .dsl-status-dot {
   background: var(--dsw-alias-state-warn-primary);
+}
+.dsl-status-pill-error {
+  border: 1px solid var(--dsw-alias-state-error-secondary);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsl-status-pill-error .dsl-status-dot {
+  background: var(--dsw-alias-state-error-primary);
+}
+.dsl-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsl-radius-control);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+.dsl-icon-button:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+.dsl-icon-button:focus-visible,
+.dsl-button:focus-visible,
+.dsl-mode-button:focus-visible,
+.dsl-select:focus-visible,
+.dsl-input:focus-visible,
+.dsl-filter-summary:focus-visible,
+.dsl-settings-summary:focus-visible,
+.dsl-row:focus-visible,
+.dsl-log-line:focus-visible {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 2px;
 }
 .dsl-note {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--dsw-alias-state-warn-secondary);
-  border-left: 3px solid var(--dsw-alias-state-warn-primary);
-  border-radius: 10px;
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-label);
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsl-radius-control);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
   font-size: 12px;
-  line-height: 19px;
+  line-height: 16px;
 }
 .dsl-note-glyph {
   flex: 0 0 auto;
   margin-top: 1px;
+  color: var(--dsw-alias-state-warn-primary);
 }
 .dsl-note-text {
   min-width: 0;
+  margin: 0;
+}
+.dsl-workspace {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--dsl-space-3);
+  align-items: flex-start;
+  min-width: 0;
+}
+.dsl-sidebar-column {
+  display: flex;
+  flex: 1 1 280px;
+  flex-direction: column;
+  gap: var(--dsl-space-3);
+  min-width: 0;
+  max-width: 420px;
+}
+.dsl-terminal {
+  flex: 1 1 360px;
+}
+@container dsl (min-width: 700px) {
+  .dsl-workspace {
+    align-items: flex-start;
+  }
+  .dsl-sidebar-column {
+    flex: 0 1 350px;
+  }
+  .dsl-terminal {
+    flex: 1 1 0;
+  }
+}
+.dsl-ports[data-dsl-ports-locked="true"] .dsl-table-wrap {
+  display: none;
+}
+.dsl-ports[data-dsl-ports-locked="true"] {
+  padding-bottom: 8px;
+}
+.dsl-ports,
+.dsl-connection,
+.dsl-terminal,
+.dsl-settings {
+  box-sizing: border-box;
+  min-width: 0;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsl-radius-card);
+  background: var(--dsw-alias-card-fill);
 }
 .dsl-ports {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+  padding: 11px 12px;
 }
 .dsl-toolbar {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .dsl-toolbar-copy {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 }
 .dsl-ports-title {
   margin: 0;
   color: var(--dsw-alias-label-primary);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 22px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 18px;
 }
 .dsl-list-status {
   margin: 0;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--dsw-alias-label-tertiary);
   font-size: 12px;
-  line-height: 18px;
+  line-height: 15px;
 }
 .dsl-button {
   display: inline-flex;
-  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2);
+  gap: 5px;
+  min-height: 44px;
+  padding: 4px 9px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsl-radius-control);
+  background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
-  font: inherit;
+  font-family: var(--dsl-font-ui);
   font-size: 12px;
-  line-height: 18px;
+  font-weight: 600;
+  line-height: 16px;
   cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 .dsl-button:hover:not(:disabled) {
+  border: 1px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-interactive-bg-hover);
 }
 .dsl-button:disabled {
-  cursor: default;
-  opacity: 0.6;
+  cursor: not-allowed;
+  opacity: 0.5;
 }
-.dsl-button:focus-visible {
-  outline: 2px solid var(--dsw-alias-state-business-primary);
-  outline-offset: 2px;
+.dsl-button-primary {
+  border: 1px solid var(--dsw-alias-button-primary-fill);
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-on-color);
+}
+.dsl-button-primary:hover:not(:disabled) {
+  border: 1px solid var(--dsw-alias-button-primary-hover);
+  background: var(--dsw-alias-button-primary-hover);
+}
+.dsl-button-ghost {
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+}
+.dsl-button-label {
+  white-space: nowrap;
+}
+.dsl-loading,
+.dsl-error,
+.dsl-empty {
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsl-radius-control);
+  background: var(--dsw-alias-bg-layer-2);
 }
 .dsl-loading {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 12px;
-  background: var(--dsw-alias-bg-layer-1);
+  gap: 8px;
+  padding: 12px;
   color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 12px;
 }
 .dsl-spinner {
-  flex: 0 0 auto;
   width: 14px;
   height: 14px;
-  border: 2px solid var(--dsw-alias-border-l2);
-  border-top-color: var(--dsw-alias-state-business-primary);
+  flex: 0 0 auto;
+  border: 2px solid var(--dsw-alias-border-l1);
+  border-top-color: var(--dsw-alias-brand-primary);
   border-radius: 50%;
-  animation: dsl-spin 0.9s linear infinite;
+  animation: dsl-spin 800ms linear infinite;
 }
 @keyframes dsl-spin {
   to { transform: rotate(360deg); }
@@ -2617,168 +2811,130 @@ window.__ModuleLoader__.load({
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px;
-  border: 1px solid var(--dsw-alias-state-error-primary);
-  border-left: 3px solid var(--dsw-alias-state-error-primary);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-layer-1);
+  gap: 10px;
+  padding: 10px;
+  border-color: var(--dsw-alias-state-error-secondary);
+  background: var(--dsw-alias-bg-layer-2);
 }
 .dsl-error-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
   min-width: 0;
 }
 .dsl-error-title {
   margin: 0;
   color: var(--dsw-alias-state-error-primary);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 17px;
 }
-.dsl-error-body {
-  margin: 0;
+.dsl-error-body,
+.dsl-error-raw,
+.dsl-error-code {
+  margin: 2px 0 0;
   color: var(--dsw-alias-label-secondary);
   font-size: 12px;
-  line-height: 18px;
+  line-height: 15px;
   overflow-wrap: anywhere;
-}
-.dsl-error-raw {
-  margin: 4px 0 0;
-  padding: 7px 9px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 11px;
-  line-height: 17px;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 .dsl-error-code {
-  margin: 4px 0 0;
+  font-family: var(--dsl-font-mono);
   color: var(--dsw-alias-label-tertiary);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: 11px;
-  line-height: 16px;
-  overflow-wrap: anywhere;
 }
 .dsl-empty {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: clamp(28px, 5vw, 48px) clamp(20px, 4vw, 40px);
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 16px;
-  background: var(--dsw-alias-card-fill);
-  text-align: center;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 14px;
 }
 .dsl-empty-art {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  border-radius: 18px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
+  display: inline-flex;
+  color: var(--dsw-alias-brand-primary);
 }
 .dsl-empty-title {
   margin: 0;
   color: var(--dsw-alias-label-primary);
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 24px;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 18px;
 }
 .dsl-empty-body {
-  max-width: 46ch;
   margin: 0;
   color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 16px;
 }
 .dsl-steps {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  width: 100%;
-  max-width: 520px;
-  margin: 16px 0 0;
+  gap: 5px;
+  margin: 4px 0 0;
   padding: 0;
   list-style: none;
-  text-align: left;
 }
 .dsl-step {
   display: flex;
   align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-layer-1);
+  gap: 7px;
   color: var(--dsw-alias-label-secondary);
-  font-size: 13px;
-  line-height: 19px;
+  font-size: 12px;
+  line-height: 16px;
 }
 .dsl-step-index {
-  display: flex;
-  flex: 0 0 auto;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 50%;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-primary);
-  font-size: 11px;
-  font-weight: 600;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .dsl-step-text {
   min-width: 0;
 }
 .dsl-table-wrap {
+  max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 12px;
+  border-radius: 9px;
   background: var(--dsw-alias-bg-layer-1);
 }
 .dsl-table {
   width: 100%;
-  min-width: 640px;
+  min-width: 610px;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12px;
 }
 .dsl-th {
-  padding: 10px 12px;
+  padding: 7px 8px;
   border-bottom: 1px solid var(--dsw-alias-border-l1);
   color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 650;
   letter-spacing: 0.04em;
-  line-height: 16px;
+  line-height: 14px;
   text-align: left;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 .dsl-row {
   cursor: pointer;
 }
 .dsl-row:focus-visible {
-  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline: 2px solid var(--dsw-alias-brand-primary);
   outline-offset: -2px;
 }
 .dsl-row > .dsl-cell {
-  padding: 10px 12px;
+  padding: 7px 8px;
   border-bottom: 1px solid var(--dsw-alias-border-l1);
   color: var(--dsw-alias-label-secondary);
-  vertical-align: top;
+  vertical-align: middle;
 }
 .dsl-row:last-child > .dsl-cell {
-  border-bottom-style: none;
+  border-bottom-width: 0;
 }
 .dsl-row:hover > .dsl-cell {
   background: var(--dsw-alias-interactive-bg-hover);
@@ -2787,40 +2943,45 @@ window.__ModuleLoader__.load({
 .dsl-row-selected:hover > .dsl-cell {
   background: var(--dsw-alias-state-business-tertiary);
 }
+.dsl-row-locked {
+  cursor: default;
+}
 .dsl-path {
-  display: block;
   color: var(--dsw-alias-label-primary);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--dsl-font-mono);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 650;
+  white-space: nowrap;
 }
 .dsl-device {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 .dsl-device-name {
-  color: var(--dsw-alias-label-primary);
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dsl-device-meta {
   color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 13px;
 }
 .dsl-badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 7px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  padding: 1px 5px;
+  border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 999px;
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 14px;
   white-space: nowrap;
 }
 .dsl-badge-native {
-  border-color: var(--dsw-alias-state-success-primary);
+  border-color: var(--dsw-alias-state-success-secondary);
   background: var(--dsw-alias-state-success-tertiary);
   color: var(--dsw-alias-state-success-primary);
 }
@@ -2830,663 +2991,627 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-state-business-primary);
 }
 .dsl-badge-unknown {
-  border-color: var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-secondary);
 }
 .dsl-chip {
-  color: var(--dsw-alias-label-secondary);
+  display: inline-block;
+  max-width: 120px;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  font-family: var(--dsl-font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dsl-identity {
-  color: var(--dsw-alias-label-secondary);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  display: inline-block;
+  max-width: 130px;
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  font-family: var(--dsl-font-mono);
   font-size: 12px;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dsl-select-hint {
   margin: 0;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-  line-height: 17px;
-}
-.dsl-row-locked {
-  cursor: default;
+  font-size: 12px;
+  line-height: 15px;
 }
 .dsl-connection {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 14px;
-  background: var(--dsw-alias-card-fill);
+  gap: 9px;
+  padding: 11px 12px;
+}
+.dsl-card-eyebrow {
+  margin: 0 0 2px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  line-height: 13px;
+  text-transform: uppercase;
 }
 .dsl-conn-head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
+  gap: 8px;
 }
 .dsl-conn-copy {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1px;
   min-width: 0;
 }
 .dsl-conn-title {
   margin: 0;
+  overflow: hidden;
   color: var(--dsw-alias-label-primary);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 22px;
+  font-family: var(--dsl-font-mono);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dsl-conn-port {
   margin: 0;
-  color: var(--dsw-alias-label-primary);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  color: var(--dsw-alias-label-secondary);
+  font-family: var(--dsl-font-mono);
   font-size: 12px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
 }
 .dsl-conn-name {
   margin: 0;
-  color: var(--dsw-alias-label-secondary);
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
   font-size: 12px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .dsl-conn-badge {
   display: inline-flex;
-  flex: 0 0 auto;
   align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  gap: 4px;
+  flex: 0 0 auto;
+  min-height: 22px;
+  padding: 1px 7px;
+  border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
+  font-size: 12px;
+  font-weight: 600;
   line-height: 16px;
   white-space: nowrap;
 }
 .dsl-conn-badge::before {
   content: "";
-  width: 6px;
-  height: 6px;
+  display: inline-block;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: var(--dsw-alias-label-tertiary);
 }
-.dsl-conn-connecting {
-  border-color: var(--dsw-alias-state-warn-secondary);
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-label);
-}
-.dsl-conn-connecting::before {
-  background: var(--dsw-alias-state-warn-primary);
-}
-.dsl-conn-connected {
-  border-color: var(--dsw-alias-state-success-primary);
+.dsl-conn-connected,
+.dsl-conn-flashing,
+.dsl-conn-resuming {
+  border-color: var(--dsw-alias-state-success-secondary);
   background: var(--dsw-alias-state-success-tertiary);
   color: var(--dsw-alias-state-success-primary);
 }
-.dsl-conn-connected::before {
+.dsl-conn-connected::before,
+.dsl-conn-flashing::before,
+.dsl-conn-resuming::before {
   background: var(--dsw-alias-state-success-primary);
 }
+.dsl-conn-connecting,
+.dsl-conn-reconnecting,
 .dsl-conn-disconnecting {
   border-color: var(--dsw-alias-state-warn-secondary);
   background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--dsw-alias-state-warn-primary);
 }
+.dsl-conn-connecting::before,
+.dsl-conn-reconnecting::before,
 .dsl-conn-disconnecting::before {
   background: var(--dsw-alias-state-warn-primary);
 }
-.dsl-conn-reconnecting {
-  border-color: var(--dsw-alias-state-warn-secondary);
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-label);
-}
-.dsl-conn-reconnecting::before {
-  background: var(--dsw-alias-state-warn-primary);
-}
 .dsl-conn-error {
-  border-color: var(--dsw-alias-state-error-primary);
-  background: var(--dsw-alias-bg-layer-1);
+  border-color: var(--dsw-alias-state-error-secondary);
+  background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-state-error-primary);
 }
 .dsl-conn-error::before {
   background: var(--dsw-alias-state-error-primary);
 }
-.dsl-conn-flashing {
-  border-color: var(--dsw-alias-state-business-primary);
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
-}
-.dsl-conn-flashing::before {
-  background: var(--dsw-alias-state-business-primary);
-}
-.dsl-conn-resuming {
-  border-color: var(--dsw-alias-state-warn-secondary);
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-label);
-}
-.dsl-conn-resuming::before {
-  background: var(--dsw-alias-state-warn-primary);
-}
-.dsl-observe {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 16px;
-}
-.dsl-flash-note {
-  margin: 0;
-  padding: 9px 11px;
-  border: 1px solid var(--dsw-alias-state-business-primary);
-  border-left: 3px solid var(--dsw-alias-state-business-primary);
-  border-radius: 8px;
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
-  font-size: 12px;
-  line-height: 18px;
-}
-.dsl-external-session {
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--dsw-alias-state-business-primary);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-state-business-primary);
-  font-size: 12px;
-  line-height: 18px;
-}
-.dsl-approval {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--dsw-alias-state-warn-secondary);
-  border-left: 3px solid var(--dsw-alias-state-warn-primary);
-  border-radius: 10px;
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-label);
-}
-.dsl-approval-head {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.dsl-approval-title {
-  margin: 0;
-  color: var(--dsw-alias-state-warn-primary);
-  font-size: 14px;
-  font-weight: 600;
-  line-height: 20px;
-}
-.dsl-approval-subtitle,
-.dsl-approval-reason,
-.dsl-approval-expiry,
-.dsl-approval-note,
-.dsl-approval-status {
-  margin: 0;
-  font-size: 12px;
-  line-height: 18px;
-}
-.dsl-approval-reason {
-  color: var(--dsw-alias-label-primary);
-}
-.dsl-approval-expiry {
-  color: var(--dsw-alias-label-secondary);
-}
-.dsl-approval-expired,
-.dsl-approval-error {
-  color: var(--dsw-alias-state-error-primary);
-}
-.dsl-approval-error {
-  margin: 0;
-  font-size: 12px;
-  line-height: 18px;
-}
-.dsl-approval-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.dsl-source-marker {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  padding: 0 4px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 4px;
-  font-size: 9px;
-  font-weight: 600;
-  line-height: 14px;
-}
-.dsl-source-flash {
-  border-color: var(--dsw-alias-state-warn-secondary);
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-primary);
-}
-.dsl-source-agent {
-  border-color: var(--dsw-alias-state-business-primary);
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
-}
-.dsl-log-line-flash {
-  border-left: 2px solid var(--dsw-alias-state-warn-primary);
-  padding-left: 6px;
-}
-.dsl-log-line-agent {
-  border-left: 2px solid var(--dsw-alias-state-business-primary);
-  padding-left: 6px;
-}
 .dsl-conn-disconnected,
 .dsl-conn-idle {
-  border-color: var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-secondary);
 }
 .dsl-conn-controls {
   display: flex;
   align-items: flex-end;
-  gap: 12px;
+  gap: 7px;
   flex-wrap: wrap;
+}
+.dsl-conn-baud {
+  flex: 1 1 130px;
+  min-width: 0;
 }
 .dsl-field {
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  min-width: 120px;
+  gap: 3px;
+  min-width: 0;
 }
 .dsl-field-label {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 16px;
-}
-.dsl-select {
-  box-sizing: border-box;
-  min-width: 120px;
-  padding: 6px 9px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 12px;
-  line-height: 18px;
-}
-.dsl-select:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-.dsl-select:focus-visible {
-  outline: 2px solid var(--dsw-alias-state-business-primary);
-  outline-offset: 2px;
-}
-.dsl-button-primary {
-  border-color: var(--dsw-alias-button-primary-fill);
-  background: var(--dsw-alias-button-primary-fill);
-  color: var(--dsw-alias-label-on-color);
-}
-.dsl-button-primary:hover:not(:disabled) {
-  border-color: var(--dsw-alias-button-primary-hover);
-  background: var(--dsw-alias-button-primary-hover);
-}
-.dsl-conn-hint {
-  margin: 0;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-  line-height: 17px;
-}
-.dsl-reconnect {
-  margin: 0;
-  padding: 9px 11px;
-  border: 1px solid var(--dsw-alias-state-warn-secondary);
-  border-left: 3px solid var(--dsw-alias-state-warn-primary);
-  border-radius: 8px;
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-label);
   font-size: 12px;
-  line-height: 18px;
-}
-.dsl-log-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.dsl-shortcuts {
-  margin: 0;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-  line-height: 17px;
-}
-.dsl-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 18px;
-  cursor: pointer;
-}
-.dsl-toggle input {
-  margin: 0;
-  accent-color: var(--dsw-alias-state-business-primary);
-}
-.dsl-paused-note {
-  margin: 0;
-  padding: 8px 10px;
-  border: 1px solid var(--dsw-alias-state-warn-secondary);
-  border-radius: 8px;
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-label);
-  font-size: 12px;
-  line-height: 18px;
-}
-.dsl-stats {
-  display: flex;
-  align-items: center;
-  gap: 6px 14px;
-  flex-wrap: wrap;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 17px;
-}
-.dsl-stat {
-  color: var(--dsw-alias-label-secondary);
-}
-.dsl-dropped {
-  color: var(--dsw-alias-state-warn-primary);
-}
-.dsl-filters {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-layer-1);
-}
-.dsl-filter-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 8px 12px;
-  flex-wrap: wrap;
-}
-.dsl-filter-title {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
   font-weight: 600;
-  line-height: 16px;
+  letter-spacing: 0.03em;
+  line-height: 13px;
+  text-transform: uppercase;
 }
-.dsl-filter-label {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 16px;
-}
-.dsl-field-grow {
-  flex: 1 1 180px;
-}
-.dsl-checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 16px;
-  cursor: pointer;
-}
-.dsl-checkbox input {
-  margin: 0;
-  accent-color: var(--dsw-alias-state-business-primary);
-}
+.dsl-select,
 .dsl-input {
   box-sizing: border-box;
   width: 100%;
-  min-width: 0;
-  padding: 6px 9px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-primary);
-  font: inherit;
-  font-size: 12px;
-  line-height: 18px;
-}
-.dsl-input:focus-visible {
-  outline: 2px solid var(--dsw-alias-state-business-primary);
-  outline-offset: 2px;
-}
-.dsl-filter-hint {
-  margin: 0;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-  line-height: 16px;
-}
-.dsl-mode-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 5px 9px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font: inherit;
-  font-size: 11px;
-  line-height: 16px;
-  cursor: pointer;
-}
-.dsl-mode-button[aria-pressed="true"] {
-  border-color: var(--dsw-alias-state-business-primary);
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
-}
-.dsl-mode-button:focus-visible {
-  outline: 2px solid var(--dsw-alias-state-business-primary);
-  outline-offset: 2px;
-}
-.dsl-selected-count {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 16px;
-}
-.dsl-copy-status {
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 16px;
-}
-.dsl-copy-status-success {
-  color: var(--dsw-alias-state-success-primary);
-}
-.dsl-copy-status-error {
-  color: var(--dsw-alias-state-error-primary);
-}
-.dsl-settings {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
+  min-height: 44px;
+  padding: 4px 7px;
   border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
+  border-radius: var(--dsl-radius-control);
   background: var(--dsw-alias-bg-layer-1);
-}
-.dsl-settings-head {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-.dsl-settings-title {
-  margin: 0;
   color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
+  font-family: var(--dsl-font-ui);
+  font-size: 12px;
+  line-height: 16px;
 }
-.dsl-settings-hint {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 11px;
-  line-height: 17px;
-}
-.dsl-settings-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 10px 12px;
-}
-.dsl-settings-checks {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-self: end;
-  padding-bottom: 2px;
-}
-.dsl-settings-unit {
+.dsl-select:disabled {
   color: var(--dsw-alias-label-tertiary);
-  font-size: 10px;
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+.dsl-conn-action {
+  flex: 0 0 auto;
+  min-height: 44px;
+}
+.dsl-conn-hint {
+  flex: 1 1 100%;
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
   line-height: 15px;
 }
-.dsl-settings-validation {
+.dsl-observe {
   margin: 0;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-  line-height: 16px;
-}
-.dsl-settings-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.dsl-settings-status {
-  margin: 0;
-  font-size: 11px;
-  line-height: 17px;
-  overflow-wrap: anywhere;
-}
-.dsl-settings-saved {
+  overflow: hidden;
   color: var(--dsw-alias-state-success-primary);
+  font-size: 12px;
+  line-height: 15px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.dsl-settings-error {
-  color: var(--dsw-alias-state-error-primary);
+.dsl-conn-kind {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 1px 6px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 999px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 14px;
+  text-transform: uppercase;
 }
-.dsl-settings-warning {
-  color: var(--dsw-alias-state-warn-primary);
-}
-.dsl-search-hit {
-  border-radius: 2px;
+.dsl-flash-note {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--dsw-alias-state-warn-secondary);
+  border-left: 3px solid var(--dsw-alias-state-warn-primary);
+  border-radius: 7px;
   background: var(--dsw-alias-state-warn-tertiary);
   color: var(--dsw-alias-state-warn-label);
+  font-size: 12px;
+  line-height: 15px;
 }
-.dsl-log {
+.dsl-external-session {
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--dsw-alias-state-business-primary);
+  border-radius: 7px;
+  background: var(--dsw-alias-state-business-tertiary);
+  color: var(--dsw-alias-state-business-primary);
+  font-size: 12px;
+  line-height: 15px;
+}
+.dsl-reconnect {
+  margin: 0;
+  color: var(--dsw-alias-state-warn-primary);
+  font-size: 12px;
+  line-height: 15px;
+}
+.dsl-terminal {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsl-terminal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  min-width: 0;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-card-fill);
 }
 .dsl-log-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dsl-terminal-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--dsw-alias-label-secondary);
 }
 .dsl-log-title {
   margin: 0;
   color: var(--dsw-alias-label-primary);
   font-size: 13px;
-  font-weight: 600;
-  line-height: 20px;
+  font-weight: 650;
+  line-height: 18px;
 }
 .dsl-log-count {
   color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+.dsl-stats {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.dsl-stat {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 1px 6px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-family: var(--dsl-font-mono);
+  font-size: 12px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.dsl-dropped {
+  border-color: var(--dsw-alias-state-warn-secondary);
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-primary);
+}
+.dsl-terminal-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsl-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: var(--dsl-radius-control);
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsl-toolbar-search {
+  flex: 0 0 auto;
+}
+.dsl-mode-button {
+  min-height: 44px;
+  padding: 2px 7px;
+  border-width: 0;
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-family: var(--dsl-font-ui);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.dsl-mode-button[aria-pressed="true"] {
+  background: var(--dsw-alias-card-fill);
+  color: var(--dsw-alias-label-primary);
+}
+.dsl-log-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.dsl-log-actions .dsl-button {
+  min-height: 44px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+.dsl-selected-count {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 14px;
+  white-space: nowrap;
+}
+.dsl-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.dsl-toggle input,
+.dsl-checkbox input {
+  width: 24px;
+  height: 24px;
+  min-width: 24px;
+  min-height: 24px;
+  margin: 0;
+  accent-color: var(--dsw-alias-brand-primary);
+}
+.dsl-copy-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 1px 6px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 14px;
+}
+.dsl-copy-status-success {
+  border-color: var(--dsw-alias-state-success-secondary);
+  background: var(--dsw-alias-state-success-tertiary);
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsl-copy-status-error {
+  border-color: var(--dsw-alias-state-error-secondary);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsl-shortcuts {
+  margin: 0;
+  padding: 0 10px 6px;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 14px;
+}
+.dsl-paused-note {
+  margin: 0;
+  padding: 5px 10px;
+  border-top: 1px solid var(--dsw-alias-state-warn-secondary);
+  border-bottom: 1px solid var(--dsw-alias-state-warn-secondary);
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-primary);
+  font-size: 12px;
+  line-height: 15px;
+}
+.dsl-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsl-search-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.dsl-search-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dsl-search-field {
+  flex: 1 1 auto;
+}
+.dsl-search-field .dsl-input {
+  min-height: 44px;
+  padding-left: 7px;
+}
+.dsl-clear-search {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+.dsl-filter-details {
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 7px;
+  background: var(--dsw-alias-bg-layer-2);
+}
+.dsl-filter-summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 2px 7px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.dsl-filter-summary::-webkit-details-marker,
+.dsl-settings-summary::-webkit-details-marker {
+  display: none;
+}
+.dsl-filter-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 0 7px 7px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+.dsl-filter-details:not([open]) > .dsl-filter-body {
+  display: none;
+}
+.dsl-filter-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.dsl-filter-title {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  font-weight: 650;
+}
+.dsl-filter-label {
+  flex: 1 1 100%;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 13px;
+  text-transform: uppercase;
+}
+.dsl-field-grow {
+  flex: 1 1 130px;
+}
+.dsl-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 44px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.dsl-filter-hint {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 14px;
+}
+.dsl-log {
+  min-width: 0;
+  padding: 8px 10px 10px;
+  background: var(--dsw-alias-bg-layer-1);
 }
 .dsl-log-viewport {
   box-sizing: border-box;
-  height: clamp(220px, 38vh, 420px);
-  min-height: 220px;
+  width: 100%;
+  height: clamp(280px, 48vh, 640px);
+  min-height: 240px;
   overflow: auto;
-  padding: 10px 12px;
+  padding: 4px 0;
   border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 10px;
-  background: var(--dsw-alias-bg-layer-1);
+  border-radius: 9px;
+  background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-label-primary);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--dsl-font-mono);
   font-size: 12px;
-  line-height: 18px;
-  overscroll-behavior: contain;
+  line-height: 17px;
+  scrollbar-color: var(--dsw-alias-border-l2) var(--dsw-alias-bg-layer-2);
 }
 .dsl-log-line {
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-  padding: 2px 4px;
-  border-radius: 6px;
+  align-items: baseline;
+  gap: 7px;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  padding: 1px 8px;
+  border-left: 2px solid var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
   cursor: pointer;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  white-space: pre;
+  overflow-wrap: normal;
 }
 .dsl-log-line:hover {
   background: var(--dsw-alias-interactive-bg-hover);
 }
 .dsl-log-line-selected {
+  border-left-color: var(--dsw-alias-brand-primary);
   background: var(--dsw-alias-state-business-tertiary);
 }
-.dsl-log-line:focus-visible {
-  outline: 2px solid var(--dsw-alias-state-business-primary);
-  outline-offset: -2px;
+.dsl-log-line-flash {
+  border-left-color: var(--dsw-alias-state-business-primary);
+}
+.dsl-log-line-agent {
+  border-left-color: var(--dsw-alias-json-tree-keyword);
+}
+.dsl-log-line-human {
+  border-left-color: var(--dsw-alias-state-warn-primary);
 }
 .dsl-log-time {
   flex: 0 0 auto;
   color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  line-height: 16px;
 }
 .dsl-log-text {
-  min-width: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.dsl-log-parsed {
   display: inline-flex;
   align-items: baseline;
-  gap: 6px;
-  flex-wrap: wrap;
+  gap: 5px;
   min-width: 0;
+  flex-wrap: nowrap;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.dsl-log-parsed {
+  align-items: baseline;
 }
 .dsl-level {
   display: inline-flex;
-  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  min-width: 16px;
-  padding: 0 4px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  flex: 0 0 auto;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border: 1px solid var(--dsw-alias-border-l1);
   border-radius: 4px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 13px;
 }
 .dsl-level-I {
-  border-color: var(--dsw-alias-state-success-primary);
+  border-color: var(--dsw-alias-state-success-secondary);
   background: var(--dsw-alias-state-success-tertiary);
   color: var(--dsw-alias-state-success-primary);
 }
 .dsl-level-W {
   border-color: var(--dsw-alias-state-warn-secondary);
   background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-label);
+  color: var(--dsw-alias-state-warn-primary);
 }
 .dsl-level-E {
-  border-color: var(--dsw-alias-state-error-primary);
-  background: var(--dsw-alias-bg-layer-1);
+  border-color: var(--dsw-alias-state-error-secondary);
+  background: var(--dsw-alias-bg-layer-2);
   color: var(--dsw-alias-state-error-primary);
 }
 .dsl-level-D {
@@ -3502,28 +3627,61 @@ window.__ModuleLoader__.load({
 .dsl-device-time {
   flex: 0 0 auto;
   color: var(--dsw-alias-label-tertiary);
-  font-size: 11px;
-  line-height: 16px;
+  font-size: 12px;
+  line-height: 15px;
 }
 .dsl-tag {
   flex: 0 0 auto;
   color: var(--dsw-alias-label-secondary);
-  font-weight: 600;
+  font-weight: 650;
 }
 .dsl-message {
   min-width: 0;
   color: var(--dsw-alias-label-primary);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.dsl-source-marker {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 4px;
+  font-family: var(--dsl-font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 13px;
+  letter-spacing: 0.02em;
+}
+.dsl-source-flash {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-state-business-tertiary);
+  color: var(--dsw-alias-state-business-primary);
+}
+.dsl-source-agent {
+  border-color: var(--dsw-alias-json-tree-keyword);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-json-tree-keyword);
+}
+.dsl-source-human {
+  border-color: var(--dsw-alias-state-warn-secondary);
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-primary);
 }
 .dsl-log-empty {
   margin: 0;
-  padding: 18px 0;
+  padding: 32px 12px;
   color: var(--dsw-alias-label-tertiary);
-  font-family: inherit;
+  font-family: var(--dsl-font-ui);
   font-size: 12px;
-  line-height: 18px;
+  line-height: 17px;
   text-align: center;
+}
+.dsl-search-hit {
+  border-radius: 2px;
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-primary);
 }
 .dsl-ansi-30 { color: var(--dsw-alias-label-tertiary); }
 .dsl-ansi-31 { color: var(--dsw-alias-state-error-primary); }
@@ -3541,51 +3699,226 @@ window.__ModuleLoader__.load({
 .dsl-ansi-95 { color: var(--dsw-alias-markdown-citation); }
 .dsl-ansi-96 { color: var(--dsw-alias-markdown-tag); }
 .dsl-ansi-97 { color: var(--dsw-alias-label-primary-bluish); }
-@media (max-width: 640px) {
+.dsl-statusbar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  min-width: 0;
+  padding: 6px 10px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-card-fill);
+  color: var(--dsw-alias-label-tertiary);
+  font-family: var(--dsl-font-mono);
+  font-size: 12px;
+  line-height: 14px;
+}
+.dsl-statusbar-item {
+  white-space: nowrap;
+}
+.dsl-statusbar-session {
+  min-width: 0;
+  max-width: 46%;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsl-settings {
+  padding: 0;
+  overflow: hidden;
+}
+.dsl-settings-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 11px;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+.dsl-settings-summary-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.dsl-settings-title {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 17px;
+}
+.dsl-settings-hint {
+  overflow: hidden;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsl-settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 0 11px 11px;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+.dsl-settings:not([open]) > .dsl-settings-body {
+  display: none;
+}
+.dsl-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 9px;
+}
+.dsl-settings-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  grid-column: 1 / -1;
+}
+.dsl-settings-unit {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 13px;
+}
+.dsl-settings-validation {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 14px;
+}
+.dsl-settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dsl-settings-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 15px;
+}
+.dsl-settings-saved {
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsl-settings-error {
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsl-settings-warning {
+  color: var(--dsw-alias-state-warn-primary);
+}
+.dsl-approval {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-state-warn-secondary);
+  border-left: 3px solid var(--dsw-alias-state-warn-primary);
+  border-radius: var(--dsl-radius-card);
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-label);
+}
+.dsl-approval-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.dsl-approval-title {
+  margin: 0;
+  color: var(--dsw-alias-state-warn-primary);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 18px;
+}
+.dsl-approval-subtitle,
+.dsl-approval-reason,
+.dsl-approval-expiry,
+.dsl-approval-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 15px;
+}
+.dsl-approval-reason {
+  color: var(--dsw-alias-label-primary);
+}
+.dsl-approval-expiry {
+  color: var(--dsw-alias-label-secondary);
+}
+.dsl-approval-expired,
+.dsl-approval-error {
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsl-approval-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 15px;
+}
+.dsl-approval-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dsl-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+@media (max-width: 520px) {
   .dsl-page {
-    padding-top: calc(20px + var(--dsh-frame-top-clearance, 0px));
-    padding-bottom: 36px;
+    padding-left: 8px;
+    padding-right: 8px;
   }
-  .dsl-head {
-    gap: 12px;
+  .dsl-appbar {
+    padding: 8px 10px;
   }
-  .dsl-status {
-    order: 3;
-    width: 100%;
-    justify-content: flex-start;
+  .dsl-desc,
+  .dsl-status.dsl-scope {
+    display: none;
   }
-  .dsl-toolbar {
-    align-items: stretch;
+  .dsl-appbar-meta {
+    justify-content: flex-end;
+    width: auto;
+    margin-left: auto;
   }
-  .dsl-button {
-    width: 100%;
+  .dsl-note {
+    padding: 6px 8px;
   }
-  .dsl-error {
-    flex-direction: column;
-  }
-  .dsl-empty {
-    padding: 24px 18px;
-  }
+  .dsl-ports,
   .dsl-connection {
-    padding: 14px;
+    padding: 9px 10px;
   }
-  .dsl-conn-controls {
-    align-items: stretch;
+  .dsl-settings-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .dsl-field {
-    flex: 1 1 100%;
-  }
-  .dsl-select {
-    width: 100%;
+  .dsl-statusbar-session {
+    max-width: 100%;
+    margin-left: 0;
   }
   .dsl-log-viewport {
-    height: 240px;
-    min-height: 240px;
+    height: 260px;
+    min-height: 220px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .dsl-spinner {
     animation: none;
+  }
+  .dsl-button,
+  .dsl-icon-button {
+    transition: none;
   }
 }
 `;
@@ -3630,6 +3963,91 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M8 6v3.2' }),
         h('circle', { cx: 8, cy: 11.2, r: 0.7, fill: 'currentColor', stroke: 'none' }),
       );
+    }
+
+    function ToolGlyph({ size = 15, children, viewBox = '0 0 24 24' } = {}) {
+      return h('svg', {
+        viewBox,
+        width: size,
+        height: size,
+        fill: 'none',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        'aria-hidden': true,
+        focusable: false,
+        style: { display: 'block', flex: '0 0 auto' },
+      }, children);
+    }
+
+    function SearchGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [
+        h('circle', { cx: 10.5, cy: 10.5, r: 5.75, key: 'circle' }),
+        h('path', { d: 'm15 15 4.2 4.2', key: 'line' }),
+      ]);
+    }
+
+    function PauseGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [
+        h('rect', { x: 6.5, y: 5, width: 3, height: 14, rx: 1, key: 'left' }),
+        h('rect', { x: 14.5, y: 5, width: 3, height: 14, rx: 1, key: 'right' }),
+      ]);
+    }
+
+    function PlayGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [h('path', { d: 'm8 5 10 7-10 7V5Z', key: 'play' })]);
+    }
+
+    function ClearGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [
+        h('path', { d: 'M5 7h14M9 7V5.5h6V7m-8 0 .8 12h8.4L17 7', key: 'body' }),
+        h('path', { d: 'M10 10.5v5M14 10.5v5', key: 'lines' }),
+      ]);
+    }
+
+    function SaveGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [
+        h('path', { d: 'M5 4h11l3 3v13H5V4Z', key: 'outline' }),
+        h('path', { d: 'M8 4v6h8V4M8 20v-6h8v6', key: 'detail' }),
+      ]);
+    }
+
+    function CopyGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [
+        h('rect', { x: 8, y: 8, width: 11, height: 11, rx: 2, key: 'back' }),
+        h('path', { d: 'M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3', key: 'front' }),
+      ]);
+    }
+
+    function RefreshGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [
+        h('path', { d: 'M20 11a8 8 0 0 0-14.9-4L3 10', key: 'left' }),
+        h('path', { d: 'M3 5v5h5', key: 'left-head' }),
+        h('path', { d: 'M4 13a8 8 0 0 0 14.9 4L21 14', key: 'right' }),
+        h('path', { d: 'M21 19v-5h-5', key: 'right-head' }),
+      ]);
+    }
+
+    function FilterGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [
+        h('path', { d: 'M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z', key: 'funnel' }),
+      ]);
+    }
+
+    function SettingsGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [
+        h('path', { d: 'M4 7h16M4 17h16', key: 'rails' }),
+        h('circle', { cx: 9, cy: 7, r: 2, key: 'top' }),
+        h('circle', { cx: 15, cy: 17, r: 2, key: 'bottom' }),
+      ]);
+    }
+
+    function TerminalGlyph({ size = 16 } = {}) {
+      return ToolGlyph({ size }, [
+        h('rect', { x: 3, y: 4, width: 18, height: 16, rx: 2, key: 'frame' }),
+        h('path', { d: 'm7 9 3 3-3 3M12 15h5', key: 'prompt' }),
+      ]);
     }
 
     function renderEmptyState(t) {
@@ -3787,7 +4205,11 @@ window.__ModuleLoader__.load({
           ? (ports.length === 0 ? t('noPorts') : t('portsFound', { count: ports.length }))
           : t('refreshing');
 
-      return h('section', { className: 'dsl-ports', 'aria-label': t('portsHeading') },
+      return h('section', {
+        className: 'dsl-ports',
+        'aria-label': t('portsHeading'),
+        'data-dsl-ports-locked': locked ? 'true' : 'false',
+      },
         h('div', { className: 'dsl-toolbar' },
           h('div', { className: 'dsl-toolbar-copy' },
             h('h2', { className: 'dsl-ports-title' }, t('portsHeading')),
@@ -3840,19 +4262,22 @@ window.__ModuleLoader__.load({
       const search = options.search;
       const selected = options.selected;
       const parsed = parsedMode ? parseEspLogLine(line.text) : null;
-      const source = line.source === 'flash' ? 'flash' : (line.source === 'agent' ? 'agent' : null);
+      const source = normalizeSource(line.source);
       const sourceMarker = source === null
         ? null
         : h('span', {
           className: source === 'flash'
             ? 'dsl-source-marker dsl-source-flash dsl-flash-source'
-            : 'dsl-source-marker dsl-source-agent dsl-agent-source',
+            : (source === 'agent'
+              ? 'dsl-source-marker dsl-source-agent dsl-agent-source'
+              : 'dsl-source-marker dsl-source-human dsl-human-source'),
           'data-source': source,
-        }, t(source === 'flash' ? 'flashSource' : 'agentSource'));
+        }, t(source === 'flash' ? 'flashSource' : (source === 'agent' ? 'agentSource' : 'humanSource')));
       const lineClass = [
         selected ? 'dsl-log-line-selected' : null,
         source === 'flash' ? 'dsl-log-line-flash' : null,
         source === 'agent' ? 'dsl-log-line-agent' : null,
+        source === 'human' ? 'dsl-log-line-human' : null,
       ].filter(Boolean).join(' ');
       const content = parsed !== null && parsed.parsed
         ? h('span', { className: 'dsl-log-text dsl-log-parsed' },
@@ -3888,8 +4313,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function renderConnectionSection(t, portSnapshot, logSnapshot, logModel, portModel) {
-      if (!logModel) return null;
+    function buildConnectionView(t, portSnapshot, logSnapshot) {
       const selectedPort = logSnapshot.selectedPort ?? selectedPortFrom(portSnapshot);
       const session = logSnapshot.session;
       const displayPort = session === null
@@ -3946,11 +4370,6 @@ window.__ModuleLoader__.load({
       const rawErrorMessage = logSnapshot.error && logSnapshot.error.message
         ? logSnapshot.error.message
         : '';
-      const attachLogViewport = (node) => {
-        if (node && typeof node.scrollTop === 'number' && typeof node.scrollHeight === 'number') {
-          node.scrollTop = node.scrollHeight;
-        }
-      };
       const emptyLogText = paused
         ? (pendingLines > 0 ? t('pausedPending', { count: pendingLines }) : t('paused'))
         : (visibleLines.length === 0 && lineCount > 0
@@ -3959,201 +4378,256 @@ window.__ModuleLoader__.load({
             ? t('logWaiting')
             : t('logEmpty')));
       const levelChecked = level => levelFilter.length === 0 || levelFilter.includes(level);
+      return {
+        selectedPort,
+        session,
+        displayPort,
+        status,
+        native,
+        active,
+        hasSession,
+        canDisconnect,
+        buttonDisabled,
+        buttonLabel,
+        baudRate,
+        baudOptions,
+        statusKey,
+        lines,
+        visibleLines,
+        paused,
+        autoScroll,
+        rawMode,
+        levelFilter,
+        tagFilter,
+        tagMode,
+        includeFilter,
+        excludeFilter,
+        search,
+        selectedLineIds,
+        selectedCount,
+        copyStatus,
+        lineCount,
+        pendingLines,
+        droppedLines,
+        bytesPerSecond,
+        linesPerSecond,
+        errorInfo,
+        rawErrorMessage,
+        errorCode: logSnapshot.error && logSnapshot.error.code ? logSnapshot.error.code : '',
+        externalSessionAttached: logSnapshot.externalSessionAttached === true,
+        statusMessage: typeof logSnapshot.statusMessage === 'string' ? logSnapshot.statusMessage : '',
+        emptyLogText,
+        levelChecked,
+      };
+    }
 
-      return h('section', { className: 'dsl-connection', 'aria-label': t('connectionHeading') },
+    function renderConnectionError(t, view, logModel, portModel) {
+      if (!view.errorInfo) return null;
+      return h('div', { className: 'dsl-error', role: 'alert' },
+        h('div', { className: 'dsl-error-copy' },
+          h('p', { className: 'dsl-error-title' }, view.errorInfo.title),
+          h('p', { className: 'dsl-error-body' }, view.errorInfo.body),
+          view.errorCode ? h('p', { className: 'dsl-error-code' }, view.errorCode) : null,
+          view.rawErrorMessage ? h('p', { className: 'dsl-error-raw' }, view.rawErrorMessage) : null,
+        ),
+        h('button', {
+          type: 'button',
+          className: 'dsl-button',
+          onClick: () => view.errorInfo.action === 'refresh'
+            ? portModel.refresh()
+            : retryConnection(logModel),
+        }, view.errorInfo.actionLabel),
+      );
+    }
+
+    function renderConnectionCard(t, view, logModel, portModel) {
+      return h('section', {
+        className: 'dsl-connection',
+        'aria-label': t('connectionHeading'),
+        'data-dsl-connection-card': 'true',
+      },
         h('div', { className: 'dsl-conn-head' },
           h('div', { className: 'dsl-conn-copy' },
-            h('h2', { className: 'dsl-conn-title' }, t('connectionHeading')),
-            h('p', { className: 'dsl-conn-port' }, displayPort.path || displayPort.name || session?.id || ''),
-            displayPort.name && displayPort.name !== displayPort.path
-              ? h('p', { className: 'dsl-conn-name' }, displayPort.name)
+            h('p', { className: 'dsl-card-eyebrow' }, t('connectionHeading')),
+            h('h2', { className: 'dsl-conn-title' }, view.displayPort.path || view.displayPort.name || ''),
+            view.displayPort.name && view.displayPort.name !== view.displayPort.path
+              ? h('p', { className: 'dsl-conn-name' }, view.displayPort.name)
               : null,
           ),
           h('span', {
-            className: `dsl-conn-badge dsl-conn-${status}`,
+            className: `dsl-conn-badge dsl-conn-${view.status}`,
             role: 'status',
             'aria-live': 'polite',
-          }, t(statusKey)),
-          session !== null
-            ? h('span', {
-              className: 'dsl-observe',
-              role: 'status',
-              'data-session-id': session.id,
-            }, t('humanObservationActive', { session: session.id }))
-            : null,
+          }, t(view.statusKey)),
         ),
+        view.session !== null
+          ? h('p', {
+            className: 'dsl-observe',
+            role: 'status',
+            'data-session-id': view.session.id,
+          }, t('humanObservationActive', { session: view.session.id }))
+          : null,
         h('div', { className: 'dsl-conn-controls' },
-          h('label', { className: 'dsl-field' },
+          h('label', { className: 'dsl-field dsl-conn-baud' },
             h('span', { className: 'dsl-field-label' }, t('baudRate')),
             h('select', {
               className: 'dsl-select',
-              value: String(baudRate),
-              disabled: native || active || hasSession,
+              value: String(view.baudRate),
+              disabled: view.native || view.active || view.hasSession,
               onChange: event => logModel.setBaudRate(Number(event.target.value)),
-            }, baudOptions.map(rate => h('option', { key: rate, value: String(rate) }, String(rate)))),
+            }, view.baudOptions.map(rate => h('option', { key: rate, value: String(rate) }, String(rate)))),
           ),
-          native ? h('p', { className: 'dsl-conn-hint' }, t('baudIgnored')) : null,
           h('button', {
             type: 'button',
-            className: canDisconnect ? 'dsl-button' : 'dsl-button dsl-button-primary',
-            disabled: buttonDisabled,
-            title: canDisconnect ? t('shortcutDisconnect') : t('shortcutConnect'),
-            'aria-label': buttonLabel,
+            className: view.canDisconnect ? 'dsl-button dsl-conn-action' : 'dsl-button dsl-button-primary dsl-conn-action',
+            disabled: view.buttonDisabled,
+            title: view.canDisconnect ? t('shortcutDisconnect') : t('shortcutConnect'),
+            'aria-label': view.buttonLabel,
             'aria-keyshortcuts': 'Control+Enter Meta+Enter',
-            onClick: () => canDisconnect ? logModel.disconnect() : logModel.connect(),
-          }, buttonLabel),
+            onClick: () => view.canDisconnect ? logModel.disconnect() : logModel.connect(),
+          }, view.buttonLabel),
+          view.native ? h('p', { className: 'dsl-conn-hint' }, t('baudIgnored')) : null,
         ),
-        logSnapshot.externalSessionAttached
-          ? h('p', { className: 'dsl-external-session', role: 'status' },
-            `${t('externalSessionAttached')} ${t('externalSessionHint')}`)
+        view.session !== null && view.displayPort.kind
+          ? h('span', { className: 'dsl-conn-kind' }, view.displayPort.kind)
           : null,
-        status === 'flashing' ? h('p', { className: 'dsl-flash-note', role: 'status' },
-          `${logSnapshot.statusMessage ? `${logSnapshot.statusMessage} · ` : ''}${t('flashHint')}`) : null,
-        status === 'resuming' ? h('p', { className: 'dsl-flash-note', role: 'status' },
-          `${logSnapshot.statusMessage ? `${logSnapshot.statusMessage} · ` : ''}${t('resumeFlashHint')}`) : null,
-        h('div', { className: 'dsl-log-actions' },
+        logSnapshotExternalNote(t, view),
+        view.status === 'flashing' ? h('p', { className: 'dsl-flash-note', role: 'status' },
+          `${view.statusMessage ? `${view.statusMessage} · ` : ''}${t('flashHint')}`) : null,
+        view.status === 'resuming' ? h('p', { className: 'dsl-flash-note', role: 'status' },
+          `${view.statusMessage ? `${view.statusMessage} · ` : ''}${t('resumeFlashHint')}`) : null,
+        view.status === 'reconnecting' ? h('p', { className: 'dsl-reconnect' },
+          view.statusMessage || t('reconnectHint')) : null,
+        renderConnectionError(t, view, logModel, portModel),
+      );
+    }
+
+    function logSnapshotExternalNote(t, view) {
+      return view.externalSessionAttached
+        ? h('p', { className: 'dsl-external-session', role: 'status' },
+          `${t('externalSessionAttached')} ${t('externalSessionHint')}`)
+        : null;
+    }
+
+    function renderTerminalSection(t, view, logModel) {
+      const modeButton = (label, pressed, onClick, extra = {}) => h('button', {
+        type: 'button',
+        className: 'dsl-mode-button',
+        'aria-pressed': pressed ? 'true' : 'false',
+        'aria-label': label,
+        onClick,
+        ...extra,
+      }, label);
+      const actionButton = (label, props = {}, icon = null) => h('button', {
+        type: 'button',
+        className: props.primary ? 'dsl-button dsl-button-primary' : 'dsl-button',
+        ...props,
+      }, icon, h('span', { className: 'dsl-button-label' }, label));
+      const stats = h('div', { className: 'dsl-stats', role: 'status', 'aria-label': t('logHeading') },
+        h('span', { className: 'dsl-stat dsl-stat-rx' },
+          h('span', { className: 'dsl-stat-label' }, t('statsBytes', { value: formatMetric(view.bytesPerSecond) }))),
+        h('span', { className: 'dsl-stat dsl-stat-lines' },
+          h('span', { className: 'dsl-stat-label' }, t('statsLines', { value: formatMetric(view.linesPerSecond) }))),
+        view.droppedLines > 0
+          ? h('span', { className: 'dsl-stat dsl-dropped' }, t('droppedLines', { count: view.droppedLines }))
+          : null,
+      );
+      return h('section', {
+        className: 'dsl-terminal',
+        'aria-label': t('logHeading'),
+        'data-dsl-terminal-card': 'true',
+      },
+        h('div', { className: 'dsl-terminal-head' },
+          h('div', { className: 'dsl-log-head' },
+            h('div', { className: 'dsl-terminal-title' },
+              TerminalGlyph({ size: 16 }),
+              h('h2', { className: 'dsl-log-title' }, t('logHeading')),
+              h('span', { className: 'dsl-log-count' }, t('linesCount', { count: view.lineCount })),
+            ),
+          ),
+          stats,
+        ),
+        h('div', { className: 'dsl-terminal-toolbar' },
+          h('div', { className: 'dsl-mode-switch', 'aria-label': t('logHeading') },
+            modeButton(t('rawMode'), view.rawMode, () => logModel.setRawMode(true), { title: t('rawMode') }),
+            modeButton(t('parsedMode'), !view.rawMode, () => logModel.setParsedMode(true), { title: t('parsedMode') }),
+          ),
           h('button', {
             type: 'button',
-            className: 'dsl-mode-button',
-            'aria-pressed': rawMode ? 'true' : 'false',
-            'aria-label': t('rawMode'),
-            onClick: () => logModel.setRawMode(true),
-          }, t('rawMode')),
-          h('button', {
-            type: 'button',
-            className: 'dsl-mode-button',
-            'aria-pressed': rawMode ? 'false' : 'true',
-            'aria-label': t('parsedMode'),
-            onClick: () => logModel.setParsedMode(true),
-          }, t('parsedMode')),
-          h('button', {
-            type: 'button',
-            className: 'dsl-button',
-            'aria-pressed': paused ? 'true' : 'false',
-            'aria-label': paused ? t('resume') : t('pause'),
-            'aria-keyshortcuts': 'Control+Shift+P Meta+Shift+P',
-            title: paused ? t('shortcutResume') : t('shortcutPause'),
-            onClick: () => paused ? logModel.resume() : logModel.pause(),
-          }, paused ? t('resume') : t('pause')),
-          h('button', {
-            type: 'button',
-            className: 'dsl-button',
-            disabled: lineCount === 0,
-            'aria-label': t('clear'),
-            'aria-keyshortcuts': 'Control+Shift+L Meta+Shift+L',
-            title: t('shortcutClear'),
-            onClick: () => logModel.clear(),
-          }, t('clear')),
-          h('button', {
-            type: 'button',
-            className: 'dsl-button',
-            disabled: lineCount === 0,
-            'aria-label': t('save'),
-            'aria-keyshortcuts': 'Control+S Meta+S',
-            title: t('shortcutSave'),
-            onClick: () => downloadLogText(logModel.exportText(), 'serial-log.txt'),
-          }, t('save')),
-          h('button', {
-            type: 'button',
-            className: 'dsl-button',
-            disabled: selectedCount === 0 && visibleLines.length === 0,
-            'aria-label': t('copy'),
+            className: 'dsl-icon-button dsl-toolbar-search',
+            title: t('search'),
+            'aria-label': t('search'),
+            'aria-keyshortcuts': 'Control+K Meta+K',
             onClick: () => {
-              const copied = copyLogText(logModel.copyText());
-              logModel.setCopyStatus(copied ? 'copied' : 'failed');
+              if (activeSearchInput && typeof activeSearchInput.focus === 'function') {
+                activeSearchInput.focus();
+                if (typeof activeSearchInput.select === 'function') activeSearchInput.select();
+              }
             },
-          }, t('copy')),
-          h('button', {
-            type: 'button',
-            className: 'dsl-button',
-            'aria-label': t('copyAiSummary'),
-            onClick: () => {
-              const copied = copyLogText(logModel.getAiSummary());
-              logModel.setCopyStatus(copied ? 'ai-copied' : 'failed');
-            },
-          }, t('copyAiSummary')),
-          copyStatus === 'ai-copied'
-            ? h('span', { className: 'dsl-copy-status dsl-copy-status-success', role: 'status' }, t('copyAiSummaryCopied'))
-            : (copyStatus === 'copied'
-              ? h('span', { className: 'dsl-copy-status dsl-copy-status-success', role: 'status' }, t('copySucceeded'))
-              : (copyStatus === 'failed'
-                ? h('span', { className: 'dsl-copy-status dsl-copy-status-error', role: 'alert' }, t('copyFailed'))
-                : null)),
-          h('span', { className: 'dsl-selected-count' },
-            t('selectedCount', { count: selectedCount })),
-          h('label', { className: 'dsl-toggle' },
-            h('input', {
-              type: 'checkbox',
-              checked: autoScroll,
-              onChange: event => logModel.setAutoScroll(event.target.checked),
-            }),
-            h('span', null, t('autoScroll')),
+          }, SearchGlyph({ size: 16 })),
+          h('div', { className: 'dsl-log-actions' },
+            actionButton(view.paused ? t('resume') : t('pause'), {
+              'aria-label': view.paused ? t('resume') : t('pause'),
+              'aria-pressed': view.paused ? 'true' : 'false',
+              'aria-keyshortcuts': 'Control+Shift+P Meta+Shift+P',
+              title: view.paused ? t('shortcutResume') : t('shortcutPause'),
+              onClick: () => view.paused ? logModel.resume() : logModel.pause(),
+            }, view.paused ? PlayGlyph({ size: 14 }) : PauseGlyph({ size: 14 })),
+            actionButton(t('clear'), {
+              disabled: view.lineCount === 0,
+              'aria-label': t('clear'),
+              'aria-keyshortcuts': 'Control+Shift+L Meta+Shift+L',
+              title: t('shortcutClear'),
+              onClick: () => logModel.clear(),
+            }, ClearGlyph({ size: 14 })),
+            actionButton(t('save'), {
+              disabled: view.lineCount === 0,
+              'aria-label': t('save'),
+              'aria-keyshortcuts': 'Control+S Meta+S',
+              title: t('shortcutSave'),
+              onClick: () => downloadLogText(logModel.exportText(), 'serial-log.txt'),
+            }, SaveGlyph({ size: 14 })),
+            actionButton(t('copy'), {
+              disabled: view.selectedCount === 0 && view.visibleLines.length === 0,
+              'aria-label': t('copy'),
+              onClick: () => {
+                const copied = copyLogText(logModel.copyText());
+                logModel.setCopyStatus(copied ? 'copied' : 'failed');
+              },
+            }, CopyGlyph({ size: 14 })),
+            actionButton(t('copyAiSummary'), {
+              'aria-label': t('copyAiSummary'),
+              onClick: () => {
+                const copied = copyLogText(logModel.getAiSummary());
+                logModel.setCopyStatus(copied ? 'ai-copied' : 'failed');
+              },
+            }, CopyGlyph({ size: 14 })),
+            view.copyStatus === 'ai-copied'
+              ? h('span', { className: 'dsl-copy-status dsl-copy-status-success', role: 'status' }, t('copyAiSummaryCopied'))
+              : (view.copyStatus === 'copied'
+                ? h('span', { className: 'dsl-copy-status dsl-copy-status-success', role: 'status' }, t('copySucceeded'))
+                : (view.copyStatus === 'failed'
+                  ? h('span', { className: 'dsl-copy-status dsl-copy-status-error', role: 'alert' }, t('copyFailed'))
+                  : null)),
+            h('span', { className: 'dsl-selected-count' }, t('selectedCount', { count: view.selectedCount })),
+            h('label', { className: 'dsl-toggle' },
+              h('input', {
+                type: 'checkbox',
+                checked: view.autoScroll,
+                onChange: event => logModel.setAutoScroll(event.target.checked),
+              }),
+              h('span', null, t('autoScroll')),
+            ),
           ),
         ),
         h('p', { className: 'dsl-shortcuts' }, t('shortcutsHint')),
+        view.paused ? h('p', { className: 'dsl-paused-note', role: 'status' },
+          view.pendingLines > 0 ? t('pausedPending', { count: view.pendingLines }) : t('paused'),
+        ) : null,
         h('section', { className: 'dsl-filters', 'aria-label': t('filtersHeading') },
-          h('h3', { className: 'dsl-filter-title' }, t('filtersHeading')),
-          h('div', { className: 'dsl-filter-row' },
-            h('span', { className: 'dsl-filter-label' }, t('levelFilter')),
-            ESP_LEVELS.map(level => h('label', { className: 'dsl-checkbox', key: `level-${level}` },
-              h('input', {
-                type: 'checkbox',
-                value: level,
-                checked: levelChecked(level),
-                onChange: () => logModel.toggleLevel(level),
-              }),
-              h('span', null, t(ESP_LEVEL_LABEL_KEY[level])),
-            )),
-          ),
-          h('div', { className: 'dsl-filter-row' },
-            h('label', { className: 'dsl-field dsl-field-grow' },
-              h('span', { className: 'dsl-field-label' }, t('tagFilter')),
-              h('input', {
-                className: 'dsl-input',
-                type: 'text',
-                value: tagFilter,
-                placeholder: t('tagPlaceholder'),
-                onChange: event => logModel.setTagFilter(event.target.value),
-              }),
-            ),
-            h('label', { className: 'dsl-field' },
-              h('span', { className: 'dsl-field-label' }, t('tagMode')),
-              h('select', {
-                className: 'dsl-select',
-                value: tagMode,
-                onChange: event => logModel.setTagMode(event.target.value),
-              },
-                h('option', { value: 'prefix' }, t('tagPrefix')),
-                h('option', { value: 'exact' }, t('tagExact')),
-              ),
-            ),
-          ),
-          h('p', { className: 'dsl-filter-hint' }, t('tagFilterHint')),
-          h('div', { className: 'dsl-filter-row' },
-            h('label', { className: 'dsl-field dsl-field-grow' },
-              h('span', { className: 'dsl-field-label' }, t('includeFilter')),
-              h('input', {
-                className: 'dsl-input',
-                type: 'text',
-                value: includeFilter,
-                placeholder: t('includePlaceholder'),
-                onChange: event => logModel.setIncludeFilter(event.target.value),
-              }),
-            ),
-            h('label', { className: 'dsl-field dsl-field-grow' },
-              h('span', { className: 'dsl-field-label' }, t('excludeFilter')),
-              h('input', {
-                className: 'dsl-input',
-                type: 'text',
-                value: excludeFilter,
-                placeholder: t('excludePlaceholder'),
-                onChange: event => logModel.setExcludeFilter(event.target.value),
-              }),
-            ),
-          ),
-          h('div', { className: 'dsl-filter-row' },
-            h('label', { className: 'dsl-field dsl-field-grow' },
-              h('span', { className: 'dsl-field-label' }, t('search')),
+          h('div', { className: 'dsl-search-row' },
+            h('span', { className: 'dsl-search-icon', 'aria-hidden': true }, SearchGlyph({ size: 16 })),
+            h('label', { className: 'dsl-field dsl-field-grow dsl-search-field' },
               h('input', {
                 className: 'dsl-input',
                 type: 'search',
@@ -4161,7 +4635,7 @@ window.__ModuleLoader__.load({
                 'data-dsl-search': 'true',
                 'aria-label': t('search'),
                 'aria-keyshortcuts': 'Control+K Meta+K',
-                value: search,
+                value: view.search,
                 placeholder: t('searchPlaceholder'),
                 ref: node => { activeSearchInput = node; },
                 onChange: event => logModel.setSearch(event.target.value),
@@ -4169,61 +4643,142 @@ window.__ModuleLoader__.load({
             ),
             h('button', {
               type: 'button',
-              className: 'dsl-button',
+              className: 'dsl-button dsl-button-ghost dsl-clear-search',
               onClick: () => logModel.clearSearch(),
-            }, t('clearSearch')),
+            }, ClearGlyph({ size: 14 }), h('span', null, t('clearSearch'))),
+          ),
+          h('details', { className: 'dsl-filter-details' },
+            h('summary', { className: 'dsl-filter-summary' },
+              FilterGlyph({ size: 14 }),
+              h('span', null, t('filtersHeading')),
+            ),
+            h('div', { className: 'dsl-filter-body' },
+              h('div', { className: 'dsl-filter-row' },
+                h('span', { className: 'dsl-filter-label' }, t('levelFilter')),
+                ESP_LEVELS.map(level => h('label', { className: 'dsl-checkbox', key: `level-${level}` },
+                  h('input', {
+                    type: 'checkbox',
+                    value: level,
+                    checked: view.levelChecked(level),
+                    onChange: () => logModel.toggleLevel(level),
+                  }),
+                  h('span', null, t(ESP_LEVEL_LABEL_KEY[level])),
+                )),
+              ),
+              h('div', { className: 'dsl-filter-row' },
+                h('label', { className: 'dsl-field dsl-field-grow' },
+                  h('span', { className: 'dsl-field-label' }, t('tagFilter')),
+                  h('input', {
+                    className: 'dsl-input',
+                    type: 'text',
+                    value: view.tagFilter,
+                    placeholder: t('tagPlaceholder'),
+                    onChange: event => logModel.setTagFilter(event.target.value),
+                  }),
+                ),
+                h('label', { className: 'dsl-field' },
+                  h('span', { className: 'dsl-field-label' }, t('tagMode')),
+                  h('select', {
+                    className: 'dsl-select',
+                    value: view.tagMode,
+                    onChange: event => logModel.setTagMode(event.target.value),
+                  },
+                    h('option', { value: 'prefix' }, t('tagPrefix')),
+                    h('option', { value: 'exact' }, t('tagExact')),
+                  ),
+                ),
+              ),
+              h('p', { className: 'dsl-filter-hint' }, t('tagFilterHint')),
+              h('div', { className: 'dsl-filter-row' },
+                h('label', { className: 'dsl-field dsl-field-grow' },
+                  h('span', { className: 'dsl-field-label' }, t('includeFilter')),
+                  h('input', {
+                    className: 'dsl-input',
+                    type: 'text',
+                    value: view.includeFilter,
+                    placeholder: t('includePlaceholder'),
+                    onChange: event => logModel.setIncludeFilter(event.target.value),
+                  }),
+                ),
+                h('label', { className: 'dsl-field dsl-field-grow' },
+                  h('span', { className: 'dsl-field-label' }, t('excludeFilter')),
+                  h('input', {
+                    className: 'dsl-input',
+                    type: 'text',
+                    value: view.excludeFilter,
+                    placeholder: t('excludePlaceholder'),
+                    onChange: event => logModel.setExcludeFilter(event.target.value),
+                  }),
+                ),
+              ),
+            ),
           ),
         ),
-        paused ? h('p', { className: 'dsl-paused-note', role: 'status' },
-          pendingLines > 0 ? t('pausedPending', { count: pendingLines }) : t('paused'),
-        ) : null,
-        h('div', { className: 'dsl-stats' },
-          h('span', { className: 'dsl-stat' }, t('statsBytes', { value: formatMetric(bytesPerSecond) })),
-          h('span', { className: 'dsl-stat' }, t('statsLines', { value: formatMetric(linesPerSecond) })),
-          droppedLines > 0 ? h('span', { className: 'dsl-stat dsl-dropped' }, t('droppedLines', { count: droppedLines })) : null,
-        ),
-        logSnapshot.error ? h('div', { className: 'dsl-error', role: 'alert' },
-          h('div', { className: 'dsl-error-copy' },
-            h('p', { className: 'dsl-error-title' }, errorInfo.title),
-            h('p', { className: 'dsl-error-body' }, errorInfo.body),
-            logSnapshot.error.code
-              ? h('p', { className: 'dsl-error-code' }, logSnapshot.error.code)
-              : null,
-            rawErrorMessage
-              ? h('p', { className: 'dsl-error-raw' }, rawErrorMessage)
-              : null,
-          ),
-          h('button', {
-            type: 'button',
-            className: 'dsl-button',
-            onClick: () => errorInfo.action === 'refresh'
-              ? portModel.refresh()
-              : retryConnection(logModel),
-          }, errorInfo.actionLabel),
-        ) : null,
-        status === 'reconnecting' ? h('p', { className: 'dsl-reconnect' },
-          logSnapshot.statusMessage || t('reconnectHint')) : null,
         h('div', { className: 'dsl-log' },
-          h('div', { className: 'dsl-log-head' },
-            h('h3', { className: 'dsl-log-title' }, t('logHeading')),
-            h('span', { className: 'dsl-log-count' }, t('linesCount', { count: lineCount })),
-          ),
           h('div', {
             className: 'dsl-log-viewport',
-            role: visibleLines.length > 0 ? 'listbox' : undefined,
-            'aria-multiselectable': visibleLines.length > 0 ? 'true' : undefined,
+            role: view.visibleLines.length > 0 ? 'listbox' : undefined,
+            'aria-multiselectable': view.visibleLines.length > 0 ? 'true' : undefined,
             'aria-label': t('logHeading'),
-            ref: autoScroll && !paused ? attachLogViewport : undefined,
+            ref: view.autoScroll && !view.paused ? (node) => {
+              if (node && typeof node.scrollTop === 'number' && typeof node.scrollHeight === 'number') {
+                node.scrollTop = node.scrollHeight;
+              }
+            } : undefined,
           },
-            visibleLines.length > 0
-              ? visibleLines.map((line, index) => renderLogLine(t, line, index, {
-                parsedMode: !rawMode,
-                search,
-                selected: selectedLineIds.has(line.id),
+            view.visibleLines.length > 0
+              ? view.visibleLines.map((line, index) => renderLogLine(t, line, index, {
+                parsedMode: !view.rawMode,
+                search: view.search,
+                selected: view.selectedLineIds.has(line.id),
                 onToggle: target => logModel.toggleLine(target),
               }))
-              : h('p', { className: 'dsl-log-empty' }, emptyLogText),
+              : h('p', { className: 'dsl-log-empty' }, view.emptyLogText),
           ),
+        ),
+        h('footer', { className: 'dsl-statusbar', role: 'status', 'aria-live': 'polite' },
+          h('span', { className: 'dsl-statusbar-item' }, t('linesCount', { count: view.lineCount })),
+          h('span', { className: 'dsl-statusbar-item' }, t('statsBytes', { value: formatMetric(view.bytesPerSecond) })),
+          h('span', { className: 'dsl-statusbar-item' }, t('statsLines', { value: formatMetric(view.linesPerSecond) })),
+          view.droppedLines > 0
+            ? h('span', { className: 'dsl-statusbar-item dsl-dropped' }, t('droppedLines', { count: view.droppedLines }))
+            : null,
+          h('span', { className: 'dsl-statusbar-session', title: view.session ? view.session.id : '' },
+            view.session ? t('sessionId', { id: view.session.id }) : t('connectionIdle')),
+        ),
+      );
+    }
+
+    function renderPanelAppbar(t, portSnapshot, logSnapshot, model) {
+      const ports = Array.isArray(portSnapshot.ports) ? portSnapshot.ports : [];
+      const statusKey = CONNECTION_STATUS_KEY[logSnapshot.status] ?? 'connectionIdle';
+      return h('header', { className: 'dsl-head dsl-appbar', role: 'banner' },
+        h('div', { className: 'dsl-appbar-brand' },
+          h('span', { className: 'dsl-mark', 'aria-hidden': true }, SerialLogIcon({ size: 22, active: true })),
+          h('div', { className: 'dsl-heading' },
+            h('h1', { className: 'dsl-title' }, t('title')),
+            h('p', { className: 'dsl-desc' }, t('description')),
+          ),
+        ),
+        h('div', { className: 'dsl-appbar-meta' },
+          h('span', { className: 'dsl-status dsl-scope' }, t('status')),
+          h('span', {
+            className: `dsl-status-pill dsl-status-pill-${statusKey}`,
+            role: 'status',
+            'aria-live': 'polite',
+          },
+            h('span', { className: 'dsl-status-dot', 'aria-hidden': true }),
+            h('span', null, t(statusKey)),
+          ),
+          ports.length > 0
+            ? h('button', {
+              type: 'button',
+              className: 'dsl-icon-button dsl-topbar-action',
+              title: t('refreshPorts'),
+              'aria-label': t('refreshPorts'),
+              onClick: () => model.refresh(),
+            }, RefreshGlyph({ size: 16 }))
+            : null,
         ),
       );
     }
@@ -4287,93 +4842,98 @@ function renderApprovalBanner(t, logSnapshot, logModel) {
         : { type: 'idle', message: '' };
       const loadErrors = Array.isArray(logSnapshot.settingsLoadErrors) ? logSnapshot.settingsLoadErrors : [];
       const update = patch => logModel.updateSettingsDraft(patch);
-      return h('section', { className: 'dsl-settings', 'aria-label': t('settingsHeading') },
-        h('div', { className: 'dsl-settings-head' },
-          h('h2', { className: 'dsl-settings-title' }, t('settingsHeading')),
-          h('p', { className: 'dsl-settings-hint' }, t('settingsHint')),
+      return h('details', { className: 'dsl-settings', 'aria-label': t('settingsHeading') },
+        h('summary', { className: 'dsl-settings-summary' },
+          h('span', { className: 'dsl-settings-summary-title' },
+            SettingsGlyph({ size: 15 }),
+            h('h2', { className: 'dsl-settings-title' }, t('settingsHeading')),
+          ),
+          h('span', { className: 'dsl-settings-hint' }, t('settingsHint')),
         ),
-        h('div', { className: 'dsl-settings-grid' },
-          h('label', { className: 'dsl-field' },
-            h('span', { className: 'dsl-field-label' }, t('settingsDefaultBaud')),
-            h('input', {
-              className: 'dsl-input',
-              type: 'number',
-              name: 'defaultBaudRate',
-              min: '1',
-              step: '1',
-              value: settings.defaultBaudRate ?? '',
-              onChange: event => update({ defaultBaudRate: event.target.value }),
-            }),
-          ),
-          h('label', { className: 'dsl-field' },
-            h('span', { className: 'dsl-field-label' }, t('settingsMaxLines')),
-            h('input', {
-              className: 'dsl-input',
-              type: 'number',
-              name: 'maxLines',
-              min: '1000',
-              max: '1000000',
-              step: '1',
-              value: settings.maxLines ?? '',
-              onChange: event => update({ maxLines: event.target.value }),
-            }),
-            h('span', { className: 'dsl-settings-unit' }, t('settingsLinesHint')),
-          ),
-          h('label', { className: 'dsl-field' },
-            h('span', { className: 'dsl-field-label' }, t('settingsMaxBytes')),
-            h('input', {
-              className: 'dsl-input',
-              type: 'number',
-              name: 'maxBytes',
-              min: '1048576',
-              max: '268435456',
-              step: '1',
-              value: settings.maxBytes ?? '',
-              onChange: event => update({ maxBytes: event.target.value }),
-            }),
-            h('span', { className: 'dsl-settings-unit' }, t('settingsBytesHint')),
-          ),
-          h('div', { className: 'dsl-settings-checks' },
-            h('label', { className: 'dsl-checkbox' },
+        h('div', { className: 'dsl-settings-body' },
+          h('div', { className: 'dsl-settings-grid' },
+            h('label', { className: 'dsl-field' },
+              h('span', { className: 'dsl-field-label' }, t('settingsDefaultBaud')),
               h('input', {
-                type: 'checkbox',
-                name: 'autoReconnect',
-                checked: settings.autoReconnect === true,
-                onChange: event => update({ autoReconnect: event.target.checked }),
+                className: 'dsl-input',
+                type: 'number',
+                name: 'defaultBaudRate',
+                min: '1',
+                step: '1',
+                value: settings.defaultBaudRate ?? '',
+                onChange: event => update({ defaultBaudRate: event.target.value }),
               }),
-              h('span', null, t('settingsAutoReconnect')),
             ),
-            h('label', { className: 'dsl-checkbox' },
+            h('label', { className: 'dsl-field' },
+              h('span', { className: 'dsl-field-label' }, t('settingsMaxLines')),
               h('input', {
-                type: 'checkbox',
-                name: 'defaultRawMode',
-                checked: settings.defaultRawMode === true,
-                onChange: event => update({ defaultRawMode: event.target.checked }),
+                className: 'dsl-input',
+                type: 'number',
+                name: 'maxLines',
+                min: '1000',
+                max: '1000000',
+                step: '1',
+                value: settings.maxLines ?? '',
+                onChange: event => update({ maxLines: event.target.value }),
               }),
-              h('span', null, t('settingsDefaultRawMode')),
+              h('span', { className: 'dsl-settings-unit' }, t('settingsLinesHint')),
+            ),
+            h('label', { className: 'dsl-field' },
+              h('span', { className: 'dsl-field-label' }, t('settingsMaxBytes')),
+              h('input', {
+                className: 'dsl-input',
+                type: 'number',
+                name: 'maxBytes',
+                min: '1048576',
+                max: '268435456',
+                step: '1',
+                value: settings.maxBytes ?? '',
+                onChange: event => update({ maxBytes: event.target.value }),
+              }),
+              h('span', { className: 'dsl-settings-unit' }, t('settingsBytesHint')),
+            ),
+            h('div', { className: 'dsl-settings-checks' },
+              h('label', { className: 'dsl-checkbox' },
+                h('input', {
+                  type: 'checkbox',
+                  name: 'autoReconnect',
+                  checked: settings.autoReconnect === true,
+                  onChange: event => update({ autoReconnect: event.target.checked }),
+                }),
+                h('span', null, t('settingsAutoReconnect')),
+              ),
+              h('label', { className: 'dsl-checkbox' },
+                h('input', {
+                  type: 'checkbox',
+                  name: 'defaultRawMode',
+                  checked: settings.defaultRawMode === true,
+                  onChange: event => update({ defaultRawMode: event.target.checked }),
+                }),
+                h('span', null, t('settingsDefaultRawMode')),
+              ),
             ),
           ),
+          h('p', { className: 'dsl-settings-validation' }, t('settingsValidationHint')),
+          h('div', { className: 'dsl-settings-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dsl-button dsl-button-primary',
+              'aria-label': t('settingsSave'),
+              onClick: () => logModel.saveSettings(),
+            }, t('settingsSave')),
+          ),
+          status.type === 'saved'
+            ? h('p', { className: 'dsl-settings-status dsl-settings-saved', role: 'status' }, t('settingsSaved'))
+            : null,
+          status.type === 'error'
+            ? h('p', { className: 'dsl-settings-status dsl-settings-error', role: 'alert' },
+              `${t('settingsSaveFailed')} ${status.message || logSnapshot.settingsError || ''}`)
+            : null,
+          loadErrors.length > 0
+            ? h('p', { className: 'dsl-settings-status dsl-settings-warning', role: 'status' },
+              t('settingsLoadWarning', { count: loadErrors.length }))
+            : null,
         ),
-        h('p', { className: 'dsl-settings-validation' }, t('settingsValidationHint')),
-        h('div', { className: 'dsl-settings-actions' },
-          h('button', {
-            type: 'button',
-            className: 'dsl-button dsl-button-primary',
-            'aria-label': t('settingsSave'),
-            onClick: () => logModel.saveSettings(),
-          }, t('settingsSave')),
-        ),
-        status.type === 'saved'
-          ? h('p', { className: 'dsl-settings-status dsl-settings-saved', role: 'status' }, t('settingsSaved'))
-          : null,
-        status.type === 'error'
-          ? h('p', { className: 'dsl-settings-status dsl-settings-error', role: 'alert' },
-            `${t('settingsSaveFailed')} ${status.message || logSnapshot.settingsError || ''}`)
-          : null,
-        loadErrors.length > 0
-          ? h('p', { className: 'dsl-settings-status dsl-settings-warning', role: 'status' },
-            t('settingsLoadWarning', { count: loadErrors.length }))
-          : null,
       );
     }
 
@@ -4494,6 +5054,10 @@ function renderApprovalBanner(t, logSnapshot, logModel) {
         || logSnapshot.session !== null
       );
 
+      const connectionView = logModel !== NO_LOG_MODEL
+        ? buildConnectionView(t, portSnapshot, logSnapshot)
+        : null;
+
       return h('section', {
         className: 'dsl-panel',
         'aria-label': t('title'),
@@ -4501,29 +5065,22 @@ function renderApprovalBanner(t, logSnapshot, logModel) {
       },
         h('style', null, PANEL_CSS),
         h('div', { className: 'dsl-page' },
-          h('header', { className: 'dsl-head' },
-            h('span', { className: 'dsl-mark', 'aria-hidden': true }, h(SerialLogIcon, { size: 23, active: true })),
-            h('div', { className: 'dsl-heading' },
-              h('h1', { className: 'dsl-title' }, t('title')),
-              h('p', { className: 'dsl-desc' }, t('description')),
-            ),
-            h('span', { className: 'dsl-status' },
-              h('span', { className: 'dsl-status-dot', 'aria-hidden': true }),
-              t('status'),
-            ),
-          ),
+          renderPanelAppbar(t, portSnapshot, logSnapshot, model),
           h('div', { className: 'dsl-note', role: 'note' },
             h(WarningGlyph, null),
             h('p', { className: 'dsl-note-text' }, t('limitation')),
           ),
           logModel !== NO_LOG_MODEL ? renderApprovalBanner(t, logSnapshot, logModel) : null,
-          renderPortSection(t, portSnapshot, model, portLocked),
-          renderConnectionSection(
-            t,
-            portSnapshot,
-            logSnapshot,
-            logModel === NO_LOG_MODEL ? null : logModel,
-            model,
+          h('div', { className: 'dsl-workspace' },
+            h('div', { className: 'dsl-sidebar-column' },
+              renderPortSection(t, portSnapshot, model, portLocked),
+              connectionView !== null
+                ? renderConnectionCard(t, connectionView, logModel, model)
+                : null,
+            ),
+            connectionView !== null
+              ? renderTerminalSection(t, connectionView, logModel)
+              : null,
           ),
           logModel !== NO_LOG_MODEL
             && typeof logModel.updateSettingsDraft === 'function'

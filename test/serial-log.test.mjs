@@ -1147,6 +1147,40 @@ test('snapshot, dropped, and stats frames update the drop counter and rates', as
   unsubscribe();
 });
 
+test('the serial workbench exposes Fluent appbar, terminal card, collapsed filters/settings and status bar', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['I (1) app: ready']));
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-head dsl-appbar').length, 1);
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-workspace').length, 1);
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-connection').length, 1);
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-terminal').length, 1);
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-statusbar').length, 1);
+
+  const filterDetails = findAll(tree, node => node.props?.className === 'dsl-filter-details');
+  assert.equal(filterDetails.length, 1);
+  assert.equal(filterDetails[0].props.open, undefined, 'advanced filters must default to collapsed');
+  assert.match(flattenText(filterDetails[0]), /Filters/);
+
+  const settings = findAll(tree, node => node.props?.className === 'dsl-settings');
+  assert.equal(settings.length, 1);
+  assert.equal(settings[0].type, 'details');
+  assert.equal(settings[0].props.open, undefined, 'settings must default to collapsed');
+
+  const statusbar = findAll(tree, node => node.props?.className === 'dsl-statusbar')[0];
+  assert.equal(statusbar.type, 'footer');
+  assert.equal(statusbar.props.role, 'status');
+  assert.match(flattenText(statusbar), /Lines: 1/);
+  assert.match(flattenText(statusbar), /Bytes\/s:/);
+  assert.match(flattenText(statusbar), /session-1/);
+  const terminal = findAll(tree, node => node.props?.className === 'dsl-terminal')[0];
+  assert.equal(terminal.props['data-dsl-terminal-card'], 'true');
+  assert.equal(terminal.props['aria-label'], harness.locales.dictionaries.get('serialLog').en.logHeading);
+  unsubscribe();
+});
+
 test('the log toolbar offers pause, resume, clear, save, auto-scroll and status metrics', async () => {
   const harness = boot({ ports: [BRIDGE] });
   const { socket, unsubscribe } = await connectBridge(harness);
@@ -1763,6 +1797,7 @@ test('flash and agent source lines render markers and appear in the AI summary',
     lines: [
       { text: '\x1b[32mesptool writing\x1b[0m', hostTime: 1700000000010, source: 'flash' },
       { text: 'AI prepared the flash plan', hostTime: 1700000000020, source: 'agent' },
+      { text: 'human typed command', hostTime: 1700000000025, source: 'human' },
       { text: 'boot: normal serial log', hostTime: 1700000000030 },
     ],
   });
@@ -1772,22 +1807,30 @@ test('flash and agent source lines render markers and appear in the AI summary',
     && node.props.className.includes('dsl-flash-source'));
   const agentMarker = findAll(tree, node => typeof node.props?.className === 'string'
     && node.props.className.includes('dsl-agent-source'));
+  const humanMarker = findAll(tree, node => typeof node.props?.className === 'string'
+    && node.props.className.includes('dsl-human-source'));
   assert.equal(flashMarker.length, 1);
   assert.equal(flattenText(flashMarker[0]), 'flash');
   assert.equal(agentMarker.length, 1);
   assert.equal(flattenText(agentMarker[0]), 'AI');
+  assert.equal(humanMarker.length, 1);
+  assert.equal(flattenText(humanMarker[0]), 'Human');
   assert.equal(findAll(tree, node => node.props?.className === 'dsl-log-line dsl-log-line-flash').length, 1);
   assert.equal(findAll(tree, node => node.props?.className === 'dsl-log-line dsl-log-line-agent').length, 1);
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-log-line dsl-log-line-human').length, 1);
   assert.equal(findAll(tree, node => node.props?.className === 'dsl-ansi dsl-ansi-32').length, 1);
   assert.ok(!flattenText(tree).includes('\x1b['), 'flash rendering must not expose ANSI escapes');
   assert.match(flattenText(tree), /esptool writing/);
   assert.match(flattenText(tree), /AI prepared the flash plan/);
+  assert.match(flattenText(tree), /human typed command/);
 
   const summary = harness.logModel.getAiSummary();
   assert.match(summary, /flashLines: 1/);
   assert.match(summary, /agentLines: 1/);
+  assert.match(summary, /humanLines: 1/);
   assert.match(summary, /\[flash\] .*esptool writing/);
   assert.match(summary, /\[AI\] AI prepared the flash plan/);
+  assert.match(summary, /\[human\] human typed command/);
   unsubscribe();
 });
 

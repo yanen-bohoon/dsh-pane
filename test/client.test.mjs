@@ -69,8 +69,10 @@ const SERIAL_KEYS = [
   'flashHint',
   'resumeFlashHint',
   'humanObservationActive',
+  'sessionId',
   'flashSource',
   'agentSource',
+  'humanSource',
   'reconnectHint',
   'disconnecting',
   'disconnected',
@@ -660,6 +662,28 @@ test('the panel CSS uses DSH theme variables for every color', async () => {
   for (const [, property, value] of colorDeclarations) {
     assert.match(value, /var\(--dsw-alias-/, `${property} must use a DSH theme alias token, got: ${value.trim()}`);
   }
+});
+
+test('the panel CSS defines a responsive Fluent workbench layout', () => {
+  const { slotRegistrations, locales, model } = boot();
+  const main = singleton(slotRegistrations, ({ options }) => options.name === 'main', 'main registration');
+  const tree = main.component({ t: locales.service.bind('serialLog'), model });
+  const style = singleton(findAll(tree, (node) => node.type === 'style'), () => true, 'component-local style element');
+  const css = style.props.children.join('\n');
+
+  assert.match(css, /\.dsl-appbar\s*\{/);
+  assert.match(css, /\.dsl-workspace\s*\{/);
+  assert.match(css, /\.dsl-terminal\s*\{/);
+  assert.match(css, /\.dsl-statusbar\s*\{/);
+  assert.match(css, /\.dsl-filter-details\s*\{/);
+  assert.match(css, /@container\s+dsl\s*\(min-width:\s*700px\)/);
+  assert.match(css, /\.dsl-workspace\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap/);
+  assert.match(css, /\.dsl-sidebar-column\s*\{[^}]*flex:\s*1 1 280px/);
+  assert.match(css, /\.dsl-terminal\s*\{[^}]*flex:\s*1 1 360px/);
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*reduce\)/);
+  assert.match(css, /\.dsl-source-agent\s*\{[^}]*color:\s*var\(--dsw-alias-json-tree-keyword\)/);
+  assert.match(css, /\.dsl-source-human\s*\{[^}]*color:\s*var\(--dsw-alias-state-warn-primary\)/);
+  assert.match(css, /\.dsl-log-line-human\s*\{[^}]*border-left-color:\s*var\(--dsw-alias-state-warn-primary\)/);
 });
 
 test('the header icon is an original currentColor SVG sized compactly', () => {

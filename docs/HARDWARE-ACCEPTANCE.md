@@ -36,6 +36,8 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | Error states | busy/driver-missing/not-found | PASS (unit) | Code-specific tests; no physical driver removal |
 | AI tool | ports/tail/search/wait live | PASS | `serial_log ports` returned COM15/COM18; live `serial-log-1` on COM18 returned `tail` 33 lines, `search` 7 matches, `wait` 1 match; no dropped lines |
 | AI flash | probe/plan/flash/erase; AI/human equal rights, no approval; flash output visible to human | **PASS (live, verify:false before fix)** | Probe matched ESP32-S3; flash wrote 315072 bytes and esptool reported `Hash of data verified`; code now omits the obsolete `--verify` flag (esptool verifies by default) |
+| AI flash default verify | real flash with default `verify:true` and no `--verify` flag | NOT RUN | Live pass used `verify:false` before the P2 fix; default-path live re-test pending |
+| Entry placement | header utilities button opens right-sidebar Serial Log tab; no left `sidebar.panellist` entry | PASS (code/unit) | `5ee8201`; slot registrations tested, bundle installed; no live visual screenshot |
 | Human observation during flash | panel stays mounted, same session id, flash source lines | **PASS** | Shared buffer recorded flash plan, `flash` source lines, `flash succeeded`, and `Serial session resumed` under the same session; receiver booted and printed `RX_KEEPALIVE READY` |
 | Copy AI summary | clipboard + visible status | PASS (unit) | Fake clipboard test; no live clipboard check |
 | Release | no P0/P1, docs, version | NOT READY | Hardware matrix above incomplete |

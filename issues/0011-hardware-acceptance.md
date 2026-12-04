@@ -25,6 +25,9 @@ Covers 9–13, 29–34, 43.
 - [ ] 1 MB/s 持续日志 10 分钟不崩溃、不无限增长内存，UI 可交互。
 - [ ] 明暗主题、中英文、空状态、错误状态和键盘操作全部人工复核。
 - [ ] 插件详情文档写明串口访问范围、驱动依赖和已知限制。
+- [ ] 入口位于会话标题栏右侧栏控件旁（`conversation.session.header.utilities`），点击打开右侧栏「串口日志」tab；左侧栏「更多」不再出现 Serial Log 入口。
+- [ ] AI `serial_session` 从干净状态可连续 open/close/open 三轮，close 后无残留 `serial-worker` 进程，面板显示同一 session。
+- [ ] `serial_flash` 使用默认 `verify:true`（不传已废弃的 `--verify`）完成真实 probe/flash 复测，并记录 esptool 验证输出。
 - [ ] 发布前没有未解决的 P0/P1 缺陷，验收记录归档在仓库中。
 
 ## Blocked by
@@ -44,5 +47,5 @@ Covers 9–13, 29–34, 43.
 
 ## Implementation status
 
-Code for all prior issues is complete and installed. Current-machine partial acceptance: Windows 10, COM18 native ESP32-S3 open/close, three-cycle AI session lifecycle, real probe and receiver firmware flash (verify:false), and 210 automated tests pass. Windows 11, CP210x/CH340/FTDI, C3/S2, hub, hot-plug/deep-sleep, and 10-minute wall-clock soak remain **pending human hardware acceptance**. See [HARDWARE-ACCEPTANCE.md](../docs/HARDWARE-ACCEPTANCE.md). Do not release until the matrix is complete.
+Code for all prior issues is complete and installed. Current-machine partial acceptance: Windows 10, COM18 native ESP32-S3 open/close, three-cycle AI session lifecycle, real probe and receiver firmware flash (verify:false), right-sidebar entry implementation, and 210 automated tests pass. Windows 11, CP210x/CH340/FTDI, C3/S2, hub, hot-plug/deep-sleep, default `verify:true` flash re-test, and 10-minute wall-clock soak remain **pending human hardware acceptance**. See [HARDWARE-ACCEPTANCE.md](../docs/HARDWARE-ACCEPTANCE.md). Do not release until the matrix is complete.
 

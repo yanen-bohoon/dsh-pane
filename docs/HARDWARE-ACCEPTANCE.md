@@ -30,7 +30,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | FTDI bridge | enumerate + connect + log | NOT RUN | Fixture-only |
 | Direct USB + hub | enumerate/connect | NOT RUN | No hub test |
 | Hot-plug / reset / deep sleep | reconnect within 2s | NOT RUN | Fake-transport tests only |
-| 1 MB/s soak | 10 minutes, bounded memory, UI interactive | PARTIAL | Simulated 1 MiB stream test passes; no wall-clock 10-minute run |
+| 1 MB/s soak | 10 minutes, bounded memory, UI interactive | PARTIAL | Simulated 600 logical seconds at 1 MB/s: 100000 retained lines, 14.3 MB retained bytes, 4,268,000 dropped lines, max heap 308 MB (`scripts/soak-1mbps.mjs`); no wall-clock 10-minute UI run |
 | Dark/light themes | visual readability | PARTIAL | CSS token tests pass; no screenshot |
 | Chinese/English | all visible copy | PASS (unit) | Runtime dictionaries checked; no live locale switch |
 | Error states | busy/driver-missing/not-found | PASS (unit) | Code-specific tests; no physical driver removal |

@@ -84,6 +84,12 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 **Status: OPEN P0.**
 
+## P0 fix status (code)
+
+- **AI connection parity:** `serial_session` (`open`/`close`/`status`) and `/api/serialLog/session/current` implemented. AI can open COM18 without a human click; the panel auto-attaches to the same session. Automated: 202/202 tests pass. Live re-test pending.
+- **Panel approval:** `serial_flash` uses `service.requestApproval` and a panel-local one-time banner; DSH approval is no longer required. Approve/Reject call `/api/serialLog/flash/approval`; rejection/timeout/close cleans up without writing. Automated: 202/202 tests pass. Live re-test pending.
+- **Probe timeout:** a timed-out esptool process that already emitted `Chip is ...` is accepted as a partial successful probe; no output still reports `flash/timeout`. Automated coverage passes. Live re-test pending.
+
 ## Final status
 
 - Release remains **NOT READY**.

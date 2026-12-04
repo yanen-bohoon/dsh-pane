@@ -376,7 +376,52 @@ test('the Fetch route rejects malformed and mismatched client-request envelopes 
   });
 });
 
-test('the Host plugin registers all three exact Fetch routes and the stream upgrade', async () => {
+test('session/current returns the active session info or null', async () => {
+  let active = {
+    getInfo: () => ({ id: 'session-1', path: 'COM3', baudRate: 115200 }),
+  };
+  const handler = createSerialLogRpcHandler({
+    service: {
+      getActiveSession: () => active,
+    },
+  });
+
+  const present = await handler('session/current', {}, undefined, {});
+  assert.deepEqual(present, {
+    ok: true,
+    value: { session: { id: 'session-1', path: 'COM3', baudRate: 115200 } },
+  });
+
+  active = null;
+  const empty = await handler('session/current', {}, undefined, {});
+  assert.deepEqual(empty, { ok: true, value: { session: null } });
+});
+
+test('flash/approval validates decisions and resolves one-time tokens', async () => {
+  const resolved = [];
+  const handler = createSerialLogRpcHandler({
+    service: {
+      resolveApproval(token, decision) {
+        resolved.push([token, decision]);
+        return token === 'approval-1';
+      },
+    },
+  });
+
+  const result = await handler('flash/approval', { token: 'approval-1', decision: 'allow-once' }, undefined, {});
+  assert.deepEqual(result, { ok: true, value: { resolved: true } });
+  assert.deepEqual(resolved, [['approval-1', 'allow-once']]);
+
+  const unknown = await handler('flash/approval', { token: 'approval-2', decision: 'reject' }, undefined, {});
+  assert.equal(unknown.ok, false);
+  assert.equal(unknown.error.code, 'flash/approval-not-found');
+
+  const invalid = await handler('flash/approval', { token: 'approval-1', decision: 'allow' }, undefined, {});
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.error.code, 'session/validation-failed');
+});
+
+test('the Host plugin registers all five exact Fetch routes and the stream upgrade', async () => {
   const mod = await import('../index.js');
   const effects = [];
   const fetchRoutes = [];
@@ -415,8 +460,10 @@ test('the Host plugin registers all three exact Fetch routes and the stream upgr
   assert.deepEqual(
     fetchRoutes.map((route) => route.path).sort(),
     [
+      '/api/serialLog/flash/approval',
       '/api/serialLog/ports/list',
       '/api/serialLog/session/close',
+      '/api/serialLog/session/current',
       '/api/serialLog/session/open',
     ],
   );

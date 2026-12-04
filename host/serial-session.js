@@ -99,6 +99,7 @@ export class SerialSession {
   #manualClose = false;
   #closing = false;
   #suspendedForFlash = false;
+  #pendingApproval = null;
 
   constructor({
     id,
@@ -165,6 +166,46 @@ export class SerialSession {
       currentBufferBytes: buffer.bytes,
       droppedLines: buffer.droppedLines,
     };
+  }
+
+  /**
+   * Publish a panel-visible approval request. The snapshot includes the
+   * pending approval so a newly attached Client can render it too.
+   */
+  setPendingApproval({ token, action, reason, expiresAt } = {}) {
+    if (typeof token !== 'string' || token.length === 0) {
+      throw new TypeError('setPendingApproval requires a non-empty token');
+    }
+    if (typeof action !== 'string' || action.length === 0) {
+      throw new TypeError('setPendingApproval requires a non-empty action');
+    }
+    const pending = {
+      token,
+      action,
+      reason: typeof reason === 'string' ? reason : '',
+      expiresAt: typeof expiresAt === 'number' && Number.isFinite(expiresAt) ? expiresAt : null,
+    };
+    this.#pendingApproval = pending;
+    this.#emit({ type: 'approval', ...pending });
+    return this.getPendingApproval();
+  }
+
+  /** Clear the pending approval, optionally only when its token matches. */
+  clearPendingApproval(token, decision = 'cancelled') {
+    const pending = this.#pendingApproval;
+    if (pending === null) return false;
+    if (token !== undefined && token !== pending.token) return false;
+    this.#pendingApproval = null;
+    this.#emit({
+      type: 'approval-resolved',
+      token: pending.token,
+      decision,
+    });
+    return true;
+  }
+
+  getPendingApproval() {
+    return this.#pendingApproval === null ? null : { ...this.#pendingApproval };
   }
 
   /**
@@ -322,6 +363,7 @@ export class SerialSession {
   }
 
   async close() {
+    this.clearPendingApproval(undefined, 'cancelled');
     this.#manualClose = true;
     this.#closing = true;
     this.#suspendedForFlash = false;
@@ -568,7 +610,7 @@ export class SerialSession {
 
   #snapshotFrame() {
     const snapshot = this.#buffer.snapshot();
-    return {
+    const frame = {
       type: 'snapshot',
       session: {
         id: this.id,
@@ -577,7 +619,9 @@ export class SerialSession {
       },
       lines: snapshot.lines,
       droppedLines: snapshot.droppedLines,
+      pendingApproval: this.getPendingApproval(),
     };
+    return frame;
   }
 
   #startStats() {

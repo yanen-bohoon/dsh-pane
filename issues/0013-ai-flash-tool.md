@@ -55,5 +55,5 @@ Covers 57–70.
 
 ## Implementation status
 
-Implemented with the revised host-owned observation model: `serial_flash` plan/probe/flash/erase, DSH one-shot approval gates, suspend/resume of the same SerialSession, esptool output and AI timeline events written to the shared buffer with `source` markers, and `finally` resume. `npm test` passes 184/184. See [verification](../docs/VERIFICATION-0013.md). esptool is not installed on this machine; real flash and live approval UI remain for issue 0011.
+Implemented with the revised host-owned observation model: `serial_flash` plan/probe/flash/erase, panel-local one-time approval, suspend/resume of the same SerialSession, esptool output and AI timeline events written to the shared buffer with `source` markers, and `finally` resume. `npm test` passes 202/202. See [verification](../docs/VERIFICATION-0013.md). Real flash and live approval UI remain for issue 0011.
 

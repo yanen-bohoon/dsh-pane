@@ -58,6 +58,41 @@ class FakeTransport {
   }
 }
 
+test('SerialSession: pending approval is in snapshots and emits approval frames', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({ id: 'approval-session', path: 'COM22', baudRate: 115200, transport });
+  await session.open();
+  const frames = [];
+  session.subscribe((frame) => frames.push(frame));
+
+  const pending = session.setPendingApproval({
+    token: 'approval-token-1',
+    action: 'flash',
+    reason: 'write firmware',
+    expiresAt: 123456,
+  });
+
+  assert.deepEqual(session.getPendingApproval(), pending);
+  assert.deepEqual(session.getSnapshot().pendingApproval, pending);
+  assert.deepEqual(frames.at(-1), {
+    type: 'approval',
+    token: 'approval-token-1',
+    action: 'flash',
+    reason: 'write firmware',
+    expiresAt: 123456,
+  });
+
+  assert.equal(session.clearPendingApproval('wrong-token', 'rejected'), false);
+  assert.equal(session.clearPendingApproval('approval-token-1', 'allowed-once'), true);
+  assert.equal(session.getPendingApproval(), null);
+  assert.equal(session.getSnapshot().pendingApproval, null);
+  assert.deepEqual(frames.at(-1), {
+    type: 'approval-resolved',
+    token: 'approval-token-1',
+    decision: 'allowed-once',
+  });
+});
+
 test('SerialSession: suspendForFlash keeps the session and subscribers while releasing the transport', async () => {
   const transport = new FakeTransport();
   const session = new SerialSession({
@@ -129,6 +164,7 @@ test('SerialSession: open publishes connecting then connected and disables DTR/R
       session: { id: 's1', path: 'COM3', baudRate: 115200 },
       lines: [],
       droppedLines: 0,
+      pendingApproval: null,
     },
     { type: 'state', state: 'connecting' },
     { type: 'state', state: 'connected' },
@@ -143,6 +179,7 @@ test('SerialSession: open publishes connecting then connected and disables DTR/R
     session: { id: 's1', path: 'COM3', baudRate: 115200 },
     lines: [],
     droppedLines: 0,
+    pendingApproval: null,
   });
 });
 
@@ -163,6 +200,7 @@ test('SerialSession: data frames carry assembled lines and subscriber snapshots 
       session: { id: 's2', path: 'COM4', baudRate: 9600 },
       lines: [],
       droppedLines: 0,
+      pendingApproval: null,
     },
     {
       type: 'data',

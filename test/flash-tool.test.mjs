@@ -256,6 +256,61 @@ test('serial_flash probe: esptool runs only while the active session is suspende
   assert.ok(events.includes('resume'));
 });
 
+test('serial_flash probe: accepts parsed chip output from a timed-out process as partial success', async () => {
+  const { tool, process } = createTool();
+  process.queue.push({
+    exitCode: null,
+    stdout: 'Chip is ESP32-S3 (revision v0.2)\nMAC: aa:bb:cc:dd:ee:ff\n',
+    stderr: '',
+    timedOut: true,
+  });
+
+  const result = await tool.execute({ action: 'probe', portPath: 'COM7' }, EXEC);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.chip, 'ESP32-S3');
+  assert.equal(result.partial, true);
+  assert.equal(result.timedOut, true);
+});
+
+test('serial_flash probe: a timeout without chip information remains flash/timeout', async () => {
+  const { tool, process } = createTool();
+  process.queue.push({ exitCode: null, stdout: '', stderr: '', timedOut: true });
+
+  const result = await tool.execute({ action: 'probe', portPath: 'COM7' }, EXEC);
+
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'flash/timeout');
+});
+
+test('serial_flash flash expectedChip: a partial probe still allows the approved write', async () => {
+  const { service } = createService();
+  const processRunner = async (_command, args) => {
+    if (args.includes('chip_id')) {
+      return { exitCode: null, stdout: 'Chip is ESP32-S3', stderr: '', timedOut: true };
+    }
+    return { exitCode: 0, stdout: 'wrote firmware', stderr: '' };
+  };
+  const tool = createSerialFlashTool({
+    service,
+    approval: createApproval('allowed-once').service,
+    processRunner,
+    fileSystem: createFileSystem(),
+    resolveEsptool: async () => ({ command: 'python', args: ['-m', 'esptool'] }),
+    now: () => 1000,
+  });
+
+  const result = await tool.execute({
+    action: 'flash',
+    firmwarePath: 'C:\\firmware.bin',
+    offset: '0x10000',
+    expectedChip: 'esp32s3',
+  }, EXEC);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.action, 'flash');
+});
+
 test('serial_flash probe: reports esptool missing when the resolver has no tool', async () => {
   const { tool } = createTool({ resolveEsptool: async () => null });
 
@@ -263,6 +318,67 @@ test('serial_flash probe: reports esptool missing when the resolver has no tool'
 
   assert.equal(result.ok, false);
   assert.equal(result.error.code, 'flash/esptool-missing');
+});
+
+test('serial_flash flash: panel service approval is preferred over DSH approval and needs no exec agent', async () => {
+  const bundle = createService();
+  const approvalRequests = [];
+  bundle.service.requestApproval = async (request) => {
+    approvalRequests.push(request);
+    return 'allowed-once';
+  };
+  const process = createProcessRunner();
+  process.queue.push({ exitCode: 0, stdout: 'wrote firmware', stderr: '' });
+  const tool = createSerialFlashTool({
+    service: bundle.service,
+    approval: null,
+    processRunner: process.runner,
+    fileSystem: createFileSystem(),
+    resolveEsptool: async () => ({ command: 'python', args: ['-m', 'esptool'] }),
+    now: () => 1000,
+  });
+
+  const result = await tool.execute({
+    action: 'flash',
+    firmwarePath: 'C:\\firmware.bin',
+    offset: '0x10000',
+  }, {});
+
+  assert.equal(result.ok, true);
+  assert.equal(approvalRequests.length, 1);
+  assert.equal(approvalRequests[0].sessionId, 'session-1');
+  assert.match(approvalRequests[0].reason, /firmware\.bin/);
+  assert.ok(bundle.events.includes('suspend'));
+});
+
+test('serial_flash flash: panel rejection and timeout never execute or suspend', async () => {
+  for (const [outcome, code] of [
+    ['rejected', 'flash/approval-rejected'],
+    ['timeout', 'flash/approval-timeout'],
+  ]) {
+    const bundle = createService();
+    bundle.service.requestApproval = async () => outcome;
+    const process = createProcessRunner();
+    const tool = createSerialFlashTool({
+      service: bundle.service,
+      approval: null,
+      processRunner: process.runner,
+      fileSystem: createFileSystem(),
+      resolveEsptool: async () => ({ command: 'python', args: ['-m', 'esptool'] }),
+      now: () => 1000,
+    });
+
+    const result = await tool.execute({
+      action: 'flash',
+      firmwarePath: 'C:\\firmware.bin',
+      offset: '0x10000',
+    }, {});
+
+    assert.equal(result.ok, false, outcome);
+    assert.equal(result.error.code, code, outcome);
+    assert.equal(process.calls.length, 0, outcome);
+    assert.equal(bundle.events.includes('suspend'), false, outcome);
+  }
 });
 
 test('serial_flash flash: rejected, cancelled, and unavailable approvals never execute or close the session', async () => {
@@ -590,11 +706,19 @@ test('serial_flash: flash output and AI timeline share the serial buffer visible
     now: () => 1000,
   });
 
-  const result = await tool.execute({
+  const pendingExecution = tool.execute({
     action: 'flash',
     firmwarePath: 'C:\\firmware.bin',
     offset: '0x10000',
   }, EXEC);
+  let pendingApproval = null;
+  for (let attempt = 0; attempt < 100 && pendingApproval === null; attempt += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    pendingApproval = session.getPendingApproval();
+  }
+  assert.ok(pendingApproval, 'panel pending approval must be published before execution');
+  assert.equal(service.resolveApproval(pendingApproval.token, 'allow-once'), true);
+  const result = await pendingExecution;
 
   assert.equal(result.ok, true);
   const snapshot = session.getSnapshot();

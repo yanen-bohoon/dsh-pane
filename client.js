@@ -46,6 +46,17 @@ window.__ModuleLoader__.load({
       reconnecting: '正在重连…',
       flashing: '烧录中',
       resuming: '恢复中',
+      externalSessionAttached: '已附着 AI/外部创建的会话。',
+      externalSessionHint: '人工视图保持实时；暂停、过滤和复制 AI 摘要仍然可用。',
+      approvalHeading: '需要人工审批',
+      approvalAction: '动作：{action}',
+      approvalReason: '原因：{reason}',
+      approvalApproveOnce: '批准一次',
+      approvalReject: '拒绝',
+      approvalExpiresIn: '{seconds} 秒后过期',
+      approvalExpired: '审批已过期',
+      approvalFailed: '审批失败：',
+      approvalResolving: '正在提交…',
       flashHint: 'AI 正在通过这个串口会话烧录；烧录输出实时显示，串口只是临时暂停，并未断开。',
       resumeFlashHint: '烧录已完成，正在恢复串口会话；人工观察保持中。',
       humanObservationActive: '人工观察保持中 · 会话 {session}',
@@ -187,6 +198,17 @@ window.__ModuleLoader__.load({
       reconnecting: 'Reconnecting…',
       flashing: 'Flashing',
       resuming: 'Resuming',
+      externalSessionAttached: 'AI/external session attached.',
+      externalSessionHint: 'Human view is live; pause, filters and Copy AI summary remain available.',
+      approvalHeading: 'Human approval required',
+      approvalAction: 'Action: {action}',
+      approvalReason: 'Reason: {reason}',
+      approvalApproveOnce: 'Approve once',
+      approvalReject: 'Reject',
+      approvalExpiresIn: 'Expires in {seconds}s',
+      approvalExpired: 'Approval expired',
+      approvalFailed: 'Approval failed: ',
+      approvalResolving: 'Submitting…',
       flashHint: 'AI is flashing through this serial session. Flashing output is live; the serial port is temporarily suspended, not disconnected.',
       resumeFlashHint: 'Flashing finished. Restoring the serial session; human observation remains active.',
       humanObservationActive: 'Human observation active · session {session}',
@@ -410,6 +432,12 @@ window.__ModuleLoader__.load({
       selectedLineIds: EMPTY_LINES,
       selectedCount: 0,
       copyStatus: '',
+      externalSessionAttached: false,
+      pendingApproval: null,
+      approvalError: '',
+      approvalResolving: false,
+      approvalSecondsRemaining: null,
+      approvalExpired: false,
       settings: SETTINGS_DEFAULTS,
       settingsDraft: SETTINGS_DEFAULTS,
       settingsStatus: Object.freeze({ type: 'idle', message: '' }),
@@ -451,6 +479,11 @@ window.__ModuleLoader__.load({
       selectedText: () => '',
       copySelectedText: () => '',
       copyText: () => '',
+      attachSession: () => false,
+      setPendingApproval: () => {},
+      getCurrentSession: () => Promise.resolve(null),
+      pollCurrentSession: () => Promise.resolve(null),
+      resolveApproval: () => ({ ok: false, error: { code: 'serialLog/no-model', message: 'approval model unavailable' } }),
       getAiSummary: () => [
         'Serial Log AI Summary',
         'session: none',
@@ -543,6 +576,34 @@ window.__ModuleLoader__.load({
           : DEFAULT_BAUD_RATE,
         kind,
       });
+    }
+
+    function normalizeApproval(value) {
+      if (value === null || typeof value !== 'object') return null;
+      const token = textValue(value.token);
+      if (token === '') return null;
+      return Object.freeze({
+        token,
+        action: textValue(value.action),
+        reason: textValue(value.reason),
+        expiresAt: value.expiresAt === undefined ? null : value.expiresAt,
+      });
+    }
+
+    function approvalExpiryMs(value) {
+      if (typeof value === 'number' && Number.isFinite(value)) return value;
+      if (value && typeof value === 'object' && typeof value.getTime === 'function') {
+        const time = value.getTime();
+        return Number.isFinite(time) ? time : null;
+      }
+      if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if (trimmed === '') return null;
+        if (/^\d+$/.test(trimmed)) return Number(trimmed);
+        const parsed = Date.parse(trimmed);
+        return Number.isNaN(parsed) ? null : parsed;
+      }
+      return null;
     }
 
     function normalizeLine(value) {
@@ -1080,10 +1141,24 @@ window.__ModuleLoader__.load({
       #openSession;
       #closeSession;
       #openWebSocket;
+      #getCurrentSession = null;
+      #resolveApprovalRpc = null;
       #disposed = false;
       #listeners = new Set();
       #snapshot = EMPTY_SERIAL_SNAPSHOT;
       #portUnsubscribe = null;
+      #pollTimer = null;
+      #polling = false;
+      #pollController = null;
+      #ignoredSessionId = null;
+      #externalSessionAttached = false;
+      #pendingApproval = null;
+      #approvalError = '';
+      #approvalResolving = false;
+      #approvalSecondsRemaining = null;
+      #approvalExpired = false;
+      #approvalTimer = null;
+      #approvalController = null;
       #generation = 0;
       #openController = null;
       #closeController = null;
@@ -1131,6 +1206,8 @@ window.__ModuleLoader__.load({
         this.#openSession = options.openSession;
         this.#closeSession = options.closeSession;
         this.#openWebSocket = options.openWebSocket;
+        this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
+        this.#resolveApprovalRpc = typeof options.resolveApproval === 'function' ? options.resolveApproval : null;
         this.#settingsStore = options.settingsStore ?? new SerialLogSettingsStore(null);
         if (!this.#settingsStore || typeof this.#settingsStore.get !== 'function') {
           throw new TypeError('SerialLogModel needs a settings store');
@@ -1169,6 +1246,130 @@ window.__ModuleLoader__.load({
 
       getSnapshot = () => this.#snapshot;
 
+      attachSession = (info) => {
+        if (this.#disposed) return false;
+        const raw = info && typeof info === 'object'
+          ? (Object.prototype.hasOwnProperty.call(info, 'session')
+            ? info.session
+            : (Object.prototype.hasOwnProperty.call(info, 'activeSession') ? info.activeSession : info))
+          : info;
+        const session = normalizeSession(raw);
+        if (session === null) return false;
+        const existing = this.#snapshot.session;
+        if (existing !== null) {
+          if (existing.id !== session.id) return false;
+          if (this.#socket !== null) return true;
+          this.#externalSessionAttached = true;
+          this.#publish({ ...this.#snapshot, status: 'connected', session, error: null });
+          this.#openSocket(session);
+          return true;
+        }
+        if (this.#isActive() || this.#openController !== null) return false;
+
+        const stableId = textValue(info?.stableId ?? raw?.stableId);
+        const portsSnapshot = this.#portModel.getSnapshot();
+        const matchedPort = portsSnapshot.ports.find(port =>
+          (stableId !== '' && port.stableId === stableId) || port.path === session.path) || null;
+        if (info && typeof info === 'object' && Object.prototype.hasOwnProperty.call(info, 'pendingApproval')) {
+          this.#setPendingApproval(info.pendingApproval);
+        } else if (raw && typeof raw === 'object' && Object.prototype.hasOwnProperty.call(raw, 'pendingApproval')) {
+          this.#setPendingApproval(raw.pendingApproval);
+        }
+        this.#closeSocket();
+        this.#lines = EMPTY_LINES;
+        this.#selected.clear();
+        this.#pendingLineCount = 0;
+        this.#droppedLines = 0;
+        this.#bytesPerSecond = 0;
+        this.#linesPerSecond = 0;
+        this.#externalSessionAttached = true;
+        this.#ignoredSessionId = null;
+        if (matchedPort !== null) this.#portModel.select(matchedPort.stableId);
+        this.#publish({
+          ...this.#snapshot,
+          status: 'connected',
+          session,
+          selectedPort: matchedPort,
+          baudRate: session.baudRate,
+          externalSessionAttached: true,
+          error: null,
+          statusMessage: '',
+        });
+        this.#openSocket(session);
+        this.#startSessionPolling();
+        return true;
+      };
+
+      setPendingApproval = (value) => {
+        if (this.#disposed) return;
+        this.#setPendingApproval(value);
+        this.#publish(this.#snapshot);
+      };
+
+      getCurrentSession = (signal) => (this.#getCurrentSession === null
+        ? Promise.resolve(null)
+        : this.#getCurrentSession(signal));
+
+      pollCurrentSession = () => this.#pollCurrentSession(true);
+
+      #startSessionPolling() {
+        if (this.#disposed || this.#getCurrentSession === null || this.#listeners.size === 0) return;
+        if (this.#pollTimer !== null) return;
+        void this.#pollCurrentSession();
+        if (typeof setInterval === 'function') {
+          this.#pollTimer = setInterval(() => {
+            void this.#pollCurrentSession();
+          }, 1000);
+        }
+      }
+
+      #stopSessionPolling() {
+        if (this.#pollTimer !== null && typeof clearInterval === 'function') {
+          clearInterval(this.#pollTimer);
+        }
+        this.#pollTimer = null;
+        if (this.#pollController !== null) {
+          this.#pollController.abort();
+          this.#pollController = null;
+        }
+        this.#polling = false;
+      }
+
+      async #pollCurrentSession(force = false) {
+        if (this.#disposed
+          || (!force && this.#listeners.size === 0)
+          || this.#getCurrentSession === null
+          || this.#polling
+          || this.#snapshot.session !== null) return null;
+        const controller = new AbortController();
+        this.#polling = true;
+        this.#pollController = controller;
+        try {
+          const result = await this.#getCurrentSession(controller.signal);
+          if (this.#disposed || controller.signal.aborted) return null;
+          if (result === null || typeof result !== 'object' || result.ok === false) return null;
+          const value = result.ok === true ? (result.value ?? result) : result;
+          const raw = value && typeof value === 'object'
+            ? (Object.prototype.hasOwnProperty.call(value, 'session')
+              ? value.session
+              : (Object.prototype.hasOwnProperty.call(value, 'activeSession') ? value.activeSession : value))
+            : value;
+          if (raw === null || raw === undefined) return null;
+          const session = normalizeSession(raw);
+          if (session === null || session.id === this.#ignoredSessionId) return null;
+          const info = { ...raw, stableId: textValue(raw?.stableId) || undefined };
+          if (value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'pendingApproval')) {
+            info.pendingApproval = value.pendingApproval;
+          }
+          return this.attachSession(info);
+        } catch {
+          return null;
+        } finally {
+          if (this.#pollController === controller) this.#pollController = null;
+          this.#polling = false;
+        }
+      }
+
       subscribe = (listener) => {
         if (this.#disposed || typeof listener !== 'function') return () => {};
         const first = this.#listeners.size === 0;
@@ -1176,12 +1377,16 @@ window.__ModuleLoader__.load({
         if (first) {
           this.#portUnsubscribe = this.#portModel.subscribe(() => this.#syncPort());
           this.#syncPort();
+          if (this.#snapshot.session === null) this.#startSessionPolling();
         }
         return () => {
           this.#listeners.delete(listener);
-          if (this.#listeners.size === 0 && this.#portUnsubscribe !== null) {
-            this.#portUnsubscribe();
-            this.#portUnsubscribe = null;
+          if (this.#listeners.size === 0) {
+            this.#stopSessionPolling();
+            if (this.#portUnsubscribe !== null) {
+              this.#portUnsubscribe();
+              this.#portUnsubscribe = null;
+            }
           }
         };
       };
@@ -1462,6 +1667,96 @@ window.__ModuleLoader__.load({
         this.#publish(this.#snapshot);
       };
 
+      resolveApproval = async (decision) => {
+        if (this.#disposed) {
+          return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
+        }
+        if (decision !== 'allow-once' && decision !== 'reject') {
+          return { ok: false, error: { code: 'serialLog/invalid-decision', message: 'decision must be allow-once or reject' } };
+        }
+        const pending = this.#pendingApproval;
+        if (pending === null) {
+          return { ok: false, error: { code: 'serialLog/no-approval', message: 'no pending approval' } };
+        }
+        if (this.#approvalResolving) {
+          return { ok: false, error: { code: 'serialLog/approval-busy', message: 'approval is already being submitted' } };
+        }
+        if (this.#resolveApprovalRpc === null) {
+          this.#approvalError = 'approval service is unavailable';
+          this.#publish(this.#snapshot);
+          return { ok: false, error: { code: 'serialLog/approval-unavailable', message: this.#approvalError } };
+        }
+        const controller = new AbortController();
+        this.#approvalController = controller;
+        this.#approvalResolving = true;
+        this.#approvalError = '';
+        this.#publish(this.#snapshot);
+        try {
+          const result = await this.#resolveApprovalRpc(
+            { token: pending.token, decision },
+            controller.signal,
+          );
+          if (this.#disposed || controller.signal.aborted) {
+            return { ok: false, error: { code: 'serialLog/approval-cancelled', message: 'approval request was cancelled' } };
+          }
+          if (result !== null && typeof result === 'object' && result.ok === true) {
+            this.#setPendingApproval(null);
+            this.#approvalResolving = false;
+            this.#approvalError = '';
+            this.#publish(this.#snapshot);
+            return result;
+          }
+          const message = result && result.error && result.error.message
+            ? result.error.message
+            : 'approval request failed';
+          this.#approvalResolving = false;
+          this.#approvalError = message;
+          this.#publish(this.#snapshot);
+          return result && typeof result === 'object'
+            ? result
+            : { ok: false, error: { code: 'serialLog/approval-failed', message } };
+        } catch (error) {
+          if (this.#disposed || controller.signal.aborted) {
+            return { ok: false, error: { code: 'serialLog/approval-cancelled', message: 'approval request was cancelled' } };
+          }
+          this.#approvalResolving = false;
+          this.#approvalError = errorMessage(error);
+          this.#publish(this.#snapshot);
+          return { ok: false, error: { code: 'serialLog/approval-failed', message: this.#approvalError } };
+        } finally {
+          if (this.#approvalController === controller) this.#approvalController = null;
+          if (this.#approvalResolving) {
+            this.#approvalResolving = false;
+            this.#publish(this.#snapshot);
+          }
+        }
+      };
+
+      #setPendingApproval(value) {
+        const approval = normalizeApproval(value);
+        this.#pendingApproval = approval;
+        this.#approvalError = '';
+        this.#approvalResolving = false;
+        this.#stopApprovalTimer();
+        if (approval !== null) this.#startApprovalTimer();
+      }
+
+      #startApprovalTimer() {
+        if (this.#pendingApproval === null || this.#pendingApproval.expiresAt === null) return;
+        if (typeof setInterval !== 'function') return;
+        this.#approvalTimer = setInterval(() => {
+          if (this.#disposed || this.#pendingApproval === null) return;
+          this.#publish(this.#snapshot);
+        }, 1000);
+      }
+
+      #stopApprovalTimer() {
+        if (this.#approvalTimer !== null && typeof clearInterval === 'function') {
+          clearInterval(this.#approvalTimer);
+        }
+        this.#approvalTimer = null;
+      }
+
       getSettings = () => this.#settings;
 
       getSettingsDraft = () => this.#settingsDraft;
@@ -1600,6 +1895,8 @@ window.__ModuleLoader__.load({
         const controller = new AbortController();
         this.#openController = controller;
         this.#closeSocket();
+        this.#externalSessionAttached = false;
+        this.#ignoredSessionId = null;
         this.#publish({
           ...this.#snapshot,
           status: 'connecting',
@@ -1616,6 +1913,7 @@ window.__ModuleLoader__.load({
         if (this.#snapshot.status === 'disconnecting') return Promise.resolve();
         const session = this.#snapshot.session;
         const active = this.#isActive() || this.#socket !== null;
+        if (session !== null) this.#ignoredSessionId = session.id;
         if (!active && session === null) {
           if (this.#snapshot.status !== 'disconnected') {
             this.#publish({ ...this.#snapshot, status: 'disconnected', session: null, error: null });
@@ -1648,6 +1946,12 @@ window.__ModuleLoader__.load({
         this.#openController = null;
         this.#closeController = null;
         this.#closeSocket();
+        this.#stopSessionPolling();
+        this.#stopApprovalTimer();
+        if (this.#approvalController !== null) {
+          this.#approvalController.abort();
+          this.#approvalController = null;
+        }
         if (this.#copyStatusTimer !== null && typeof clearTimeout === 'function') {
           clearTimeout(this.#copyStatusTimer);
           this.#copyStatusTimer = null;
@@ -1751,6 +2055,8 @@ window.__ModuleLoader__.load({
           }
           if (port.kind !== 'native') this.#baudByPort.set(port.stableId, baudRate);
           this.#persistPreference({ lastPortStableId: port.stableId, lastBaudRate: baudRate });
+          this.#externalSessionAttached = false;
+          this.#ignoredSessionId = null;
           this.#lines = EMPTY_LINES;
           this.#selected.clear();
           this.#pendingLineCount = 0;
@@ -1802,7 +2108,13 @@ window.__ModuleLoader__.load({
         this.#socket = socket;
         const onOpen = () => {
           if (this.#socket !== socket) return;
-          this.#publish({ ...this.#snapshot, status: 'connected', error: null });
+          this.#publish({
+            ...this.#snapshot,
+            status: this.#snapshot.status === 'flashing' || this.#snapshot.status === 'resuming'
+              ? this.#snapshot.status
+              : 'connected',
+            error: null,
+          });
         };
         const onMessage = (event) => {
           if (this.#socket !== socket) return;
@@ -1852,6 +2164,9 @@ window.__ModuleLoader__.load({
           this.#pendingLineCount = this.#paused ? lines.length : 0;
           const dropped = Number(frame.droppedLines);
           if (Number.isFinite(dropped)) this.#droppedLines = Math.max(0, Math.round(dropped));
+          if (Object.prototype.hasOwnProperty.call(frame, 'pendingApproval')) {
+            this.#setPendingApproval(frame.pendingApproval);
+          }
           this.#publish({
             ...this.#snapshot,
             status: this.#snapshot.status === 'flashing' || this.#snapshot.status === 'resuming'
@@ -1896,6 +2211,22 @@ window.__ModuleLoader__.load({
           this.#publish(this.#snapshot);
           return;
         }
+        if (frame.type === 'approval') {
+          const approval = normalizeApproval(frame);
+          if (approval !== null) {
+            this.#setPendingApproval(approval);
+            this.#publish(this.#snapshot);
+          }
+          return;
+        }
+        if (frame.type === 'approval-resolved') {
+          const token = textValue(frame.token);
+          if (this.#pendingApproval !== null && (token === '' || this.#pendingApproval.token === token)) {
+            this.#setPendingApproval(null);
+            this.#publish(this.#snapshot);
+          }
+          return;
+        }
         if (frame.type === 'state') {
           if (frame.state === 'error') {
             this.#publish({
@@ -1923,14 +2254,20 @@ window.__ModuleLoader__.load({
               statusMessage: typeof frame.message === 'string' ? frame.message : '',
             });
           } else if (frame.state === 'connecting' || frame.state === 'connected' || frame.state === 'disconnected') {
-            if (frame.state === 'disconnected') this.#closeSocket();
+            if (frame.state === 'disconnected') {
+              this.#closeSocket();
+              this.#externalSessionAttached = false;
+            }
             this.#publish({
               ...this.#snapshot,
               status: frame.state,
               session: frame.state === 'disconnected' ? null : this.#snapshot.session,
               error: null,
             });
-            if (frame.state === 'disconnected') this.#syncPort();
+            if (frame.state === 'disconnected') {
+              this.#syncPort();
+              this.#startSessionPolling();
+            }
           }
           return;
         }
@@ -1951,6 +2288,7 @@ window.__ModuleLoader__.load({
           const result = await this.#closeSession({ sessionId: session.id }, controller.signal);
           if (this.#disposed || generation !== this.#generation || controller.signal.aborted) return;
           if (result === null || typeof result !== 'object' || result.ok !== true) {
+            this.#externalSessionAttached = false;
             this.#publish({
               ...this.#snapshot,
               status: 'error',
@@ -1958,14 +2296,20 @@ window.__ModuleLoader__.load({
               error: errorFromResult(result, 'serialLog/session-close-failed'),
             });
             this.#syncPort();
+            this.#startSessionPolling();
             return;
           }
+          this.#ignoredSessionId = session.id;
+          this.#externalSessionAttached = false;
           this.#publish({ ...this.#snapshot, status: 'disconnected', session: null, error: null });
           this.#syncPort();
+          this.#startSessionPolling();
         } catch (error) {
           if (this.#disposed || generation !== this.#generation || controller.signal.aborted) return;
+          this.#externalSessionAttached = false;
           this.#publish({ ...this.#snapshot, status: 'error', session: null, error: errorFromThrow(error) });
           this.#syncPort();
+          this.#startSessionPolling();
         } finally {
           if (this.#closeController === controller) this.#closeController = null;
         }
@@ -1984,6 +2328,14 @@ window.__ModuleLoader__.load({
         const next = (snapshot.status === 'reconnecting' || snapshot.status === 'flashing' || snapshot.status === 'resuming')
           ? snapshot
           : { ...snapshot, statusMessage: '' };
+        const approvalExpiry = this.#pendingApproval === null
+          ? null
+          : approvalExpiryMs(this.#pendingApproval.expiresAt);
+        const approvalNow = Date.now();
+        this.#approvalExpired = approvalExpiry !== null && approvalExpiry <= approvalNow;
+        this.#approvalSecondsRemaining = approvalExpiry === null
+          ? null
+          : Math.max(0, Math.ceil((approvalExpiry - approvalNow) / 1000));
         const visibleRaw = this.#paused
           ? this.#lines.slice(0, Math.max(0, this.#lines.length - this.#pendingLineCount))
           : this.#lines;
@@ -2026,6 +2378,12 @@ window.__ModuleLoader__.load({
           selectedLineIds,
           selectedCount: selectedLineIds.length,
           copyStatus: this.#copyStatus,
+          externalSessionAttached: this.#externalSessionAttached,
+          pendingApproval: this.#pendingApproval,
+          approvalError: this.#approvalError,
+          approvalResolving: this.#approvalResolving,
+          approvalSecondsRemaining: this.#approvalSecondsRemaining,
+          approvalExpired: this.#approvalExpired,
           settings: this.#settings,
           settingsDraft: this.#settingsDraft,
           settingsStatus: this.#settingsStatus,
@@ -2603,6 +2961,69 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-state-business-primary);
   font-size: 12px;
   line-height: 18px;
+}
+.dsl-external-session {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--dsw-alias-state-business-primary);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-state-business-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.dsl-approval {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-state-warn-secondary);
+  border-left: 3px solid var(--dsw-alias-state-warn-primary);
+  border-radius: 10px;
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-label);
+}
+.dsl-approval-head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.dsl-approval-title {
+  margin: 0;
+  color: var(--dsw-alias-state-warn-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.dsl-approval-subtitle,
+.dsl-approval-reason,
+.dsl-approval-expiry,
+.dsl-approval-note,
+.dsl-approval-status {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+.dsl-approval-reason {
+  color: var(--dsw-alias-label-primary);
+}
+.dsl-approval-expiry {
+  color: var(--dsw-alias-label-secondary);
+}
+.dsl-approval-expired,
+.dsl-approval-error {
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsl-approval-error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+.dsl-approval-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 .dsl-source-marker {
   display: inline-flex;
@@ -3555,6 +3976,10 @@ window.__ModuleLoader__.load({
             onClick: () => canDisconnect ? logModel.disconnect() : logModel.connect(),
           }, buttonLabel),
         ),
+        logSnapshot.externalSessionAttached
+          ? h('p', { className: 'dsl-external-session', role: 'status' },
+            `${t('externalSessionAttached')} ${t('externalSessionHint')}`)
+          : null,
         status === 'flashing' ? h('p', { className: 'dsl-flash-note', role: 'status' },
           `${logSnapshot.statusMessage ? `${logSnapshot.statusMessage} · ` : ''}${t('flashHint')}`) : null,
         status === 'resuming' ? h('p', { className: 'dsl-flash-note', role: 'status' },
@@ -3776,7 +4201,57 @@ window.__ModuleLoader__.load({
       );
     }
 
-function renderSettingsSection(t, logSnapshot, logModel) {
+function renderApprovalBanner(t, logSnapshot, logModel) {
+      const approval = logSnapshot.pendingApproval;
+      if (approval === null || typeof approval !== 'object') return null;
+      const expired = logSnapshot.approvalExpired === true;
+      const seconds = Number.isFinite(logSnapshot.approvalSecondsRemaining)
+        ? logSnapshot.approvalSecondsRemaining
+        : null;
+      return h('section', {
+        className: 'dsl-approval',
+        role: 'alert',
+        'aria-live': 'assertive',
+        'data-approval-token': approval.token,
+      },
+        h('div', { className: 'dsl-approval-head' },
+          h('h2', { className: 'dsl-approval-title' }, t('approvalHeading')),
+          h('p', { className: 'dsl-approval-subtitle' }, t('approvalAction', {
+            action: approval.action || t('notAvailable'),
+          })),
+        ),
+        h('p', { className: 'dsl-approval-reason' }, t('approvalReason', {
+          reason: approval.reason || t('notAvailable'),
+        })),
+        h('p', { className: `dsl-approval-expiry${expired ? ' dsl-approval-expired' : ''}`, role: 'status' },
+          expired
+            ? t('approvalExpired')
+            : (seconds === null ? '' : t('approvalExpiresIn', { seconds }))),
+        logSnapshot.approvalError
+          ? h('p', { className: 'dsl-approval-error', role: 'alert' },
+            `${t('approvalFailed')}${logSnapshot.approvalError}`)
+          : null,
+        logSnapshot.approvalResolving
+          ? h('p', { className: 'dsl-approval-status', role: 'status' }, t('approvalResolving'))
+          : null,
+        h('div', { className: 'dsl-approval-actions' },
+          h('button', {
+            type: 'button',
+            className: 'dsl-button dsl-button-primary',
+            disabled: logSnapshot.approvalResolving === true || expired,
+            onClick: () => logModel.resolveApproval('allow-once'),
+          }, t('approvalApproveOnce')),
+          h('button', {
+            type: 'button',
+            className: 'dsl-button',
+            disabled: logSnapshot.approvalResolving === true,
+            onClick: () => logModel.resolveApproval('reject'),
+          }, t('approvalReject')),
+        ),
+      );
+    }
+
+    function renderSettingsSection(t, logSnapshot, logModel) {
       const settings = logSnapshot.settingsDraft && typeof logSnapshot.settingsDraft === 'object'
         ? logSnapshot.settingsDraft
         : (logSnapshot.settings && typeof logSnapshot.settings === 'object' ? logSnapshot.settings : SETTINGS_DEFAULTS);
@@ -4014,6 +4489,7 @@ function renderSettingsSection(t, logSnapshot, logModel) {
             h(WarningGlyph, null),
             h('p', { className: 'dsl-note-text' }, t('limitation')),
           ),
+          logModel !== NO_LOG_MODEL ? renderApprovalBanner(t, logSnapshot, logModel) : null,
           renderPortSection(t, portSnapshot, model, portLocked),
           renderConnectionSection(
             t,
@@ -4046,6 +4522,8 @@ function renderSettingsSection(t, logSnapshot, logModel) {
         const logModel = new SerialLogModel({
           portModel,
           settingsStore,
+          getCurrentSession: signal => ctx.connection.rpc.call('/api', 'serialLog/session/current', {}, signal),
+          resolveApproval: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/flash/approval', request, signal),
           openSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/open', request, signal),
           closeSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/close', request, signal),
           openWebSocket: path => ctx.connection.openWebSocket(path),

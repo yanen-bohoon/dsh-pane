@@ -397,14 +397,31 @@ async function runProbe({ args, processRunner, resolveEsptool, signal, service, 
   if (appendOutput && result.stdoutStreamed === false && result.stdout !== '') appendFlashChunk(service, result.stdout);
   if (appendOutput && result.stderrStreamed === false && result.stderr !== '') appendFlashChunk(service, result.stderr);
 
-  if (result.timedOut) return { ...failure('flash/timeout', 'esptool probe timed out'), ...boundedProcess(result) };
+  const probeText = `${result.stdout}\n${result.stderr}`;
+  const parsed = parseProbeOutput(probeText);
+  if (result.timedOut) {
+    if (parsed.chip !== null) {
+      return {
+        ok: true,
+        action: 'probe',
+        port,
+        chip: parsed.chip,
+        mac: parsed.mac,
+        flashSize: parsed.flashSize,
+        exitCode: result.exitCode,
+        partial: true,
+        timedOut: true,
+        ...boundedProcess(result),
+      };
+    }
+    return { ...failure('flash/timeout', 'esptool probe timed out without chip information'), ...boundedProcess(result) };
+  }
   if (result.aborted) return { ...failure('flash/aborted', 'esptool probe was aborted'), ...boundedProcess(result) };
   if (result.exitCode !== 0) {
     const code = esptoolFailureCode(result, 'flash/probe-failed');
     return { ...failure(code, `esptool probe failed with exit code ${String(result.exitCode)}`), ...boundedProcess(result) };
   }
 
-  const parsed = parseProbeOutput(result.stdout);
   return {
     ok: true,
     action: 'probe',
@@ -466,6 +483,40 @@ function requestApprovalOutcome(outcome) {
   if (outcome === 'rejected') return failure('flash/approval-rejected', 'Firmware approval was rejected');
   if (outcome === 'cancelled') return failure('flash/approval-cancelled', 'Firmware approval was cancelled');
   return failure('flash/approval-unavailable', 'Human approval is unavailable');
+}
+
+function panelApprovalOutcome(outcome) {
+  if (outcome === 'allowed-once') return { ok: true };
+  if (outcome === 'rejected') return failure('flash/approval-rejected', 'Firmware approval was rejected');
+  if (outcome === 'cancelled') return failure('flash/approval-cancelled', 'Firmware approval was cancelled');
+  if (outcome === 'timeout') return failure('flash/approval-timeout', 'Firmware approval timed out');
+  return failure('flash/approval-unavailable', 'Panel approval is unavailable');
+}
+
+async function requestApprovalForAction({ service, active, approval, exec, action, reason, timeoutMs }) {
+  if (typeof service?.requestApproval === 'function') {
+    try {
+      const session = typeof active?.getInfo === 'function' ? active.getInfo() : null;
+      const outcome = await service.requestApproval({
+        sessionId: session?.id,
+        action,
+        reason,
+        timeoutMs,
+        signal: exec?.signal,
+      });
+      return panelApprovalOutcome(outcome);
+    } catch (error) {
+      if (exec?.signal?.aborted === true) {
+        return failure('flash/approval-cancelled', 'Firmware approval was cancelled');
+      }
+      return failure('flash/approval-unavailable', error instanceof Error ? error.message : 'Panel approval is unavailable');
+    }
+  }
+
+  workflowEvent(service, `Approval requested: ${reason}`, 'approval');
+  const result = await requestApproval({ approval, exec, reason });
+  if (result.ok) workflowEvent(service, 'Human approval granted (allowed-once).', 'approval');
+  return result;
 }
 
 function workflowEvent(service, text, kind) {
@@ -558,8 +609,9 @@ async function runFlashOperation({ action, args, service, approval, processRunne
     return failure('flash/invalid-plan', `${action} requires an active serial session with a path`);
   }
   const operationArgs = { ...args, portPath: port };
+  const hasPanelApproval = typeof service?.requestApproval === 'function';
 
-  if (approval === null || approval === undefined || typeof approval.request !== 'function' || exec?.agent === undefined || exec?.agent === null) {
+  if (!hasPanelApproval && (approval === null || approval === undefined || typeof approval.request !== 'function' || exec?.agent === undefined || exec?.agent === null)) {
     workflowEvent(service, `${action} unavailable: human approval is unavailable.`, 'failure');
     return failure('flash/approval-unavailable', 'Human approval is unavailable; firmware was not written');
   }
@@ -603,13 +655,19 @@ async function runFlashOperation({ action, args, service, approval, processRunne
   const reason = action === 'flash'
     ? approvalReason(plan)
     : `Erase flash on ${port} with chip ${plan.chip} at ${plan.baudRate} baud.`;
-  workflowEvent(service, `Approval requested: ${reason}`, 'approval');
-  const approved = await requestApproval({ approval, exec, reason });
+  const approved = await requestApprovalForAction({
+    service,
+    active,
+    approval,
+    exec,
+    action,
+    reason,
+    timeoutMs: args.timeoutMs,
+  });
   if (!approved.ok) {
     workflowEvent(service, `${action} cancelled: ${approved.error.code}.`, 'failure');
     return approved;
   }
-  workflowEvent(service, 'Human approval granted (allowed-once).', 'approval');
 
   let operationResult = null;
   let suspended = false;

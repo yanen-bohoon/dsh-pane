@@ -1772,6 +1772,181 @@ test('flash and agent source lines render markers and appear in the AI summary',
   unsubscribe();
 });
 
+test('session/current attaches an external session on first subscription and does not duplicate its socket', async () => {
+  let currentCalls = 0;
+  const request = ({ endpoint, payload }) => {
+    if (endpoint === 'serialLog/ports/list') return Promise.resolve(ok({ ports: [BRIDGE] }));
+    if (endpoint === 'serialLog/session/current') {
+      currentCalls += 1;
+      return Promise.resolve(ok(currentCalls === 1
+        ? { session: null }
+        : { session: { id: 'ai-session', path: 'COM5', baudRate: 115200, kind: 'bridge' } }));
+    }
+    if (endpoint === 'serialLog/session/close') return Promise.resolve(ok({ closed: true }));
+    return Promise.resolve(failure('serialLog/unknown-endpoint', `unknown endpoint: ${endpoint}`));
+  };
+  const harness = boot({ ports: [BRIDGE], request });
+  const unsubscribe = harness.logModel.subscribe(() => {});
+  await tick();
+  assert.equal(currentCalls, 1);
+  assert.equal(harness.logModel.getSnapshot().session, null);
+
+  await harness.logModel.pollCurrentSession();
+  await tick();
+  let snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'connected');
+  assert.equal(snapshot.session.id, 'ai-session');
+  assert.equal(snapshot.externalSessionAttached, true);
+  assert.equal(harness.sockets.length, 1);
+  assert.equal(harness.sockets[0].url, '/serialLog/stream?sessionId=ai-session');
+
+  await harness.logModel.pollCurrentSession();
+  assert.equal(harness.sockets.length, 1, 'the same session must not open a second socket');
+  assert.equal(harness.logModel.attachSession({ id: 'ai-session', path: 'COM5', baudRate: 115200, kind: 'bridge' }), true);
+  assert.equal(harness.sockets.length, 1);
+
+  harness.sockets[0].open();
+  harness.sockets[0].message({
+    type: 'snapshot',
+    session: { id: 'ai-session', path: 'COM5', baudRate: 115200, kind: 'bridge' },
+    lines: [{ text: 'AI attached log', hostTime: 1700000000000 }],
+  });
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  assert.match(flattenText(tree), /AI attached log/);
+  assert.match(flattenText(tree), /AI\/external session attached/);
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-log-viewport').length, 1);
+  unsubscribe();
+});
+
+test('manual disconnect does not immediately reattach the same closed AI session', async () => {
+  const request = ({ endpoint }) => {
+    if (endpoint === 'serialLog/ports/list') return Promise.resolve(ok({ ports: [BRIDGE] }));
+    if (endpoint === 'serialLog/session/current') {
+      return Promise.resolve(ok({ session: { id: 'old-ai-session', path: 'COM5', baudRate: 115200, kind: 'bridge' } }));
+    }
+    if (endpoint === 'serialLog/session/close') return Promise.resolve(ok({ closed: true }));
+    return Promise.resolve(failure('serialLog/unknown-endpoint', `unknown endpoint: ${endpoint}`));
+  };
+  const harness = boot({ ports: [BRIDGE], request });
+  const unsubscribe = harness.logModel.subscribe(() => {});
+  await tick();
+  assert.equal(harness.logModel.getSnapshot().session.id, 'old-ai-session');
+  await harness.logModel.disconnect();
+  await tick();
+  assert.equal(harness.logModel.getSnapshot().session, null);
+  await harness.logModel.pollCurrentSession();
+  await tick();
+  assert.equal(harness.logModel.getSnapshot().session, null, 'manual disconnect must not revive the closed session');
+  unsubscribe();
+});
+
+test('pending approvals from snapshots and frames render a panel-local approval banner', async () => {
+  const request = ({ endpoint }) => {
+    if (endpoint === 'serialLog/ports/list') return Promise.resolve(ok({ ports: [BRIDGE] }));
+    if (endpoint === 'serialLog/session/current') return Promise.resolve(ok({ session: null }));
+    if (endpoint === 'serialLog/session/open') return Promise.resolve(ok({
+      session: { id: 'session-1', path: 'COM5', baudRate: 115200, kind: 'bridge' },
+    }));
+    if (endpoint === 'serialLog/session/close') return Promise.resolve(ok({ closed: true }));
+    return Promise.resolve(failure('serialLog/unknown-endpoint', `unknown endpoint: ${endpoint}`));
+  };
+  const harness = boot({ ports: [BRIDGE], request });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message({
+    type: 'snapshot',
+    session: { id: 'session-1', path: 'COM5', baudRate: 115200, kind: 'bridge' },
+    lines: [{ text: 'before approval', hostTime: 1 }],
+    pendingApproval: {
+      token: 'approval-token-1',
+      action: 'flash',
+      reason: 'Write firmware to COM5',
+      expiresAt: Date.now() + 60000,
+    },
+  });
+  let snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.pendingApproval.token, 'approval-token-1');
+  assert.equal(snapshot.lines.length, 1);
+
+  let tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  assert.match(flattenText(tree), /Human approval required/);
+  assert.match(flattenText(tree), /Write firmware to COM5/);
+  assert.ok(findButtons(tree).some(button => flattenText(button) === 'Approve once'));
+  assert.ok(findButtons(tree).some(button => flattenText(button) === 'Reject'));
+
+  socket.message({
+    type: 'approval',
+    token: 'approval-token-2',
+    action: 'flash',
+    reason: 'A second approval',
+    expiresAt: Date.now() + 60000,
+  });
+  snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.pendingApproval.token, 'approval-token-2');
+  socket.message({ type: 'approval-resolved', token: 'approval-token-2', decision: 'rejected' });
+  assert.equal(harness.logModel.getSnapshot().pendingApproval, null);
+  unsubscribe();
+});
+
+test('resolveApproval calls the approval RPC and clears pending on success', async () => {
+  const approvalCalls = [];
+  const request = ({ endpoint, payload }) => {
+    if (endpoint === 'serialLog/ports/list') return Promise.resolve(ok({ ports: [BRIDGE] }));
+    if (endpoint === 'serialLog/session/current') return Promise.resolve(ok({ session: null }));
+    if (endpoint === 'serialLog/flash/approval') {
+      approvalCalls.push(payload);
+      return Promise.resolve(ok({ resolved: true }));
+    }
+    return Promise.resolve(failure('serialLog/unknown-endpoint', `unknown endpoint: ${endpoint}`));
+  };
+  const harness = boot({ ports: [BRIDGE], request });
+  harness.logModel.setPendingApproval({
+    token: 'approval-token',
+    action: 'flash',
+    reason: 'Flash firmware',
+    expiresAt: Date.now() + 60000,
+  });
+  let tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const approve = findButtons(tree).find(button => flattenText(button) === 'Approve once');
+  await approve.props.onClick();
+  assert.equal(JSON.stringify(approvalCalls), JSON.stringify([
+    { token: 'approval-token', decision: 'allow-once' },
+  ]));
+  assert.equal(harness.logModel.getSnapshot().pendingApproval, null);
+
+  harness.logModel.setPendingApproval({
+    token: 'approval-token-2',
+    action: 'flash',
+    reason: 'Second flash',
+  });
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const reject = findButtons(tree).find(button => flattenText(button) === 'Reject');
+  await reject.props.onClick();
+  assert.equal(approvalCalls[1].decision, 'reject');
+});
+
+test('approval failures remain pending and show the error in the panel', async () => {
+  const request = ({ endpoint }) => {
+    if (endpoint === 'serialLog/ports/list') return Promise.resolve(ok({ ports: [BRIDGE] }));
+    if (endpoint === 'serialLog/session/current') return Promise.resolve(ok({ session: null }));
+    if (endpoint === 'serialLog/flash/approval') return Promise.resolve(failure('flash/approval-unavailable', 'approval is unavailable'));
+    return Promise.resolve(failure('serialLog/unknown-endpoint', `unknown endpoint: ${endpoint}`));
+  };
+  const harness = boot({ ports: [BRIDGE], request });
+  harness.logModel.setPendingApproval({
+    token: 'approval-fail',
+    action: 'flash',
+    reason: 'Will fail',
+  });
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const approve = findButtons(tree).find(button => flattenText(button) === 'Approve once');
+  await approve.props.onClick();
+  const snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.pendingApproval.token, 'approval-fail');
+  assert.match(snapshot.approvalError, /approval is unavailable/);
+  const updated = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  assert.match(flattenText(updated), /Approval failed: approval is unavailable/);
+});
+
 test('ESP-IDF parsing is table-driven and preserves unparsed lines verbatim', () => {
   const harness = boot({ ports: [BRIDGE] });
   const parseLine = harness.plugin.parseEspLogLine;

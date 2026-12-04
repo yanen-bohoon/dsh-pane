@@ -9,6 +9,7 @@ class FakeSession {
     this.closed = false;
     this.opened = false;
     this.listener = null;
+    this.pendingApproval = null;
   }
 
   async open() {
@@ -49,6 +50,24 @@ class FakeSession {
 
   appendWorkflowEvent(text, kind) {
     this.events.push(`workflow:${kind}:${text}`);
+  }
+
+  setPendingApproval(pending) {
+    this.pendingApproval = { ...pending };
+    this.events.push(`approval-set:${pending.token}`);
+  }
+
+  clearPendingApproval(token, decision) {
+    const pending = this.pendingApproval;
+    if (pending === null) return false;
+    if (token !== undefined && token !== pending.token) return false;
+    this.pendingApproval = null;
+    this.events.push(`approval-clear:${pending.token}:${decision}`);
+    return true;
+  }
+
+  getPendingApproval() {
+    return this.pendingApproval === null ? null : { ...this.pendingApproval };
   }
 
   async resumeAfterFlash() {
@@ -182,6 +201,73 @@ test('SerialLogService: exposes suspend, flash output, workflow events, and resu
     'workflow:start:started',
     'resume:serial-log-1',
   ]);
+});
+
+test('SerialLogService: panel approval is one-time for allow-once and reject', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+  const session = await service.open({ path: 'COM1', baudRate: 115200 });
+  const id = session.getInfo().id;
+
+  const allow = service.requestApproval({ sessionId: id, action: 'flash', reason: 'write firmware', timeoutMs: 1000 });
+  const allowPending = session.getPendingApproval();
+  assert.ok(allowPending);
+  assert.equal(allowPending.action, 'flash');
+  assert.equal(allowPending.reason, 'write firmware');
+  assert.equal(service.resolveApproval(allowPending.token, 'allow-once'), true);
+  assert.equal(await allow, 'allowed-once');
+  assert.equal(session.getPendingApproval(), null);
+  assert.equal(service.resolveApproval(allowPending.token, 'allow-once'), false);
+
+  const reject = service.requestApproval({ sessionId: id, action: 'erase', reason: 'erase flash', timeoutMs: 1000 });
+  const rejectPending = session.getPendingApproval();
+  assert.equal(service.resolveApproval(rejectPending.token, 'reject'), true);
+  assert.equal(await reject, 'rejected');
+  assert.equal(session.getPendingApproval(), null);
+});
+
+test('SerialLogService: panel approval cancels on abort, times out, and fails closed without a session', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+  const session = await service.open({ path: 'COM1', baudRate: 115200 });
+  const id = session.getInfo().id;
+
+  const controller = new AbortController();
+  const cancelled = service.requestApproval({
+    sessionId: id,
+    action: 'flash',
+    reason: 'cancel me',
+    timeoutMs: 1000,
+    signal: controller.signal,
+  });
+  controller.abort();
+  assert.equal(await cancelled, 'cancelled');
+  assert.equal(session.getPendingApproval(), null);
+
+  const timeout = await service.requestApproval({
+    sessionId: id,
+    action: 'flash',
+    reason: 'never answered',
+    timeoutMs: 20,
+  });
+  assert.equal(timeout, 'timeout');
+  assert.equal(session.getPendingApproval(), null);
+
+  const pendingWhileClosing = service.requestApproval({
+    sessionId: id,
+    action: 'flash',
+    reason: 'close me',
+    timeoutMs: 1000,
+  });
+  await service.close(id);
+  assert.equal(await pendingWhileClosing, 'cancelled');
+
+  await service.close(id);
+  assert.equal(await service.requestApproval({ sessionId: id, action: 'flash', reason: 'no session', timeoutMs: 20 }), 'unavailable');
 });
 
 test('SerialLogService: stableId resolves the current path through the catalog', async () => {

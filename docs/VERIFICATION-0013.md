@@ -6,7 +6,11 @@
 
 ## Automated checks
 
-`npm test` passes 184/184, including:
+`npm test` passes 202/202, including:
+
+- AI connection parity: `serial_session` open/close/status and `/api/serialLog/session/current`; panel auto-attach to an AI-created session.
+- Panel-local approval: approve/reject/timeout/cancel, one-time token, RPC `/api/serialLog/flash/approval`, and no DSH approval dependency.
+- Probe partial success: a timed-out esptool process that already emitted `Chip is ...` is accepted; no chip output still reports `flash/timeout`.
 
 - `serial_flash` `plan` firmware hash/size/offset/command preview without a process; missing/empty firmware and offset rejection.
 - `probe` chip/MAC/flash parsing, esptool missing, no active session rejection, and probe running only while the Host session is suspended.

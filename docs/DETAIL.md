@@ -2,6 +2,10 @@
 
 Serial Log is a DSH bundle that adds a **Serial Log** tab to the right sidebar and a compact header utility button in the conversation title bar. The button sits with the right-sidebar controls and opens the tab; there is no left-sidebar "more" entry. The panel belongs to the right sidebar workspace, not a temporary dialog.
 
+## UI
+
+The right-sidebar panel is a compact Fluent workbench: a top app bar, connection card, terminal card with a status/statistics toolbar, collapsible filters and settings, and a bottom status bar. It adapts to the right-sidebar width: one column at narrow widths and a side-by-side connection/terminal workspace at wider widths. All colors use DSH theme aliases, so light and dark modes follow the host theme; no external images or fonts are loaded.
+
 ## Current status
 
 This release provides port discovery, one live serial session, bounded raw logging, ESP-IDF parsing, filters/search/copy, settings persistence, and read-only AI access:
@@ -49,6 +53,10 @@ The `serial_log` tool is read-only: it never opens, closes, reconnects, or write
 # 串口日志
 
 Serial Log 是一个 DSH bundle：它在右侧栏添加「串口日志」标签，并在会话标题栏右侧栏控件旁添加一个紧凑入口按钮；不再使用左侧栏「更多」里的入口。面板属于右侧栏工作区，不是临时弹窗。
+
+## 界面
+
+面板采用紧凑的 Fluent 串口工作台：顶部应用栏、连接卡片、带状态/统计工具栏的终端卡片、可折叠的过滤与设置，以及底部状态条；右侧栏较窄时单列，较宽时连接卡与终端并排。所有颜色使用 DSH theme alias，自动跟随浅色/深色主题；不加载外部图片或字体。
 
 ## 当前状态
 

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Serial Log",
-    "description": "Adds a Serial Log panel with port discovery, live raw serial logs, ESP-IDF parsing, filters/search, saved settings, and a read-only AI log tool. Multi-port and binary recording are not enabled yet.",
+    "description": "Adds a Serial Log panel with port discovery, live raw serial logs, ESP-IDF parsing, filters/search, saved settings, read-only AI log tools, and human-approved serial flashing with live flash output. Multi-port and binary recording are not enabled yet.",
     "detail": "docs/DETAIL.md"
   }
 }

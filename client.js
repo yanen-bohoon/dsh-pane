@@ -44,6 +44,13 @@ window.__ModuleLoader__.load({
       connecting: '正在连接…',
       connected: '已连接',
       reconnecting: '正在重连…',
+      flashing: '烧录中',
+      resuming: '恢复中',
+      flashHint: 'AI 正在通过这个串口会话烧录；烧录输出实时显示，串口只是临时暂停，并未断开。',
+      resumeFlashHint: '烧录已完成，正在恢复串口会话；人工观察保持中。',
+      humanObservationActive: '人工观察保持中 · 会话 {session}',
+      flashSource: '烧录',
+      agentSource: 'AI',
       reconnectHint: '设备已断开，正在等待它重新出现…',
       disconnecting: '正在断开…',
       disconnected: '已断开',
@@ -178,6 +185,13 @@ window.__ModuleLoader__.load({
       connecting: 'Connecting…',
       connected: 'Connected',
       reconnecting: 'Reconnecting…',
+      flashing: 'Flashing',
+      resuming: 'Resuming',
+      flashHint: 'AI is flashing through this serial session. Flashing output is live; the serial port is temporarily suspended, not disconnected.',
+      resumeFlashHint: 'Flashing finished. Restoring the serial session; human observation remains active.',
+      humanObservationActive: 'Human observation active · session {session}',
+      flashSource: 'flash',
+      agentSource: 'AI',
       reconnectHint: 'The device disconnected. Waiting for it to come back…',
       disconnecting: 'Disconnecting…',
       disconnected: 'Disconnected',
@@ -323,6 +337,8 @@ window.__ModuleLoader__.load({
       connected: 'connected',
       reconnecting: 'reconnecting',
       disconnecting: 'disconnecting',
+      flashing: 'flashing',
+      resuming: 'resuming',
       disconnected: 'disconnected',
       error: 'connectionError',
     };
@@ -531,10 +547,19 @@ window.__ModuleLoader__.load({
 
     function normalizeLine(value) {
       if (value === null || typeof value !== 'object') return null;
-      return Object.freeze({
+      const line = {
         text: typeof value.text === 'string' ? value.text : String(value.text ?? ''),
         hostTime: value.hostTime === undefined ? null : value.hostTime,
-      });
+      };
+      if (value.source === 'flash' || value.source === 'agent') {
+        Object.defineProperty(line, 'source', {
+          value: value.source,
+          enumerable: false,
+          configurable: false,
+          writable: false,
+        });
+      }
+      return Object.freeze(line);
     }
 
     function normalizeLines(value) {
@@ -1382,6 +1407,8 @@ window.__ModuleLoader__.load({
         const lastTime = included.length > 0
           ? formatHostTime(included[included.length - 1].hostTime, '--:--:--.---')
           : 'none';
+        const flashCount = lines.filter(line => line.source === 'flash').length;
+        const agentCount = lines.filter(line => line.source === 'agent').length;
         const header = [
           'Serial Log AI Summary',
           `status: ${snapshot.status || 'unknown'}`,
@@ -1393,6 +1420,8 @@ window.__ModuleLoader__.load({
           `visibleLines: ${totalLines}`,
           `storedLines: ${storedLines}`,
           `totalMatches: ${totalLines}`,
+          `flashLines: ${flashCount}`,
+          `agentLines: ${agentCount}`,
           `droppedLines: ${Number.isFinite(snapshot.droppedLines) ? snapshot.droppedLines : 0}`,
           `bytesPerSecond: ${formatNumber(snapshot.bytesPerSecond)}`,
           `linesPerSecond: ${formatNumber(snapshot.linesPerSecond)}`,
@@ -1408,8 +1437,10 @@ window.__ModuleLoader__.load({
           header.push('message: No active session (无活动会话). 请先在 Serial Log 面板连接设备 / Connect a device in the Serial Log panel first.');
         }
         if (included.length === 0) return header.join('\n');
-        return `${header.join('\n')}\n----\n${included.map(line =>
-          `[${formatHostTime(line.hostTime, '--:--:--.---')}] ${line.text}`).join('\n')}`;
+        return `${header.join('\n')}\n----\n${included.map(line => {
+          const source = line.source === 'flash' ? '[flash] ' : (line.source === 'agent' ? '[AI] ' : '');
+          return `[${formatHostTime(line.hostTime, '--:--:--.---')}] ${source}${line.text}`;
+        }).join('\n')}`;
       };
 
       setCopyStatus = (status) => {
@@ -1532,6 +1563,14 @@ window.__ModuleLoader__.load({
       #adoptLines(lines) {
         return Object.freeze(lines.map(line => {
           const next = { ...line };
+          if (line.source === 'flash' || line.source === 'agent') {
+            Object.defineProperty(next, 'source', {
+              value: line.source,
+              enumerable: false,
+              configurable: false,
+              writable: false,
+            });
+          }
           Object.defineProperty(next, 'id', {
             value: this.#lineSeq++,
             enumerable: false,
@@ -1624,6 +1663,8 @@ window.__ModuleLoader__.load({
         return this.#snapshot.status === 'connecting'
           || this.#snapshot.status === 'connected'
           || this.#snapshot.status === 'reconnecting'
+          || this.#snapshot.status === 'flashing'
+          || this.#snapshot.status === 'resuming'
           || this.#snapshot.status === 'disconnecting';
       }
 
@@ -1813,7 +1854,9 @@ window.__ModuleLoader__.load({
           if (Number.isFinite(dropped)) this.#droppedLines = Math.max(0, Math.round(dropped));
           this.#publish({
             ...this.#snapshot,
-            status: 'connected',
+            status: this.#snapshot.status === 'flashing' || this.#snapshot.status === 'resuming'
+              ? this.#snapshot.status
+              : 'connected',
             session: session ?? this.#snapshot.session,
             error: null,
           });
@@ -1826,7 +1869,9 @@ window.__ModuleLoader__.load({
           if (this.#paused) this.#pendingLineCount += incoming.length;
           this.#publish({
             ...this.#snapshot,
-            status: 'connected',
+            status: this.#snapshot.status === 'flashing' || this.#snapshot.status === 'resuming'
+              ? this.#snapshot.status
+              : 'connected',
             error: null,
           });
           return;
@@ -1860,6 +1905,14 @@ window.__ModuleLoader__.load({
                 code: 'serialLog/stream-error',
                 message: typeof frame.message === 'string' ? frame.message : '',
               }, 'serialLog/stream-error'),
+            });
+          } else if (frame.state === 'flashing' || frame.state === 'resuming') {
+            this.#publish({
+              ...this.#snapshot,
+              status: frame.state,
+              session: this.#snapshot.session,
+              error: null,
+              statusMessage: typeof frame.message === 'string' ? frame.message : '',
             });
           } else if (frame.state === 'reconnecting') {
             this.#publish({
@@ -1928,7 +1981,7 @@ window.__ModuleLoader__.load({
 
       #publish(snapshot) {
         if (this.#disposed) return;
-        const next = snapshot.status === 'reconnecting'
+        const next = (snapshot.status === 'reconnecting' || snapshot.status === 'flashing' || snapshot.status === 'resuming')
           ? snapshot
           : { ...snapshot, statusMessage: '' };
         const visibleRaw = this.#paused
@@ -2518,6 +2571,67 @@ window.__ModuleLoader__.load({
 }
 .dsl-conn-error::before {
   background: var(--dsw-alias-state-error-primary);
+}
+.dsl-conn-flashing {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-state-business-tertiary);
+  color: var(--dsw-alias-state-business-primary);
+}
+.dsl-conn-flashing::before {
+  background: var(--dsw-alias-state-business-primary);
+}
+.dsl-conn-resuming {
+  border-color: var(--dsw-alias-state-warn-secondary);
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-label);
+}
+.dsl-conn-resuming::before {
+  background: var(--dsw-alias-state-warn-primary);
+}
+.dsl-observe {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.dsl-flash-note {
+  margin: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--dsw-alias-state-business-primary);
+  border-left: 3px solid var(--dsw-alias-state-business-primary);
+  border-radius: 8px;
+  background: var(--dsw-alias-state-business-tertiary);
+  color: var(--dsw-alias-state-business-primary);
+  font-size: 12px;
+  line-height: 18px;
+}
+.dsl-source-marker {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 0 4px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 14px;
+}
+.dsl-source-flash {
+  border-color: var(--dsw-alias-state-warn-secondary);
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-primary);
+}
+.dsl-source-agent {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-state-business-tertiary);
+  color: var(--dsw-alias-state-business-primary);
+}
+.dsl-log-line-flash {
+  border-left: 2px solid var(--dsw-alias-state-warn-primary);
+  padding-left: 6px;
+}
+.dsl-log-line-agent {
+  border-left: 2px solid var(--dsw-alias-state-business-primary);
+  padding-left: 6px;
 }
 .dsl-conn-disconnected,
 .dsl-conn-idle {
@@ -3278,6 +3392,20 @@ window.__ModuleLoader__.load({
       const search = options.search;
       const selected = options.selected;
       const parsed = parsedMode ? parseEspLogLine(line.text) : null;
+      const source = line.source === 'flash' ? 'flash' : (line.source === 'agent' ? 'agent' : null);
+      const sourceMarker = source === null
+        ? null
+        : h('span', {
+          className: source === 'flash'
+            ? 'dsl-source-marker dsl-source-flash dsl-flash-source'
+            : 'dsl-source-marker dsl-source-agent dsl-agent-source',
+          'data-source': source,
+        }, t(source === 'flash' ? 'flashSource' : 'agentSource'));
+      const lineClass = [
+        selected ? 'dsl-log-line-selected' : null,
+        source === 'flash' ? 'dsl-log-line-flash' : null,
+        source === 'agent' ? 'dsl-log-line-agent' : null,
+      ].filter(Boolean).join(' ');
       const content = parsed !== null && parsed.parsed
         ? h('span', { className: 'dsl-log-text dsl-log-parsed' },
           h('span', {
@@ -3290,10 +3418,11 @@ window.__ModuleLoader__.load({
         )
         : h('span', { className: 'dsl-log-text' }, renderAnsiText(line.text, search));
       return h('div', {
-        className: selected ? 'dsl-log-line dsl-log-line-selected' : 'dsl-log-line',
+        className: lineClass ? `dsl-log-line ${lineClass}` : 'dsl-log-line',
         key: line.id ?? `log-${index}`,
         role: 'option',
         'data-line-id': line.id,
+        'data-source': source ?? undefined,
         'aria-selected': selected,
         tabIndex: 0,
         onClick: () => options.onToggle(line),
@@ -3305,6 +3434,7 @@ window.__ModuleLoader__.load({
           }
         },
       },
+        sourceMarker,
         h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))),
         content,
       );
@@ -3327,6 +3457,8 @@ window.__ModuleLoader__.load({
       const active = status === 'connecting'
         || status === 'connected'
         || status === 'reconnecting'
+        || status === 'flashing'
+        || status === 'resuming'
         || status === 'disconnecting';
       const hasSession = session !== null;
       const canDisconnect = active || (status === 'error' && hasSession);
@@ -3394,6 +3526,13 @@ window.__ModuleLoader__.load({
             role: 'status',
             'aria-live': 'polite',
           }, t(statusKey)),
+          session !== null
+            ? h('span', {
+              className: 'dsl-observe',
+              role: 'status',
+              'data-session-id': session.id,
+            }, t('humanObservationActive', { session: session.id }))
+            : null,
         ),
         h('div', { className: 'dsl-conn-controls' },
           h('label', { className: 'dsl-field' },
@@ -3416,6 +3555,10 @@ window.__ModuleLoader__.load({
             onClick: () => canDisconnect ? logModel.disconnect() : logModel.connect(),
           }, buttonLabel),
         ),
+        status === 'flashing' ? h('p', { className: 'dsl-flash-note', role: 'status' },
+          `${logSnapshot.statusMessage ? `${logSnapshot.statusMessage} · ` : ''}${t('flashHint')}`) : null,
+        status === 'resuming' ? h('p', { className: 'dsl-flash-note', role: 'status' },
+          `${logSnapshot.statusMessage ? `${logSnapshot.statusMessage} · ` : ''}${t('resumeFlashHint')}`) : null,
         h('div', { className: 'dsl-log-actions' },
           h('button', {
             type: 'button',
@@ -3791,6 +3934,8 @@ function renderSettingsSection(t, logSnapshot, logModel) {
         const active = status === 'connecting'
           || status === 'connected'
           || status === 'reconnecting'
+          || status === 'flashing'
+          || status === 'resuming'
           || status === 'disconnecting';
         if (active || (status === 'error' && snapshot.session !== null)) {
           void logModel.disconnect();
@@ -3841,6 +3986,8 @@ function renderSettingsSection(t, logSnapshot, logModel) {
         logSnapshot.status === 'connecting'
         || logSnapshot.status === 'connected'
         || logSnapshot.status === 'reconnecting'
+        || logSnapshot.status === 'flashing'
+        || logSnapshot.status === 'resuming'
         || logSnapshot.status === 'disconnecting'
         || logSnapshot.session !== null
       );

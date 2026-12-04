@@ -1683,6 +1683,95 @@ test('keyboard help text and accessibility metadata are localized', async () => 
   unsubscribe();
 });
 
+test('flashing and resuming keep the same session, viewport, filters and logs', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['I (1) app: before flash']));
+  const sessionId = harness.logModel.getSnapshot().session.id;
+
+  socket.message({
+    type: 'state',
+    state: 'flashing',
+    message: 'AI flashing through COM5',
+  });
+  let snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'flashing');
+  assert.equal(snapshot.session.id, sessionId, 'flashing must not clear the session');
+  assert.equal(snapshot.lines.length, 1, 'flashing must not clear existing logs');
+  assert.equal(socket.closed, false, 'flashing must not close the WebSocket');
+  assert.equal(harness.model.getSnapshot().selectedStableId, 'bridge-1');
+
+  let tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  assert.match(flattenText(tree), /Flashing/);
+  assert.match(flattenText(tree), /AI is flashing through this serial session/);
+  assert.match(flattenText(tree), new RegExp(`Human observation active.*${sessionId}`));
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-log-viewport').length, 1);
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-filters').length, 1);
+  const portRow = findRows(tree).find(row => row.props['data-stable-id'] === 'bridge-1');
+  assert.equal(portRow.props['aria-disabled'], true, 'port switching must be locked during flashing');
+
+  socket.message(dataFrame(['I (2) app: during flash']));
+  snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'flashing', 'flash data must not end the flashing state');
+  assert.equal(snapshot.lines.length, 2, 'flash output must continue in the same log buffer');
+  assert.equal(snapshot.session.id, sessionId);
+  assert.equal(harness.logModel.getAiSummary().includes('during flash'), true);
+
+  socket.message({ type: 'state', state: 'resuming', message: 'Restoring serial after flash' });
+  snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'resuming');
+  assert.equal(snapshot.session.id, sessionId);
+  assert.equal(snapshot.lines.length, 2);
+  assert.equal(socket.closed, false);
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  assert.match(flattenText(tree), /Resuming/);
+  assert.match(flattenText(tree), /Restoring serial after flash/);
+
+  socket.message({ type: 'state', state: 'connected' });
+  snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'connected');
+  assert.equal(snapshot.session.id, sessionId);
+  socket.message(dataFrame(['I (3) app: after flash']));
+  assert.equal(harness.logModel.getSnapshot().lines.length, 3);
+  unsubscribe();
+});
+
+test('flash and agent source lines render markers and appear in the AI summary', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message({
+    type: 'data',
+    lines: [
+      { text: '\x1b[32mesptool writing\x1b[0m', hostTime: 1700000000010, source: 'flash' },
+      { text: 'AI prepared the flash plan', hostTime: 1700000000020, source: 'agent' },
+      { text: 'boot: normal serial log', hostTime: 1700000000030 },
+    ],
+  });
+
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const flashMarker = findAll(tree, node => typeof node.props?.className === 'string'
+    && node.props.className.includes('dsl-flash-source'));
+  const agentMarker = findAll(tree, node => typeof node.props?.className === 'string'
+    && node.props.className.includes('dsl-agent-source'));
+  assert.equal(flashMarker.length, 1);
+  assert.equal(flattenText(flashMarker[0]), 'flash');
+  assert.equal(agentMarker.length, 1);
+  assert.equal(flattenText(agentMarker[0]), 'AI');
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-log-line dsl-log-line-flash').length, 1);
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-log-line dsl-log-line-agent').length, 1);
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-ansi dsl-ansi-32').length, 1);
+  assert.ok(!flattenText(tree).includes('\x1b['), 'flash rendering must not expose ANSI escapes');
+  assert.match(flattenText(tree), /esptool writing/);
+  assert.match(flattenText(tree), /AI prepared the flash plan/);
+
+  const summary = harness.logModel.getAiSummary();
+  assert.match(summary, /flashLines: 1/);
+  assert.match(summary, /agentLines: 1/);
+  assert.match(summary, /\[flash\] .*esptool writing/);
+  assert.match(summary, /\[AI\] AI prepared the flash plan/);
+  unsubscribe();
+});
+
 test('ESP-IDF parsing is table-driven and preserves unparsed lines verbatim', () => {
   const harness = boot({ ports: [BRIDGE] });
   const parseLine = harness.plugin.parseEspLogLine;

@@ -4,7 +4,7 @@ A Windows-first DeepSeek Harness (DSH) bundle for viewing serial logs from both 
 
 ## Status
 
-Issues 0001–0010 and 0012 are implemented: plugin shell, port discovery, live serial sessions, native USB reconnect, error diagnostics, bounded buffering and controls, ESP-IDF parsing/filters, settings persistence, keyboard/accessibility polish, and the read-only AI `serial_log` tool plus Copy AI summary. Issue 0011 remains the real-hardware acceptance/release gate.
+Issues 0001–0010, 0012, and 0013 are implemented: plugin shell, port discovery, live serial sessions, native USB reconnect, error diagnostics, bounded buffering and controls, ESP-IDF parsing/filters, settings persistence, keyboard/accessibility polish, the read-only AI `serial_log` tool plus Copy AI summary, and human-approved `serial_flash` with live flash output in the same human-visible session. Issue 0011 remains the real-hardware acceptance/release gate.
 
 ## Development
 
@@ -18,7 +18,7 @@ Install the local bundle from DSH's Plugins page using **Add plugin**, or point 
 
 ## AI and human use
 
-The panel is the human-facing view; the `serial_log` Agent tool provides bounded read-only `ports`, `tail`, `search`, and `wait` access to the same buffer. Hardware connection and disconnect remain human actions.
+The panel is the human-facing view; the `serial_log` Agent tool provides bounded read-only `ports`, `tail`, `search`, and `wait` access to the same buffer. `serial_flash` can probe/plan and, after one-shot human approval, flash or erase while the Host suspends and resumes the same session so human and AI keep seeing the same live output. Hardware connection and disconnect remain human actions.
 
 ## Target Environment
 

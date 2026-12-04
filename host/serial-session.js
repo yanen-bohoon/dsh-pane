@@ -81,6 +81,7 @@ export class SerialSession {
   #listeners = new Set();
   #state = 'disconnected';
   #assembler = new LineAssembler();
+  #flashAssembler = new LineAssembler();
   #buffer;
   #totalBytes = 0;
   #totalLines = 0;
@@ -97,6 +98,7 @@ export class SerialSession {
   #reconnectGeneration = 0;
   #manualClose = false;
   #closing = false;
+  #suspendedForFlash = false;
 
   constructor({
     id,
@@ -165,6 +167,107 @@ export class SerialSession {
     };
   }
 
+  /**
+   * Release the physical serial transport for an esptool operation without
+   * destroying the session, its retained log buffer, subscribers, or
+   * WebSocket. The session id and subscriber set stay intact.
+   */
+  async suspendForFlash() {
+    if (this.#suspendedForFlash) return this;
+
+    this.#suspendedForFlash = true;
+    this.#reconnectGeneration += 1;
+    this.#cancelReconnect();
+    this.#flush();
+
+    const transport = this.#transport;
+    this.#transport = null;
+    this.#detachTransport();
+    if (transport !== null && typeof transport.close === 'function') {
+      try {
+        await transport.close();
+      } catch (error) {
+        this.#suspendedForFlash = false;
+        const normalized = normalizeError(error, CLOSE_FAILED);
+        this.#setState('error', normalized.message);
+        throw normalized;
+      }
+    }
+
+    this.#setState('flashing');
+    return this;
+  }
+
+  /**
+   * Append esptool output into the same bounded buffer as serial lines. The
+   * resulting data frames carry `source: 'flash'`.
+   */
+  appendFlashOutput(text) {
+    const source = typeof text === 'string' ? text : String(text ?? '');
+    const lines = this.#flashAssembler.push(source, Date.now())
+      .map((line) => ({ ...line, source: 'flash' }));
+    if (lines.length > 0) this.#appendLines(lines);
+  }
+
+  /**
+   * Append an AI workflow timeline event into the same shared log buffer.
+   * These lines are visible to the human panel and to `serial_log`.
+   */
+  appendWorkflowEvent(text, kind = 'event') {
+    const raw = typeof text === 'string' ? text : String(text ?? '');
+    const parts = raw.split(/\r\n|\n|\r/);
+    if (parts.length > 0 && parts[parts.length - 1] === '') parts.pop();
+    const lines = (parts.length > 0 ? parts : ['']).map((part) => ({
+      text: part,
+      hostTime: Date.now(),
+      source: 'agent',
+      kind,
+    }));
+    this.#appendLines(lines);
+  }
+
+  /**
+   * Reopen the original serial path after a flash operation. This always
+   * restores the session to connected on success or error on failure while
+   * preserving the existing listeners and buffered lines.
+   */
+  async resumeAfterFlash() {
+    this.#flushFlashOutput();
+    this.#suspendedForFlash = false;
+    this.#setState('resuming');
+
+    const transport = this.#createTransport();
+    if (transport === null || typeof transport.open !== 'function') {
+      const error = new SerialSessionError(OPEN_FAILED, 'No serial transport is available');
+      this.#setState('error', error.message);
+      throw error;
+    }
+
+    this.#transport = transport;
+    this.#attachTransport(transport);
+
+    try {
+      await transport.open();
+      if (typeof transport.setSignals === 'function') {
+        await transport.setSignals({ dtr: false, rts: false });
+      }
+      this.#setState('connected');
+      this.#startStats();
+      return this;
+    } catch (error) {
+      this.#detachTransport();
+      this.#transport = null;
+      try {
+        if (typeof transport.close === 'function') await transport.close();
+      } catch {
+        // Preserve the original resume failure.
+      }
+      const normalized = normalizeOpenError(error);
+      this.#setState('error', normalized.message);
+      throw normalized;
+    }
+  }
+
   subscribe(listener) {
     if (typeof listener !== 'function') throw new TypeError('subscribe requires a function');
     this.#listeners.add(listener);
@@ -175,12 +278,13 @@ export class SerialSession {
   }
 
   async open() {
-    if (this.#state === 'connecting' || this.#state === 'connected' || this.#state === 'reconnecting') {
+    if (this.#state === 'connecting' || this.#state === 'connected' || this.#state === 'reconnecting' || this.#state === 'flashing') {
       throw new SerialSessionError('session/already-open', `Session ${this.id} is already open`);
     }
 
     this.#manualClose = false;
     this.#closing = false;
+    this.#suspendedForFlash = false;
     this.#cancelReconnect();
     this.#reconnectGeneration += 1;
     this.#setState('connecting');
@@ -220,6 +324,7 @@ export class SerialSession {
   async close() {
     this.#manualClose = true;
     this.#closing = true;
+    this.#suspendedForFlash = false;
     this.#reconnectGeneration += 1;
     this.#cancelReconnect();
     this.#stopStats();
@@ -290,7 +395,7 @@ export class SerialSession {
   }
 
   #handleError(error) {
-    if (this.#state === 'reconnecting' || this.#manualClose || this.#closing) return;
+    if (this.#suspendedForFlash || this.#state === 'reconnecting' || this.#manualClose || this.#closing) return;
 
     const normalized = normalizeError(error, STREAM_FAILED);
     if (this.#autoReconnect && this.#state === 'connected') {
@@ -301,7 +406,7 @@ export class SerialSession {
   }
 
   #handleClose() {
-    if (this.#state === 'reconnecting' || this.#manualClose || this.#closing) return;
+    if (this.#suspendedForFlash || this.#state === 'reconnecting' || this.#manualClose || this.#closing) return;
 
     if (this.#autoReconnect && (this.#state === 'connecting' || this.#state === 'connected')) {
       this.#beginReconnect();
@@ -314,7 +419,7 @@ export class SerialSession {
   }
 
   #beginReconnect(message, releaseTransport = false) {
-    if (!this.#autoReconnect || this.#manualClose || this.#closing) return;
+    if (this.#suspendedForFlash || !this.#autoReconnect || this.#manualClose || this.#closing) return;
 
     this.#reconnectGeneration += 1;
     const generation = this.#reconnectGeneration;
@@ -340,7 +445,7 @@ export class SerialSession {
   }
 
   #isReconnectCurrent(generation) {
-    return generation === this.#reconnectGeneration && !this.#manualClose && !this.#closing;
+    return generation === this.#reconnectGeneration && !this.#manualClose && !this.#closing && !this.#suspendedForFlash;
   }
 
   #scheduleReconnect(generation, attempt) {
@@ -433,6 +538,12 @@ export class SerialSession {
 
   #flush() {
     const lines = this.#assembler.flush(Date.now());
+    if (lines.length > 0) this.#appendLines(lines);
+  }
+
+  #flushFlashOutput() {
+    const lines = this.#flashAssembler.flush(Date.now())
+      .map((line) => ({ ...line, source: 'flash' }));
     if (lines.length > 0) this.#appendLines(lines);
   }
 

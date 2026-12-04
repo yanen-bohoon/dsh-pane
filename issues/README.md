@@ -18,6 +18,7 @@ All issues are published with triage `ready-for-agent`. `HITL` marks the single 
 | 0010 | [主题、本地化与键盘操作](0010-theme-locale-shortcuts.md) | AFK | 0001, 0003, 0007 |
 | 0011 | [真实硬件验收与发布](0011-hardware-acceptance.md) | HITL | 0001–0010, 0012 |
 | 0012 | [AI 串口日志工具与人类可复核摘要](0012-ai-serial-log-tools.md) | AFK | 0003, 0007, 0008 |
+| 0013 | [AI 固件探测、烧录计划与受控烧录](0013-ai-flash-tool.md) | AFK | 0003, 0012 |
 
 ## Dependency order
 
@@ -33,7 +34,8 @@ All issues are published with triage `ready-for-agent`. `HITL` marks the single 
                  ├─ 0009
                  └─ 0010
                        └─ 0012
-                            └─ 0011 (HITL; also needs 0004–0010)
+                            └─ 0013
+                                 └─ 0011 (HITL; also needs 0004–0010)
 ```
 
 ## Notes

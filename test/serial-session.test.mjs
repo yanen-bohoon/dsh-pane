@@ -58,6 +58,61 @@ class FakeTransport {
   }
 }
 
+test('SerialSession: suspendForFlash keeps the session and subscribers while releasing the transport', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({
+    id: 'flash-session',
+    path: 'COM20',
+    baudRate: 115200,
+    transport,
+    autoReconnect: true,
+  });
+  await session.open();
+  const frames = [];
+  session.subscribe((frame) => frames.push(frame));
+
+  await session.suspendForFlash();
+
+  assert.equal(session.getState(), 'flashing');
+  assert.equal(transport.closed, true);
+  assert.deepEqual(session.getInfo(), {
+    id: 'flash-session',
+    path: 'COM20',
+    baudRate: 115200,
+  });
+  assert.equal(frames.at(-1).state, 'flashing');
+  assert.equal(frames.some((frame) => frame.state === 'reconnecting'), false);
+
+  session.appendFlashOutput('flash line 1\nflash line 2\n');
+  session.appendWorkflowEvent('plan ready', 'plan');
+  const snapshot = session.getSnapshot();
+  assert.deepEqual(snapshot.lines.map((line) => ({ text: line.text, source: line.source, kind: line.kind })), [
+    { text: 'flash line 1', source: 'flash', kind: undefined },
+    { text: 'flash line 2', source: 'flash', kind: undefined },
+    { text: 'plan ready', source: 'agent', kind: 'plan' },
+  ]);
+
+  await session.resumeAfterFlash();
+  assert.equal(session.getState(), 'connected');
+  assert.equal(session.getInfo().id, 'flash-session');
+  assert.equal(frames.some((frame) => frame.state === 'resuming'), true);
+  assert.equal(frames.at(-1).state, 'connected');
+});
+
+test('SerialSession: resumeAfterFlash reports an error if the port cannot reopen', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({ id: 'flash-fail', path: 'COM21', baudRate: 115200, transport });
+  await session.open();
+  await session.suspendForFlash();
+  transport.openError = new Error('Access denied');
+
+  await assert.rejects(session.resumeAfterFlash(), (error) => {
+    assert.equal(error.code, 'port/busy');
+    return true;
+  });
+  assert.equal(session.getState(), 'error');
+});
+
 test('SerialSession: open publishes connecting then connected and disables DTR/RTS', async () => {
   const transport = new FakeTransport();
   const session = new SerialSession({ id: 's1', path: 'COM3', baudRate: 115200, transport });

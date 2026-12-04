@@ -35,7 +35,10 @@ export class LogRingBuffer {
 
     for (const line of lines) {
       const text = typeof line?.text === 'string' ? line.text : String(line?.text ?? '');
-      this.#lines.push({ text, hostTime: line?.hostTime });
+      const entry = { text, hostTime: line?.hostTime };
+      if (line !== null && typeof line === 'object' && line.source !== undefined) entry.source = line.source;
+      if (line !== null && typeof line === 'object' && line.kind !== undefined) entry.kind = line.kind;
+      this.#lines.push(entry);
       this.#bytes += Buffer.byteLength(text, 'utf8');
     }
 
@@ -59,6 +62,8 @@ export class LogRingBuffer {
       lines: this.#lines.slice(this.#head).map((line) => ({
         text: line.text,
         hostTime: line.hostTime,
+        ...line.source === undefined ? {} : { source: line.source },
+        ...line.kind === undefined ? {} : { kind: line.kind },
       })),
       droppedLines: this.#droppedLines,
     };

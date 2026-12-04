@@ -37,6 +37,24 @@ class FakeSession {
       this.listener = null;
     };
   }
+
+  async suspendForFlash() {
+    this.events.push(`suspend:${this.options.id}`);
+    return this;
+  }
+
+  appendFlashOutput(text) {
+    this.events.push(`flash-output:${text}`);
+  }
+
+  appendWorkflowEvent(text, kind) {
+    this.events.push(`workflow:${kind}:${text}`);
+  }
+
+  async resumeAfterFlash() {
+    this.events.push(`resume:${this.options.id}`);
+    return this;
+  }
 }
 
 test('SerialLogService: open returns the session and assigns increasing ids', async () => {
@@ -143,6 +161,27 @@ test('SerialLogService: open rethrows normalized port errors instead of swallowi
     return true;
   });
   assert.equal(service.getActiveSession(), null);
+});
+
+test('SerialLogService: exposes suspend, flash output, workflow events, and resume for the active session', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+  await service.open({ path: 'COM1', baudRate: 115200 });
+
+  await service.suspendForFlash();
+  service.appendFlashOutput('esptool output');
+  service.appendWorkflowEvent('started', 'start');
+  await service.resumeAfterFlash();
+
+  assert.deepEqual(events, [
+    'open:serial-log-1',
+    'suspend:serial-log-1',
+    'flash-output:esptool output',
+    'workflow:start:started',
+    'resume:serial-log-1',
+  ]);
 });
 
 test('SerialLogService: stableId resolves the current path through the catalog', async () => {

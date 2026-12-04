@@ -140,6 +140,28 @@ test('serial_log tail: filters by level/tag/query, takes the newest limit, and r
   assert.equal(filtered.truncated, false);
 });
 
+test('serial_log tail: preserves flash and agent source markers from the shared buffer', async () => {
+  const session = new FakeSession({
+    lines: [
+      { text: 'esptool line', hostTime: 100, source: 'flash' },
+      { text: '[start] flashing', hostTime: 200, source: 'agent' },
+      { text: 'I (30) APP: serial line', hostTime: 300 },
+    ],
+  });
+  const tool = createTool({ session });
+
+  const tail = await tool.execute({ action: 'tail', limit: 10 }, {});
+  assert.equal(tail.ok, true);
+  assert.deepEqual(tail.lines.map((line) => [line.text, line.source]), [
+    ['esptool line', 'flash'],
+    ['[start] flashing', 'agent'],
+    ['I (30) APP: serial line', undefined],
+  ]);
+
+  const search = await tool.execute({ action: 'search', query: 'flashing' }, {});
+  assert.equal(search.matches[0].source, 'agent');
+});
+
 test('serial_log search: returns bounded matches with original indices and totalMatches', async () => {
   const tool = createTool({ session: new FakeSession({ lines: LINES }) });
 

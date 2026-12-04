@@ -113,6 +113,30 @@ export class SerialLogService {
     return session.subscribe(listener);
   }
 
+  /** Suspend the active serial session for a controlled flash operation. */
+  async suspendForFlash() {
+    if (this.#session === null) return null;
+    return this.#session.suspendForFlash();
+  }
+
+  /** Append bounded esptool output to the active session's shared buffer. */
+  appendFlashOutput(text) {
+    if (this.#session === null) return;
+    this.#session.appendFlashOutput(text);
+  }
+
+  /** Append an AI workflow event to the active session's shared buffer. */
+  appendWorkflowEvent(text, kind) {
+    if (this.#session === null) return;
+    this.#session.appendWorkflowEvent(text, kind);
+  }
+
+  /** Resume the active serial session after a flash operation. */
+  async resumeAfterFlash() {
+    if (this.#session === null) return null;
+    return this.#session.resumeAfterFlash();
+  }
+
   /** Close any active session during plugin unload. */
   async dispose() {
     const session = this.#session;

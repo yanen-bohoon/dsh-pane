@@ -35,6 +35,8 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | Chinese/English | all visible copy | PASS (unit) | Runtime dictionaries checked; no live locale switch |
 | Error states | busy/driver-missing/not-found | PASS (unit) | Code-specific tests; no physical driver removal |
 | AI tool | ports/tail/search/wait live | PARTIAL | Tool unit tests pass; live DSH tool list not inspected |
+| AI flash | probe/plan/flash/erase with human approval; flash output visible to human | PARTIAL | Unit tests cover suspend/resume, approval gates, and shared buffer; esptool is not installed on this machine |
+| Human observation during flash | panel stays mounted, same session id, flash source lines | PARTIAL | Client tests cover flashing/resuming and source markers; no real esptool flash |
 | Copy AI summary | clipboard + visible status | PASS (unit) | Fake clipboard test; no live clipboard check |
 | Release | no P0/P1, docs, version | NOT READY | Hardware matrix above incomplete |
 

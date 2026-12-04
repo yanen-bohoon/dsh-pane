@@ -6,6 +6,7 @@ import { SerialSession } from './host/serial-session.js';
 import { SerialLogService } from './host/serial-service.js';
 import { registerSerialLogStream } from './host/stream.js';
 import { registerSerialLogTool } from './host/agent-tool.js';
+import { registerSerialFlashTool } from './host/flash-tool.js';
 import {
   createSerialLogFetchHandler,
   createSerialLogRpcHandler,
@@ -53,4 +54,6 @@ export function apply(ctx) {
   ctx.effect(() => () => service.dispose(), 'serial-log: service');
 
   registerSerialLogTool(ctx, { catalog, service });
+  const approval = typeof ctx.get === 'function' ? ctx.get('approval') : undefined;
+  registerSerialFlashTool(ctx, { service, approval });
 }

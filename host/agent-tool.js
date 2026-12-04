@@ -101,10 +101,15 @@ function normalizePort(port) {
 
 function normalizeLines(lines) {
   if (!Array.isArray(lines)) return [];
-  return lines.map((line) => ({
-    text: typeof line?.text === 'string' ? line.text : String(line?.text ?? ''),
-    hostTime: line?.hostTime,
-  }));
+  return lines.map((line) => {
+    const normalized = {
+      text: typeof line?.text === 'string' ? line.text : String(line?.text ?? ''),
+      hostTime: line?.hostTime,
+    };
+    if (typeof line?.source === 'string' && line.source !== '') normalized.source = line.source;
+    if (typeof line?.kind === 'string' && line.kind !== '') normalized.kind = line.kind;
+    return normalized;
+  });
 }
 
 function parseArgs(args = {}) {
@@ -180,6 +185,8 @@ function matchedLine(line, index) {
     index,
     text: line.text,
     hostTime: line.hostTime,
+    ...line.source === undefined ? {} : { source: line.source },
+    ...line.kind === undefined ? {} : { kind: line.kind },
   };
 }
 

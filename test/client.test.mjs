@@ -89,6 +89,31 @@ const SERIAL_KEYS = [
   'clear',
   'save',
   'autoScroll',
+  'filtersHeading',
+  'levelFilter',
+  'levelInfo',
+  'levelWarn',
+  'levelError',
+  'levelDebug',
+  'levelVerbose',
+  'tagFilter',
+  'tagPlaceholder',
+  'tagMode',
+  'tagPrefix',
+  'tagExact',
+  'tagFilterHint',
+  'includeFilter',
+  'includePlaceholder',
+  'excludeFilter',
+  'excludePlaceholder',
+  'search',
+  'searchPlaceholder',
+  'clearSearch',
+  'rawMode',
+  'parsedMode',
+  'copy',
+  'selectedCount',
+  'noFilteredLines',
   'paused',
   'pausedPending',
   'statsBytes',
@@ -314,7 +339,14 @@ test('client.js loads the @local/dsh-serial-log entry and declares the required 
     assert.equal(id, 'react');
     return fakeReact;
   });
-  assert.deepEqual(Object.keys(plugin).sort(), ['apply', 'inject']);
+  assert.deepEqual(Object.keys(plugin).sort(), [
+    'apply',
+    'inject',
+    'parseEspLog',
+    'parseEspLogLine',
+  ]);
+  assert.equal(typeof plugin.parseEspLog, 'function');
+  assert.equal(typeof plugin.parseEspLogLine, 'function');
   // The plugin object comes from another VM realm, so compare its array by value.
   assert.equal(plugin.inject.length, 3);
   assert.equal(plugin.inject[0], 'slots');

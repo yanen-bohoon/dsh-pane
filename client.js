@@ -80,6 +80,31 @@ window.__ModuleLoader__.load({
       clear: '清空',
       save: '保存',
       autoScroll: '自动滚动',
+      filtersHeading: '过滤与搜索',
+      levelFilter: '级别',
+      levelInfo: 'Info',
+      levelWarn: 'Warn',
+      levelError: 'Error',
+      levelDebug: 'Debug',
+      levelVerbose: 'Verbose',
+      tagFilter: 'TAG 过滤',
+      tagPlaceholder: '例如 wifi 或 HTTP',
+      tagMode: '匹配方式',
+      tagPrefix: '前缀匹配',
+      tagExact: '精确匹配',
+      tagFilterHint: 'TAG 过滤不区分大小写；前缀匹配只比较开头。',
+      includeFilter: '包含关键字',
+      includePlaceholder: '多个关键字用逗号分隔',
+      excludeFilter: '排除关键字',
+      excludePlaceholder: '匹配任一关键字即排除',
+      search: '搜索',
+      searchPlaceholder: '在可见日志中搜索',
+      clearSearch: '清空搜索',
+      rawMode: '原始',
+      parsedMode: '解析',
+      copy: '复制',
+      selectedCount: '已选中 {count} 行',
+      noFilteredLines: '没有符合当前过滤条件的日志。',
       paused: '已暂停',
       pausedPending: '已暂停 · {count} 条新日志',
       statsBytes: '字节/秒：{value}',
@@ -163,6 +188,31 @@ window.__ModuleLoader__.load({
       clear: 'Clear',
       save: 'Save',
       autoScroll: 'Auto-scroll',
+      filtersHeading: 'Filters & search',
+      levelFilter: 'Levels',
+      levelInfo: 'Info',
+      levelWarn: 'Warn',
+      levelError: 'Error',
+      levelDebug: 'Debug',
+      levelVerbose: 'Verbose',
+      tagFilter: 'TAG filter',
+      tagPlaceholder: 'e.g. wifi or HTTP',
+      tagMode: 'Match',
+      tagPrefix: 'Prefix',
+      tagExact: 'Exact',
+      tagFilterHint: 'TAG matching is case-insensitive; prefix compares the beginning only.',
+      includeFilter: 'Include keywords',
+      includePlaceholder: 'Comma-separated keywords',
+      excludeFilter: 'Exclude keywords',
+      excludePlaceholder: 'Any match excludes the line',
+      search: 'Search',
+      searchPlaceholder: 'Search visible log lines',
+      clearSearch: 'Clear search',
+      rawMode: 'Raw',
+      parsedMode: 'Parsed',
+      copy: 'Copy',
+      selectedCount: 'Selected: {count}',
+      noFilteredLines: 'No lines match the current filters.',
       paused: 'Paused',
       pausedPending: 'Paused · {count} new lines',
       statsBytes: 'Bytes/s: {value}',
@@ -250,6 +300,8 @@ window.__ModuleLoader__.load({
       selectedPort: null,
       baudRate: DEFAULT_BAUD_RATE,
       lines: EMPTY_LINES,
+      visibleLines: EMPTY_LINES,
+      filteredCount: 0,
       lineCount: 0,
       pendingLines: 0,
       paused: false,
@@ -257,6 +309,17 @@ window.__ModuleLoader__.load({
       droppedLines: 0,
       bytesPerSecond: 0,
       linesPerSecond: 0,
+      rawMode: false,
+      parsedMode: true,
+      levelFilter: EMPTY_LINES,
+      levels: EMPTY_LINES,
+      tagFilter: '',
+      tagMode: 'prefix',
+      includeFilter: '',
+      excludeFilter: '',
+      search: '',
+      selectedLineIds: EMPTY_LINES,
+      selectedCount: 0,
       error: null,
       statusMessage: '',
     });
@@ -272,6 +335,24 @@ window.__ModuleLoader__.load({
       clear: () => {},
       setAutoScroll: () => {},
       exportText: () => '',
+      setRawMode: () => {},
+      setParsedMode: () => {},
+      setLevels: () => {},
+      setLevelFilter: () => {},
+      toggleLevel: () => {},
+      setTagFilter: () => {},
+      setTagMode: () => {},
+      setIncludeFilter: () => {},
+      setExcludeFilter: () => {},
+      setSearch: () => {},
+      clearSearch: () => {},
+      clearFilters: () => {},
+      toggleLine: () => {},
+      selectLine: () => {},
+      clearSelection: () => {},
+      selectedText: () => '',
+      copySelectedText: () => '',
+      copyText: () => '',
       dispose: () => {},
     });
 
@@ -416,6 +497,138 @@ window.__ModuleLoader__.load({
       }
       if (lastIndex < source.length) segments.push({ text: source.slice(lastIndex), color });
       return segments.filter(segment => segment.text.length > 0);
+    }
+
+    const ESP_LEVELS = Object.freeze(['I', 'W', 'E', 'D', 'V']);
+    const ESP_LEVEL_NAME = Object.freeze({
+      info: 'I',
+      warn: 'W',
+      warning: 'W',
+      error: 'E',
+      debug: 'D',
+      verbose: 'V',
+    });
+    const ESP_LEVEL_LABEL_KEY = Object.freeze({
+      I: 'levelInfo',
+      W: 'levelWarn',
+      E: 'levelError',
+      D: 'levelDebug',
+      V: 'levelVerbose',
+    });
+    const ESP_LOG_PATTERN = /^[^\r\n]*?([IWEDV])\s*\(\s*(\d+)\s*\)\s*([^:\r\n]+?)\s*:\s*([\s\S]*)$/;
+
+    function plainText(value) {
+      if (typeof value !== 'string') return '';
+      return parseAnsiSegments(value).map(segment => segment.text).join('');
+    }
+
+    function parseEspLogLine(text) {
+      const raw = typeof text === 'string' ? text : String(text ?? '');
+      const match = ESP_LOG_PATTERN.exec(raw);
+      if (match === null) {
+        return Object.freeze({
+          level: null,
+          deviceTime: null,
+          tag: null,
+          message: raw,
+          parsed: false,
+        });
+      }
+      const tag = plainText(match[3]).trim();
+      if (tag === '' || /^(boot|bootloader|panic)$/i.test(tag)) {
+        return Object.freeze({
+          level: null,
+          deviceTime: null,
+          tag: null,
+          message: raw,
+          parsed: false,
+        });
+      }
+      return Object.freeze({
+        level: match[1],
+        deviceTime: Number(match[2]),
+        tag,
+        message: match[4],
+        parsed: true,
+      });
+    }
+
+    function parseEspLog(lines) {
+      if (typeof lines === 'string') return [parseEspLogLine(lines)];
+      if (!Array.isArray(lines)) return [];
+      return lines.map(line => {
+        if (typeof line === 'string') return parseEspLogLine(line);
+        const text = line !== null && typeof line === 'object' ? line.text : undefined;
+        return parseEspLogLine(text);
+      });
+    }
+
+    function normalizeLevel(value) {
+      if (typeof value !== 'string') return null;
+      const text = value.trim();
+      if (text === '') return null;
+      const upper = text.toUpperCase();
+      if (ESP_LEVELS.includes(upper)) return upper;
+      return ESP_LEVEL_NAME[text.toLowerCase()] ?? null;
+    }
+
+    function splitFilterTerms(value) {
+      if (typeof value !== 'string') return [];
+      return value.split(',')
+        .map(term => term.trim().toLowerCase())
+        .filter(term => term.length > 0);
+    }
+
+    function splitSearchText(text, search) {
+      const source = typeof text === 'string' ? text : String(text ?? '');
+      const term = typeof search === 'string' ? search.trim() : '';
+      if (term === '') return [{ text: source, hit: false }];
+      const lowerSource = source.toLowerCase();
+      const lowerTerm = term.toLowerCase();
+      const parts = [];
+      let start = 0;
+      let index = lowerSource.indexOf(lowerTerm);
+      while (index >= 0) {
+        if (index > start) parts.push({ text: source.slice(start, index), hit: false });
+        parts.push({ text: source.slice(index, index + term.length), hit: true });
+        start = index + term.length;
+        index = lowerSource.indexOf(lowerTerm, start);
+      }
+      if (start < source.length) parts.push({ text: source.slice(start), hit: false });
+      return parts;
+    }
+
+    function filterLogLines(lines, options = {}) {
+      if (!Array.isArray(lines)) return [];
+      const levels = new Set(
+        (Array.isArray(options.levelFilter) ? options.levelFilter : [])
+          .map(normalizeLevel)
+          .filter(level => level !== null),
+      );
+      const levelActive = levels.size > 0 && levels.size < ESP_LEVELS.length;
+      const tagFilter = typeof options.tagFilter === 'string' ? options.tagFilter.trim().toLowerCase() : '';
+      const tagMode = options.tagMode === 'exact' ? 'exact' : 'prefix';
+      const includeTerms = splitFilterTerms(options.includeFilter);
+      const excludeTerms = splitFilterTerms(options.excludeFilter);
+      const needsText = includeTerms.length > 0 || excludeTerms.length > 0;
+
+      return lines.filter(line => {
+        const raw = typeof line?.text === 'string' ? line.text : String(line?.text ?? '');
+        if (needsText) {
+          const lower = plainText(raw).toLowerCase();
+          if (includeTerms.some(term => !lower.includes(term))) return false;
+          if (excludeTerms.some(term => lower.includes(term))) return false;
+        }
+        if (!levelActive && tagFilter === '') return true;
+        const parsed = parseEspLogLine(raw);
+        if (!parsed.parsed) return false;
+        if (levelActive && !levels.has(parsed.level)) return false;
+        if (tagFilter !== '') {
+          const candidate = parsed.tag.toLowerCase();
+          if (tagMode === 'exact' ? candidate !== tagFilter : !candidate.startsWith(tagFilter)) return false;
+        }
+        return true;
+      });
     }
 
     /** Pure port-list state store; the panel owns one instance. */
@@ -573,6 +786,15 @@ window.__ModuleLoader__.load({
       #droppedLines = 0;
       #bytesPerSecond = 0;
       #linesPerSecond = 0;
+      #lineSeq = 1_000_000;
+      #rawMode = false;
+      #levelFilter = new Set();
+      #tagFilter = '';
+      #tagMode = 'prefix';
+      #includeFilter = '';
+      #excludeFilter = '';
+      #search = '';
+      #selected = new Set();
 
       constructor(options = {}) {
         const portModel = options.portModel;
@@ -638,6 +860,7 @@ window.__ModuleLoader__.load({
         if (this.#disposed) return;
         this.#lines = EMPTY_LINES;
         this.#pendingLineCount = 0;
+        this.#selected.clear();
         this.#publish(this.#snapshot);
       };
 
@@ -650,6 +873,186 @@ window.__ModuleLoader__.load({
       };
 
       exportText = () => this.#lines.map(line => line.text).join('\n');
+
+      setRawMode = (value) => {
+        if (this.#disposed) return;
+        const rawMode = Boolean(value);
+        if (rawMode === this.#rawMode) return;
+        this.#rawMode = rawMode;
+        this.#publish(this.#snapshot);
+      };
+
+      setParsedMode = (value) => {
+        this.setRawMode(!Boolean(value));
+      };
+
+      setLevels = (levels) => {
+        if (this.#disposed) return;
+        const source = typeof levels === 'string'
+          ? [levels]
+          : Array.isArray(levels)
+            ? levels
+            : (levels && typeof levels[Symbol.iterator] === 'function' ? [...levels] : []);
+        const normalized = [...new Set(source.map(normalizeLevel).filter(level => level !== null))];
+        if (normalized.length === 0 || normalized.length === ESP_LEVELS.length) {
+          this.#levelFilter.clear();
+        } else {
+          this.#levelFilter = new Set(normalized);
+        }
+        this.#publish(this.#snapshot);
+      };
+
+      setLevelFilter = (levels) => {
+        this.setLevels(levels);
+      };
+
+      toggleLevel = (value) => {
+        if (this.#disposed) return;
+        const level = normalizeLevel(value);
+        if (level === null) return;
+        const active = this.#levelFilter.size === 0
+          ? new Set(ESP_LEVELS)
+          : new Set(this.#levelFilter);
+        if (active.has(level)) active.delete(level);
+        else active.add(level);
+        if (active.size === 0 || active.size === ESP_LEVELS.length) this.#levelFilter.clear();
+        else this.#levelFilter = active;
+        this.#publish(this.#snapshot);
+      };
+
+      setTagFilter = (value, mode) => {
+        if (this.#disposed) return;
+        const tagFilter = typeof value === 'string' ? value : '';
+        const tagMode = mode === 'exact' || mode === 'prefix' ? mode : this.#tagMode;
+        if (tagFilter === this.#tagFilter && tagMode === this.#tagMode) return;
+        this.#tagFilter = tagFilter;
+        this.#tagMode = tagMode;
+        this.#publish(this.#snapshot);
+      };
+
+      setTagMode = (value) => {
+        if (this.#disposed) return;
+        const tagMode = value === 'exact' ? 'exact' : 'prefix';
+        if (tagMode === this.#tagMode) return;
+        this.#tagMode = tagMode;
+        this.#publish(this.#snapshot);
+      };
+
+      setIncludeFilter = (value) => {
+        if (this.#disposed) return;
+        const includeFilter = typeof value === 'string' ? value : '';
+        if (includeFilter === this.#includeFilter) return;
+        this.#includeFilter = includeFilter;
+        this.#publish(this.#snapshot);
+      };
+
+      setExcludeFilter = (value) => {
+        if (this.#disposed) return;
+        const excludeFilter = typeof value === 'string' ? value : '';
+        if (excludeFilter === this.#excludeFilter) return;
+        this.#excludeFilter = excludeFilter;
+        this.#publish(this.#snapshot);
+      };
+
+      setInclude = (value) => {
+        this.setIncludeFilter(value);
+      };
+
+      setExclude = (value) => {
+        this.setExcludeFilter(value);
+      };
+
+      setSearch = (value) => {
+        if (this.#disposed) return;
+        const search = typeof value === 'string' ? value : '';
+        if (search === this.#search) return;
+        this.#search = search;
+        this.#publish(this.#snapshot);
+      };
+
+      clearSearch = () => {
+        this.setSearch('');
+      };
+
+      clearFilters = () => {
+        if (this.#disposed) return;
+        this.#levelFilter.clear();
+        this.#tagFilter = '';
+        this.#tagMode = 'prefix';
+        this.#includeFilter = '';
+        this.#excludeFilter = '';
+        this.#search = '';
+        this.#publish(this.#snapshot);
+      };
+
+      toggleLine = (target) => {
+        if (this.#disposed) return;
+        const id = this.#lineId(target);
+        if (id === null) return;
+        if (this.#selected.has(id)) this.#selected.delete(id);
+        else this.#selected.add(id);
+        this.#publish(this.#snapshot);
+      };
+
+      selectLine = (target) => {
+        if (this.#disposed) return;
+        const id = this.#lineId(target);
+        if (id === null || this.#selected.has(id)) return;
+        this.#selected.add(id);
+        this.#publish(this.#snapshot);
+      };
+
+      clearSelection = () => {
+        if (this.#disposed || this.#selected.size === 0) return;
+        this.#selected.clear();
+        this.#publish(this.#snapshot);
+      };
+
+      selectedText = () => this.#lines
+        .filter(line => this.#selected.has(line.id))
+        .map(line => plainText(line.text))
+        .join('\n');
+
+      copySelectedText = () => this.copyText();
+
+      copyText = () => {
+        if (this.#selected.size > 0) return this.selectedText();
+        const visible = Array.isArray(this.#snapshot.visibleLines) ? this.#snapshot.visibleLines : [];
+        return visible.map(line => plainText(line.text)).join('\n');
+      };
+
+      #lineId(target) {
+        if (typeof target === 'number') {
+          const byId = this.#lines.find(line => line.id === target);
+          if (byId !== undefined) return byId.id;
+          const byIndex = this.#lines[target];
+          return byIndex === undefined ? null : byIndex.id;
+        }
+        if (target !== null && typeof target === 'object') {
+          if (Number.isInteger(target.id) && this.#lines.some(line => line.id === target.id)) return target.id;
+          const byIndex = this.#lines.indexOf(target);
+          if (byIndex >= 0) return this.#lines[byIndex].id;
+          if (typeof target.text === 'string') {
+            const byShape = this.#lines.find(line => line.text === target.text && line.hostTime === target.hostTime);
+            if (byShape !== undefined) return byShape.id;
+          }
+          return null;
+        }
+        return null;
+      }
+
+      #adoptLines(lines) {
+        return Object.freeze(lines.map(line => {
+          const next = { ...line };
+          Object.defineProperty(next, 'id', {
+            value: this.#lineSeq++,
+            enumerable: false,
+            configurable: false,
+            writable: false,
+          });
+          return Object.freeze(next);
+        }));
+      }
 
       connect = () => {
         if (this.#disposed) return Promise.resolve();
@@ -787,6 +1190,7 @@ window.__ModuleLoader__.load({
           }
           if (port.kind !== 'native') this.#baudByPort.set(port.stableId, baudRate);
           this.#lines = EMPTY_LINES;
+          this.#selected.clear();
           this.#pendingLineCount = 0;
           this.#droppedLines = 0;
           this.#bytesPerSecond = 0;
@@ -880,8 +1284,9 @@ window.__ModuleLoader__.load({
         if (frame === null || typeof frame !== 'object' || typeof frame.type !== 'string') return;
         if (frame.type === 'snapshot') {
           const session = normalizeSession(frame.session);
-          const lines = Object.freeze(capLines(normalizeLines(frame.lines)));
+          const lines = this.#adoptLines(capLines(normalizeLines(frame.lines)));
           this.#lines = lines;
+          this.#selected.clear();
           this.#pendingLineCount = this.#paused ? lines.length : 0;
           const dropped = Number(frame.droppedLines);
           if (Number.isFinite(dropped)) this.#droppedLines = Math.max(0, Math.round(dropped));
@@ -894,7 +1299,7 @@ window.__ModuleLoader__.load({
           return;
         }
         if (frame.type === 'data') {
-          const incoming = normalizeLines(frame.lines);
+          const incoming = this.#adoptLines(normalizeLines(frame.lines));
           if (incoming.length === 0) return;
           this.#lines = Object.freeze(capLines([...this.#lines, ...incoming]));
           if (this.#paused) this.#pendingLineCount += incoming.length;
@@ -1005,12 +1410,29 @@ window.__ModuleLoader__.load({
         const next = snapshot.status === 'reconnecting'
           ? snapshot
           : { ...snapshot, statusMessage: '' };
-        const visibleLines = this.#paused
+        const visibleRaw = this.#paused
           ? this.#lines.slice(0, Math.max(0, this.#lines.length - this.#pendingLineCount))
           : this.#lines;
+        const levelFilter = Object.freeze([...this.#levelFilter]);
+        const filteredLines = Object.freeze(filterLogLines(visibleRaw, {
+          levelFilter,
+          tagFilter: this.#tagFilter,
+          tagMode: this.#tagMode,
+          includeFilter: this.#includeFilter,
+          excludeFilter: this.#excludeFilter,
+        }));
+        const existingIds = new Set(this.#lines.map(line => line.id));
+        for (const id of this.#selected) {
+          if (!existingIds.has(id)) this.#selected.delete(id);
+        }
+        const selectedLineIds = Object.freeze(this.#lines
+          .filter(line => this.#selected.has(line.id))
+          .map(line => line.id));
         this.#snapshot = Object.freeze({
           ...next,
-          lines: visibleLines,
+          lines: visibleRaw,
+          visibleLines: filteredLines,
+          filteredCount: filteredLines.length,
           lineCount: this.#lines.length,
           pendingLines: this.#paused ? this.#pendingLineCount : 0,
           paused: this.#paused,
@@ -1018,6 +1440,17 @@ window.__ModuleLoader__.load({
           droppedLines: this.#droppedLines,
           bytesPerSecond: this.#bytesPerSecond,
           linesPerSecond: this.#linesPerSecond,
+          rawMode: this.#rawMode,
+          parsedMode: !this.#rawMode,
+          levelFilter,
+          levels: levelFilter,
+          tagFilter: this.#tagFilter,
+          tagMode: this.#tagMode,
+          includeFilter: this.#includeFilter,
+          excludeFilter: this.#excludeFilter,
+          search: this.#search,
+          selectedLineIds,
+          selectedCount: selectedLineIds.length,
         });
         for (const listener of [...this.#listeners]) {
           try {
@@ -1669,6 +2102,105 @@ window.__ModuleLoader__.load({
 .dsl-dropped {
   color: var(--dsw-alias-state-warn-primary);
 }
+.dsl-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsl-filter-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.dsl-filter-title {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+}
+.dsl-filter-label {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.dsl-field-grow {
+  flex: 1 1 180px;
+}
+.dsl-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.dsl-checkbox input {
+  margin: 0;
+  accent-color: var(--dsw-alias-state-business-primary);
+}
+.dsl-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+}
+.dsl-input:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+.dsl-filter-hint {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.dsl-mode-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.dsl-mode-button[aria-pressed="true"] {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-state-business-tertiary);
+  color: var(--dsw-alias-state-business-primary);
+}
+.dsl-mode-button:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+.dsl-selected-count {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.dsl-search-hit {
+  border-radius: 2px;
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-label);
+}
 .dsl-log {
   display: flex;
   flex-direction: column;
@@ -1714,8 +2246,21 @@ window.__ModuleLoader__.load({
   align-items: flex-start;
   gap: 10px;
   min-width: 0;
+  padding: 2px 4px;
+  border-radius: 6px;
+  cursor: pointer;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.dsl-log-line:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+.dsl-log-line-selected {
+  background: var(--dsw-alias-state-business-tertiary);
+}
+.dsl-log-line:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: -2px;
 }
 .dsl-log-time {
   flex: 0 0 auto;
@@ -1725,6 +2270,70 @@ window.__ModuleLoader__.load({
 }
 .dsl-log-text {
   min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dsl-log-parsed {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.dsl-level {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 4px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+}
+.dsl-level-I {
+  border-color: var(--dsw-alias-state-success-primary);
+  background: var(--dsw-alias-state-success-tertiary);
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsl-level-W {
+  border-color: var(--dsw-alias-state-warn-secondary);
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-label);
+}
+.dsl-level-E {
+  border-color: var(--dsw-alias-state-error-primary);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsl-level-D {
+  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-state-business-tertiary);
+  color: var(--dsw-alias-state-business-primary);
+}
+.dsl-level-V {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-tertiary);
+}
+.dsl-device-time {
+  flex: 0 0 auto;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.dsl-tag {
+  flex: 0 0 auto;
+  color: var(--dsw-alias-label-secondary);
+  font-weight: 600;
+}
+.dsl-message {
+  min-width: 0;
+  color: var(--dsw-alias-label-primary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -1902,6 +2511,19 @@ window.__ModuleLoader__.load({
       return true;
     }
 
+    function copyLogText(text) {
+      if (typeof navigator === 'undefined'
+        || !navigator.clipboard
+        || typeof navigator.clipboard.writeText !== 'function') return false;
+      try {
+        const result = navigator.clipboard.writeText(String(text ?? ''));
+        if (result && typeof result.catch === 'function') result.catch(() => {});
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
     function selectedPortFrom(snapshot) {
       if (snapshot.selectedStableId === null || !Array.isArray(snapshot.ports)) return null;
       return snapshot.ports.find(port => port.stableId === snapshot.selectedStableId) || null;
@@ -2021,16 +2643,51 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function renderLogLine(t, line, index) {
-      const segments = parseAnsiSegments(line.text);
-      return h('div', { className: 'dsl-log-line', key: `log-${index}` },
+    function renderHighlightedText(text, search) {
+      return splitSearchText(text, search).map((part, index) => part.hit
+        ? h('mark', { key: `hit-${index}`, className: 'dsl-search-hit' }, part.text)
+        : part.text);
+    }
+
+    function renderAnsiText(text, search) {
+      return parseAnsiSegments(text).map((segment, index) => h('span', {
+        key: `ansi-${index}`,
+        className: segment.color === null ? 'dsl-ansi' : `dsl-ansi dsl-ansi-${segment.color}`,
+      }, renderHighlightedText(segment.text, search)));
+    }
+
+    function renderLogLine(t, line, index, options) {
+      const parsedMode = options.parsedMode;
+      const search = options.search;
+      const selected = options.selected;
+      const parsed = parsedMode ? parseEspLogLine(line.text) : null;
+      const content = parsed !== null && parsed.parsed
+        ? h('span', { className: 'dsl-log-text dsl-log-parsed' },
+          h('span', {
+            className: `dsl-level dsl-level-${parsed.level}`,
+            'aria-label': t(ESP_LEVEL_LABEL_KEY[parsed.level]),
+          }, parsed.level),
+          h('span', { className: 'dsl-device-time' }, `(${parsed.deviceTime})`),
+          h('span', { className: 'dsl-tag' }, renderHighlightedText(`${parsed.tag}:`, search)),
+          h('span', { className: 'dsl-message' }, renderAnsiText(parsed.message, search)),
+        )
+        : h('span', { className: 'dsl-log-text' }, renderAnsiText(line.text, search));
+      return h('div', {
+        className: selected ? 'dsl-log-line dsl-log-line-selected' : 'dsl-log-line',
+        key: line.id ?? `log-${index}`,
+        'data-line-id': line.id,
+        'aria-selected': selected,
+        tabIndex: 0,
+        onClick: () => options.onToggle(line),
+        onKeyDown: (event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            options.onToggle(line);
+          }
+        },
+      },
         h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))),
-        h('span', { className: 'dsl-log-text' },
-          segments.map((segment, segmentIndex) => h('span', {
-            key: `segment-${segmentIndex}`,
-            className: segment.color === null ? 'dsl-ansi' : `dsl-ansi dsl-ansi-${segment.color}`,
-          }, segment.text)),
-        ),
+        content,
       );
     }
 
@@ -2061,8 +2718,20 @@ window.__ModuleLoader__.load({
       const baudRate = native ? DEFAULT_BAUD_RATE : logSnapshot.baudRate;
       const statusKey = CONNECTION_STATUS_KEY[status] ?? 'connectionIdle';
       const lines = Array.isArray(logSnapshot.lines) ? logSnapshot.lines : [];
+      const visibleLines = Array.isArray(logSnapshot.visibleLines) ? logSnapshot.visibleLines : lines;
       const paused = logSnapshot.paused === true;
       const autoScroll = logSnapshot.autoScroll !== false;
+      const rawMode = logSnapshot.rawMode === true;
+      const levelFilter = Array.isArray(logSnapshot.levelFilter) ? logSnapshot.levelFilter : [];
+      const tagFilter = typeof logSnapshot.tagFilter === 'string' ? logSnapshot.tagFilter : '';
+      const tagMode = logSnapshot.tagMode === 'exact' ? 'exact' : 'prefix';
+      const includeFilter = typeof logSnapshot.includeFilter === 'string' ? logSnapshot.includeFilter : '';
+      const excludeFilter = typeof logSnapshot.excludeFilter === 'string' ? logSnapshot.excludeFilter : '';
+      const search = typeof logSnapshot.search === 'string' ? logSnapshot.search : '';
+      const selectedLineIds = new Set(Array.isArray(logSnapshot.selectedLineIds) ? logSnapshot.selectedLineIds : []);
+      const selectedCount = Number.isFinite(logSnapshot.selectedCount)
+        ? logSnapshot.selectedCount
+        : selectedLineIds.size;
       const lineCount = Number.isFinite(logSnapshot.lineCount)
         ? logSnapshot.lineCount
         : lines.length + (Number.isFinite(logSnapshot.pendingLines) ? logSnapshot.pendingLines : 0);
@@ -2081,9 +2750,12 @@ window.__ModuleLoader__.load({
       };
       const emptyLogText = paused
         ? (pendingLines > 0 ? t('pausedPending', { count: pendingLines }) : t('paused'))
-        : (status === 'connecting' || status === 'connected' || status === 'reconnecting'
-          ? t('logWaiting')
-          : t('logEmpty'));
+        : (visibleLines.length === 0 && lineCount > 0
+          ? t('noFilteredLines')
+          : (status === 'connecting' || status === 'connected' || status === 'reconnecting'
+            ? t('logWaiting')
+            : t('logEmpty')));
+      const levelChecked = level => levelFilter.length === 0 || levelFilter.includes(level);
 
       return h('section', { className: 'dsl-connection', 'aria-label': t('connectionHeading') },
         h('div', { className: 'dsl-conn-head' },
@@ -2121,6 +2793,18 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dsl-log-actions' },
           h('button', {
             type: 'button',
+            className: 'dsl-mode-button',
+            'aria-pressed': rawMode ? 'true' : 'false',
+            onClick: () => logModel.setRawMode(true),
+          }, t('rawMode')),
+          h('button', {
+            type: 'button',
+            className: 'dsl-mode-button',
+            'aria-pressed': rawMode ? 'false' : 'true',
+            onClick: () => logModel.setParsedMode(true),
+          }, t('parsedMode')),
+          h('button', {
+            type: 'button',
             className: 'dsl-button',
             'aria-pressed': paused ? 'true' : 'false',
             onClick: () => paused ? logModel.resume() : logModel.pause(),
@@ -2137,6 +2821,14 @@ window.__ModuleLoader__.load({
             disabled: lineCount === 0,
             onClick: () => downloadLogText(logModel.exportText(), 'serial-log.txt'),
           }, t('save')),
+          h('button', {
+            type: 'button',
+            className: 'dsl-button',
+            disabled: selectedCount === 0 && visibleLines.length === 0,
+            onClick: () => copyLogText(logModel.copyText()),
+          }, t('copy')),
+          h('span', { className: 'dsl-selected-count' },
+            t('selectedCount', { count: selectedCount })),
           h('label', { className: 'dsl-toggle' },
             h('input', {
               type: 'checkbox',
@@ -2144,6 +2836,84 @@ window.__ModuleLoader__.load({
               onChange: event => logModel.setAutoScroll(event.target.checked),
             }),
             h('span', null, t('autoScroll')),
+          ),
+        ),
+        h('section', { className: 'dsl-filters', 'aria-label': t('filtersHeading') },
+          h('h3', { className: 'dsl-filter-title' }, t('filtersHeading')),
+          h('div', { className: 'dsl-filter-row' },
+            h('span', { className: 'dsl-filter-label' }, t('levelFilter')),
+            ESP_LEVELS.map(level => h('label', { className: 'dsl-checkbox', key: `level-${level}` },
+              h('input', {
+                type: 'checkbox',
+                value: level,
+                checked: levelChecked(level),
+                onChange: () => logModel.toggleLevel(level),
+              }),
+              h('span', null, t(ESP_LEVEL_LABEL_KEY[level])),
+            )),
+          ),
+          h('div', { className: 'dsl-filter-row' },
+            h('label', { className: 'dsl-field dsl-field-grow' },
+              h('span', { className: 'dsl-field-label' }, t('tagFilter')),
+              h('input', {
+                className: 'dsl-input',
+                type: 'text',
+                value: tagFilter,
+                placeholder: t('tagPlaceholder'),
+                onChange: event => logModel.setTagFilter(event.target.value),
+              }),
+            ),
+            h('label', { className: 'dsl-field' },
+              h('span', { className: 'dsl-field-label' }, t('tagMode')),
+              h('select', {
+                className: 'dsl-select',
+                value: tagMode,
+                onChange: event => logModel.setTagMode(event.target.value),
+              },
+                h('option', { value: 'prefix' }, t('tagPrefix')),
+                h('option', { value: 'exact' }, t('tagExact')),
+              ),
+            ),
+          ),
+          h('p', { className: 'dsl-filter-hint' }, t('tagFilterHint')),
+          h('div', { className: 'dsl-filter-row' },
+            h('label', { className: 'dsl-field dsl-field-grow' },
+              h('span', { className: 'dsl-field-label' }, t('includeFilter')),
+              h('input', {
+                className: 'dsl-input',
+                type: 'text',
+                value: includeFilter,
+                placeholder: t('includePlaceholder'),
+                onChange: event => logModel.setIncludeFilter(event.target.value),
+              }),
+            ),
+            h('label', { className: 'dsl-field dsl-field-grow' },
+              h('span', { className: 'dsl-field-label' }, t('excludeFilter')),
+              h('input', {
+                className: 'dsl-input',
+                type: 'text',
+                value: excludeFilter,
+                placeholder: t('excludePlaceholder'),
+                onChange: event => logModel.setExcludeFilter(event.target.value),
+              }),
+            ),
+          ),
+          h('div', { className: 'dsl-filter-row' },
+            h('label', { className: 'dsl-field dsl-field-grow' },
+              h('span', { className: 'dsl-field-label' }, t('search')),
+              h('input', {
+                className: 'dsl-input',
+                type: 'search',
+                value: search,
+                placeholder: t('searchPlaceholder'),
+                onChange: event => logModel.setSearch(event.target.value),
+              }),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'dsl-button',
+              onClick: () => logModel.clearSearch(),
+            }, t('clearSearch')),
           ),
         ),
         paused ? h('p', { className: 'dsl-paused-note', role: 'status' },
@@ -2184,8 +2954,13 @@ window.__ModuleLoader__.load({
             className: 'dsl-log-viewport',
             ref: autoScroll && !paused ? attachLogViewport : undefined,
           },
-            lines.length > 0
-              ? lines.map((line, index) => renderLogLine(t, line, index))
+            visibleLines.length > 0
+              ? visibleLines.map((line, index) => renderLogLine(t, line, index, {
+                parsedMode: !rawMode,
+                search,
+                selected: selectedLineIds.has(line.id),
+                onToggle: target => logModel.toggleLine(target),
+              }))
               : h('p', { className: 'dsl-log-empty' }, emptyLogText),
           ),
         ),
@@ -2210,6 +2985,18 @@ window.__ModuleLoader__.load({
         && typeof props.logModel.clear === 'function'
         && typeof props.logModel.setAutoScroll === 'function'
         && typeof props.logModel.exportText === 'function'
+        && typeof props.logModel.setRawMode === 'function'
+        && typeof props.logModel.setParsedMode === 'function'
+        && typeof props.logModel.setLevels === 'function'
+        && typeof props.logModel.toggleLevel === 'function'
+        && typeof props.logModel.setTagFilter === 'function'
+        && typeof props.logModel.setTagMode === 'function'
+        && typeof props.logModel.setIncludeFilter === 'function'
+        && typeof props.logModel.setExcludeFilter === 'function'
+        && typeof props.logModel.setSearch === 'function'
+        && typeof props.logModel.clearSearch === 'function'
+        && typeof props.logModel.toggleLine === 'function'
+        && typeof props.logModel.copyText === 'function'
         ? props.logModel
         : NO_LOG_MODEL;
       const portSnapshot = React.useSyncExternalStore(model.subscribe, model.getSnapshot);
@@ -2254,6 +3041,8 @@ window.__ModuleLoader__.load({
 
     return {
       inject: ['slots', 'locale', 'connection'],
+      parseEspLogLine,
+      parseEspLog,
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'serial-log: locale dictionaries');
         const t = ctx.locale.bind(NS);

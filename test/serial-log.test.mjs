@@ -16,6 +16,17 @@ const savedDownloads = {
   bodyAppends: 0,
 };
 
+const savedClipboard = [];
+
+const fakeNavigator = {
+  clipboard: {
+    writeText(text) {
+      savedClipboard.push(text);
+      return Promise.resolve();
+    },
+  },
+};
+
 class FakeBlob {
   constructor(parts, options) {
     this.parts = parts;
@@ -80,6 +91,7 @@ function loadEntry() {
     document: fakeDocument,
     Blob: FakeBlob,
     URL: fakeUrl,
+    navigator: fakeNavigator,
   };
   vm.runInNewContext(clientSource, sandbox, { filename: clientPath });
   assert.ok(captured, 'client.js must call window.__ModuleLoader__.load');
@@ -1150,5 +1162,279 @@ test('exportText and the Save button download the raw UTF-8 log without touching
   assert.equal(savedDownloads.anchors[0].clicked, true);
   assert.equal(savedDownloads.bodyAppends, 0, 'download must not append anything to document.body');
   assert.equal(savedDownloads.revoked[0], 'blob:serial-log-test');
+  unsubscribe();
+});
+
+test('ESP-IDF parsing is table-driven and preserves unparsed lines verbatim', () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const parseLine = harness.plugin.parseEspLogLine;
+  const parseAll = harness.plugin.parseEspLog;
+
+  const parsedCases = [
+    ['I (12345) wifi: connected', 'I', 12345, 'wifi', 'connected'],
+    ['W (42) http: slow', 'W', 42, 'http', 'slow'],
+    ['E (7) net: timeout', 'E', 7, 'net', 'timeout'],
+    ['D (8) app: debug', 'D', 8, 'app', 'debug'],
+    ['V (9) app: verbose', 'V', 9, 'app', 'verbose'],
+    ['[00:00:01] W (7) app: prefixed', 'W', 7, 'app', 'prefixed'],
+    ['\x1b[32mE (999) http: failed\x1b[0m', 'E', 999, 'http', 'failed\x1b[0m'],
+    ['  I ( 31 )  tag with spaces : hello: world', 'I', 31, 'tag with spaces', 'hello: world'],
+  ];
+  for (const [text, level, deviceTime, tag, message] of parsedCases) {
+    const parsed = parseLine(text);
+    assert.equal(parsed.parsed, true, `${text} must parse`);
+    assert.equal(parsed.level, level);
+    assert.equal(parsed.deviceTime, deviceTime);
+    assert.equal(parsed.tag, tag);
+    assert.equal(parsed.message, message);
+  }
+
+  const unparsedCases = [
+    'I (12345) : no tag',
+    'I (31) boot: ESP-IDF v5.1 2nd stage bootloader',
+    'E (77) panic: abort() was called',
+    'ets Jun  8 2016 00:22:57',
+    'rst:0x1 (POWERON_RESET),boot:0x13',
+    'Guru Meditation Error: Core 0 panic\'ed (LoadProhibited)',
+    '0x400d1234: app_main at /project/main.c:12',
+    'just an unknown line',
+  ];
+  for (const text of unparsedCases) {
+    const parsed = parseLine(text);
+    assert.equal(parsed.parsed, false, `${text} must stay unparsed`);
+    assert.equal(parsed.level, null);
+    assert.equal(parsed.deviceTime, null);
+    assert.equal(parsed.tag, null);
+    assert.equal(parsed.message, text, 'unparsed lines must retain the original text');
+  }
+
+  const batch = parseAll([
+    { text: 'I (1) app: one', hostTime: 1 },
+    'bootloader',
+  ]);
+  assert.equal(batch.length, 2);
+  assert.equal(batch[0].parsed, true);
+  assert.equal(batch[0].tag, 'app');
+  assert.equal(batch[1].parsed, false);
+  assert.equal(batch[1].message, 'bootloader');
+});
+
+test('level, TAG, include, and exclude filters combine without changing stored lines', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  const texts = [
+    'I (1) wifi: connected',
+    'E (2) http: request failed',
+    'W (3) wifi: weak signal',
+    'I (4) boot: booting',
+    'Guru Meditation Error: panic',
+    'I (5) HTTP: upper tag',
+    '\x1b[31mE (6) net: timeout\x1b[0m',
+  ];
+  socket.message(dataFrame(texts));
+  const visibleTexts = () => harness.logModel.getSnapshot().visibleLines.map(line => line.text);
+
+  assert.equal(visibleTexts().length, texts.length);
+  assert.equal(harness.logModel.getSnapshot().visibleLines.length, 7);
+  assert.equal(harness.logModel.getSnapshot().lines.length, 7, 'filters must not mutate stored lines');
+
+  harness.logModel.setLevels(['E']);
+  assert.equal(JSON.stringify(visibleTexts()), JSON.stringify([texts[1], texts[6]]));
+  assert.equal(harness.logModel.exportText(), texts.join('\n'), 'filters must not affect saved/exported text');
+
+  harness.logModel.setLevels(['error']);
+  assert.equal(visibleTexts().length, 2, 'level names and letters are both accepted');
+  harness.logModel.setLevels([]);
+  assert.equal(visibleTexts().length, 7, 'empty level selection means no level filter');
+
+  harness.logModel.setTagFilter('wifi');
+  assert.equal(JSON.stringify(visibleTexts()), JSON.stringify([texts[0], texts[2]]));
+  harness.logModel.setTagFilter('wi');
+  assert.equal(visibleTexts().length, 2, 'prefix matching compares the TAG beginning');
+  harness.logModel.setTagMode('exact');
+  assert.equal(visibleTexts().length, 0, 'exact matching must not accept a partial TAG');
+  harness.logModel.setTagFilter('HTTP');
+  assert.equal(visibleTexts().length, 2, 'exact TAG matching is case-insensitive and matches both http tags');
+
+  harness.logModel.clearFilters();
+  harness.logModel.setIncludeFilter('WIFI');
+  assert.equal(visibleTexts().length, 2, 'include keywords are case-insensitive');
+  harness.logModel.setExcludeFilter('weak');
+  assert.equal(visibleTexts().length, 1, 'include and exclude must combine');
+  assert.equal(visibleTexts()[0], texts[0]);
+  harness.logModel.setIncludeFilter('wifi,connected');
+  assert.equal(visibleTexts().length, 1, 'comma-separated includes require all terms');
+  harness.logModel.setExcludeFilter('connected');
+  assert.equal(visibleTexts().length, 0);
+
+  harness.logModel.clearFilters();
+  assert.equal(visibleTexts().length, 7);
+  assert.equal(harness.logModel.getSnapshot().lines.length, 7);
+  unsubscribe();
+});
+
+test('search is case-insensitive, highlights ANSI text, and does not leak escapes', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame([
+    'I (1) wifi: Error in HTTP',
+    'E (2) net: \x1b[31mtimeout\x1b[0m',
+  ]));
+
+  harness.logModel.setSearch('error');
+  assert.equal(harness.logModel.getSnapshot().visibleLines.length, 2, 'search highlights rather than dropping context');
+  harness.logModel.setSearch('T');
+  harness.logModel.clearSearch();
+  harness.logModel.setSearch('timeout');
+
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const marks = findAll(tree, node => node.props?.className === 'dsl-search-hit');
+  assert.equal(marks.length, 1);
+  assert.equal(flattenText(marks[0]), 'timeout');
+  assert.ok(!flattenText(tree).includes('\x1b['), 'search rendering must not expose ANSI escapes');
+  const ansi = findAll(tree, node => node.props?.className === 'dsl-ansi dsl-ansi-31');
+  assert.equal(ansi.length, 1);
+  assert.match(flattenText(ansi[0]), /timeout/);
+
+  harness.logModel.setSearch('e');
+  const many = findAll(
+    harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel }),
+    node => node.props?.className === 'dsl-search-hit',
+  );
+  assert.ok(many.length > 1, 'all case-insensitive matches should be highlighted');
+
+  harness.logModel.clearSearch();
+  assert.equal(harness.logModel.getSnapshot().search, '');
+  const cleared = findAll(
+    harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel }),
+    node => node.props?.className === 'dsl-search-hit',
+  );
+  assert.equal(cleared.length, 0);
+  unsubscribe();
+});
+
+test('selected lines copy in order, while no selection copies the currently visible lines', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['I (1) app: one', 'E (2) app: two', 'W (3) app: three']));
+
+  let snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.selectedCount, 0);
+  assert.equal(harness.logModel.copyText(), 'I (1) app: one\nE (2) app: two\nW (3) app: three');
+
+  harness.logModel.toggleLine(snapshot.visibleLines[0]);
+  snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.selectedCount, 1);
+  assert.equal(harness.logModel.selectedText(), 'I (1) app: one');
+  assert.equal(harness.logModel.copyText(), 'I (1) app: one');
+
+  harness.logModel.selectLine(snapshot.visibleLines[2]);
+  snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.selectedCount, 2);
+  assert.equal(harness.logModel.copyText(), 'I (1) app: one\nW (3) app: three');
+
+  harness.logModel.selectLine(snapshot.visibleLines[0]);
+  assert.equal(harness.logModel.getSnapshot().selectedCount, 2, 'selectLine must not toggle an existing selection');
+  harness.logModel.toggleLine(snapshot.visibleLines[0]);
+  assert.equal(harness.logModel.getSnapshot().selectedCount, 1);
+
+  harness.logModel.setLevels(['E']);
+  assert.equal(harness.logModel.copyText(), 'W (3) app: three', 'selected lines win even when hidden by a filter');
+  harness.logModel.clearSelection();
+  assert.equal(harness.logModel.copyText(), 'E (2) app: two', 'without a selection, only visible filtered lines are copied');
+  harness.logModel.clearFilters();
+  unsubscribe();
+});
+
+test('clicking a log line toggles selection and the Copy button writes selected text', async () => {
+  savedClipboard.length = 0;
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['I (1) app: one', 'E (2) app: two']));
+
+  let tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const lines = findAll(tree, node => typeof node.props?.className === 'string' && node.props.className.startsWith('dsl-log-line'));
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0].props['aria-selected'], false);
+  lines[0].props.onClick();
+  assert.equal(harness.logModel.getSnapshot().selectedCount, 1);
+
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const selected = findAll(tree, node => node.props?.className === 'dsl-log-line dsl-log-line-selected');
+  assert.equal(selected.length, 1);
+  assert.match(flattenText(tree), /Selected: 1/);
+  const copy = findButtons(tree).find(button => flattenText(button) === 'Copy');
+  assert.ok(copy, 'the copy action must be available');
+  assert.equal(copy.props.disabled, false);
+  copy.props.onClick();
+  assert.equal(savedClipboard.length, 1);
+  assert.equal(savedClipboard[0], 'I (1) app: one');
+  unsubscribe();
+});
+
+test('parsed mode shows level, device time, TAG and message; raw mode shows the original line', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame([
+    'E (123) net: boom',
+    'Guru Meditation Error: Core 0 panic',
+  ]));
+
+  let tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const level = findAll(tree, node => node.props?.className === 'dsl-level dsl-level-E');
+  assert.equal(level.length, 1);
+  assert.equal(flattenText(level[0]), 'E');
+  assert.match(flattenText(tree), /\(123\)/);
+  assert.match(flattenText(tree), /net:/);
+  assert.match(flattenText(tree), /boom/);
+  assert.match(flattenText(tree), /Guru Meditation Error: Core 0 panic/, 'unparsed lines stay verbatim in parsed mode');
+
+  const rawButton = findButtons(tree).find(button => flattenText(button) === 'Raw');
+  assert.ok(rawButton);
+  rawButton.props.onClick();
+  assert.equal(harness.logModel.getSnapshot().rawMode, true);
+  assert.equal(harness.logModel.getSnapshot().parsedMode, false);
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  assert.equal(findAll(tree, node => node.props?.className === 'dsl-level dsl-level-E').length, 0);
+  assert.match(flattenText(tree), /E \(123\) net: boom/);
+
+  const parsedButton = findButtons(tree).find(button => flattenText(button) === 'Parsed');
+  parsedButton.props.onClick();
+  assert.equal(harness.logModel.getSnapshot().parsedMode, true);
+  unsubscribe();
+});
+
+test('the filter bar exposes level checkboxes, TAG mode, include/exclude and search controls', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['I (1) wifi: connected']));
+
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const filters = findAll(tree, node => node.props?.className === 'dsl-filters');
+  assert.equal(filters.length, 1);
+  assert.match(flattenText(filters[0]), /Levels/);
+  assert.match(flattenText(filters[0]), /Info/);
+  assert.match(flattenText(filters[0]), /Warn/);
+  assert.match(flattenText(filters[0]), /Error/);
+  assert.match(flattenText(filters[0]), /Debug/);
+  assert.match(flattenText(filters[0]), /Verbose/);
+  assert.match(flattenText(filters[0]), /TAG filter/);
+
+  const checkboxes = findAll(filters[0], node => node.type === 'input' && node.props?.type === 'checkbox');
+  assert.equal(checkboxes.length, 5);
+  assert.equal(checkboxes.every(box => box.props.checked), true);
+
+  const tagInput = findAll(filters[0], node => node.type === 'input' && node.props?.placeholder === 'e.g. wifi or HTTP')[0];
+  assert.ok(tagInput);
+  tagInput.props.onChange({ target: { value: 'wifi' } });
+  assert.equal(harness.logModel.getSnapshot().tagFilter, 'wifi');
+
+  const searchInput = findAll(filters[0], node => node.type === 'input' && node.props?.placeholder === 'Search visible log lines')[0];
+  assert.ok(searchInput);
+  searchInput.props.onChange({ target: { value: 'conn' } });
+  assert.equal(harness.logModel.getSnapshot().search, 'conn');
+  const clear = findButtons(filters[0]).find(button => flattenText(button) === 'Clear search');
+  clear.props.onClick();
+  assert.equal(harness.logModel.getSnapshot().search, '');
   unsubscribe();
 });

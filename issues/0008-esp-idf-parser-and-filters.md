@@ -27,3 +27,8 @@ Covers 24, 25, 26, 27, 42, 43, 47, 49.
 
 - [0003](0003-uart-bridge-log-stream.md)
 - [0007](0007-bounded-buffer-and-controls.md)
+
+## Implementation status
+
+Implemented. The Client parses ESP-IDF `I/W/E/D/V (time) TAG: message`, preserves unparsed/bootloader/panic lines, offers raw/parsed mode, level/TAG/include/exclude filters, case-insensitive ANSI-safe search highlighting, row selection, and copy. `npm test` passes 129/129. See [verification](../docs/VERIFICATION-0008.md). Live visual/UI interaction remains for user acceptance.
+

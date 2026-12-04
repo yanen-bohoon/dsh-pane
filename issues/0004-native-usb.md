@@ -26,3 +26,8 @@ Covers 11, 12, 13.
 
 - [0002](0002-port-catalog.md)
 - [0003](0003-uart-bridge-log-stream.md)
+
+## Implementation status
+
+Covered by the native path in issues 0002/0003: `303A:1001` and `303A:0002` classify as native, the composite fixture selects the COM CDC interface, the Client disables baud selection, and the Host opens the selected native COM through the same session. COM18 (`303A:1001`) opened and closed successfully in live smoke tests. See [verification](../docs/VERIFICATION-0004.md). C3/S2/P4 hardware and visual panel confirmation remain for issue 0011/user acceptance.
+

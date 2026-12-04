@@ -1,0 +1,15 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Local logs and recordings
+*.log
+logs/
+recordings/
+
+# OS and editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

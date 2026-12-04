@@ -35,7 +35,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | Chinese/English | all visible copy | PASS (unit) | Runtime dictionaries checked; no live locale switch |
 | Error states | busy/driver-missing/not-found | PASS (unit) | Code-specific tests; no physical driver removal |
 | AI tool | ports/tail/search/wait live | PASS | `serial_log ports` returned COM15/COM18; live `serial-log-1` on COM18 returned `tail` 33 lines, `search` 7 matches, `wait` 1 match; no dropped lines |
-| AI flash | probe/plan/flash/erase; AI/human equal rights, no approval; flash output visible to human | PARTIAL | `esptool 5.7.0` installed; probe actually connected to ESP32-S3 MAC `cc:68:c7:8d:b3:e8`; probe partial output now accepted; real flash not yet re-run |
+| AI flash | probe/plan/flash/erase; AI/human equal rights, no approval; flash output visible to human | **FAIL (live)** | `esptool 5.7.0` installed; current probe after AI-opened session returns `flash/port-busy`; suspend reported success but COM18 remains owned; resume fails `Access denied`; no flash performed |
 | Human observation during flash | panel stays mounted, same session id, flash source lines | PARTIAL | Shared buffer recorded `Probe started` / `flash` source lines / `Serial session resumed` under `serial-log-1`; no actual firmware write |
 | Copy AI summary | clipboard + visible status | PASS (unit) | Fake clipboard test; no live clipboard check |
 | Release | no P0/P1, docs, version | NOT READY | Hardware matrix above incomplete |
@@ -51,12 +51,14 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 ## Re-test 2026-12-04
 
-- `npm test`: **184/184 passed**.
+- `npm test`: **198/198 passed**.
 - `node scripts/soak-1mbps.mjs 600`: **PASS** simulated; max heap **317 MB**, retained 100000 lines / 14.3 MB, dropped 4,268,000 lines.
 - `serial_log ports` live: **PASS**; returned COM15 (`0483:5740`, unknown STM32 CDC) and COM18 (`303A:1001`, native ESP32 USB Serial/JTAG).
-- Live Host session `serial-log-1` on COM18: **API PASS, DATA EMPTY**; `tail` returned 0 lines, `search` 0 matches, `wait` finished with `timeout=true`. The receiver was silent; a reset/power cycle is needed to generate boot/output data.
-- `serial_flash probe` on COM18: **PARTIAL/BUG**; `esptool 5.7.0` was installed into the plugin Python, probe connected to ESP32-S3 (MAC `cc:68:c7:8d:b3:e8`) but the tool returned `flash/timeout` after the successful probe output.
-- `serial_flash flash`: **historical block**; plan generated for `TEVAE_RX_KEEPALIVE_full.bin`, then the old approval path returned `flash/approval-rejected`. Approval has since been removed; re-test pending. No bytes were written during the old attempt.
+- `serial_session` live: **PASS**; AI opened COM18 without a human click, `tail`/`search`/`wait` usable; close returned success.
+- `serial_log` live: **PASS API**; after AI open, tail/search/wait returned valid empty results (receiver silent); no `session/not-found`.
+- `serial_flash probe` on COM18: **FAIL**; `flash/port-busy` after the session suspend; `esptool 5.7.0` could not open COM18. `resumeAfterFlash` also failed with `Access denied`.
+- `serial_flash flash`: **NOT RUN**; no firmware bytes written.
+- Direct esptool after `serial_session close`: **FAIL**; COM18 still busy/hung, so a physical USB re-enumeration is required before flashing.
 - Hardware blockers: no CP210x/CH340/FTDI, ESP32-C3/S2, Windows 11, or hub.
 
 ## P0 finding: AI connection parity
@@ -72,7 +74,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 3. AI can disconnect and reconnect; the panel reflects the same session id.
 4. No human-only gate exists for connection initiation.
 
-**Status: FIXED IN CODE — LIVE RE-TEST PENDING.** `serial_session` and `session/current` implemented; panel auto-attach covered by tests.
+**Status: RESOLVED LIVE 2026-12-04.** `serial_session open COM18` succeeded without a human click; `close`/`status` worked; `serial_log tail/search/wait` were immediately usable.
 
 ## P0 finding: approval prompt not visible
 
@@ -84,9 +86,17 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 ## P0 fix status (code)
 
-- **AI connection parity:** `serial_session` (`open`/`close`/`status`) and `/api/serialLog/session/current` implemented. AI can open COM18 without a human click; the panel auto-attaches to the same session. Automated: 198/198 tests pass. Live re-test pending.
-- **Probe timeout:** a timed-out esptool process that already emitted `Chip is ...` is accepted as a partial successful probe; no output still reports `flash/timeout`. Automated coverage passes. Live re-test pending.
+- **AI connection parity:** `serial_session` (`open`/`close`/`status`) works live; AI opened COM18 without a human click. Automated: 198/198 tests pass.
+- **Probe timeout:** partial probe parsing passes automated tests; current live probe fails earlier with `flash/port-busy` because the session suspend does not release the native CDC handle.
 - **Approval:** intentionally removed by user decision; no panel or DSH approval prompt.
+
+## P1 finding: flash suspend leaves COM18 busy
+
+**Finding (2026-12-04):** `serial_flash probe` reports `Probe started; serial session suspended for esptool.` but esptool then fails with `Could not open COM18 ... PermissionError(13)`. `resumeAfterFlash` also fails with `Opening COM18: Access denied`. Closing the session first does not release the native ESP32 USB CDC handle; direct esptool still reports busy.
+
+**Impact:** real probe/flash/erase cannot be accepted on the ESP32-S3 native USB port until the suspend/close release path is fixed or the port is physically re-enumerated. No firmware bytes were written.
+
+**Status: OPEN P1.**
 
 ## Final status
 

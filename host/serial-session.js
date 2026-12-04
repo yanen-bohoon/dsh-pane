@@ -278,7 +278,7 @@ export class SerialSession {
   }
 
   async open() {
-    if (this.#state === 'connecting' || this.#state === 'connected' || this.#state === 'reconnecting' || this.#state === 'flashing') {
+    if (this.#state === 'connecting' || this.#state === 'connected' || this.#state === 'reconnecting' || this.#state === 'flashing' || this.#state === 'resuming') {
       throw new SerialSessionError('session/already-open', `Session ${this.id} is already open`);
     }
 

@@ -7,7 +7,7 @@ const DEFAULT_TIMEOUT_MS = 60000;
 const MAX_OUTPUT_BYTES = 8 * 1024;
 const ACTION_VALUES = ['probe', 'plan', 'flash', 'erase'];
 
-const TOOL_DESCRIPTION = 'Prepare and execute controlled ESP32 firmware flashing. AI may create a plan and probe ports; every flash or erase requires explicit one-time human approval. This tool never guesses flash offsets, never writes without approval, and never flashes as a side effect of a log action.';
+const TOOL_DESCRIPTION = 'Prepare and execute controlled ESP32 firmware flashing. AI may create a plan and probe ports; every flash or erase requires explicit one-time human approval. This tool never guesses flash offsets, never writes without approval, and never runs esptool while the Host Serial Log session owns the COM port; the human can keep observing the same buffered log stream.';
 
 const PARAMETERS = {
   type: 'object',
@@ -224,16 +224,20 @@ function esptoolFailureCode(result, fallback) {
 async function runEsptool({ processRunner, esptool, extraArgs, signal, timeoutMs, onStdout, onStderr }) {
   let stdoutStreamed = false;
   let stderrStreamed = false;
+  let streamedStdout = '';
+  let streamedStderr = '';
   const options = {
     signal,
     timeoutMs,
     shell: false,
     onStdout: (text) => {
       stdoutStreamed = true;
+      streamedStdout += String(text ?? '');
       onStdout?.(text);
     },
     onStderr: (text) => {
       stderrStreamed = true;
+      streamedStderr += String(text ?? '');
       onStderr?.(text);
     },
   };
@@ -241,7 +245,10 @@ async function runEsptool({ processRunner, esptool, extraArgs, signal, timeoutMs
     const raw = processRunner.length >= 2
       ? await processRunner(esptool.command, [...esptool.args, ...extraArgs], options)
       : await processRunner({ command: esptool.command, args: [...esptool.args, ...extraArgs], ...options });
-    return { ...processResult(raw), stdoutStreamed, stderrStreamed };
+    const result = processResult(raw);
+    if (result.stdout === '' && streamedStdout !== '') result.stdout = streamedStdout;
+    if (result.stderr === '' && streamedStderr !== '') result.stderr = streamedStderr;
+    return { ...result, stdoutStreamed, stderrStreamed };
   } catch (error) {
     if (error?.code === 'ENOENT' || error?.name === 'AbortError') {
       return {

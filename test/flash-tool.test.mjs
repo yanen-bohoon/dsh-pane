@@ -213,6 +213,9 @@ test('serial_flash probe: returns parsed chip information and passes process arg
   assert.equal(approval.requests.length, 0);
   assert.ok(service.events.includes('suspend'));
   assert.ok(service.events.includes('resume'));
+  assert.ok(service.events.some((event) => event.startsWith('workflow:plan:')));
+  assert.ok(service.events.some((event) => event.startsWith('workflow:success:')));
+  assert.ok(service.events.some((event) => event.startsWith('workflow:resume:')));
 });
 
 test('serial_flash probe: refuses to run without an active Host session', async () => {
@@ -612,6 +615,70 @@ test('serial_flash: flash output and AI timeline share the serial buffer visible
   assert.equal(tail.ok, true);
   assert.ok(tail.lines.some((line) => line.text === 'Flashing...' && line.source === 'flash'));
   assert.ok(tail.lines.some((line) => line.source === 'agent'));
+});
+
+test('serial_flash probe: output and workflow events are visible in the shared serial buffer', async () => {
+  class ProbeTransport {
+    constructor() {
+      this.closeListener = null;
+    }
+
+    async open() {}
+
+    async close() {}
+
+    onData() {
+      return () => {};
+    }
+
+    onError() {
+      return () => {};
+    }
+
+    onClose(listener) {
+      this.closeListener = listener;
+      return () => {
+        this.closeListener = null;
+      };
+    }
+
+    async setSignals() {}
+  }
+
+  const service = new SerialLogService({ transportFactory: () => new ProbeTransport() });
+  const session = await service.open({ path: 'COM7', baudRate: 115200 });
+  const processRunner = async (_command, _args, options) => {
+    options.onStdout('Chip is ESP32-S3\nMAC: aa:bb:cc:dd:ee:ff\n');
+    return { exitCode: 0, stdout: '', stderr: '' };
+  };
+  const tool = createSerialFlashTool({
+    service,
+    approval: createApproval().service,
+    processRunner,
+    fileSystem: createFileSystem(),
+    resolveEsptool: async () => ({ command: 'python', args: ['-m', 'esptool'] }),
+    now: () => 1000,
+  });
+
+  const result = await tool.execute({ action: 'probe' }, EXEC);
+
+  assert.equal(result.ok, true);
+  assert.equal(result.chip, 'ESP32-S3');
+  const snapshot = session.getSnapshot();
+  assert.ok(snapshot.lines.some((line) => line.source === 'flash' && line.text.includes('Chip is ESP32-S3')));
+  assert.ok(snapshot.lines.some((line) => line.source === 'agent' && line.kind === 'plan'));
+  assert.ok(snapshot.lines.some((line) => line.source === 'agent' && line.kind === 'start'));
+  assert.ok(snapshot.lines.some((line) => line.source === 'agent' && line.kind === 'success'));
+  assert.ok(snapshot.lines.some((line) => line.source === 'agent' && line.kind === 'resume'));
+  assert.equal(session.getState(), 'connected');
+
+  const serialLog = createSerialLogTool({
+    service,
+    catalog: { list: async () => [] },
+  });
+  const tail = await serialLog.execute({ action: 'tail', limit: 50 }, {});
+  assert.ok(tail.lines.some((line) => line.source === 'flash' && line.text.includes('Chip is ESP32-S3')));
+  assert.ok(tail.lines.some((line) => line.source === 'agent' && line.kind === 'success'));
 });
 
 test('serial_flash: registration uses the optional tools service without throwing when absent', () => {

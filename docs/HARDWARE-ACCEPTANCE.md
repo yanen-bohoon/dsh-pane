@@ -30,11 +30,11 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | FTDI bridge | enumerate + connect + log | NOT RUN | Fixture-only |
 | Direct USB + hub | enumerate/connect | NOT RUN | No hub test |
 | Hot-plug / reset / deep sleep | reconnect within 2s | NOT RUN | Fake-transport tests only |
-| 1 MB/s soak | 10 minutes, bounded memory, UI interactive | PARTIAL | Simulated 600 logical seconds at 1 MB/s: 100000 retained lines, 14.3 MB retained bytes, 4,268,000 dropped lines, max heap 308 MB (`scripts/soak-1mbps.mjs`); no wall-clock 10-minute UI run |
+| 1 MB/s soak | 10 minutes, bounded memory, UI interactive | PARTIAL | Simulated 600 logical seconds at 1 MB/s: 100000 retained lines, 14.3 MB retained bytes, 4,268,000 dropped lines, max heap 317 MB (`scripts/soak-1mbps.mjs`); no wall-clock 10-minute UI run |
 | Dark/light themes | visual readability | PARTIAL | CSS token tests pass; no screenshot |
 | Chinese/English | all visible copy | PASS (unit) | Runtime dictionaries checked; no live locale switch |
 | Error states | busy/driver-missing/not-found | PASS (unit) | Code-specific tests; no physical driver removal |
-| AI tool | ports/tail/search/wait live | PARTIAL | Tool unit tests pass; live DSH tool list not inspected |
+| AI tool | ports/tail/search/wait live | PARTIAL | Tool unit tests pass; live `serial_log ports` passed on COM15/COM18, but no Host session was connected so tail/search/wait could not be exercised live |
 | AI flash | probe/plan/flash/erase with human approval; flash output visible to human | PARTIAL | Unit tests cover suspend/resume, approval gates, and shared buffer; esptool is not installed on this machine |
 | Human observation during flash | panel stays mounted, same session id, flash source lines | PARTIAL | Client tests cover flashing/resuming and source markers; no real esptool flash |
 | Copy AI summary | clipboard + visible status | PASS (unit) | Fake clipboard test; no live clipboard check |
@@ -48,3 +48,12 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 4. Run a 10-minute 1 MB/s log stream (or highest achievable) and confirm UI responsiveness, memory stability, and dropped counters.
 5. Review light/dark themes, Chinese/English copy, keyboard shortcuts, Copy AI summary, and the Agent `serial_log` tool in the live DSH UI.
 6. Record results here and close issue 0011 only after all P0/P1 items pass.
+
+## Re-test 2026-12-04
+
+- `npm test`: **184/184 passed**.
+- `node scripts/soak-1mbps.mjs 600`: **PASS** simulated; max heap **317 MB**, retained 100000 lines / 14.3 MB, dropped 4,268,000 lines.
+- `serial_log ports` live: **PASS**; returned COM15 (`0483:5740`, unknown STM32 CDC) and COM18 (`303A:1001`, native ESP32 USB Serial/JTAG).
+- Live serial session: **NOT RUN**; no Host Serial Log session was open, so `serial_log tail/search/wait` could not be tested live. Direct COM18 open from a separate process hung; connect through the Serial Log panel is required.
+- Hardware blockers unchanged: no CP210x/CH340/FTDI, ESP32-C3/S2, Windows 11, hub, or real esptool installation.
+- Release remains **NOT READY**.

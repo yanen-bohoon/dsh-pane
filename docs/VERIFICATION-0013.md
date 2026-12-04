@@ -19,7 +19,7 @@
 
 ## Real environment
 
-`esptool` availability is environment-dependent; the live acceptance run used esptool 5.7.0. Real flashing remains part of issue 0011 and must be re-tested with a known firmware image.
+`esptool` availability is environment-dependent; the live acceptance run used esptool 5.7.0. Probe and flash passed on COM18 with `verify:false`; the code now omits the obsolete `--verify` flag so default execution works. The broader hardware matrix remains part of issue 0011.
 
 ## DSH activation
 

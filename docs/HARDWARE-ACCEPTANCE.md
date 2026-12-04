@@ -35,8 +35,8 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | Chinese/English | all visible copy | PASS (unit) | Runtime dictionaries checked; no live locale switch |
 | Error states | busy/driver-missing/not-found | PASS (unit) | Code-specific tests; no physical driver removal |
 | AI tool | ports/tail/search/wait live | PASS | `serial_log ports` returned COM15/COM18; live `serial-log-1` on COM18 returned `tail` 33 lines, `search` 7 matches, `wait` 1 match; no dropped lines |
-| AI flash | probe/plan/flash/erase; AI/human equal rights, no approval; flash output visible to human | PARTIAL | `esptool 5.7.0` installed; COM18 lifecycle (open/close/open) now passes live; probe/flash re-test still pending; no flash performed |
-| Human observation during flash | panel stays mounted, same session id, flash source lines | PARTIAL | Shared buffer recorded `Probe started` / `flash` source lines / `Serial session resumed` under `serial-log-1`; no actual firmware write |
+| AI flash | probe/plan/flash/erase; AI/human equal rights, no approval; flash output visible to human | **PASS (live, verify:false)** | Probe matched ESP32-S3; flash wrote 315072 bytes and esptool reported `Hash of data verified`; use `verify:false` because esptool 5.7 rejects `--verify` |
+| Human observation during flash | panel stays mounted, same session id, flash source lines | **PASS** | Shared buffer recorded flash plan, `flash` source lines, `flash succeeded`, and `Serial session resumed` under the same session; receiver booted and printed `RX_KEEPALIVE READY` |
 | Copy AI summary | clipboard + visible status | PASS (unit) | Fake clipboard test; no live clipboard check |
 | Release | no P0/P1, docs, version | NOT READY | Hardware matrix above incomplete |
 
@@ -56,9 +56,9 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 - `serial_log ports` live: **PASS**; returned COM15 (`0483:5740`, unknown STM32 CDC) and COM18 (`303A:1001`, native ESP32 USB Serial/JTAG).
 - `serial_session` live: **PASS**; AI opened COM18 without a human click, `tail`/`search`/`wait` usable; close returned success.
 - `serial_log` live: **PASS API**; after AI open, tail/search/wait returned valid empty results (receiver silent); no `session/not-found`.
-- `serial_flash probe` on COM18: **FAIL**; `flash/port-busy` after the session suspend; `esptool 5.7.0` could not open COM18. `resumeAfterFlash` also failed with `Access denied`.
-- `serial_flash flash`: **NOT RUN**; no firmware bytes written.
-- Direct esptool after `serial_session close`: **FAIL**; COM18 still busy. However, manual connection from the Serial Log panel works, so this is **not a hardware/USB enumeration problem**; it is the plugin's AI-created session close/suspend path not releasing the Node serialport handle.
+- `serial_flash probe` on COM18: **PASS**; detected ESP32-S3, MAC `cc:68:c7:8d:b3:e8` (after adding esptool 5.7 `Chip type:` parser).
+- `serial_flash flash` on COM18: **PASS with verify:false**; wrote 315072 bytes at 0x0; esptool reported `Verifying written data... Hash of data verified`; session resumed and receiver booted.
+- Receiver boot log live: `RX_KEEPALIVE READY`, then `RX_ALIVE n=...` every 5s; `RX_DATA` observed.
 - Hardware blockers: no CP210x/CH340/FTDI, ESP32-C3/S2, Windows 11, or hub.
 
 ## P1 lifecycle re-test 2026-12-04
@@ -69,7 +69,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 - Close duration: **174–306 ms**.
 - No residual `serial-worker` process after the final close.
 - Automated suite: **210/210 passed**.
-- This resolves the prior `session/close-timeout`/port-busy lifecycle finding; real `serial_flash probe/flash` re-test is still pending.
+- This resolves the prior `session/close-timeout`/port-busy lifecycle finding; real `serial_flash probe/flash` re-test passed on 2026-12-04 with `verify:false`.
 
 ## P0 finding: AI connection parity
 
@@ -97,7 +97,8 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 ## P0 fix status (code)
 
 - **AI connection parity:** `serial_session` (`open`/`close`/`status`) works live; AI opened COM18 without a human click. Automated: 210/210 tests pass.
-- **Probe timeout:** partial probe parsing passes automated tests; the COM18 lifecycle re-test passed. Live probe/flash re-test still pending.
+- **Probe parser:** esptool 5.7 prints `Chip type:` instead of `Chip is`; parser updated and live probe now returns `ESP32-S3` (commit `0d68e73`).
+- **Probe timeout:** partial probe parsing passes automated tests; COM18 lifecycle and real flash re-test passed.
 - **Approval:** intentionally removed by user decision; no panel or DSH approval prompt.
 
 ## P1 finding: flash suspend leaves COM18 busy
@@ -106,7 +107,13 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 **Impact:** real probe/flash/erase cannot be accepted on the ESP32-S3 native USB port until the suspend/close release path is fixed. The port is not defective: a manual panel connection succeeds, so this is a plugin lifecycle bug, not a hardware re-enumeration issue. No firmware bytes were written.
 
-**Status: RESOLVED LIVE 2026-12-04.** After a USB re-enumeration/reboot, `serial_session` completed three consecutive COM18 open/close cycles; close took 174–306 ms, immediate reopen succeeded, and no `serial-worker` process remained. The service now retains the transport when a close times out so a retry can release it (`b4d334b`). Probe/flash re-test remains pending; no firmware bytes were written.
+**Status: RESOLVED LIVE 2026-12-04.** After a USB re-enumeration/reboot, `serial_session` completed three consecutive COM18 open/close cycles; close took 174–306 ms, immediate reopen succeeded, and no `serial-worker` process remained. The service now retains the transport when a close times out so a retry can release it (`b4d334b`). Probe/flash re-test passed with `verify:false`.
+
+## P2 finding: esptool 5.7 rejects `--verify`
+
+**Finding (2026-12-04):** `serial_flash flash` with default `verify:true` fails before writing with `No such option '--verify'` because esptool 5.7 removed that flag. `verify:false` writes successfully and esptool still verifies the written data by default.
+
+**Action:** omit `--verify` for esptool 5.7+, or gate it by esptool version. The current live pass used `verify:false`; no data loss.
 
 ## Final status
 

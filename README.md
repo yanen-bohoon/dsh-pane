@@ -18,7 +18,7 @@ Install the local bundle from DSH's Plugins page using **Add plugin**, or point 
 
 ## AI and human use
 
-The panel is the human-facing view; the `serial_log` Agent tool provides bounded read-only `ports`, `tail`, `search`, and `wait` access to the same buffer. `serial_flash` can probe/plan and, after one-shot human approval, flash or erase while the Host suspends and resumes the same session so human and AI keep seeing the same live output. Hardware connection and disconnect remain human actions.
+The panel is the human-facing view; the `serial_log` Agent tool provides bounded read-only `ports`, `tail`, `search`, and `wait` access to the same buffer. `serial_session` lets AI open/close the same Host serial session as a human, and the panel auto-attaches to an AI-created session. `serial_flash` can probe/plan and, after panel-local one-time human approval, flash or erase while the Host suspends and resumes the same session so human and AI keep seeing the same live output. Hardware connection and disconnect remain available to both human and AI through the same service.
 
 `serial_flash` execution needs `esptool` available to the DSH Host (`python -m esptool`); `plan` works without it. The flashing workflow never lets AI open a separate COM port, and every flash/erase requires human approval.
 

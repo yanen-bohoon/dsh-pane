@@ -72,7 +72,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 3. AI can disconnect and reconnect; the panel reflects the same session id.
 4. No human-only gate exists for connection initiation.
 
-**Status: OPEN P0.**
+**Status: FIXED IN CODE — LIVE RE-TEST PENDING.** `serial_session` and `session/current` implemented; panel auto-attach covered by tests.
 
 ## P0 finding: approval prompt not visible
 
@@ -82,7 +82,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 **Required behavior:** either enable the DSH approval prompt for the session, or provide a panel-local approval dialog that uses the same one-time approval token and is visible to the human. The rejection must not be silent.
 
-**Status: OPEN P0.**
+**Status: FIXED IN CODE — LIVE RE-TEST PENDING.** Panel-local approval banner and `/api/serialLog/flash/approval` implemented; DSH approval is not required.
 
 ## P0 fix status (code)
 

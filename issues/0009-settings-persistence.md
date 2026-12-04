@@ -27,3 +27,8 @@ Covers 40, 41.
 - [0001](0001-plugin-shell.md)
 - [0003](0003-uart-bridge-log-stream.md)
 - [0007](0007-bounded-buffer-and-controls.md)
+
+## Implementation status
+
+Implemented. `SerialLogSettingsStore` persists validated settings in local `localStorage` (`dsh.serial-log.settings.v1`), restores last port/baud/raw mode/auto-scroll, sends `maxLines`/`maxBytes` to the Host, and reports invalid/storage failures. `npm test` passes 138/138. See [verification](../docs/VERIFICATION-0009.md). Real DSH restart and visual settings panel remain for user acceptance.
+

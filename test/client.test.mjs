@@ -89,6 +89,20 @@ const SERIAL_KEYS = [
   'clear',
   'save',
   'autoScroll',
+  'settingsHeading',
+  'settingsHint',
+  'settingsDefaultBaud',
+  'settingsMaxLines',
+  'settingsMaxBytes',
+  'settingsAutoReconnect',
+  'settingsDefaultRawMode',
+  'settingsSave',
+  'settingsSaved',
+  'settingsSaveFailed',
+  'settingsLoadWarning',
+  'settingsBytesHint',
+  'settingsLinesHint',
+  'settingsValidationHint',
   'filtersHeading',
   'levelFilter',
   'levelInfo',
@@ -340,11 +354,13 @@ test('client.js loads the @local/dsh-serial-log entry and declares the required 
     return fakeReact;
   });
   assert.deepEqual(Object.keys(plugin).sort(), [
+    'SerialLogSettingsStore',
     'apply',
     'inject',
     'parseEspLog',
     'parseEspLogLine',
   ]);
+  assert.equal(typeof plugin.SerialLogSettingsStore, 'function');
   assert.equal(typeof plugin.parseEspLog, 'function');
   assert.equal(typeof plugin.parseEspLogLine, 'function');
   // The plugin object comes from another VM realm, so compare its array by value.

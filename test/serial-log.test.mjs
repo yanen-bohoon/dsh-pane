@@ -77,7 +77,28 @@ const fakeReact = {
   },
 };
 
-function loadEntry() {
+function createMemoryStorage(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  const calls = [];
+  return {
+    values,
+    calls,
+    getItem(key) {
+      calls.push({ type: 'get', key });
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) {
+      calls.push({ type: 'set', key, value });
+      values.set(key, value);
+    },
+    removeItem(key) {
+      calls.push({ type: 'remove', key });
+      values.delete(key);
+    },
+  };
+}
+
+function loadEntry(storage) {
   let captured;
   const sandbox = {
     window: {
@@ -86,6 +107,7 @@ function loadEntry() {
           captured = entry;
         },
       },
+      ...(storage ? { localStorage: storage } : {}),
     },
     AbortController,
     document: fakeDocument,
@@ -278,7 +300,7 @@ function createHarness(options = {}) {
 }
 
 function boot(options = {}) {
-  const entry = loadEntry();
+  const entry = loadEntry(options.storage);
   const plugin = entry.factory((id) => {
     assert.equal(id, 'react');
     return fakeReact;
@@ -408,6 +430,8 @@ test('connect opens only the selected port, then opens the stream after the sock
     kind: 'bridge',
     stableId: 'bridge-1',
     autoReconnect: false,
+    maxLines: 100000,
+    maxBytes: 33554432,
   }));
   assert.equal(typeof openCall.signal.aborted, 'boolean');
 
@@ -636,6 +660,8 @@ test('native USB fixes the baud rate at 115200 and disables the selector', async
     kind: 'native',
     stableId: 'native-1',
     autoReconnect: true,
+    maxLines: 100000,
+    maxBytes: 33554432,
   }));
   unsubscribe();
 });
@@ -659,6 +685,8 @@ test('bridge baud selection reaches session/open and is remembered for that port
     kind: 'bridge',
     stableId: 'bridge-1',
     autoReconnect: false,
+    maxLines: 100000,
+    maxBytes: 33554432,
   }));
 
   await harness.logModel.disconnect();
@@ -1163,6 +1191,280 @@ test('exportText and the Save button download the raw UTF-8 log without touching
   assert.equal(savedDownloads.bodyAppends, 0, 'download must not append anything to document.body');
   assert.equal(savedDownloads.revoked[0], 'blob:serial-log-test');
   unsubscribe();
+});
+
+test('SerialLogSettingsStore loads defaults, validates stored values, and reports invalid fields', () => {
+  const entry = loadEntry();
+  const plugin = entry.factory(() => fakeReact);
+  const Store = plugin.SerialLogSettingsStore;
+  assert.equal(Store.KEY, 'dsh.serial-log.settings.v1');
+
+  const emptyStorage = createMemoryStorage();
+  const empty = new Store(emptyStorage);
+  let settings = empty.load();
+  assert.equal(settings.defaultBaudRate, 115200);
+  assert.equal(settings.maxLines, 100000);
+  assert.equal(settings.maxBytes, 33554432);
+  assert.equal(settings.autoReconnect, true);
+  assert.equal(settings.defaultRawMode, false);
+  assert.equal(settings.autoScroll, true);
+  assert.equal(settings.lastPortStableId, null);
+  assert.equal(settings.lastBaudRate, null);
+  assert.equal(settings.errors.length, 0);
+  assert.deepEqual(JSON.stringify(empty.getErrors()), '[]');
+
+  const validStorage = createMemoryStorage({
+    [Store.KEY]: JSON.stringify({
+      defaultBaudRate: 921600,
+      maxLines: 200000,
+      maxBytes: 1048576,
+      autoReconnect: false,
+      defaultRawMode: true,
+      autoScroll: false,
+      lastPortStableId: 'bridge-1',
+      lastBaudRate: 921600,
+    }),
+  });
+  const valid = new Store(validStorage);
+  settings = valid.load();
+  assert.equal(settings.defaultBaudRate, 921600);
+  assert.equal(settings.maxLines, 200000);
+  assert.equal(settings.maxBytes, 1048576);
+  assert.equal(settings.autoReconnect, false);
+  assert.equal(settings.defaultRawMode, true);
+  assert.equal(settings.autoScroll, false);
+  assert.equal(settings.lastPortStableId, 'bridge-1');
+  assert.equal(settings.lastBaudRate, 921600);
+
+  const invalidStorage = createMemoryStorage({
+    [Store.KEY]: JSON.stringify({
+      defaultBaudRate: -1,
+      maxLines: 999,
+      maxBytes: 100,
+      autoReconnect: 'yes',
+      defaultRawMode: 0,
+      lastPortStableId: 42,
+      lastBaudRate: 0,
+    }),
+  });
+  const invalid = new Store(invalidStorage);
+  settings = invalid.load();
+  assert.equal(settings.defaultBaudRate, 115200);
+  assert.equal(settings.maxLines, 100000);
+  assert.equal(settings.maxBytes, 33554432);
+  assert.equal(settings.autoReconnect, true);
+  assert.equal(settings.defaultRawMode, false);
+  assert.equal(settings.lastPortStableId, null);
+  assert.equal(settings.lastBaudRate, null);
+  assert.equal(settings.errors.length, 7);
+  const errors = invalid.getErrors();
+  assert.equal(errors.length, 7);
+  assert.deepEqual(
+    JSON.stringify(errors.map(error => error.field).sort()),
+    JSON.stringify(['autoReconnect', 'defaultBaudRate', 'defaultRawMode', 'lastBaudRate', 'lastPortStableId', 'maxBytes', 'maxLines']),
+  );
+});
+
+test('SerialLogSettingsStore saves merged settings and reports storage failures', () => {
+  const entry = loadEntry();
+  const plugin = entry.factory(() => fakeReact);
+  const Store = plugin.SerialLogSettingsStore;
+  const storage = createMemoryStorage();
+  const store = new Store(storage);
+  store.load();
+
+  let result = store.save({ defaultBaudRate: 57600, maxLines: 150000, lastPortStableId: 'bridge-1', lastBaudRate: 57600 });
+  assert.equal(result.ok, true);
+  assert.equal(result.value.defaultBaudRate, 57600);
+  assert.equal(result.value.maxLines, 150000);
+  assert.equal(result.value.maxBytes, 33554432);
+  assert.equal(store.get().lastPortStableId, 'bridge-1');
+  const persisted = JSON.parse(storage.values.get(Store.KEY));
+  assert.equal(persisted.defaultBaudRate, 57600);
+  assert.equal(persisted.maxLines, 150000);
+  assert.equal(persisted.maxBytes, 33554432);
+  assert.equal(persisted.lastBaudRate, 57600);
+  assert.equal(persisted.lastPortStableId, 'bridge-1');
+
+  const writesBefore = storage.calls.filter(call => call.type === 'set').length;
+  result = store.save({ maxLines: 999 });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'serialLog/settings-invalid');
+  assert.equal(storage.calls.filter(call => call.type === 'set').length, writesBefore);
+  assert.equal(store.get().maxLines, 150000, 'invalid saves must not change current settings');
+
+  const throwing = new Store({
+    getItem() { return null; },
+    setItem() { throw new Error('quota exceeded'); },
+  });
+  throwing.load();
+  result = throwing.save({ defaultBaudRate: 57600 });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'serialLog/settings-write-failed');
+  assert.match(result.error.message, /quota exceeded/);
+});
+
+test('SerialLogModel applies settings defaults and sends maxLines/maxBytes on session/open', async () => {
+  const storage = createMemoryStorage({
+    'dsh.serial-log.settings.v1': JSON.stringify({
+      defaultBaudRate: 57600,
+      maxLines: 123456,
+      maxBytes: 1048576,
+      autoReconnect: false,
+      defaultRawMode: true,
+    }),
+  });
+  const harness = boot({ ports: [BRIDGE], storage });
+  assert.equal(harness.logModel.getSnapshot().rawMode, true);
+  assert.equal(harness.logModel.getSnapshot().parsedMode, false);
+  assert.equal(harness.logModel.getSnapshot().baudRate, 57600);
+
+  const unsubscribe = await selectPort(harness, 'bridge-1');
+  assert.equal(harness.logModel.getSnapshot().baudRate, 57600);
+  await harness.logModel.connect();
+  const openCall = harness.calls.find(call => call.endpoint === 'serialLog/session/open');
+  assert.equal(openCall.payload.baudRate, 57600);
+  assert.equal(openCall.payload.maxLines, 123456);
+  assert.equal(openCall.payload.maxBytes, 1048576);
+  assert.equal(openCall.payload.autoReconnect, false);
+  unsubscribe();
+});
+
+test('SerialLogModel applies autoReconnect false to native sessions', async () => {
+  const storage = createMemoryStorage({
+    'dsh.serial-log.settings.v1': JSON.stringify({ autoReconnect: false }),
+  });
+  const harness = boot({ ports: [NATIVE], storage });
+  const unsubscribe = await selectPort(harness, 'native-1');
+  await harness.logModel.connect();
+  const openCall = harness.calls.find(call => call.endpoint === 'serialLog/session/open');
+  assert.equal(openCall.payload.autoReconnect, false);
+  unsubscribe();
+});
+
+test('raw mode and auto-scroll preferences persist through a new settings store load', () => {
+  const storage = createMemoryStorage();
+  const first = boot({ ports: [BRIDGE], storage });
+  first.logModel.setRawMode(true);
+  first.logModel.setAutoScroll(false);
+  const persisted = JSON.parse(storage.values.get('dsh.serial-log.settings.v1'));
+  assert.equal(persisted.defaultRawMode, true);
+  assert.equal(persisted.autoScroll, false);
+
+  const second = boot({ ports: [BRIDGE], storage });
+  assert.equal(second.logModel.getSnapshot().rawMode, true);
+  assert.equal(second.logModel.getSnapshot().autoScroll, false);
+});
+
+test('SerialLogModel restores the last successful port and baud when it still exists', async () => {
+  const storage = createMemoryStorage({
+    'dsh.serial-log.settings.v1': JSON.stringify({
+      lastPortStableId: 'bridge-1',
+      lastBaudRate: 921600,
+    }),
+  });
+  const harness = boot({ ports: [NATIVE, BRIDGE], storage });
+  await harness.model.refresh();
+  const unsubscribe = harness.logModel.subscribe(() => {});
+  await tick();
+  assert.equal(harness.model.getSnapshot().selectedStableId, 'bridge-1');
+  const snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.selectedPort.stableId, 'bridge-1');
+  assert.equal(snapshot.baudRate, 921600);
+
+  await harness.logModel.connect();
+  assert.equal(harness.logModel.getSnapshot().session.id, 'session-1');
+  const persisted = JSON.parse(storage.values.get('dsh.serial-log.settings.v1'));
+  assert.equal(persisted.lastPortStableId, 'bridge-1');
+  assert.equal(persisted.lastBaudRate, 921600);
+  unsubscribe();
+});
+
+test('SerialLogModel falls back to no selection when the stored port no longer exists', async () => {
+  const storage = createMemoryStorage({
+    'dsh.serial-log.settings.v1': JSON.stringify({
+      lastPortStableId: 'missing-port',
+      lastBaudRate: 921600,
+    }),
+  });
+  const harness = boot({ ports: [BRIDGE], storage });
+  await harness.model.refresh();
+  const unsubscribe = harness.logModel.subscribe(() => {});
+  await tick();
+  assert.equal(harness.model.getSnapshot().selectedStableId, null);
+  assert.equal(harness.logModel.getSnapshot().selectedPort, null);
+  unsubscribe();
+});
+
+test('the settings panel saves values and reports save failures visibly', async () => {
+  const storage = createMemoryStorage({
+    'dsh.serial-log.settings.v1': JSON.stringify({ defaultBaudRate: 115200 }),
+  });
+  const harness = boot({ ports: [BRIDGE], storage });
+  let tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const settings = findAll(tree, node => node.props?.className === 'dsl-settings');
+  assert.equal(settings.length, 1);
+  assert.match(flattenText(settings[0]), /Default baud rate/);
+  assert.match(flattenText(settings[0]), /Max log lines/);
+  assert.match(flattenText(settings[0]), /Max log bytes/);
+  assert.match(flattenText(settings[0]), /Auto-reconnect/);
+  assert.match(flattenText(settings[0]), /Default raw mode/);
+
+  const baudInput = findAll(settings[0], node => node.props?.name === 'defaultBaudRate')[0];
+  const linesInput = findAll(settings[0], node => node.props?.name === 'maxLines')[0];
+  baudInput.props.onChange({ target: { value: '57600' } });
+  linesInput.props.onChange({ target: { value: '200000' } });
+  const save = findButtons(settings[0]).find(button => flattenText(button) === 'Save settings');
+  save.props.onClick();
+  assert.equal(harness.logModel.getSnapshot().settings.defaultBaudRate, 57600);
+  assert.equal(harness.logModel.getSnapshot().settings.maxLines, 200000);
+  const persisted = JSON.parse(storage.values.get('dsh.serial-log.settings.v1'));
+  assert.equal(persisted.defaultBaudRate, 57600);
+  assert.equal(persisted.maxLines, 200000);
+
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  assert.match(flattenText(tree), /Settings saved\./);
+
+  const failing = boot({
+    ports: [BRIDGE],
+    storage: { getItem() { return null; }, setItem() { throw new Error('quota exceeded'); } },
+  });
+  tree = failing.component({ t: failing.t, model: failing.model, logModel: failing.logModel });
+  const failingSettings = findAll(tree, node => node.props?.className === 'dsl-settings')[0];
+  const failingInput = findAll(failingSettings, node => node.props?.name === 'maxLines')[0];
+  failingInput.props.onChange({ target: { value: '200000' } });
+  const failingSave = findButtons(failingSettings).find(button => flattenText(button) === 'Save settings');
+  failingSave.props.onClick();
+  tree = failing.component({ t: failing.t, model: failing.model, logModel: failing.logModel });
+  assert.match(flattenText(tree), /Could not save settings\./);
+});
+
+test('SerialLogSettingsStore rejects invalid fields and falls back individually', () => {
+  const entry = loadEntry();
+  const plugin = entry.factory(() => fakeReact);
+  const Store = plugin.SerialLogSettingsStore;
+  const validStorage = createMemoryStorage({
+    [Store.KEY]: JSON.stringify({
+      defaultBaudRate: 9600,
+      maxLines: 1000,
+      maxBytes: 268435456,
+      autoReconnect: false,
+      defaultRawMode: true,
+    }),
+  });
+  const valid = new Store(validStorage);
+  let settings = valid.load();
+  assert.equal(settings.defaultBaudRate, 9600);
+  assert.equal(settings.maxLines, 1000);
+  assert.equal(settings.maxBytes, 268435456);
+  assert.equal(settings.autoReconnect, false);
+  assert.equal(settings.defaultRawMode, true);
+
+  settings = new Store(null).load();
+  assert.equal(settings.defaultBaudRate, 115200, 'missing storage falls back to defaults');
+  const noStorage = new Store(null).save({ defaultBaudRate: 9600 });
+  assert.equal(noStorage.ok, false);
+  assert.equal(noStorage.error.code, 'serialLog/settings-storage-unavailable');
 });
 
 test('ESP-IDF parsing is table-driven and preserves unparsed lines verbatim', () => {

@@ -80,6 +80,20 @@ window.__ModuleLoader__.load({
       clear: '清空',
       save: '保存',
       autoScroll: '自动滚动',
+      settingsHeading: '设置',
+      settingsHint: '设置仅保存在本机，日志内容不会上传。',
+      settingsDefaultBaud: '默认波特率',
+      settingsMaxLines: '最大日志行数',
+      settingsMaxBytes: '最大日志字节数',
+      settingsAutoReconnect: '自动重连',
+      settingsDefaultRawMode: '默认原始模式',
+      settingsSave: '保存设置',
+      settingsSaved: '设置已保存。',
+      settingsSaveFailed: '设置保存失败。',
+      settingsLoadWarning: '{count} 项本地设置无效，已恢复默认值。',
+      settingsBytesHint: '1 MiB–256 MiB（字节）',
+      settingsLinesHint: '1,000–1,000,000 行',
+      settingsValidationHint: '波特率必须为正整数；行数和字节数必须在给定范围内。',
       filtersHeading: '过滤与搜索',
       levelFilter: '级别',
       levelInfo: 'Info',
@@ -188,6 +202,20 @@ window.__ModuleLoader__.load({
       clear: 'Clear',
       save: 'Save',
       autoScroll: 'Auto-scroll',
+      settingsHeading: 'Settings',
+      settingsHint: 'Settings are stored on this computer only. Log contents are never uploaded.',
+      settingsDefaultBaud: 'Default baud rate',
+      settingsMaxLines: 'Max log lines',
+      settingsMaxBytes: 'Max log bytes',
+      settingsAutoReconnect: 'Auto-reconnect',
+      settingsDefaultRawMode: 'Default raw mode',
+      settingsSave: 'Save settings',
+      settingsSaved: 'Settings saved.',
+      settingsSaveFailed: 'Could not save settings.',
+      settingsLoadWarning: '{count} stored setting(s) were invalid and reset to defaults.',
+      settingsBytesHint: '1 MiB–256 MiB (bytes)',
+      settingsLinesHint: '1,000–1,000,000 lines',
+      settingsValidationHint: 'Baud rate must be a positive integer; line and byte limits must stay in range.',
       filtersHeading: 'Filters & search',
       levelFilter: 'Levels',
       levelInfo: 'Info',
@@ -243,6 +271,27 @@ window.__ModuleLoader__.load({
     const DEFAULT_BAUD_RATE = 115200;
     const BAUD_RATES = Object.freeze([9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]);
     const MAX_LOG_LINES = 2000;
+    const SETTINGS_STORAGE_KEY = 'dsh.serial-log.settings.v1';
+    const SETTINGS_DEFAULTS = Object.freeze({
+      defaultBaudRate: DEFAULT_BAUD_RATE,
+      maxLines: 100000,
+      maxBytes: 33554432,
+      autoReconnect: true,
+      defaultRawMode: false,
+      autoScroll: true,
+      lastPortStableId: null,
+      lastBaudRate: null,
+    });
+    const SETTINGS_KEYS = Object.freeze([
+      'defaultBaudRate',
+      'maxLines',
+      'maxBytes',
+      'autoReconnect',
+      'defaultRawMode',
+      'autoScroll',
+      'lastPortStableId',
+      'lastBaudRate',
+    ]);
     const EMPTY_LINES = Object.freeze([]);
     const CONNECTION_STATUS_KEY = {
       idle: 'connectionIdle',
@@ -320,6 +369,14 @@ window.__ModuleLoader__.load({
       search: '',
       selectedLineIds: EMPTY_LINES,
       selectedCount: 0,
+      settings: SETTINGS_DEFAULTS,
+      settingsDraft: SETTINGS_DEFAULTS,
+      settingsStatus: Object.freeze({ type: 'idle', message: '' }),
+      settingsError: '',
+      settingsLoadErrors: EMPTY_LINES,
+      autoReconnect: true,
+      maxLines: 100000,
+      maxBytes: 33554432,
       error: null,
       statusMessage: '',
     });
@@ -353,6 +410,9 @@ window.__ModuleLoader__.load({
       selectedText: () => '',
       copySelectedText: () => '',
       copyText: () => '',
+      getSettings: () => SETTINGS_DEFAULTS,
+      updateSettingsDraft: () => {},
+      saveSettings: () => ({ ok: false, error: { code: 'serialLog/no-model', message: 'settings model unavailable' } }),
       dispose: () => {},
     });
 
@@ -631,6 +691,193 @@ window.__ModuleLoader__.load({
       });
     }
 
+    function errorMessage(error) {
+      if (error && typeof error === 'object' && typeof error.message === 'string') return error.message;
+      return String(error ?? 'unknown error');
+    }
+
+    function defaultSettingsStorage() {
+      try {
+        return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function settingsFieldError(field, message, value) {
+      const error = { field, message };
+      if (arguments.length >= 3) error.value = value;
+      return Object.freeze(error);
+    }
+
+    function settingsFailure(code, message, fields) {
+      const error = { code, message };
+      if (Array.isArray(fields) && fields.length > 0) error.fields = Object.freeze(fields);
+      return { ok: false, error };
+    }
+
+    function settingsFieldErrorReason(key, value) {
+      switch (key) {
+        case 'defaultBaudRate':
+          return Number.isInteger(value) && value > 0 ? null : 'must be a positive integer';
+        case 'maxLines':
+          return Number.isInteger(value) && value >= 1000 && value <= 1000000
+            ? null
+            : 'must be an integer between 1000 and 1000000';
+        case 'maxBytes':
+          return Number.isInteger(value) && value >= 1048576 && value <= 268435456
+            ? null
+            : 'must be an integer between 1048576 and 268435456 bytes';
+        case 'autoReconnect':
+        case 'defaultRawMode':
+        case 'autoScroll':
+          return typeof value === 'boolean' ? null : 'must be a boolean';
+        case 'lastPortStableId':
+          return value === null || (typeof value === 'string' && value.trim() !== '')
+            ? null
+            : 'must be a non-empty string or null';
+        case 'lastBaudRate':
+          return value === null || (Number.isInteger(value) && value > 0)
+            ? null
+            : 'must be a positive integer or null';
+        default:
+          return null;
+      }
+    }
+
+    function normalizeSettingsValue(key, value) {
+      if (key === 'lastPortStableId') {
+        if (typeof value !== 'string') return value;
+        const trimmed = value.trim();
+        return trimmed === '' ? null : trimmed;
+      }
+      return value;
+    }
+
+    /** Pure persisted settings store; injectable storage keeps it testable. */
+    class SerialLogSettingsStore {
+      #storage;
+      #settings = SETTINGS_DEFAULTS;
+      #errors = EMPTY_LINES;
+
+      constructor(storage = defaultSettingsStorage()) {
+        this.#storage = storage ?? null;
+      }
+
+      get = () => this.#settings;
+
+      getSettings = () => this.#settings;
+
+      getErrors = () => this.#errors;
+
+      get errors() {
+        return this.#errors;
+      }
+
+      loadSettings = () => this.load();
+
+      #commit(settings, errors) {
+        const value = { ...settings };
+        Object.defineProperty(value, 'errors', {
+          value: Object.freeze([...errors]),
+          enumerable: false,
+          configurable: false,
+        });
+        this.#settings = Object.freeze(value);
+        this.#errors = Object.freeze([...errors]);
+        return this.#settings;
+      }
+
+      load = () => {
+        const defaults = { ...SETTINGS_DEFAULTS };
+        const errors = [];
+        const storage = this.#storage;
+        if (storage === null || typeof storage.getItem !== 'function') {
+          return this.#commit(defaults, errors);
+        }
+
+        let raw;
+        try {
+          raw = storage.getItem(SETTINGS_STORAGE_KEY);
+        } catch (error) {
+          errors.push(settingsFieldError('storage', errorMessage(error)));
+          return this.#commit(defaults, errors);
+        }
+        if (raw === null || raw === undefined || raw === '') {
+          return this.#commit(defaults, errors);
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(raw);
+        } catch (error) {
+          errors.push(settingsFieldError('root', `stored JSON could not be parsed: ${errorMessage(error)}`));
+          return this.#commit(defaults, errors);
+        }
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          errors.push(settingsFieldError('root', 'stored settings must be a JSON object'));
+          return this.#commit(defaults, errors);
+        }
+
+        const next = { ...SETTINGS_DEFAULTS };
+        for (const key of SETTINGS_KEYS) {
+          if (!Object.prototype.hasOwnProperty.call(parsed, key)) continue;
+          const value = parsed[key];
+          const reason = settingsFieldErrorReason(key, value);
+          if (reason !== null) {
+            errors.push(settingsFieldError(key, reason, value));
+            continue;
+          }
+          next[key] = normalizeSettingsValue(key, value);
+        }
+        return this.#commit(next, errors);
+      };
+
+      save = (patch) => {
+        if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
+          return settingsFailure('serialLog/settings-invalid', 'settings patch must be an object');
+        }
+        const next = { ...this.#settings };
+        const errors = [];
+        for (const key of SETTINGS_KEYS) {
+          if (!Object.prototype.hasOwnProperty.call(patch, key)) continue;
+          const value = patch[key];
+          const reason = settingsFieldErrorReason(key, value);
+          if (reason !== null) {
+            errors.push(settingsFieldError(key, reason, value));
+            continue;
+          }
+          next[key] = normalizeSettingsValue(key, value);
+        }
+        if (errors.length > 0) {
+          return settingsFailure(
+            'serialLog/settings-invalid',
+            `Invalid settings: ${errors.map(error => `${error.field}: ${error.message}`).join('; ')}`,
+            errors,
+          );
+        }
+        const storage = this.#storage;
+        if (storage === null || typeof storage.setItem !== 'function') {
+          return settingsFailure('serialLog/settings-storage-unavailable', 'localStorage is unavailable');
+        }
+        try {
+          storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+        } catch (error) {
+          return settingsFailure('serialLog/settings-write-failed', errorMessage(error));
+        }
+        this.#settings = Object.freeze(next);
+        this.#errors = EMPTY_LINES;
+        return { ok: true, value: this.#commit(next, []) };
+      };
+
+      saveSettings = (patch) => this.save(patch);
+    }
+
+    SerialLogSettingsStore.KEY = SETTINGS_STORAGE_KEY;
+    SerialLogSettingsStore.STORAGE_KEY = SETTINGS_STORAGE_KEY;
+    SerialLogSettingsStore.DEFAULTS = SETTINGS_DEFAULTS;
+    SerialLogSettingsStore.DEFAULT_SETTINGS = SETTINGS_DEFAULTS;
+
     /** Pure port-list state store; the panel owns one instance. */
     class PortListModel {
       #request = null;
@@ -795,6 +1042,15 @@ window.__ModuleLoader__.load({
       #excludeFilter = '';
       #search = '';
       #selected = new Set();
+      #settingsStore;
+      #settings = SETTINGS_DEFAULTS;
+      #settingsDraft = SETTINGS_DEFAULTS;
+      #settingsStatus = Object.freeze({ type: 'idle', message: '' });
+      #settingsError = '';
+      #settingsLoadErrors = EMPTY_LINES;
+      #restorePortId = null;
+      #restoreBaud = null;
+      #restoringBaud = null;
 
       constructor(options = {}) {
         const portModel = options.portModel;
@@ -810,6 +1066,40 @@ window.__ModuleLoader__.load({
         this.#openSession = options.openSession;
         this.#closeSession = options.closeSession;
         this.#openWebSocket = options.openWebSocket;
+        this.#settingsStore = options.settingsStore ?? new SerialLogSettingsStore(null);
+        if (!this.#settingsStore || typeof this.#settingsStore.get !== 'function') {
+          throw new TypeError('SerialLogModel needs a settings store');
+        }
+        if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
+        const settings = Object.freeze({
+          ...SETTINGS_DEFAULTS,
+          ...(this.#settingsStore.get() || {}),
+        });
+        this.#settings = settings;
+        this.#settingsDraft = Object.freeze({ ...settings });
+        const loadErrors = typeof this.#settingsStore.getErrors === 'function'
+          ? this.#settingsStore.getErrors()
+          : EMPTY_LINES;
+        this.#settingsLoadErrors = Array.isArray(loadErrors) ? loadErrors : EMPTY_LINES;
+        this.#rawMode = settings.defaultRawMode === true;
+        this.#autoScroll = settings.autoScroll !== false;
+        this.#restorePortId = settings.lastPortStableId;
+        this.#restoreBaud = settings.lastBaudRate;
+        this.#snapshot = Object.freeze({
+          ...EMPTY_SERIAL_SNAPSHOT,
+          baudRate: settings.defaultBaudRate,
+          rawMode: this.#rawMode,
+          parsedMode: !this.#rawMode,
+          autoScroll: this.#autoScroll,
+          settings: this.#settings,
+          settingsDraft: this.#settingsDraft,
+          settingsStatus: this.#settingsStatus,
+          settingsError: '',
+          settingsLoadErrors: Object.freeze([...this.#settingsLoadErrors]),
+          autoReconnect: this.#settings.autoReconnect !== false,
+          maxLines: this.#settings.maxLines ?? SETTINGS_DEFAULTS.maxLines,
+          maxBytes: this.#settings.maxBytes ?? SETTINGS_DEFAULTS.maxBytes,
+        });
       }
 
       getSnapshot = () => this.#snapshot;
@@ -819,8 +1109,8 @@ window.__ModuleLoader__.load({
         const first = this.#listeners.size === 0;
         this.#listeners.add(listener);
         if (first) {
-          this.#syncPort();
           this.#portUnsubscribe = this.#portModel.subscribe(() => this.#syncPort());
+          this.#syncPort();
         }
         return () => {
           this.#listeners.delete(listener);
@@ -869,6 +1159,7 @@ window.__ModuleLoader__.load({
         const autoScroll = Boolean(value);
         if (autoScroll === this.#autoScroll) return;
         this.#autoScroll = autoScroll;
+        this.#persistPreference({ autoScroll });
         this.#publish(this.#snapshot);
       };
 
@@ -879,6 +1170,7 @@ window.__ModuleLoader__.load({
         const rawMode = Boolean(value);
         if (rawMode === this.#rawMode) return;
         this.#rawMode = rawMode;
+        this.#persistPreference({ defaultRawMode: rawMode });
         this.#publish(this.#snapshot);
       };
 
@@ -1021,6 +1313,84 @@ window.__ModuleLoader__.load({
         return visible.map(line => plainText(line.text)).join('\n');
       };
 
+      getSettings = () => this.#settings;
+
+      getSettingsDraft = () => this.#settingsDraft;
+
+      updateSettingsDraft = (patch) => {
+        if (this.#disposed || patch === null || typeof patch !== 'object') return;
+        const next = { ...this.#settingsDraft };
+        for (const key of SETTINGS_KEYS) {
+          if (Object.prototype.hasOwnProperty.call(patch, key)) next[key] = patch[key];
+        }
+        this.#settingsDraft = Object.freeze(next);
+        this.#settingsStatus = Object.freeze({ type: 'idle', message: '' });
+        this.#settingsError = '';
+        this.#publish(this.#snapshot);
+      };
+
+      saveSettings = () => {
+        if (this.#disposed) return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
+        const draft = this.#settingsDraft;
+        const numberOrValue = value => {
+          if (typeof value !== 'string') return value;
+          const trimmed = value.trim();
+          return trimmed === '' ? value : Number(trimmed);
+        };
+        const booleanValue = value => value === true || value === 'true'
+          ? true
+          : (value === false || value === 'false' ? false : Boolean(value));
+        const patch = {
+          defaultBaudRate: numberOrValue(draft.defaultBaudRate),
+          maxLines: numberOrValue(draft.maxLines),
+          maxBytes: numberOrValue(draft.maxBytes),
+          autoReconnect: booleanValue(draft.autoReconnect),
+          defaultRawMode: booleanValue(draft.defaultRawMode),
+        };
+        const result = typeof this.#settingsStore.save === 'function'
+          ? this.#settingsStore.save(patch)
+          : { ok: false, error: { code: 'serialLog/settings-storage-unavailable', message: 'settings storage is unavailable' } };
+        if (!result || result.ok !== true) {
+          const message = result && result.error && result.error.message
+            ? result.error.message
+            : 'settings could not be saved';
+          this.#settingsStatus = Object.freeze({ type: 'error', message });
+          this.#settingsError = message;
+          this.#publish(this.#snapshot);
+          return result;
+        }
+        this.#settings = result.value ?? (typeof this.#settingsStore.get === 'function' ? this.#settingsStore.get() : this.#settings);
+        this.#settingsDraft = Object.freeze({ ...this.#settings });
+        this.#settingsStatus = Object.freeze({ type: 'saved', message: '' });
+        this.#settingsError = '';
+        this.#settingsLoadErrors = EMPTY_LINES;
+        this.#rawMode = this.#settings.defaultRawMode === true;
+        if (!this.#isActive() && this.#snapshot.session === null) this.#syncPort();
+        this.#publish(this.#snapshot);
+        return result;
+      };
+
+      #persistPreference(patch) {
+        if (this.#disposed) return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
+        const result = typeof this.#settingsStore.save === 'function'
+          ? this.#settingsStore.save(patch)
+          : { ok: false, error: { code: 'serialLog/settings-storage-unavailable', message: 'settings storage is unavailable' } };
+        if (!result || result.ok !== true) {
+          const message = result && result.error && result.error.message
+            ? result.error.message
+            : 'settings could not be saved';
+          this.#settingsStatus = Object.freeze({ type: 'error', message });
+          this.#settingsError = message;
+          return result;
+        }
+        this.#settings = result.value ?? (typeof this.#settingsStore.get === 'function' ? this.#settingsStore.get() : this.#settings);
+        this.#settingsDraft = Object.freeze({ ...this.#settings });
+        this.#settingsStatus = Object.freeze({ type: 'idle', message: '' });
+        this.#settingsError = '';
+        this.#settingsLoadErrors = EMPTY_LINES;
+        return result;
+      }
+
       #lineId(target) {
         if (typeof target === 'number') {
           const byId = this.#lines.find(line => line.id === target);
@@ -1140,17 +1510,43 @@ window.__ModuleLoader__.load({
         // While a session is opening or open, the active port owns the displayed baud rate.
         if (this.#isActive() || this.#snapshot.session !== null) return;
         const portsSnapshot = this.#portModel.getSnapshot();
+        if (portsSnapshot.status === 'ready'
+          && portsSnapshot.selectedStableId === null
+          && this.#restorePortId !== null) {
+          const restored = portsSnapshot.ports.find(port => port.stableId === this.#restorePortId) || null;
+          if (restored !== null) {
+            const restoreBaud = this.#restoreBaud;
+            this.#restorePortId = null;
+            this.#restoreBaud = null;
+            this.#restoringBaud = restoreBaud;
+            this.#portModel.select(restored.stableId);
+            return;
+          }
+          this.#restorePortId = null;
+          this.#restoreBaud = null;
+        }
         const selected = portsSnapshot.ports.find(port => port.stableId === portsSnapshot.selectedStableId) || null;
+        if (selected !== null && this.#restorePortId !== null && selected.stableId !== this.#restorePortId) {
+          this.#restorePortId = null;
+          this.#restoreBaud = null;
+        }
         const current = this.#snapshot;
         const previous = current.selectedPort;
         const samePort = previous !== null && selected !== null && previous.stableId === selected.stableId;
+        const restoreBaud = this.#restoringBaud
+          ?? (selected !== null && selected.stableId === this.#restorePortId ? this.#restoreBaud : null);
+        if (selected !== null && selected.stableId === this.#restorePortId) {
+          this.#restorePortId = null;
+          this.#restoreBaud = null;
+        }
+        this.#restoringBaud = null;
         let baudRate = current.baudRate;
         if (!samePort) {
           baudRate = selected === null
-            ? DEFAULT_BAUD_RATE
+            ? this.#settings.defaultBaudRate
             : selected.kind === 'native'
               ? DEFAULT_BAUD_RATE
-              : this.#baudByPort.get(selected.stableId) ?? DEFAULT_BAUD_RATE;
+              : this.#baudByPort.get(selected.stableId) ?? restoreBaud ?? this.#settings.defaultBaudRate;
         } else if (selected.kind === 'native') {
           baudRate = DEFAULT_BAUD_RATE;
         }
@@ -1168,7 +1564,9 @@ window.__ModuleLoader__.load({
             baudRate,
             kind: port.kind,
             stableId: port.stableId,
-            autoReconnect: port.kind === 'native',
+            autoReconnect: port.kind === 'native' ? this.#settings.autoReconnect !== false : false,
+            maxLines: this.#settings.maxLines ?? SETTINGS_DEFAULTS.maxLines,
+            maxBytes: this.#settings.maxBytes ?? SETTINGS_DEFAULTS.maxBytes,
           }, controller.signal);
           if (this.#disposed || generation !== this.#generation || controller.signal.aborted) return;
           if (result === null || typeof result !== 'object' || result.ok !== true) {
@@ -1189,6 +1587,7 @@ window.__ModuleLoader__.load({
             return;
           }
           if (port.kind !== 'native') this.#baudByPort.set(port.stableId, baudRate);
+          this.#persistPreference({ lastPortStableId: port.stableId, lastBaudRate: baudRate });
           this.#lines = EMPTY_LINES;
           this.#selected.clear();
           this.#pendingLineCount = 0;
@@ -1451,6 +1850,14 @@ window.__ModuleLoader__.load({
           search: this.#search,
           selectedLineIds,
           selectedCount: selectedLineIds.length,
+          settings: this.#settings,
+          settingsDraft: this.#settingsDraft,
+          settingsStatus: this.#settingsStatus,
+          settingsError: this.#settingsError,
+          settingsLoadErrors: Object.freeze([...(Array.isArray(this.#settingsLoadErrors) ? this.#settingsLoadErrors : EMPTY_LINES)]),
+          autoReconnect: this.#settings.autoReconnect !== false,
+          maxLines: this.#settings.maxLines ?? SETTINGS_DEFAULTS.maxLines,
+          maxBytes: this.#settings.maxBytes ?? SETTINGS_DEFAULTS.maxBytes,
         });
         for (const listener of [...this.#listeners]) {
           try {
@@ -2196,6 +2603,76 @@ window.__ModuleLoader__.load({
   font-size: 11px;
   line-height: 16px;
 }
+.dsl-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsl-settings-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dsl-settings-title {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.dsl-settings-hint {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 17px;
+}
+.dsl-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px 12px;
+}
+.dsl-settings-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-self: end;
+  padding-bottom: 2px;
+}
+.dsl-settings-unit {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 10px;
+  line-height: 15px;
+}
+.dsl-settings-validation {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.dsl-settings-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.dsl-settings-status {
+  margin: 0;
+  font-size: 11px;
+  line-height: 17px;
+  overflow-wrap: anywhere;
+}
+.dsl-settings-saved {
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsl-settings-error {
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsl-settings-warning {
+  color: var(--dsw-alias-state-warn-primary);
+}
 .dsl-search-hit {
   border-radius: 2px;
   background: var(--dsw-alias-state-warn-tertiary);
@@ -2716,6 +3193,9 @@ window.__ModuleLoader__.load({
         ? (status === 'disconnecting' ? t('disconnecting') : t('disconnect'))
         : t('connect');
       const baudRate = native ? DEFAULT_BAUD_RATE : logSnapshot.baudRate;
+      const baudOptions = BAUD_RATES.includes(baudRate)
+        ? BAUD_RATES
+        : Object.freeze([...BAUD_RATES, baudRate].sort((left, right) => left - right));
       const statusKey = CONNECTION_STATUS_KEY[status] ?? 'connectionIdle';
       const lines = Array.isArray(logSnapshot.lines) ? logSnapshot.lines : [];
       const visibleLines = Array.isArray(logSnapshot.visibleLines) ? logSnapshot.visibleLines : lines;
@@ -2780,7 +3260,7 @@ window.__ModuleLoader__.load({
               value: String(baudRate),
               disabled: native || active || hasSession,
               onChange: event => logModel.setBaudRate(Number(event.target.value)),
-            }, BAUD_RATES.map(rate => h('option', { key: rate, value: String(rate) }, String(rate)))),
+            }, baudOptions.map(rate => h('option', { key: rate, value: String(rate) }, String(rate)))),
           ),
           native ? h('p', { className: 'dsl-conn-hint' }, t('baudIgnored')) : null,
           h('button', {
@@ -2967,6 +3447,104 @@ window.__ModuleLoader__.load({
       );
     }
 
+function renderSettingsSection(t, logSnapshot, logModel) {
+      const settings = logSnapshot.settingsDraft && typeof logSnapshot.settingsDraft === 'object'
+        ? logSnapshot.settingsDraft
+        : (logSnapshot.settings && typeof logSnapshot.settings === 'object' ? logSnapshot.settings : SETTINGS_DEFAULTS);
+      const status = logSnapshot.settingsStatus && typeof logSnapshot.settingsStatus === 'object'
+        ? logSnapshot.settingsStatus
+        : { type: 'idle', message: '' };
+      const loadErrors = Array.isArray(logSnapshot.settingsLoadErrors) ? logSnapshot.settingsLoadErrors : [];
+      const update = patch => logModel.updateSettingsDraft(patch);
+      return h('section', { className: 'dsl-settings', 'aria-label': t('settingsHeading') },
+        h('div', { className: 'dsl-settings-head' },
+          h('h2', { className: 'dsl-settings-title' }, t('settingsHeading')),
+          h('p', { className: 'dsl-settings-hint' }, t('settingsHint')),
+        ),
+        h('div', { className: 'dsl-settings-grid' },
+          h('label', { className: 'dsl-field' },
+            h('span', { className: 'dsl-field-label' }, t('settingsDefaultBaud')),
+            h('input', {
+              className: 'dsl-input',
+              type: 'number',
+              name: 'defaultBaudRate',
+              min: '1',
+              step: '1',
+              value: settings.defaultBaudRate ?? '',
+              onChange: event => update({ defaultBaudRate: event.target.value }),
+            }),
+          ),
+          h('label', { className: 'dsl-field' },
+            h('span', { className: 'dsl-field-label' }, t('settingsMaxLines')),
+            h('input', {
+              className: 'dsl-input',
+              type: 'number',
+              name: 'maxLines',
+              min: '1000',
+              max: '1000000',
+              step: '1',
+              value: settings.maxLines ?? '',
+              onChange: event => update({ maxLines: event.target.value }),
+            }),
+            h('span', { className: 'dsl-settings-unit' }, t('settingsLinesHint')),
+          ),
+          h('label', { className: 'dsl-field' },
+            h('span', { className: 'dsl-field-label' }, t('settingsMaxBytes')),
+            h('input', {
+              className: 'dsl-input',
+              type: 'number',
+              name: 'maxBytes',
+              min: '1048576',
+              max: '268435456',
+              step: '1',
+              value: settings.maxBytes ?? '',
+              onChange: event => update({ maxBytes: event.target.value }),
+            }),
+            h('span', { className: 'dsl-settings-unit' }, t('settingsBytesHint')),
+          ),
+          h('div', { className: 'dsl-settings-checks' },
+            h('label', { className: 'dsl-checkbox' },
+              h('input', {
+                type: 'checkbox',
+                name: 'autoReconnect',
+                checked: settings.autoReconnect === true,
+                onChange: event => update({ autoReconnect: event.target.checked }),
+              }),
+              h('span', null, t('settingsAutoReconnect')),
+            ),
+            h('label', { className: 'dsl-checkbox' },
+              h('input', {
+                type: 'checkbox',
+                name: 'defaultRawMode',
+                checked: settings.defaultRawMode === true,
+                onChange: event => update({ defaultRawMode: event.target.checked }),
+              }),
+              h('span', null, t('settingsDefaultRawMode')),
+            ),
+          ),
+        ),
+        h('p', { className: 'dsl-settings-validation' }, t('settingsValidationHint')),
+        h('div', { className: 'dsl-settings-actions' },
+          h('button', {
+            type: 'button',
+            className: 'dsl-button dsl-button-primary',
+            onClick: () => logModel.saveSettings(),
+          }, t('settingsSave')),
+        ),
+        status.type === 'saved'
+          ? h('p', { className: 'dsl-settings-status dsl-settings-saved', role: 'status' }, t('settingsSaved'))
+          : null,
+        status.type === 'error'
+          ? h('p', { className: 'dsl-settings-status dsl-settings-error', role: 'alert' },
+            `${t('settingsSaveFailed')} ${status.message || logSnapshot.settingsError || ''}`)
+          : null,
+        loadErrors.length > 0
+          ? h('p', { className: 'dsl-settings-status dsl-settings-warning', role: 'status' },
+            t('settingsLoadWarning', { count: loadErrors.length }))
+          : null,
+      );
+    }
+
     function SerialLogPanel(props) {
       const t = props && typeof props.t === 'function' ? props.t : FALLBACK_TRANSLATE;
       const model = props && props.model
@@ -3035,22 +3613,30 @@ window.__ModuleLoader__.load({
             logModel === NO_LOG_MODEL ? null : logModel,
             model,
           ),
+          logModel !== NO_LOG_MODEL
+            && typeof logModel.updateSettingsDraft === 'function'
+            && typeof logModel.saveSettings === 'function'
+            ? renderSettingsSection(t, logSnapshot, logModel)
+            : null,
         ),
       );
     }
 
     return {
       inject: ['slots', 'locale', 'connection'],
+      SerialLogSettingsStore,
       parseEspLogLine,
       parseEspLog,
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'serial-log: locale dictionaries');
         const t = ctx.locale.bind(NS);
+        const settingsStore = new SerialLogSettingsStore();
         const portModel = new PortListModel(
           signal => ctx.connection.rpc.call('/api', 'serialLog/ports/list', {}, signal),
         );
         const logModel = new SerialLogModel({
           portModel,
+          settingsStore,
           openSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/open', request, signal),
           closeSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/close', request, signal),
           openWebSocket: path => ctx.connection.openWebSocket(path),

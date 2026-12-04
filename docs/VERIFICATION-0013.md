@@ -6,7 +6,7 @@
 
 ## Automated checks
 
-`npm test` passes 183/183, including:
+`npm test` passes 184/184, including:
 
 - `serial_flash` `plan` firmware hash/size/offset/command preview without a process; missing/empty firmware and offset rejection.
 - `probe` chip/MAC/flash parsing, esptool missing, no active session rejection, and probe running only while the Host session is suspended.

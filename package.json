@@ -15,6 +15,7 @@
   },
   "files": [
     "index.js",
+    "host",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
@@ -29,9 +30,14 @@
       "platform": "web",
       "immediately": true,
       "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-layout",
         "@deepseek-ai/dsh-client-ui-sidebar"
       ]
     }
+  },
+  "dependencies": {
+    "serialport": "^13.0.0"
   }
 }

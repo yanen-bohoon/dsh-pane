@@ -22,6 +22,29 @@ const REQUIRED_KEYS = [
   'limitation',
 ];
 
+const PORT_LIST_KEYS = [
+  'portsHeading',
+  'refreshPorts',
+  'refreshing',
+  'loadingHint',
+  'portsFound',
+  'noPorts',
+  'loadFailed',
+  'retry',
+  'errorNoPorts',
+  'tablePort',
+  'tableDevice',
+  'tableKind',
+  'tableChip',
+  'tableIdentity',
+  'kindNative',
+  'kindBridge',
+  'kindUnknown',
+  'notAvailable',
+  'vidPid',
+  'selectHint',
+];
+
 /** A React-shaped tree node; enough for view assertions without React itself. */
 function createElement(type, props, ...children) {
   return {
@@ -30,7 +53,12 @@ function createElement(type, props, ...children) {
   };
 }
 
-const fakeReact = { createElement };
+const fakeReact = {
+  createElement,
+  useSyncExternalStore(_subscribe, getSnapshot) {
+    return getSnapshot();
+  },
+};
 
 /** Load the real client.js in an isolated browser-shaped VM and capture its entry. */
 function loadEntry() {
@@ -43,6 +71,8 @@ function loadEntry() {
         },
       },
     },
+    // Browser baseline supplies this; vm contexts do not.
+    AbortController,
   };
   vm.runInNewContext(clientSource, sandbox, { filename: clientPath });
   assert.ok(captured, 'client.js must call window.__ModuleLoader__.load');
@@ -96,12 +126,23 @@ function createLocaleService() {
   };
 }
 
-function createHarness() {
+function createHarness(options = {}) {
   const locales = createLocaleService();
   const injections = [];
   const slotRegistrations = [];
   const effects = [];
+  const calls = [];
   let insideInject = 0;
+
+  const request = options.request ?? (() => Promise.resolve({ ok: true, value: { ports: [] } }));
+  const connection = {
+    rpc: {
+      call(channel, endpoint, payload, signal) {
+        calls.push({ channel, endpoint, payload, signal });
+        return request({ channel, endpoint, payload, signal });
+      },
+    },
+  };
 
   const slots = {
     register(options, component) {
@@ -132,6 +173,7 @@ function createHarness() {
   const ctx = {
     locale: locales.service,
     slots,
+    connection,
     effect(callback, label) {
       const record = { label, disposed: false, cleanup: null };
       effects.push(record);
@@ -145,10 +187,10 @@ function createHarness() {
     },
   };
 
-  return { ctx, locales, injections, slotRegistrations, effects };
+  return { ctx, locales, injections, slotRegistrations, effects, calls };
 }
 
-function boot() {
+function boot(options = {}) {
   const entry = loadEntry();
   assert.equal(typeof entry.factory, 'function', 'the captured entry must expose a factory');
   const required = [];
@@ -157,9 +199,14 @@ function boot() {
     if (id !== 'react') throw new Error(`unexpected require: ${id}`);
     return fakeReact;
   });
-  const harness = createHarness();
+  const harness = createHarness(options);
   plugin.apply(harness.ctx);
-  return { entry, plugin, required, ...harness };
+  const main = harness.slotRegistrations.find(({ options: slotOptions }) => slotOptions.name === 'main');
+  assert.ok(main, 'apply must register the main panel');
+  assert.equal(typeof main.options.inject, 'function', 'the main panel must inject its port model');
+  const model = main.options.inject().model;
+  assert.ok(model, 'the main panel inject face must expose the port model');
+  return { entry, plugin, required, model, ...harness };
 }
 
 function textOf(node) {
@@ -204,9 +251,10 @@ test('client.js loads the @local/dsh-serial-log entry and declares the required 
   });
   assert.deepEqual(Object.keys(plugin).sort(), ['apply', 'inject']);
   // The plugin object comes from another VM realm, so compare its array by value.
-  assert.equal(plugin.inject.length, 2);
+  assert.equal(plugin.inject.length, 3);
   assert.equal(plugin.inject[0], 'slots');
   assert.equal(plugin.inject[1], 'locale');
+  assert.equal(plugin.inject[2], 'connection');
   assert.equal(typeof plugin.apply, 'function');
 });
 
@@ -220,7 +268,7 @@ test('apply registers complete English and Chinese runtime dictionaries for seri
   assert.ok(registration.dicts.zh && typeof registration.dicts.zh === 'object');
   assert.deepEqual(Object.keys(registration.dicts.en).sort(), Object.keys(registration.dicts.zh).sort());
 
-  for (const key of REQUIRED_KEYS) {
+  for (const key of [...REQUIRED_KEYS, ...PORT_LIST_KEYS]) {
     for (const locale of ['en', 'zh']) {
       const value = registration.dicts[locale][key];
       assert.equal(typeof value, 'string', `${locale}.${key} must be a string`);
@@ -240,7 +288,7 @@ test('every slot registration happens through slots.inject inside a named effect
 
   assert.deepEqual(injections, ['main', 'sidebar.panellist']);
   assert.equal(slotRegistrations.length, 2);
-  assert.equal(effects.length, 3);
+  assert.equal(effects.length, 4);
 
   for (const effect of effects) {
     assert.equal(typeof effect.label, 'string');
@@ -249,13 +297,31 @@ test('every slot registration happens through slots.inject inside a named effect
 });
 
 test('the main panel is registered as the keyed serial-log main slot with the serialLog locale', () => {
-  const { slotRegistrations } = boot();
+  const { slotRegistrations, model } = boot();
   const main = singleton(slotRegistrations, ({ options }) => options.name === 'main', 'main registration');
 
   assert.equal(main.options.key, 'serial-log');
   assert.equal(main.options.locale, 'serialLog');
   assert.equal(typeof main.component, 'function');
   assert.equal(main.component.name, 'SerialLogPanel');
+  assert.equal(typeof main.options.inject, 'function');
+  assert.equal(main.options.inject().model, model);
+  assert.equal(typeof model.refresh, 'function');
+  assert.equal(typeof model.select, 'function');
+  assert.equal(typeof model.subscribe, 'function');
+  assert.equal(typeof model.getSnapshot, 'function');
+  assert.equal(typeof model.dispose, 'function');
+});
+
+test('the panel model loads ports through the shared /api serialLog/ports/list RPC', async () => {
+  const { model, calls } = boot();
+  await model.refresh();
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].channel, '/api');
+  assert.equal(calls[0].endpoint, 'serialLog/ports/list');
+  assert.equal(JSON.stringify(calls[0].payload), '{}');
+  assert.equal(typeof calls[0].signal.aborted, 'boolean');
 });
 
 test('the sidebar entry is registered as serial-log at order 20 and its label resolves through locale', () => {
@@ -281,12 +347,13 @@ test('the sidebar entry is registered as serial-log at order 20 and its label re
   assert.equal(sidebar.options.label(), '串口日志');
 });
 
-test('the panel renders the empty state, all three connection steps, and the shell limitation in English', () => {
-  const { slotRegistrations, locales } = boot();
+test('the panel renders the empty state, all three connection steps, and the shell limitation in English', async () => {
+  const { slotRegistrations, locales, model } = boot();
+  await model.refresh();
   const main = singleton(slotRegistrations, ({ options }) => options.name === 'main', 'main registration');
   locales.setActive('en');
   const t = locales.service.bind('serialLog');
-  const tree = main.component({ t });
+  const tree = main.component({ t, model });
   const text = flattenText(tree);
   const dict = locales.dictionaries.get('serialLog').en;
 
@@ -303,19 +370,23 @@ test('the panel renders the empty state, all three connection steps, and the she
   assert.match(flattenText(steps[1]), /Device Manager/i);
   assert.match(flattenText(steps[2]), /Select that port/i);
 
-  const controls = findAll(
+  const refreshButton = singleton(findAll(tree, (node) => node.type === 'button'), () => true, 'refresh button');
+  assert.equal(refreshButton.props.type, 'button');
+  assert.equal(flattenText(refreshButton), dict.refreshPorts);
+  const otherControls = findAll(
     tree,
-    (node) => ['button', 'input', 'select', 'textarea', 'iframe'].includes(node.type),
+    (node) => ['input', 'select', 'textarea', 'iframe'].includes(node.type),
   );
-  assert.deepEqual(controls, [], 'the empty shell must not show fake connection controls');
+  assert.deepEqual(otherControls, [], 'the empty shell must not show fake connection controls');
 });
 
-test('the panel switches all copy to Chinese and keeps the limitation explicit', () => {
-  const { slotRegistrations, locales } = boot();
+test('the panel switches all copy to Chinese and keeps the limitation explicit', async () => {
+  const { slotRegistrations, locales, model } = boot();
+  await model.refresh();
   const main = singleton(slotRegistrations, ({ options }) => options.name === 'main', 'main registration');
   locales.setActive('zh');
   const t = locales.service.bind('serialLog');
-  const tree = main.component({ t });
+  const tree = main.component({ t, model });
   const text = flattenText(tree);
   const dict = locales.dictionaries.get('serialLog').zh;
 
@@ -323,13 +394,27 @@ test('the panel switches all copy to Chinese and keeps the limitation explicit',
     assert.ok(text.includes(dict[key]), `panel should render zh ${key}: ${dict[key]}`);
   }
   assert.match(text, /尚未启用/);
-  assert.ok(!text.includes('No serial port connected'), 'Chinese rendering must not fall back to the English empty title');
+  assert.ok(!text.includes('No serial port available yet'), 'Chinese rendering must not fall back to the English empty title');
 });
 
-test('the panel CSS uses DSH theme variables for every color', () => {
+test('the panel still renders the shell empty state when no model is injected', () => {
   const { slotRegistrations, locales } = boot();
   const main = singleton(slotRegistrations, ({ options }) => options.name === 'main', 'main registration');
   const tree = main.component({ t: locales.service.bind('serialLog') });
+  const text = flattenText(tree);
+  const dict = locales.dictionaries.get('serialLog').en;
+
+  assert.ok(text.includes(dict.emptyTitle));
+  assert.ok(text.includes(dict.step2));
+  assert.equal(findAll(tree, node => node.type === 'table').length, 0);
+  assert.equal(findAll(tree, node => node.type === 'button').length, 1);
+});
+
+test('the panel CSS uses DSH theme variables for every color', async () => {
+  const { slotRegistrations, locales, model } = boot();
+  await model.refresh();
+  const main = singleton(slotRegistrations, ({ options }) => options.name === 'main', 'main registration');
+  const tree = main.component({ t: locales.service.bind('serialLog'), model });
   const style = singleton(findAll(tree, (node) => node.type === 'style'), () => true, 'component-local style element');
   const css = style.props.children.join('\n');
 
@@ -374,8 +459,8 @@ test('the sidebar icon is an original currentColor SVG sized by the sidebar', ()
   }
 });
 
-test('unloading the effects disposes every slot and dictionary registration without throwing', () => {
-  const { slotRegistrations, effects, locales } = boot();
+test('unloading the effects disposes every slot and dictionary registration without throwing', async () => {
+  const { slotRegistrations, effects, locales, model, calls } = boot();
   assert.equal(slotRegistrations.every(({ disposed }) => disposed === false), true);
 
   for (const effect of [...effects].reverse()) {
@@ -389,6 +474,10 @@ test('unloading the effects disposes every slot and dictionary registration with
   for (const registration of slotRegistrations) {
     assert.equal(registration.disposed, true);
   }
+
+  const callsBefore = calls.length;
+  await model.refresh();
+  assert.equal(calls.length, callsBefore, 'a disposed model must not start another RPC');
 
   for (const effect of [...effects].reverse()) {
     assert.doesNotThrow(() => effect.cleanup?.(), 'cleanup must be idempotent');

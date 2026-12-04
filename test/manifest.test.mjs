@@ -30,6 +30,7 @@ test('package.json declares the required bundle, client, exports, and files cont
 
   assert.deepEqual(pkg.files, [
     'index.js',
+    'host',
     'client.js',
     'cordis.patch.yml',
     'locale/*.json',
@@ -42,6 +43,14 @@ test('package.json declares the required bundle, client, exports, and files cont
   assert.equal(pkg.dsh.client.platform, 'web');
   assert.equal(pkg.dsh.client.immediately, true);
   assert.ok(Array.isArray(pkg.dsh.client.inject), 'dsh.client.inject must be an array');
+  assert.ok(
+    pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-connection'),
+    'dsh.client.inject must include @deepseek-ai/dsh-client-connection for the RPC client',
+  );
+  assert.ok(
+    pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-locale'),
+    'dsh.client.inject must include @deepseek-ai/dsh-client-locale for the panel locale service',
+  );
   assert.ok(
     pkg.dsh.client.inject.includes('@deepseek-ai/dsh-client-ui-layout'),
     'dsh.client.inject must include @deepseek-ai/dsh-client-ui-layout',
@@ -103,13 +112,14 @@ test('icon.svg is a small, well-formed SVG asset', () => {
   assert.doesNotMatch(svg, /<script\b/i, 'icon.svg must not contain scripts');
 });
 
-test('docs/DETAIL.md exists and states the shell-only scope and privacy boundary', () => {
+test('docs/DETAIL.md exists and states the read-only port-discovery scope and privacy boundary', () => {
   const detailPath = path.join(root, 'docs', 'DETAIL.md');
   assert.ok(existsSync(detailPath), 'docs/DETAIL.md must exist');
 
   const detail = readFileSync(detailPath, 'utf8');
   assert.ok(detail.trim().length > 0, 'docs/DETAIL.md must not be empty');
-  assert.match(detail, /plugin shell/i, 'the document must describe the plugin shell');
+  assert.match(detail, /read-only/i, 'the document must describe the read-only port discovery');
+  assert.match(detail, /port discovery/i, 'the document must describe port discovery');
   assert.match(detail, /sidebar/i, 'the document must describe the sidebar entry');
   assert.match(detail, /panel/i, 'the document must describe the global panel');
   assert.match(detail, /empty state/i, 'the document must describe the empty state');
@@ -118,11 +128,12 @@ test('docs/DETAIL.md exists and states the shell-only scope and privacy boundary
   assert.match(detail, /serial/i, 'the document must describe its serial access scope');
 });
 
-test('index.js exports only the apply function', async () => {
+test('index.js exports the connection-injected Host plugin and its apply function', async () => {
   const moduleUrl = pathToFileURL(path.join(root, 'index.js')).href;
   const mod = await import(moduleUrl);
 
-  assert.deepEqual(Object.keys(mod), ['apply'], 'index.js must export only apply');
+  assert.deepEqual(Object.keys(mod).sort(), ['apply', 'inject'], 'index.js must export apply and inject');
+  assert.deepEqual(mod.inject, ['connection'], 'the Host plugin must inject only the connection service');
   assert.equal(typeof mod.apply, 'function');
-  assert.equal(mod.apply.length, 0, 'apply must be declared without parameters');
+  assert.equal(mod.apply.length, 1, 'apply must accept the plugin context');
 });

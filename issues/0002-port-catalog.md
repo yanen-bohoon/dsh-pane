@@ -28,3 +28,8 @@ Covers 4, 5, 6, 7, 8, 45.
 ## Blocked by
 
 - [0001](0001-plugin-shell.md)
+
+## Implementation status
+
+Implemented. Port enumeration uses `serialport@13`, classification is pure and table-tested, and the exact `/api/serialLog/ports/list` Fetch route is active in the installed bundle. `npm test` passes 44/44; live enumeration found COM15 (unknown STM32 CDC) and COM18 (native ESP32 USB Serial/JTAG). See [verification](../docs/VERIFICATION-0002.md). Visual table refresh remains for user confirmation because this session has no authenticated DSH browser control.
+

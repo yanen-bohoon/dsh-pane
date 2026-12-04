@@ -28,3 +28,8 @@ Covers 9, 10, 14, 15, 16, 17, 18, 19.
 ## Blocked by
 
 - [0002](0002-port-catalog.md)
+
+## Implementation status
+
+Implemented. The Host owns one active serial session with streaming UTF-8 line assembly, DTR/RTS low, and an authenticated `/serialLog/stream` WebSocket. The Client connects only the selected port, shows live timestamped raw logs with ANSI color, and supports connect/disconnect. `npm test` passes 92/92; COM18 was opened and closed successfully with the bounded `serialport` close fallback. See [verification](../docs/VERIFICATION-0003.md). Visual panel/stream confirmation and CP210x/CH340 hardware remain for user/manual acceptance.
+

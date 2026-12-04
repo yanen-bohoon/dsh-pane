@@ -1,9 +1,31 @@
 const LIST_FAILED = 'port/list-failed';
+const OPEN_FAILED = 'session/open-failed';
+const CLOSE_FAILED = 'session/close-failed';
+const VALIDATION_FAILED = 'session/validation-failed';
+const NOT_FOUND = 'session/not-found';
 const UNKNOWN_ENDPOINT = 'serialLog/unknown-endpoint';
+const INVALID_REQUEST_RPC_ID = 'invalid-request';
 
 export const SERIAL_LOG_ROUTE_PATH = '/api/serialLog/ports/list';
 export const SERIAL_LOG_METHOD = 'serialLog/ports/list';
-const INVALID_REQUEST_RPC_ID = 'invalid-request';
+
+export const SERIAL_LOG_ROUTES = Object.freeze([
+  Object.freeze({
+    path: '/api/serialLog/ports/list',
+    method: 'serialLog/ports/list',
+    endpoint: 'ports/list',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/session/open',
+    method: 'serialLog/session/open',
+    endpoint: 'session/open',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/session/close',
+    method: 'serialLog/session/close',
+    endpoint: 'session/close',
+  }),
+]);
 
 function failure(code, message) {
   return {
@@ -24,47 +46,169 @@ function invalidRequestResponse(rpcId) {
   }, { status: 400 });
 }
 
+function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function validateOpenPayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, message: 'session/open payload must be an object' };
+  }
+
+  const path = typeof payload.path === 'string' ? payload.path.trim() : '';
+  if (path.length === 0) {
+    return { ok: false, message: 'session/open requires a non-empty path' };
+  }
+
+  if (!Number.isInteger(payload.baudRate) || payload.baudRate <= 0) {
+    return { ok: false, message: 'session/open requires a positive integer baudRate' };
+  }
+
+  if (
+    payload.kind !== undefined
+    && payload.kind !== 'native'
+    && payload.kind !== 'bridge'
+    && payload.kind !== 'unknown'
+  ) {
+    return { ok: false, message: 'session/open kind must be native, bridge, or unknown' };
+  }
+
+  return {
+    ok: true,
+    value: {
+      path,
+      baudRate: payload.baudRate,
+      ...payload.kind === undefined ? {} : { kind: payload.kind },
+    },
+  };
+}
+
+function validateClosePayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, message: 'session/close payload must be an object' };
+  }
+  if (typeof payload.sessionId !== 'string' || payload.sessionId.trim().length === 0) {
+    return { ok: false, message: 'session/close requires a non-empty sessionId' };
+  }
+  return { ok: true, value: payload.sessionId };
+}
+
+function sessionInfo(session) {
+  if (session !== null && typeof session === 'object' && typeof session.getInfo === 'function') {
+    return session.getInfo();
+  }
+  return session;
+}
+
 /**
- * Create the Host-side RPC handler for the Serial Log connection channel.
- * Only `ports/list` is supported in this slice; connection and log streaming
- * endpoints belong to later issues.
+ * Create the Host-side RPC dispatcher for all Serial Log endpoints.
+ * `ports/list` is read-only; `session/open` and `session/close` delegate to
+ * the single-session service.
  *
- * @param {{ catalog: { list: (options?: { signal?: AbortSignal, peer?: unknown }) => Promise<Array<object>> } }} options
+ * @param {{
+ *   catalog?: { list: (options?: { signal?: AbortSignal, peer?: unknown }) => Promise<Array<object>> },
+ *   service?: { open: Function, close: Function },
+ * }} options
  * @returns {(endpoint: string, payload: unknown, signal: AbortSignal | undefined, peer: unknown) => Promise<object>}
  */
-export function createSerialLogRpcHandler({ catalog } = {}) {
-  if (catalog === null || typeof catalog !== 'object' || typeof catalog.list !== 'function') {
-    throw new TypeError('createSerialLogRpcHandler requires a catalog with a list function');
+export function createSerialLogRpcHandler({ catalog, service } = {}) {
+  if (catalog !== undefined && (catalog === null || typeof catalog.list !== 'function')) {
+    throw new TypeError('createSerialLogRpcHandler catalog must provide a list function');
+  }
+  if (
+    service !== undefined
+    && (service === null || typeof service !== 'object')
+  ) {
+    throw new TypeError('createSerialLogRpcHandler service must be an object');
+  }
+  if (catalog === undefined && service === undefined) {
+    throw new TypeError('createSerialLogRpcHandler requires a catalog or service');
   }
 
   return async function handleSerialLogRpc(endpoint, payload, signal, peer) {
-    if (endpoint !== 'ports/list') {
-      return failure(UNKNOWN_ENDPOINT, `Unknown Serial Log RPC endpoint: ${String(endpoint)}`);
-    }
+    switch (endpoint) {
+      case 'ports/list': {
+        if (catalog === undefined) return failure(LIST_FAILED, 'No port catalog is available');
+        try {
+          const ports = await catalog.list({ signal, peer });
+          return { ok: true, value: { ports } };
+        } catch (error) {
+          return failure(LIST_FAILED, errorMessage(error));
+        }
+      }
 
-    try {
-      const ports = await catalog.list({ signal, peer });
-      return { ok: true, value: { ports } };
-    } catch (error) {
-      return failure(LIST_FAILED, error instanceof Error ? error.message : String(error));
+      case 'session/open': {
+        const validation = validateOpenPayload(payload);
+        if (!validation.ok) return failure(VALIDATION_FAILED, validation.message);
+        if (service === undefined || typeof service.open !== 'function') {
+          return failure(OPEN_FAILED, 'No serial session service is available');
+        }
+        try {
+          const session = await service.open(validation.value);
+          return { ok: true, value: { session: sessionInfo(session) } };
+        } catch (error) {
+          const code = typeof error?.code === 'string' && error.code.startsWith('session/')
+            ? error.code
+            : OPEN_FAILED;
+          return failure(code, errorMessage(error));
+        }
+      }
+
+      case 'session/close': {
+        const validation = validateClosePayload(payload);
+        if (!validation.ok) return failure(VALIDATION_FAILED, validation.message);
+        if (service === undefined || typeof service.close !== 'function') {
+          return failure(CLOSE_FAILED, 'No serial session service is available');
+        }
+        try {
+          const closed = await service.close(validation.value);
+          if (closed === false) {
+            return failure(NOT_FOUND, `No active session ${validation.value}`);
+          }
+          return { ok: true, value: { closed: true } };
+        } catch (error) {
+          const code = typeof error?.code === 'string' && error.code.startsWith('session/')
+            ? error.code
+            : CLOSE_FAILED;
+          return failure(code, errorMessage(error));
+        }
+      }
+
+      default:
+        return failure(UNKNOWN_ENDPOINT, `Unknown Serial Log RPC endpoint: ${String(endpoint)}`);
     }
   };
 }
 
 /**
- * Adapt the short-endpoint RPC handler to the exact Connection Fetch route.
+ * Adapt one short-endpoint RPC handler to a Connection exact Fetch route.
  * The client sends `{ type: 'client-request', rpcId, method, payload }`;
  * the response wraps the handler result in the matching server envelope.
  *
- * @param {{ handler: (endpoint: string, payload: unknown, signal: AbortSignal | undefined, peer: unknown) => Promise<object> }} options
+ * @param {{
+ *   handler: (endpoint: string, payload: unknown, signal: AbortSignal | undefined, peer: unknown) => Promise<object>,
+ *   method?: string,
+ *   endpoint?: string,
+ * }} options
  * @returns {(request: Request) => Promise<Response>}
  */
-export function createSerialLogFetchHandler({ handler } = {}) {
+export function createSerialLogFetchHandler({
+  handler,
+  method = SERIAL_LOG_METHOD,
+  endpoint,
+} = {}) {
   if (typeof handler !== 'function') {
     throw new TypeError('createSerialLogFetchHandler requires an RPC handler function');
   }
+  if (typeof method !== 'string' || method.length === 0) {
+    throw new TypeError('createSerialLogFetchHandler requires a method string');
+  }
+  const shortEndpoint = endpoint ?? (method.startsWith('serialLog/') ? method.slice('serialLog/'.length) : 'ports/list');
+  if (typeof shortEndpoint !== 'string' || shortEndpoint.length === 0) {
+    throw new TypeError('createSerialLogFetchHandler requires an endpoint string');
+  }
 
-  return async function fetchSerialLogPorts(request) {
+  return async function fetchSerialLogRoute(request) {
     if (request.method !== 'POST') {
       return new Response('method not allowed', { status: 405 });
     }
@@ -81,12 +225,12 @@ export function createSerialLogFetchHandler({ handler } = {}) {
       || typeof body !== 'object'
       || body.type !== 'client-request'
       || typeof body.rpcId !== 'string'
-      || body.method !== SERIAL_LOG_METHOD
+      || body.method !== method
     ) {
       return invalidRequestResponse(body?.rpcId);
     }
 
-    const result = await handler('ports/list', body.payload, request.signal, undefined);
+    const result = await handler(shortEndpoint, body.payload, request.signal, undefined);
     return Response.json({
       type: 'server-response',
       rpcId: body.rpcId,

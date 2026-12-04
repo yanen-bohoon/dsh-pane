@@ -91,6 +91,15 @@ function createHarness(request) {
         return request({ channel, endpoint, payload, signal });
       },
     },
+    openWebSocket(path) {
+      calls.push({ channel: 'websocket', endpoint: path });
+      return {
+        addEventListener() {},
+        removeEventListener() {},
+        send() {},
+        close() {},
+      };
+    },
   };
 
   const slots = {
@@ -146,12 +155,16 @@ function boot(request) {
   plugin.apply(harness.ctx);
   const main = harness.slotRegistrations.find(({ options }) => options.name === 'main');
   assert.ok(main, 'apply must register the main panel');
-  const model = main.options.inject().model;
+  const injected = main.options.inject();
+  const model = injected.model;
+  const logModel = injected.logModel;
   assert.ok(model, 'the main panel inject face must expose the port model');
+  assert.ok(logModel, 'the main panel inject face must expose the log model');
   return {
     entry,
     plugin,
     model,
+    logModel,
     component: main.component,
     t: harness.locales.service.bind('serialLog'),
     ...harness,
@@ -456,7 +469,7 @@ test('panel renders the port table, localized kind badges, VID/PID, and lets an 
   assert.equal(selectedRows.length, 1);
   assert.equal(selectedRows[0].props['data-stable-id'], 'unknown-1');
   assert.match(selectedRows[0].props.className, /dsl-row-selected/);
-  assert.match(flattenText(refreshed), /Selecting a row only highlights it/);
+  assert.match(flattenText(refreshed), /Select a port to connect/);
 
   locales.setActive('zh');
   const chinese = component({ t, model });
@@ -466,7 +479,7 @@ test('panel renders the port table, localized kind badges, VID/PID, and lets an 
   assert.match(chineseText, /UART 桥/);
   assert.match(chineseText, /未知串口/);
   assert.match(chineseText, /刷新端口/);
-  assert.match(chineseText, /选中一行只会高亮/);
+  assert.match(chineseText, /选择端口后可连接/);
 
   const refreshButton = findButtons(tree).find(button => flattenText(button) === 'Refresh ports');
   assert.ok(refreshButton, 'the toolbar must expose a refresh button');

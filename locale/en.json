@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "Serial Log",
-    "description": "Adds a Serial Log entry to the DSH sidebar and opens a global Serial Log panel in the main area. This version lists and classifies available serial ports read-only; opening a port and reading live logs are not enabled yet.",
+    "description": "Adds a Serial Log entry to the DSH sidebar and opens a global Serial Log panel in the main area. Lists and classifies available serial ports read-only, then opens one selected port with DTR/RTS low and streams raw log lines with host timestamps. Filtering, search, and log saving are not enabled yet.",
     "detail": "docs/DETAIL.md"
   }
 }

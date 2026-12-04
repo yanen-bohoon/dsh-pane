@@ -1,0 +1,633 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const clientPath = path.join(root, 'client.js');
+const clientSource = readFileSync(clientPath, 'utf8');
+
+function createElement(type, props, ...children) {
+  return {
+    type,
+    props: { ...(props ?? {}), children: children.flat(Infinity) },
+  };
+}
+
+const fakeReact = {
+  createElement,
+  useSyncExternalStore(_subscribe, getSnapshot) {
+    return getSnapshot();
+  },
+};
+
+function loadEntry() {
+  let captured;
+  const sandbox = {
+    window: {
+      __ModuleLoader__: {
+        load(entry) {
+          captured = entry;
+        },
+      },
+    },
+    AbortController,
+  };
+  vm.runInNewContext(clientSource, sandbox, { filename: clientPath });
+  assert.ok(captured, 'client.js must call window.__ModuleLoader__.load');
+  return captured;
+}
+
+function createLocaleService() {
+  const dictionaries = new Map();
+  const bound = new Map();
+  let active = 'en';
+
+  function translate(ns, key, params) {
+    const dicts = dictionaries.get(ns);
+    const template = dicts?.[active]?.[key] ?? dicts?.en?.[key] ?? key;
+    if (!params) return template;
+    return template.replace(/\{(\w+)\}/g, (match, name) =>
+      Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match);
+  }
+
+  return {
+    service: {
+      register(ns, dicts) {
+        dictionaries.set(ns, dicts);
+        return () => {
+          if (dictionaries.get(ns) === dicts) dictionaries.delete(ns);
+        };
+      },
+      bind(ns) {
+        let t = bound.get(ns);
+        if (!t) {
+          t = (key, params) => translate(ns, key, params);
+          bound.set(ns, t);
+        }
+        return t;
+      },
+    },
+    dictionaries,
+  };
+}
+
+function ok(value) {
+  return { ok: true, value };
+}
+
+function failure(code, message) {
+  return { ok: false, error: { code, message, details: {} } };
+}
+
+function createDefaultRequest(ports) {
+  let sessionNumber = 0;
+  return ({ endpoint, payload }) => {
+    if (endpoint === 'serialLog/ports/list') return Promise.resolve(ok({ ports }));
+    if (endpoint === 'serialLog/session/open') {
+      sessionNumber += 1;
+      return Promise.resolve(ok({
+        session: {
+          id: `session-${sessionNumber}`,
+          path: payload.path,
+          baudRate: payload.baudRate,
+          kind: payload.kind,
+        },
+      }));
+    }
+    if (endpoint === 'serialLog/session/close') return Promise.resolve(ok({ closed: true }));
+    return Promise.resolve(failure('serialLog/unknown-endpoint', `unknown endpoint: ${endpoint}`));
+  };
+}
+
+function createFakeSocket(url) {
+  const listeners = new Map();
+  const socket = {
+    url,
+    readyState: 0,
+    closed: false,
+    closeCalls: 0,
+    sent: [],
+    addEventListener(type, listener) {
+      const entries = listeners.get(type) ?? [];
+      entries.push(listener);
+      listeners.set(type, entries);
+    },
+    removeEventListener(type, listener) {
+      const entries = listeners.get(type) ?? [];
+      listeners.set(type, entries.filter(entry => entry !== listener));
+    },
+    send(data) {
+      socket.sent.push(data);
+    },
+    close() {
+      socket.closed = true;
+      socket.closeCalls += 1;
+      socket.readyState = 3;
+    },
+    emit(type, event = {}) {
+      for (const listener of [...(listeners.get(type) ?? [])]) listener(event);
+    },
+    open() {
+      socket.readyState = 1;
+      socket.emit('open', {});
+    },
+    message(frame) {
+      socket.emit('message', { data: typeof frame === 'string' ? frame : JSON.stringify(frame) });
+    },
+    remoteClose() {
+      socket.readyState = 3;
+      socket.closed = true;
+      socket.emit('close', {});
+    },
+    error() {
+      socket.emit('error', {});
+    },
+  };
+  return socket;
+}
+
+function createHarness(options = {}) {
+  const locales = createLocaleService();
+  const calls = [];
+  const sockets = [];
+  const slotRegistrations = [];
+  const effects = [];
+  let insideInject = 0;
+
+  const request = options.request ?? createDefaultRequest(options.ports ?? []);
+  const connection = {
+    rpc: {
+      call(channel, endpoint, payload, signal) {
+        const call = { channel, endpoint, payload, signal };
+        calls.push(call);
+        return request(call);
+      },
+    },
+    openWebSocket(path) {
+      const socket = createFakeSocket(path);
+      sockets.push(socket);
+      return socket;
+    },
+  };
+
+  const slots = {
+    register(slotOptions, component) {
+      if (insideInject !== 1) throw new Error('slots.register must be called from inside slots.inject');
+      const record = { options: slotOptions, component, disposed: false };
+      slotRegistrations.push(record);
+      return () => {
+        record.disposed = true;
+      };
+    },
+    inject(name, callback) {
+      insideInject += 1;
+      let disposal;
+      try {
+        disposal = callback();
+      } finally {
+        insideInject -= 1;
+      }
+      return () => {
+        if (typeof disposal === 'function') disposal();
+      };
+    },
+  };
+
+  const ctx = {
+    locale: locales.service,
+    slots,
+    connection,
+    effect(callback, label) {
+      const record = { label, disposed: false, cleanup: null };
+      effects.push(record);
+      const disposal = callback();
+      record.cleanup = () => {
+        if (record.disposed) return;
+        record.disposed = true;
+        if (typeof disposal === 'function') disposal();
+      };
+      return record.cleanup;
+    },
+  };
+
+  return { ctx, locales, calls, sockets, slotRegistrations, effects };
+}
+
+function boot(options = {}) {
+  const entry = loadEntry();
+  const plugin = entry.factory((id) => {
+    assert.equal(id, 'react');
+    return fakeReact;
+  });
+  const harness = createHarness(options);
+  plugin.apply(harness.ctx);
+  const main = harness.slotRegistrations.find(({ options: slotOptions }) => slotOptions.name === 'main');
+  assert.ok(main, 'apply must register the main panel');
+  const injected = main.options.inject();
+  assert.ok(injected.model, 'the main panel must inject the port model');
+  assert.ok(injected.logModel, 'the main panel must inject the serial log model');
+  return {
+    entry,
+    plugin,
+    model: injected.model,
+    logModel: injected.logModel,
+    component: main.component,
+    t: harness.locales.service.bind('serialLog'),
+    ...harness,
+  };
+}
+
+function tick() {
+  return new Promise(resolve => setTimeout(resolve, 0));
+}
+
+function textOf(node) {
+  if (node === null || node === undefined || node === false || node === true) return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join(' ');
+  if (typeof node === 'object') {
+    if (node.type === 'style') return '';
+    return textOf(node.props?.children ?? []);
+  }
+  return '';
+}
+
+function flattenText(node) {
+  return textOf(node).replace(/\s+/g, ' ').trim();
+}
+
+function findAll(node, predicate, out = []) {
+  if (node === null || node === undefined || typeof node !== 'object') return out;
+  if (Array.isArray(node)) {
+    for (const child of node) findAll(child, predicate, out);
+    return out;
+  }
+  if (predicate(node)) out.push(node);
+  findAll(node.props?.children ?? [], predicate, out);
+  return out;
+}
+
+function findButtons(tree) {
+  return findAll(tree, node => node.type === 'button');
+}
+
+function findRows(tree) {
+  return findAll(tree, node => node.type === 'tr' && node.props && node.props['data-stable-id']);
+}
+
+function expectedTime(value) {
+  const date = new Date(value);
+  const pad = (number, length = 2) => String(number).padStart(length, '0');
+  return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
+}
+
+const NATIVE = {
+  path: 'COM3',
+  name: 'ESP32-S3 USB Serial/JTAG',
+  manufacturer: 'Espressif',
+  serialNumber: 'SN-NATIVE-1',
+  pnpId: 'USB\\VID_303A&PID_1001\\NATIVE1',
+  vendorId: '303A',
+  productId: '1001',
+  kind: 'native',
+  chip: 'USB Serial/JTAG',
+  stableId: 'native-1',
+};
+
+const BRIDGE = {
+  path: 'COM5',
+  name: 'Silicon Labs CP210x USB to UART Bridge',
+  manufacturer: 'Silicon Labs',
+  serialNumber: 'SN-BRIDGE-1',
+  pnpId: 'USB\\VID_10C4&PID_EA60\\BRIDGE1',
+  vendorId: '10C4',
+  productId: 'EA60',
+  kind: 'bridge',
+  chip: 'CP210x',
+  stableId: 'bridge-1',
+};
+
+async function selectPort(harness, stableId) {
+  await harness.model.refresh();
+  harness.model.select(stableId);
+  const unsubscribe = harness.logModel.subscribe(() => {});
+  return unsubscribe;
+}
+
+async function connectBridge(harness) {
+  const unsubscribe = await selectPort(harness, 'bridge-1');
+  await harness.logModel.connect();
+  const socket = harness.sockets[harness.sockets.length - 1];
+  socket.open();
+  return { socket, unsubscribe };
+}
+
+test('connect opens only the selected port, then opens the stream after the socket session', async () => {
+  const harness = boot({ ports: [NATIVE, BRIDGE] });
+  const unsubscribe = await selectPort(harness, 'bridge-1');
+
+  const pending = harness.logModel.connect();
+  assert.equal(harness.logModel.getSnapshot().status, 'connecting');
+  const openCall = harness.calls.find(call => call.endpoint === 'serialLog/session/open');
+  assert.ok(openCall, 'connect must call session/open');
+  assert.equal(openCall.channel, '/api');
+  assert.equal(JSON.stringify(openCall.payload), JSON.stringify({
+    path: 'COM5',
+    baudRate: 115200,
+    kind: 'bridge',
+  }));
+  assert.equal(typeof openCall.signal.aborted, 'boolean');
+
+  await pending;
+  const afterOpen = harness.logModel.getSnapshot();
+  assert.equal(afterOpen.status, 'connecting');
+  assert.equal(afterOpen.session.id, 'session-1');
+  assert.equal(afterOpen.session.path, 'COM5');
+  assert.equal(harness.sockets.length, 1);
+  assert.equal(harness.sockets[0].url, '/serialLog/stream?sessionId=session-1');
+
+  harness.sockets[0].open();
+  assert.equal(harness.logModel.getSnapshot().status, 'connected');
+  unsubscribe();
+});
+
+test('snapshot and data frames populate the bounded line buffer with host timestamps', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  const firstTime = 1700000000123;
+
+  socket.message({
+    type: 'snapshot',
+    session: { id: 'session-1', path: 'COM5', baudRate: 115200, kind: 'bridge' },
+    lines: [
+      { text: 'boot', hostTime: firstTime },
+      { text: '\x1b[32mready\x1b[0m', hostTime: firstTime + 1 },
+    ],
+  });
+  let snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'connected');
+  assert.equal(snapshot.lines.length, 2);
+  assert.equal(snapshot.lines[0].text, 'boot');
+  assert.equal(snapshot.lines[0].hostTime, firstTime);
+
+  socket.message({
+    type: 'data',
+    lines: [
+      { text: 'one', hostTime: firstTime + 2 },
+      { text: 'two', hostTime: firstTime + 3 },
+    ],
+  });
+  snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.lines.length, 4);
+  assert.equal(
+    JSON.stringify(snapshot.lines.map(line => line.text)),
+    JSON.stringify(['boot', '\x1b[32mready\x1b[0m', 'one', 'two']),
+  );
+
+  socket.message({ type: 'state', state: 'connected' });
+  assert.equal(harness.logModel.getSnapshot().status, 'connected');
+  unsubscribe();
+});
+
+test('the client log buffer keeps only the newest 2000 lines', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  const lines = [];
+  for (let index = 1; index <= 2501; index += 1) {
+    lines.push({ text: `line-${index}`, hostTime: 1700000000000 + index });
+  }
+
+  socket.message({ type: 'data', lines });
+  const snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.lines.length, 2000);
+  assert.equal(snapshot.lines[0].text, 'line-502');
+  assert.equal(snapshot.lines[1999].text, 'line-2501');
+  unsubscribe();
+});
+
+test('a failed open publishes the Host error without opening a socket', async () => {
+  const request = ({ endpoint }) => {
+    if (endpoint === 'serialLog/ports/list') return Promise.resolve(ok({ ports: [BRIDGE] }));
+    if (endpoint === 'serialLog/session/open') {
+      return Promise.resolve(failure('port/busy', 'COM5 is busy'));
+    }
+    return Promise.resolve(ok({ closed: true }));
+  };
+  const harness = boot({ request });
+  const unsubscribe = await selectPort(harness, 'bridge-1');
+
+  await harness.logModel.connect();
+  const snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'error');
+  assert.equal(snapshot.error.code, 'port/busy');
+  assert.equal(snapshot.error.message, 'COM5 is busy');
+  assert.equal(snapshot.session, null);
+  assert.equal(harness.sockets.length, 0);
+  unsubscribe();
+});
+
+test('disconnect closes the socket, calls session/close, and clears the session', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+
+  const pending = harness.logModel.disconnect();
+  assert.equal(harness.logModel.getSnapshot().status, 'disconnecting');
+  assert.equal(socket.closed, true);
+  const closeCall = harness.calls.find(call => call.endpoint === 'serialLog/session/close');
+  assert.ok(closeCall, 'disconnect must call session/close');
+  assert.equal(closeCall.channel, '/api');
+  assert.equal(JSON.stringify(closeCall.payload), JSON.stringify({ sessionId: 'session-1' }));
+
+  await pending;
+  const snapshot = harness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'disconnected');
+  assert.equal(snapshot.session, null);
+  assert.equal(snapshot.error, null);
+
+  socket.message({ type: 'data', lines: [{ text: 'late', hostTime: 1 }] });
+  assert.equal(harness.logModel.getSnapshot().lines.length, 0, 'a closed socket must not publish late data');
+  unsubscribe();
+});
+
+test('stream error, state error, and remote close are surfaced in the model state', async () => {
+  const stateHarness = boot({ ports: [BRIDGE] });
+  const state = await connectBridge(stateHarness);
+  state.socket.message({ type: 'state', state: 'error', message: 'device reset' });
+  let snapshot = stateHarness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'error');
+  assert.equal(snapshot.error.message, 'device reset');
+
+  state.socket.remoteClose();
+  snapshot = stateHarness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'disconnected', 'a close after an error state must win');
+  assert.equal(snapshot.session, null);
+  assert.equal(snapshot.error, null);
+  state.unsubscribe();
+
+  const errorHarness = boot({ ports: [BRIDGE] });
+  const streamError = await connectBridge(errorHarness);
+  streamError.socket.error();
+  snapshot = errorHarness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'error');
+  assert.equal(snapshot.error.code, 'serialLog/stream-error');
+  assert.equal(streamError.socket.closed, true);
+  streamError.unsubscribe();
+
+  const closeHarness = boot({ ports: [BRIDGE] });
+  const close = await connectBridge(closeHarness);
+  close.socket.remoteClose();
+  snapshot = closeHarness.logModel.getSnapshot();
+  assert.equal(snapshot.status, 'disconnected');
+  assert.equal(snapshot.session, null);
+  close.unsubscribe();
+});
+
+test('native USB fixes the baud rate at 115200 and disables the selector', async () => {
+  const harness = boot({ ports: [NATIVE] });
+  const unsubscribe = await selectPort(harness, 'native-1');
+
+  harness.logModel.setBaudRate(921600);
+  assert.equal(harness.logModel.getSnapshot().baudRate, 115200);
+
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const select = findAll(tree, node => node.type === 'select')[0];
+  assert.ok(select, 'the connection toolbar must expose a baud selector');
+  assert.equal(select.props.disabled, true);
+  assert.equal(select.props.value, '115200');
+  assert.match(flattenText(tree), /baud rate is ignored/i);
+
+  const connectButton = findButtons(tree).find(button => flattenText(button) === 'Connect');
+  assert.ok(connectButton, 'the connection toolbar must expose a Connect action');
+  await connectButton.props.onClick();
+  const openCall = harness.calls.find(call => call.endpoint === 'serialLog/session/open');
+  assert.equal(JSON.stringify(openCall.payload), JSON.stringify({
+    path: 'COM3',
+    baudRate: 115200,
+    kind: 'native',
+  }));
+  unsubscribe();
+});
+
+test('bridge baud selection reaches session/open and is remembered for that port', async () => {
+  const harness = boot({ ports: [NATIVE, BRIDGE] });
+  const unsubscribe = await selectPort(harness, 'bridge-1');
+
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const select = findAll(tree, node => node.type === 'select')[0];
+  assert.equal(select.props.disabled, false);
+  assert.ok(select.props.children.some(option => option.props.value === '921600'));
+
+  harness.logModel.setBaudRate(921600);
+  assert.equal(harness.logModel.getSnapshot().baudRate, 921600);
+  await harness.logModel.connect();
+  const openCall = harness.calls.find(call => call.endpoint === 'serialLog/session/open');
+  assert.equal(JSON.stringify(openCall.payload), JSON.stringify({
+    path: 'COM5',
+    baudRate: 921600,
+    kind: 'bridge',
+  }));
+
+  await harness.logModel.disconnect();
+  harness.model.select('native-1');
+  assert.equal(harness.logModel.getSnapshot().baudRate, 115200);
+  harness.model.select('bridge-1');
+  assert.equal(harness.logModel.getSnapshot().baudRate, 921600, 'the successful bridge baud rate must be remembered');
+  unsubscribe();
+});
+
+test('the log viewport renders HH:MM:SS.mmm timestamps and ANSI colors without escape text', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  const hostTime = 1700000000123;
+  socket.message({
+    type: 'data',
+    lines: [{
+      text: '\x1b[31mERR\x1b[0m ok \x1b[91mbright\x1b[0m',
+      hostTime,
+    }],
+  });
+
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const text = flattenText(tree);
+  assert.match(text, /ERR ok bright/);
+  assert.ok(!text.includes('\x1b['), 'ANSI escapes must not reach the visible text');
+  assert.match(text, new RegExp(expectedTime(hostTime).replaceAll('.', '\\.')));
+
+  const red = findAll(tree, node => node.props?.className === 'dsl-ansi dsl-ansi-31');
+  const bright = findAll(tree, node => node.props?.className === 'dsl-ansi dsl-ansi-91');
+  assert.equal(red.length, 1);
+  assert.equal(flattenText(red[0]), 'ERR');
+  assert.equal(bright.length, 1);
+  assert.equal(flattenText(bright[0]), 'bright');
+
+  const style = findAll(tree, node => node.type === 'style')[0];
+  const css = style.props.children.join('\n');
+  for (const code of [30, 31, 32, 33, 34, 35, 36, 37, 90, 91, 92, 93, 94, 95, 96, 97]) {
+    assert.match(css, new RegExp(`\\.dsl-ansi-${code}\\s*\\{`), `missing ANSI SGR class ${code}`);
+  }
+  unsubscribe();
+});
+
+test('new log lines scroll the viewport to the bottom', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message({ type: 'data', lines: [{ text: 'line', hostTime: 1700000000123 }] });
+
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const viewport = findAll(tree, node => node.props?.className === 'dsl-log-viewport')[0];
+  assert.ok(viewport, 'the log viewport must exist');
+  assert.equal(typeof viewport.props.ref, 'function');
+  const node = { scrollTop: 0, scrollHeight: 240 };
+  viewport.props.ref(node);
+  assert.equal(node.scrollTop, 240);
+  unsubscribe();
+});
+
+test('a connected session disables port switching and shows the connected status badge', async () => {
+  const harness = boot({ ports: [NATIVE, BRIDGE] });
+  const { unsubscribe } = await connectBridge(harness);
+
+  let tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  let text = flattenText(tree);
+  assert.match(text, /Connected/);
+  const badge = findAll(tree, node => node.props?.className === 'dsl-conn-badge dsl-conn-connected')[0];
+  assert.ok(badge, 'the connected badge must be rendered');
+  const disconnectButton = findButtons(tree).find(button => flattenText(button) === 'Disconnect');
+  assert.ok(disconnectButton, 'the connection toolbar must expose a Disconnect action');
+  const rows = findRows(tree);
+  assert.equal(rows.length, 2);
+  for (const row of rows) {
+    assert.equal(row.props['aria-disabled'], true);
+    assert.equal(row.props.tabIndex, -1);
+    assert.equal(row.props.onClick, undefined);
+  }
+  assert.match(text, /Disconnect before switching ports/);
+
+  await disconnectButton.props.onClick();
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  text = flattenText(tree);
+  assert.match(text, /Disconnected/);
+  assert.equal(findRows(tree).every(row => row.props.onClick !== undefined), true);
+  assert.match(text, /Select a port to connect/);
+  unsubscribe();
+});
+
+test('dispose closes the socket, stops late frames, and prevents new connections', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message({ type: 'data', lines: [{ text: 'before', hostTime: 1 }] });
+  const linesBefore = harness.logModel.getSnapshot().lines.length;
+  const callsBefore = harness.calls.length;
+
+  harness.logModel.dispose();
+  assert.equal(socket.closed, true);
+  socket.message({ type: 'data', lines: [{ text: 'late', hostTime: 2 }] });
+  assert.equal(harness.logModel.getSnapshot().lines.length, linesBefore);
+
+  await harness.logModel.connect();
+  assert.equal(harness.calls.length, callsBefore, 'a disposed model must not start another RPC');
+  assert.doesNotThrow(() => unsubscribe());
+});

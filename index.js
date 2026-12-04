@@ -1,13 +1,18 @@
 import { SerialPort } from 'serialport';
+import { WebSocketServer } from 'ws';
 import { listPorts } from './host/port-catalog.js';
+import { SerialPortTransport } from './host/serial-transport.js';
+import { SerialSession } from './host/serial-session.js';
+import { SerialLogService } from './host/serial-service.js';
+import { registerSerialLogStream } from './host/stream.js';
 import {
   createSerialLogFetchHandler,
   createSerialLogRpcHandler,
-  SERIAL_LOG_ROUTE_PATH,
+  SERIAL_LOG_ROUTES,
 } from './host/rpc.js';
 
 /** Host half of the Serial Log bundle; the Client module owns the sidebar entry and panel UI. */
-export const inject = ['connection'];
+export const inject = ['connection', 'webServer'];
 
 export function apply(ctx) {
   const catalog = {
@@ -16,13 +21,32 @@ export function apply(ctx) {
     },
   };
 
-  const handler = createSerialLogRpcHandler({ catalog });
-  const fetchHandler = createSerialLogFetchHandler({ handler });
+  const service = new SerialLogService({
+    transportFactory: (options) => new SerialPortTransport(options),
+  });
 
-  ctx.effect(() => ctx.connection.fetch.register({
-    path: SERIAL_LOG_ROUTE_PATH,
-    methods: ['POST'],
-    requestBody: 'buffered',
-    fetch: fetchHandler,
-  }), 'serial-log: rpc');
+  const handler = createSerialLogRpcHandler({ catalog, service });
+
+  for (const route of SERIAL_LOG_ROUTES) {
+    const fetchHandler = createSerialLogFetchHandler({
+      handler,
+      method: route.method,
+      endpoint: route.endpoint,
+    });
+    ctx.effect(() => ctx.connection.fetch.register({
+      path: route.path,
+      methods: ['POST'],
+      requestBody: 'buffered',
+      fetch: fetchHandler,
+    }), `serial-log: rpc ${route.endpoint}`);
+  }
+
+  ctx.effect(() => registerSerialLogStream({
+    webServer: ctx.webServer,
+    connection: ctx.connection,
+    service,
+    WebSocketServer,
+  }), 'serial-log: stream');
+
+  ctx.effect(() => () => service.dispose(), 'serial-log: service');
 }

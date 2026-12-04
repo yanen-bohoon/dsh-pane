@@ -9,14 +9,14 @@ window.__ModuleLoader__.load({
     const zh = {
       panel: '串口日志',
       title: '串口日志',
-      description: '在 DSH 内查看 ESP32 的串口输出，不必切换到其他串口工具。',
+      description: '在 DSH 内连接串口并查看 ESP32 的实时日志。',
       emptyTitle: '还没有可用的串口',
-      emptyBody: '用 USB 连接开发板后，点击「刷新端口」查看设备列表。当前版本只发现端口，不会打开串口。',
+      emptyBody: '用 USB 连接开发板后，点击「刷新端口」查看设备列表。',
       step1: '用 USB 线连接开发板。',
       step2: '确认 Windows 设备管理器中出现了新的 COM 口。',
-      step3: '在下方端口表中选择该端口行；连接与日志查看将在后续版本启用。',
-      status: '未连接 · 串口访问尚未启用',
-      limitation: '当前版本仍是只读插件壳：会枚举并列出串口，但串口连接与日志读取尚未启用；选择端口不会打开设备。',
+      step3: '在下方端口表中选择该端口，然后点击「连接」。',
+      status: '本机串口 · 单会话',
+      limitation: '当前版本支持单个串口会话和原始日志流；过滤、搜索与保存尚未启用。',
       portsHeading: '可用端口',
       refreshPorts: '刷新端口',
       refreshing: '正在刷新端口…',
@@ -36,20 +36,38 @@ window.__ModuleLoader__.load({
       kindUnknown: '未知串口',
       notAvailable: '—',
       vidPid: 'VID {vid} · PID {pid}',
-      selectHint: '选中一行只会高亮，连接与打开串口尚未启用。',
+      selectHint: '选择端口后可连接；连接期间不能切换端口。',
+      connectionHeading: '连接',
+      baudRate: '波特率',
+      connect: '连接',
+      disconnect: '断开',
+      connecting: '正在连接…',
+      connected: '已连接',
+      disconnecting: '正在断开…',
+      disconnected: '已断开',
+      connectionIdle: '未连接',
+      connectionError: '连接错误',
+      connectionFailed: '无法打开串口。',
+      baudIgnored: 'USB CDC，波特率忽略。',
+      logHeading: '实时日志',
+      logEmpty: '连接后开始查看日志。',
+      logWaiting: '正在等待日志数据…',
+      linesCount: '行数：{count}',
+      timeUnavailable: '--:--:--.---',
+      disconnectToSwitch: '请先断开连接再切换端口。',
     };
 
     const en = {
       panel: 'Serial Log',
       title: 'Serial Log',
-      description: 'Watch ESP32 serial output inside DSH without switching to another serial tool.',
+      description: 'Connect a serial port and watch ESP32 logs live inside DSH.',
       emptyTitle: 'No serial port available yet',
-      emptyBody: 'Connect a development board, then choose Refresh ports to list it. This version only discovers ports and does not open them.',
+      emptyBody: 'Connect a development board, then choose Refresh ports to list it.',
       step1: 'Connect the development board with a USB cable.',
       step2: 'Confirm that Windows Device Manager lists a new COM port.',
-      step3: 'Select that port row below; connecting and viewing logs arrive in a later version.',
-      status: 'Not connected · serial access is not enabled yet',
-      limitation: 'This version is still a read-only plugin shell: it enumerates and lists serial ports, but serial connections and log reading are not enabled yet; selecting a port does not open the device.',
+      step3: 'Select that port row below, then choose Connect.',
+      status: 'Local serial · one session',
+      limitation: 'This version supports one serial session and raw log streaming; filters, search, and saving are not enabled yet.',
       portsHeading: 'Available ports',
       refreshPorts: 'Refresh ports',
       refreshing: 'Refreshing ports…',
@@ -69,7 +87,25 @@ window.__ModuleLoader__.load({
       kindUnknown: 'Unknown serial',
       notAvailable: '—',
       vidPid: 'VID {vid} · PID {pid}',
-      selectHint: 'Selecting a row only highlights it; connecting and opening the port are not enabled yet.',
+      selectHint: 'Select a port to connect; switching is locked while connected.',
+      connectionHeading: 'Connection',
+      baudRate: 'Baud rate',
+      connect: 'Connect',
+      disconnect: 'Disconnect',
+      connecting: 'Connecting…',
+      connected: 'Connected',
+      disconnecting: 'Disconnecting…',
+      disconnected: 'Disconnected',
+      connectionIdle: 'Not connected',
+      connectionError: 'Connection error',
+      connectionFailed: 'Could not open the serial port.',
+      baudIgnored: 'USB CDC, baud rate is ignored.',
+      logHeading: 'Live log',
+      logEmpty: 'Connect to start viewing logs.',
+      logWaiting: 'Waiting for log data…',
+      linesCount: 'Lines: {count}',
+      timeUnavailable: '--:--:--.---',
+      disconnectToSwitch: 'Disconnect before switching ports.',
     };
 
     const FALLBACK_TRANSLATE = (key, params) => {
@@ -90,6 +126,19 @@ window.__ModuleLoader__.load({
       unknown: 'dsl-badge-unknown',
     };
 
+    const DEFAULT_BAUD_RATE = 115200;
+    const BAUD_RATES = Object.freeze([9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]);
+    const MAX_LOG_LINES = 2000;
+    const EMPTY_LINES = Object.freeze([]);
+    const CONNECTION_STATUS_KEY = {
+      idle: 'connectionIdle',
+      connecting: 'connecting',
+      connected: 'connected',
+      disconnecting: 'disconnecting',
+      disconnected: 'disconnected',
+      error: 'connectionError',
+    };
+
     const EMPTY_SNAPSHOT = Object.freeze({
       status: 'idle',
       ports: Object.freeze([]),
@@ -105,6 +154,24 @@ window.__ModuleLoader__.load({
       getSnapshot: () => NO_MODEL_SNAPSHOT,
       select: () => {},
       refresh: () => Promise.resolve(),
+      dispose: () => {},
+    });
+
+    const EMPTY_SERIAL_SNAPSHOT = Object.freeze({
+      status: 'idle',
+      session: null,
+      selectedPort: null,
+      baudRate: DEFAULT_BAUD_RATE,
+      lines: EMPTY_LINES,
+      error: null,
+    });
+
+    const NO_LOG_MODEL = Object.freeze({
+      subscribe: () => () => {},
+      getSnapshot: () => EMPTY_SERIAL_SNAPSHOT,
+      connect: () => Promise.resolve(),
+      disconnect: () => Promise.resolve(),
+      setBaudRate: () => {},
       dispose: () => {},
     });
 
@@ -154,11 +221,11 @@ window.__ModuleLoader__.load({
       });
     }
 
-    function errorFromResult(result) {
+    function errorFromResult(result, fallbackCode = 'port/list-failed') {
       if (result !== null && typeof result === 'object' && result.ok === false) {
-        return normalizeError(result.error, 'port/list-failed');
+        return normalizeError(result.error, fallbackCode);
       }
-      return normalizeError({}, 'port/list-failed');
+      return normalizeError({}, fallbackCode);
     }
 
     function errorFromThrow(error) {
@@ -166,6 +233,89 @@ window.__ModuleLoader__.load({
         ? error.message
         : String(error);
       return normalizeError({ code: 'connection/rpc-failed', message }, 'connection/rpc-failed');
+    }
+
+    function normalizeSession(value) {
+      if (value === null || typeof value !== 'object') return null;
+      const id = textValue(value.id);
+      if (id === '') return null;
+      const kind = value.kind === 'native' || value.kind === 'bridge' ? value.kind : 'unknown';
+      return Object.freeze({
+        id,
+        path: textValue(value.path),
+        baudRate: typeof value.baudRate === 'number' && Number.isFinite(value.baudRate)
+          ? value.baudRate
+          : DEFAULT_BAUD_RATE,
+        kind,
+      });
+    }
+
+    function normalizeLine(value) {
+      if (value === null || typeof value !== 'object') return null;
+      return Object.freeze({
+        text: typeof value.text === 'string' ? value.text : String(value.text ?? ''),
+        hostTime: value.hostTime === undefined ? null : value.hostTime,
+      });
+    }
+
+    function normalizeLines(value) {
+      if (!Array.isArray(value)) return EMPTY_LINES;
+      const lines = [];
+      for (const line of value) {
+        const normalized = normalizeLine(line);
+        if (normalized) lines.push(normalized);
+      }
+      return Object.freeze(lines);
+    }
+
+    function capLines(lines) {
+      if (lines.length <= MAX_LOG_LINES) return lines;
+      return lines.slice(lines.length - MAX_LOG_LINES);
+    }
+
+    function hostTimeDate(value) {
+      if (typeof value === 'number' && Number.isFinite(value)) return new Date(value);
+      if (typeof value === 'string') {
+        const text = value.trim();
+        if (text === '') return null;
+        if (/^\d+$/.test(text)) return new Date(Number(text));
+        const date = new Date(text);
+        return Number.isNaN(date.getTime()) ? null : date;
+      }
+      return null;
+    }
+
+    function formatHostTime(value, fallback) {
+      const date = hostTimeDate(value);
+      if (date === null || Number.isNaN(date.getTime())) return fallback;
+      const pad = (number, length = 2) => String(number).padStart(length, '0');
+      return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
+    }
+
+    function parseAnsiSegments(text) {
+      const source = typeof text === 'string' ? text : String(text ?? '');
+      const segments = [];
+      const pattern = /\x1b\[([0-9;]*)([A-Za-z])/g;
+      let color = null;
+      let lastIndex = 0;
+      let match;
+      while ((match = pattern.exec(source)) !== null) {
+        if (match.index > lastIndex) {
+          segments.push({ text: source.slice(lastIndex, match.index), color });
+        }
+        if (match[2] === 'm') {
+          const rawCodes = match[1];
+          const codes = rawCodes === '' ? [0] : rawCodes.split(';').map(code => code === '' ? 0 : Number(code));
+          for (const code of codes) {
+            if (!Number.isInteger(code)) continue;
+            if (code === 0 || code === 39) color = null;
+            else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) color = code;
+          }
+        }
+        lastIndex = match.index + match[0].length;
+      }
+      if (lastIndex < source.length) segments.push({ text: source.slice(lastIndex), color });
+      return segments.filter(segment => segment.text.length > 0);
     }
 
     /** Pure port-list state store; the panel owns one instance. */
@@ -296,6 +446,386 @@ window.__ModuleLoader__.load({
             listener();
           } catch {
             // A bad subscriber must not break the next refresh.
+          }
+        }
+      }
+    }
+
+    /** Pure connection and log state store; the panel owns one instance. */
+    class SerialLogModel {
+      #portModel;
+      #openSession;
+      #closeSession;
+      #openWebSocket;
+      #disposed = false;
+      #listeners = new Set();
+      #snapshot = EMPTY_SERIAL_SNAPSHOT;
+      #portUnsubscribe = null;
+      #generation = 0;
+      #openController = null;
+      #closeController = null;
+      #socket = null;
+      #baudByPort = new Map();
+
+      constructor(options = {}) {
+        const portModel = options.portModel;
+        if (!portModel || typeof portModel.getSnapshot !== 'function' || typeof portModel.subscribe !== 'function') {
+          throw new TypeError('SerialLogModel needs a port model');
+        }
+        if (typeof options.openSession !== 'function'
+          || typeof options.closeSession !== 'function'
+          || typeof options.openWebSocket !== 'function') {
+          throw new TypeError('SerialLogModel needs session and stream callbacks');
+        }
+        this.#portModel = portModel;
+        this.#openSession = options.openSession;
+        this.#closeSession = options.closeSession;
+        this.#openWebSocket = options.openWebSocket;
+      }
+
+      getSnapshot = () => this.#snapshot;
+
+      subscribe = (listener) => {
+        if (this.#disposed || typeof listener !== 'function') return () => {};
+        const first = this.#listeners.size === 0;
+        this.#listeners.add(listener);
+        if (first) {
+          this.#syncPort();
+          this.#portUnsubscribe = this.#portModel.subscribe(() => this.#syncPort());
+        }
+        return () => {
+          this.#listeners.delete(listener);
+          if (this.#listeners.size === 0 && this.#portUnsubscribe !== null) {
+            this.#portUnsubscribe();
+            this.#portUnsubscribe = null;
+          }
+        };
+      };
+
+      setBaudRate = (value) => {
+        if (this.#disposed) return;
+        this.#syncPort();
+        const port = this.#snapshot.selectedPort;
+        if (!port || port.kind === 'native' || this.#isActive() || this.#snapshot.session !== null) return;
+        const baudRate = typeof value === 'number' ? value : Number(value);
+        if (!Number.isInteger(baudRate) || !BAUD_RATES.includes(baudRate)) return;
+        if (baudRate === this.#snapshot.baudRate) return;
+        this.#publish({ ...this.#snapshot, baudRate });
+      };
+
+      connect = () => {
+        if (this.#disposed) return Promise.resolve();
+        if (this.#isActive() || this.#snapshot.session !== null) return Promise.resolve();
+        this.#syncPort();
+        const port = this.#snapshot.selectedPort;
+        if (port === null) {
+          this.#publish({
+            ...this.#snapshot,
+            status: 'error',
+            error: normalizeError({ code: 'serialLog/no-port' }, 'serialLog/no-port'),
+          });
+          return Promise.resolve();
+        }
+        const baudRate = port.kind === 'native' ? DEFAULT_BAUD_RATE : this.#snapshot.baudRate;
+        const generation = ++this.#generation;
+        this.#openController?.abort();
+        const controller = new AbortController();
+        this.#openController = controller;
+        this.#closeSocket();
+        this.#publish({
+          ...this.#snapshot,
+          status: 'connecting',
+          session: null,
+          baudRate,
+          lines: EMPTY_LINES,
+          error: null,
+          selectedPort: port,
+        });
+        return this.#runOpen(generation, controller, port, baudRate);
+      };
+
+      disconnect = () => {
+        if (this.#disposed) return Promise.resolve();
+        if (this.#snapshot.status === 'disconnecting') return Promise.resolve();
+        const session = this.#snapshot.session;
+        const active = this.#isActive() || this.#socket !== null;
+        if (!active && session === null) {
+          if (this.#snapshot.status !== 'disconnected') {
+            this.#publish({ ...this.#snapshot, status: 'disconnected', session: null, error: null });
+          }
+          this.#syncPort();
+          return Promise.resolve();
+        }
+        const generation = ++this.#generation;
+        this.#openController?.abort();
+        this.#openController = null;
+        this.#closeSocket();
+        if (session === null) {
+          this.#publish({ ...this.#snapshot, status: 'disconnected', session: null, error: null });
+          this.#syncPort();
+          return Promise.resolve();
+        }
+        const controller = new AbortController();
+        this.#closeController?.abort();
+        this.#closeController = controller;
+        this.#publish({ ...this.#snapshot, status: 'disconnecting', session, error: null });
+        return this.#runClose(generation, controller, session);
+      };
+
+      dispose = () => {
+        if (this.#disposed) return;
+        this.#disposed = true;
+        this.#generation += 1;
+        this.#openController?.abort();
+        this.#closeController?.abort();
+        this.#openController = null;
+        this.#closeController = null;
+        this.#closeSocket();
+        if (this.#portUnsubscribe !== null) {
+          this.#portUnsubscribe();
+          this.#portUnsubscribe = null;
+        }
+        this.#listeners.clear();
+      };
+
+      #isActive() {
+        return this.#snapshot.status === 'connecting'
+          || this.#snapshot.status === 'connected'
+          || this.#snapshot.status === 'disconnecting';
+      }
+
+      #syncPort() {
+        if (this.#disposed) return;
+        // While a session is opening or open, the active port owns the displayed baud rate.
+        if (this.#isActive() || this.#snapshot.session !== null) return;
+        const portsSnapshot = this.#portModel.getSnapshot();
+        const selected = portsSnapshot.ports.find(port => port.stableId === portsSnapshot.selectedStableId) || null;
+        const current = this.#snapshot;
+        const previous = current.selectedPort;
+        const samePort = previous !== null && selected !== null && previous.stableId === selected.stableId;
+        let baudRate = current.baudRate;
+        if (!samePort) {
+          baudRate = selected === null
+            ? DEFAULT_BAUD_RATE
+            : selected.kind === 'native'
+              ? DEFAULT_BAUD_RATE
+              : this.#baudByPort.get(selected.stableId) ?? DEFAULT_BAUD_RATE;
+        } else if (selected.kind === 'native') {
+          baudRate = DEFAULT_BAUD_RATE;
+        }
+        if ((previous?.stableId ?? null) === (selected?.stableId ?? null)
+          && (previous?.kind ?? null) === (selected?.kind ?? null)
+          && (previous?.path ?? null) === (selected?.path ?? null)
+          && current.baudRate === baudRate) return;
+        this.#publish({ ...current, selectedPort: selected, baudRate });
+      }
+
+      async #runOpen(generation, controller, port, baudRate) {
+        try {
+          const result = await this.#openSession({ path: port.path, baudRate, kind: port.kind }, controller.signal);
+          if (this.#disposed || generation !== this.#generation || controller.signal.aborted) return;
+          if (result === null || typeof result !== 'object' || result.ok !== true) {
+            this.#publish({
+              ...this.#snapshot,
+              status: 'error',
+              error: errorFromResult(result, 'serialLog/session-open-failed'),
+            });
+            return;
+          }
+          const session = normalizeSession(result.value && result.value.session);
+          if (session === null) {
+            this.#publish({
+              ...this.#snapshot,
+              status: 'error',
+              error: normalizeError({ code: 'serialLog/invalid-open-response' }, 'serialLog/invalid-open-response'),
+            });
+            return;
+          }
+          if (port.kind !== 'native') this.#baudByPort.set(port.stableId, baudRate);
+          this.#publish({
+            ...this.#snapshot,
+            status: 'connecting',
+            session,
+            baudRate,
+            selectedPort: port,
+            error: null,
+          });
+          this.#openSocket(session);
+        } catch (error) {
+          if (this.#disposed || generation !== this.#generation || controller.signal.aborted) return;
+          this.#publish({ ...this.#snapshot, status: 'error', error: errorFromThrow(error) });
+        } finally {
+          if (this.#openController === controller) this.#openController = null;
+        }
+      }
+
+      #openSocket(session) {
+        let socket;
+        try {
+          socket = this.#openWebSocket('/serialLog/stream?sessionId=' + encodeURIComponent(session.id));
+        } catch (error) {
+          const message = error !== null && typeof error === 'object' && typeof error.message === 'string'
+            ? error.message
+            : '';
+          this.#publish({
+            ...this.#snapshot,
+            status: 'error',
+            error: normalizeError({ code: 'serialLog/stream-open-failed', message }, 'serialLog/stream-open-failed'),
+          });
+          return;
+        }
+        if (!socket
+          || typeof socket.addEventListener !== 'function'
+          || typeof socket.close !== 'function') {
+          this.#publish({
+            ...this.#snapshot,
+            status: 'error',
+            error: normalizeError({ code: 'serialLog/stream-invalid' }, 'serialLog/stream-invalid'),
+          });
+          return;
+        }
+        this.#socket = socket;
+        const onOpen = () => {
+          if (this.#socket !== socket) return;
+          this.#publish({ ...this.#snapshot, status: 'connected', error: null });
+        };
+        const onMessage = (event) => {
+          if (this.#socket !== socket) return;
+          this.#handleFrame(socket, event !== null && typeof event === 'object' ? event.data : event);
+        };
+        const onError = () => {
+          if (this.#socket !== socket) return;
+          this.#socket = null;
+          try { socket.close(); } catch { /* the carrier may already be closed */ }
+          this.#publish({
+            ...this.#snapshot,
+            status: 'error',
+            error: normalizeError({ code: 'serialLog/stream-error' }, 'serialLog/stream-error'),
+          });
+        };
+        const onClose = () => {
+          if (this.#socket !== socket) return;
+          this.#socket = null;
+          this.#publish({ ...this.#snapshot, status: 'disconnected', session: null, error: null });
+          this.#syncPort();
+        };
+        socket.addEventListener('open', onOpen);
+        socket.addEventListener('message', onMessage);
+        socket.addEventListener('error', onError);
+        socket.addEventListener('close', onClose);
+      }
+
+      #handleFrame(socket, data) {
+        if (this.#socket !== socket || typeof data !== 'string') return;
+        let frame;
+        try {
+          frame = JSON.parse(data);
+        } catch {
+          this.#publish({
+            ...this.#snapshot,
+            status: 'error',
+            error: normalizeError({ code: 'serialLog/invalid-frame' }, 'serialLog/invalid-frame'),
+          });
+          return;
+        }
+        if (frame === null || typeof frame !== 'object' || typeof frame.type !== 'string') return;
+        if (frame.type === 'snapshot') {
+          const session = normalizeSession(frame.session);
+          this.#publish({
+            ...this.#snapshot,
+            status: 'connected',
+            session: session ?? this.#snapshot.session,
+            lines: Object.freeze(capLines(normalizeLines(frame.lines))),
+            error: null,
+          });
+          return;
+        }
+        if (frame.type === 'data') {
+          const incoming = normalizeLines(frame.lines);
+          if (incoming.length === 0) return;
+          this.#publish({
+            ...this.#snapshot,
+            status: 'connected',
+            lines: Object.freeze(capLines([...this.#snapshot.lines, ...incoming])),
+            error: null,
+          });
+          return;
+        }
+        if (frame.type === 'state') {
+          if (frame.state === 'error') {
+            this.#publish({
+              ...this.#snapshot,
+              status: 'error',
+              error: normalizeError({
+                code: 'serialLog/stream-error',
+                message: typeof frame.message === 'string' ? frame.message : '',
+              }, 'serialLog/stream-error'),
+            });
+          } else if (frame.state === 'connecting' || frame.state === 'connected' || frame.state === 'disconnected') {
+            if (frame.state === 'disconnected') this.#closeSocket();
+            this.#publish({
+              ...this.#snapshot,
+              status: frame.state,
+              session: frame.state === 'disconnected' ? null : this.#snapshot.session,
+              error: null,
+            });
+            if (frame.state === 'disconnected') this.#syncPort();
+          }
+          return;
+        }
+        if (frame.type === 'error') {
+          const raw = frame.error !== null && typeof frame.error === 'object'
+            ? frame.error
+            : { code: frame.code, message: frame.message };
+          this.#publish({
+            ...this.#snapshot,
+            status: 'error',
+            error: normalizeError(raw, 'serialLog/stream-error'),
+          });
+        }
+      }
+
+      async #runClose(generation, controller, session) {
+        try {
+          const result = await this.#closeSession({ sessionId: session.id }, controller.signal);
+          if (this.#disposed || generation !== this.#generation || controller.signal.aborted) return;
+          if (result === null || typeof result !== 'object' || result.ok !== true) {
+            this.#publish({
+              ...this.#snapshot,
+              status: 'error',
+              session: null,
+              error: errorFromResult(result, 'serialLog/session-close-failed'),
+            });
+            this.#syncPort();
+            return;
+          }
+          this.#publish({ ...this.#snapshot, status: 'disconnected', session: null, error: null });
+          this.#syncPort();
+        } catch (error) {
+          if (this.#disposed || generation !== this.#generation || controller.signal.aborted) return;
+          this.#publish({ ...this.#snapshot, status: 'error', session: null, error: errorFromThrow(error) });
+          this.#syncPort();
+        } finally {
+          if (this.#closeController === controller) this.#closeController = null;
+        }
+      }
+
+      #closeSocket() {
+        const socket = this.#socket;
+        this.#socket = null;
+        if (socket !== null) {
+          try { socket.close(); } catch { /* the carrier may already be closed */ }
+        }
+      }
+
+      #publish(snapshot) {
+        if (this.#disposed) return;
+        this.#snapshot = Object.freeze(snapshot);
+        for (const listener of [...this.#listeners]) {
+          try {
+            listener();
+          } catch {
+            // A bad subscriber must not break the next frame.
           }
         }
       }
@@ -699,6 +1229,248 @@ window.__ModuleLoader__.load({
   font-size: 11px;
   line-height: 17px;
 }
+.dsl-row-locked {
+  cursor: default;
+}
+.dsl-connection {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 14px;
+  background: var(--dsw-alias-card-fill);
+}
+.dsl-conn-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dsl-conn-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.dsl-conn-title {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+.dsl-conn-port {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.dsl-conn-name {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+.dsl-conn-badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 999px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.dsl-conn-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dsw-alias-label-tertiary);
+}
+.dsl-conn-connecting {
+  border-color: var(--dsw-alias-state-warn-secondary);
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-label);
+}
+.dsl-conn-connecting::before {
+  background: var(--dsw-alias-state-warn-primary);
+}
+.dsl-conn-connected {
+  border-color: var(--dsw-alias-state-success-primary);
+  background: var(--dsw-alias-state-success-tertiary);
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsl-conn-connected::before {
+  background: var(--dsw-alias-state-success-primary);
+}
+.dsl-conn-disconnecting {
+  border-color: var(--dsw-alias-state-warn-secondary);
+  background: var(--dsw-alias-state-warn-tertiary);
+  color: var(--dsw-alias-state-warn-label);
+}
+.dsl-conn-disconnecting::before {
+  background: var(--dsw-alias-state-warn-primary);
+}
+.dsl-conn-error {
+  border-color: var(--dsw-alias-state-error-primary);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-state-error-primary);
+}
+.dsl-conn-error::before {
+  background: var(--dsw-alias-state-error-primary);
+}
+.dsl-conn-disconnected,
+.dsl-conn-idle {
+  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+}
+.dsl-conn-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.dsl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 120px;
+}
+.dsl-field-label {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.dsl-select {
+  box-sizing: border-box;
+  min-width: 120px;
+  padding: 6px 9px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 18px;
+}
+.dsl-select:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.dsl-select:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+.dsl-button-primary {
+  border-color: var(--dsw-alias-button-primary-fill);
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-on-color);
+}
+.dsl-button-primary:hover:not(:disabled) {
+  border-color: var(--dsw-alias-button-primary-hover);
+  background: var(--dsw-alias-button-primary-hover);
+}
+.dsl-conn-hint {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 17px;
+}
+.dsl-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.dsl-log-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.dsl-log-title {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.dsl-log-count {
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.dsl-log-viewport {
+  box-sizing: border-box;
+  height: clamp(220px, 38vh, 420px);
+  min-height: 220px;
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+  line-height: 18px;
+  overscroll-behavior: contain;
+}
+.dsl-log-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dsl-log-time {
+  flex: 0 0 auto;
+  color: var(--dsw-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dsl-log-text {
+  min-width: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dsl-log-empty {
+  margin: 0;
+  padding: 18px 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 18px;
+  text-align: center;
+}
+.dsl-ansi-30 { color: var(--dsw-alias-label-tertiary); }
+.dsl-ansi-31 { color: var(--dsw-alias-state-error-primary); }
+.dsl-ansi-32 { color: var(--dsw-alias-state-success-primary); }
+.dsl-ansi-33 { color: var(--dsw-alias-state-warn-primary); }
+.dsl-ansi-34 { color: var(--dsw-alias-state-business-primary); }
+.dsl-ansi-35 { color: var(--dsw-alias-json-tree-keyword); }
+.dsl-ansi-36 { color: var(--dsw-alias-json-tree-string); }
+.dsl-ansi-37 { color: var(--dsw-alias-label-primary); }
+.dsl-ansi-90 { color: var(--dsw-alias-label-dimmed); }
+.dsl-ansi-91 { color: var(--dsw-alias-state-error-secondary); }
+.dsl-ansi-92 { color: var(--dsw-alias-state-success-secondary); }
+.dsl-ansi-93 { color: var(--dsw-alias-state-warn-secondary); }
+.dsl-ansi-94 { color: var(--dsw-alias-link); }
+.dsl-ansi-95 { color: var(--dsw-alias-markdown-citation); }
+.dsl-ansi-96 { color: var(--dsw-alias-markdown-tag); }
+.dsl-ansi-97 { color: var(--dsw-alias-label-primary-bluish); }
 @media (max-width: 640px) {
   .dsl-page {
     padding-top: calc(20px + var(--dsh-frame-top-clearance, 0px));
@@ -723,6 +1495,22 @@ window.__ModuleLoader__.load({
   }
   .dsl-empty {
     padding: 24px 18px;
+  }
+  .dsl-connection {
+    padding: 14px;
+  }
+  .dsl-conn-controls {
+    align-items: stretch;
+  }
+  .dsl-field {
+    flex: 1 1 100%;
+  }
+  .dsl-select {
+    width: 100%;
+  }
+  .dsl-log-viewport {
+    height: 240px;
+    min-height: 240px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -788,7 +1576,12 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function renderPortRow(t, port, selectedStableId, model) {
+    function selectedPortFrom(snapshot) {
+      if (snapshot.selectedStableId === null || !Array.isArray(snapshot.ports)) return null;
+      return snapshot.ports.find(port => port.stableId === snapshot.selectedStableId) || null;
+    }
+
+    function renderPortRow(t, port, selectedStableId, model, locked) {
       const selected = port.stableId === selectedStableId;
       const meta = [];
       if (port.manufacturer) meta.push(port.manufacturer);
@@ -800,14 +1593,18 @@ window.__ModuleLoader__.load({
       }
       const identity = port.serialNumber || port.pnpId || t('notAvailable');
       const kind = port.kind in KIND_LABEL_KEY ? port.kind : 'unknown';
+      const className = ['dsl-row', selected ? 'dsl-row-selected' : null, locked ? 'dsl-row-locked' : null]
+        .filter(Boolean)
+        .join(' ');
       return h('tr', {
         key: port.stableId,
-        className: selected ? 'dsl-row dsl-row-selected' : 'dsl-row',
+        className,
         'data-stable-id': port.stableId,
         'aria-selected': selected,
-        tabIndex: 0,
-        onClick: () => model.select(port.stableId),
-        onKeyDown: (event) => {
+        'aria-disabled': locked ? true : undefined,
+        tabIndex: locked ? -1 : 0,
+        onClick: locked ? undefined : () => model.select(port.stableId),
+        onKeyDown: locked ? undefined : (event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             model.select(port.stableId);
@@ -833,7 +1630,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function renderPortTable(t, ports, selectedStableId, model) {
+    function renderPortTable(t, ports, selectedStableId, model, locked) {
       return h('div', { className: 'dsl-table-wrap' },
         h('table', { className: 'dsl-table' },
           h('thead', null,
@@ -846,13 +1643,13 @@ window.__ModuleLoader__.load({
             ),
           ),
           h('tbody', null,
-            ports.map(port => renderPortRow(t, port, selectedStableId, model)),
+            ports.map(port => renderPortRow(t, port, selectedStableId, model, locked)),
           ),
         ),
       );
     }
 
-    function renderPortSection(t, snapshot, model) {
+    function renderPortSection(t, snapshot, model, locked) {
       const ports = Array.isArray(snapshot.ports) ? snapshot.ports : [];
       const status = snapshot.status;
       const hasPorts = ports.length > 0;
@@ -889,9 +1686,107 @@ window.__ModuleLoader__.load({
           h('span', { className: 'dsl-spinner', 'aria-hidden': true }),
           h('span', null, t('loadingHint')),
         ) : null,
-        hasPorts ? renderPortTable(t, ports, snapshot.selectedStableId, model) : null,
+        hasPorts ? renderPortTable(t, ports, snapshot.selectedStableId, model, locked) : null,
         !hasPorts && (status === 'ready' || status === 'error') ? renderEmptyState(t) : null,
-        hasPorts ? h('p', { className: 'dsl-select-hint' }, t('selectHint')) : null,
+        hasPorts ? h('p', { className: 'dsl-select-hint' }, locked ? t('disconnectToSwitch') : t('selectHint')) : null,
+      );
+    }
+
+    function renderLogLine(t, line, index) {
+      const segments = parseAnsiSegments(line.text);
+      return h('div', { className: 'dsl-log-line', key: `log-${index}` },
+        h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))),
+        h('span', { className: 'dsl-log-text' },
+          segments.map((segment, segmentIndex) => h('span', {
+            key: `segment-${segmentIndex}`,
+            className: segment.color === null ? 'dsl-ansi' : `dsl-ansi dsl-ansi-${segment.color}`,
+          }, segment.text)),
+        ),
+      );
+    }
+
+    function renderConnectionSection(t, portSnapshot, logSnapshot, logModel) {
+      if (!logModel) return null;
+      const selectedPort = logSnapshot.selectedPort ?? selectedPortFrom(portSnapshot);
+      const session = logSnapshot.session;
+      const displayPort = selectedPort ?? (session === null ? null : {
+        path: session.path || session.id,
+        name: session.path || session.id,
+        kind: session.kind,
+      });
+      if (displayPort === null) return null;
+      const status = logSnapshot.status;
+      const native = displayPort.kind === 'native';
+      const active = status === 'connecting' || status === 'connected' || status === 'disconnecting';
+      const hasSession = session !== null;
+      const canDisconnect = active || (status === 'error' && hasSession);
+      const buttonDisabled = status === 'disconnecting';
+      const buttonLabel = canDisconnect
+        ? (status === 'disconnecting' ? t('disconnecting') : t('disconnect'))
+        : t('connect');
+      const baudRate = native ? DEFAULT_BAUD_RATE : logSnapshot.baudRate;
+      const statusKey = CONNECTION_STATUS_KEY[status] ?? 'connectionIdle';
+      const lines = Array.isArray(logSnapshot.lines) ? logSnapshot.lines : [];
+      const errorMessage = logSnapshot.error && logSnapshot.error.message
+        ? logSnapshot.error.message
+        : t('connectionFailed');
+      const attachLogViewport = (node) => {
+        if (node && typeof node.scrollTop === 'number' && typeof node.scrollHeight === 'number') {
+          node.scrollTop = node.scrollHeight;
+        }
+      };
+
+      return h('section', { className: 'dsl-connection', 'aria-label': t('connectionHeading') },
+        h('div', { className: 'dsl-conn-head' },
+          h('div', { className: 'dsl-conn-copy' },
+            h('h2', { className: 'dsl-conn-title' }, t('connectionHeading')),
+            h('p', { className: 'dsl-conn-port' }, displayPort.path || displayPort.name || session?.id || ''),
+            displayPort.name && displayPort.name !== displayPort.path
+              ? h('p', { className: 'dsl-conn-name' }, displayPort.name)
+              : null,
+          ),
+          h('span', {
+            className: `dsl-conn-badge dsl-conn-${status}`,
+            role: 'status',
+            'aria-live': 'polite',
+          }, t(statusKey)),
+        ),
+        h('div', { className: 'dsl-conn-controls' },
+          h('label', { className: 'dsl-field' },
+            h('span', { className: 'dsl-field-label' }, t('baudRate')),
+            h('select', {
+              className: 'dsl-select',
+              value: String(baudRate),
+              disabled: native || active || hasSession,
+              onChange: event => logModel.setBaudRate(Number(event.target.value)),
+            }, BAUD_RATES.map(rate => h('option', { key: rate, value: String(rate) }, String(rate)))),
+          ),
+          native ? h('p', { className: 'dsl-conn-hint' }, t('baudIgnored')) : null,
+          h('button', {
+            type: 'button',
+            className: canDisconnect ? 'dsl-button' : 'dsl-button dsl-button-primary',
+            disabled: buttonDisabled,
+            onClick: () => canDisconnect ? logModel.disconnect() : logModel.connect(),
+          }, buttonLabel),
+        ),
+        logSnapshot.error ? h('div', { className: 'dsl-error', role: 'alert' },
+          h('div', { className: 'dsl-error-copy' },
+            h('p', { className: 'dsl-error-title' }, t('connectionError')),
+            h('p', { className: 'dsl-error-body' }, errorMessage),
+          ),
+        ) : null,
+        h('div', { className: 'dsl-log' },
+          h('div', { className: 'dsl-log-head' },
+            h('h3', { className: 'dsl-log-title' }, t('logHeading')),
+            h('span', { className: 'dsl-log-count' }, t('linesCount', { count: lines.length })),
+          ),
+          h('div', { className: 'dsl-log-viewport', ref: attachLogViewport },
+            lines.length > 0
+              ? lines.map((line, index) => renderLogLine(t, line, index))
+              : h('p', { className: 'dsl-log-empty' },
+                status === 'connecting' || status === 'connected' ? t('logWaiting') : t('logEmpty')),
+          ),
+        ),
       );
     }
 
@@ -902,7 +1797,22 @@ window.__ModuleLoader__.load({
         && typeof props.model.getSnapshot === 'function'
         ? props.model
         : NO_MODEL;
-      const snapshot = React.useSyncExternalStore(model.subscribe, model.getSnapshot);
+      const logModel = props && props.logModel
+        && typeof props.logModel.subscribe === 'function'
+        && typeof props.logModel.getSnapshot === 'function'
+        && typeof props.logModel.connect === 'function'
+        && typeof props.logModel.disconnect === 'function'
+        && typeof props.logModel.setBaudRate === 'function'
+        ? props.logModel
+        : NO_LOG_MODEL;
+      const portSnapshot = React.useSyncExternalStore(model.subscribe, model.getSnapshot);
+      const logSnapshot = React.useSyncExternalStore(logModel.subscribe, logModel.getSnapshot);
+      const portLocked = logModel !== NO_LOG_MODEL && (
+        logSnapshot.status === 'connecting'
+        || logSnapshot.status === 'connected'
+        || logSnapshot.status === 'disconnecting'
+        || logSnapshot.session !== null
+      );
 
       return h('section', { className: 'dsl-panel', 'aria-label': t('title') },
         h('style', null, PANEL_CSS),
@@ -922,7 +1832,8 @@ window.__ModuleLoader__.load({
             h(WarningGlyph, null),
             h('p', { className: 'dsl-note-text' }, t('limitation')),
           ),
-          renderPortSection(t, snapshot, model),
+          renderPortSection(t, portSnapshot, model, portLocked),
+          renderConnectionSection(t, portSnapshot, logSnapshot, logModel === NO_LOG_MODEL ? null : logModel),
         ),
       );
     }
@@ -932,15 +1843,24 @@ window.__ModuleLoader__.load({
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'serial-log: locale dictionaries');
         const t = ctx.locale.bind(NS);
-        const model = new PortListModel(
+        const portModel = new PortListModel(
           signal => ctx.connection.rpc.call('/api', 'serialLog/ports/list', {}, signal),
         );
-        ctx.effect(() => () => model.dispose(), 'serial-log: port list model');
+        const logModel = new SerialLogModel({
+          portModel,
+          openSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/open', request, signal),
+          closeSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/close', request, signal),
+          openWebSocket: path => ctx.connection.openWebSocket(path),
+        });
+        ctx.effect(() => () => {
+          logModel.dispose();
+          portModel.dispose();
+        }, 'serial-log: state models');
         ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main',
           key: 'serial-log',
           locale: NS,
-          inject: () => ({ model }),
+          inject: () => ({ model: portModel, logModel }),
         }, SerialLogPanel)), 'serial-log: global panel');
         ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
           name: 'sidebar.panellist',

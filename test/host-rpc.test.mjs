@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSerialLogFetchHandler, createSerialLogRpcHandler } from '../host/rpc.js';
+import {
+  createSerialLogFetchHandler,
+  createSerialLogRpcHandler,
+} from '../host/rpc.js';
 
 const PORTS = [
   {
@@ -73,6 +76,154 @@ test('unknown endpoints return serialLog/unknown-endpoint without touching the c
   assert.equal(called, false);
 });
 
+test('session/open validates its payload and returns the opened session', async () => {
+  let openedOptions;
+  const handler = createSerialLogRpcHandler({
+    catalog: { list: async () => PORTS },
+    service: {
+      async open(options) {
+        openedOptions = options;
+        return { getInfo: () => ({ id: 'session-1', ...options }) };
+      },
+      async close() {
+        return true;
+      },
+    },
+  });
+
+  const result = await handler('session/open', {
+    path: ' COM3 ',
+    baudRate: 115200,
+    kind: 'bridge',
+  }, undefined, {});
+
+  assert.deepEqual(result, {
+    ok: true,
+    value: {
+      session: { id: 'session-1', path: 'COM3', baudRate: 115200, kind: 'bridge' },
+    },
+  });
+  assert.deepEqual(openedOptions, { path: 'COM3', baudRate: 115200, kind: 'bridge' });
+});
+
+test('session/open rejects invalid payloads with session/validation-failed', async () => {
+  const handler = createSerialLogRpcHandler({
+    catalog: { list: async () => PORTS },
+    service: {
+      async open() {
+        throw new Error('must not be called');
+      },
+      async close() {
+        return true;
+      },
+    },
+  });
+
+  const invalidPayloads = [
+    null,
+    {},
+    { path: '   ', baudRate: 115200 },
+    { path: 'COM3', baudRate: '115200' },
+    { path: 'COM3', baudRate: 0 },
+    { path: 'COM3', baudRate: 115200, kind: 'usb' },
+  ];
+
+  for (const payload of invalidPayloads) {
+    const result = await handler('session/open', payload, undefined, {});
+    assert.equal(result.ok, false);
+    assert.equal(result.error.code, 'session/validation-failed', JSON.stringify(payload));
+  }
+});
+
+test('session/open converts service failures into session/open-failed', async () => {
+  const handler = createSerialLogRpcHandler({
+    catalog: { list: async () => PORTS },
+    service: {
+      async open() {
+        throw new Error('port is busy');
+      },
+      async close() {
+        return true;
+      },
+    },
+  });
+
+  const result = await handler('session/open', { path: 'COM3', baudRate: 115200 }, undefined, {});
+
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'session/open-failed');
+  assert.match(result.error.message, /port is busy/);
+});
+
+test('session/close closes the matching session and reports missing sessions', async () => {
+  const handler = createSerialLogRpcHandler({
+    catalog: { list: async () => PORTS },
+    service: {
+      async open() {
+        throw new Error('not used');
+      },
+      async close(sessionId) {
+        return sessionId === 'session-1';
+      },
+    },
+  });
+
+  assert.deepEqual(await handler('session/close', { sessionId: 'session-1' }, undefined, {}), {
+    ok: true,
+    value: { closed: true },
+  });
+
+  const missing = await handler('session/close', { sessionId: 'missing' }, undefined, {});
+  assert.equal(missing.ok, false);
+  assert.equal(missing.error.code, 'session/not-found');
+
+  const invalid = await handler('session/close', {}, undefined, {});
+  assert.equal(invalid.ok, false);
+  assert.equal(invalid.error.code, 'session/validation-failed');
+});
+
+test('session/open Fetch route dispatches the short session/open endpoint', async () => {
+  const handler = createSerialLogRpcHandler({
+    catalog: { list: async () => PORTS },
+    service: {
+      async open(options) {
+        return { getInfo: () => ({ id: 'session-2', ...options }) };
+      },
+      async close() {
+        return true;
+      },
+    },
+  });
+  const fetchRoute = createSerialLogFetchHandler({
+    handler,
+    method: 'serialLog/session/open',
+    endpoint: 'session/open',
+  });
+
+  const response = await fetchRoute(new Request('http://localhost/api/serialLog/session/open', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      type: 'client-request',
+      rpcId: 'rpc-open',
+      method: 'serialLog/session/open',
+      payload: { path: 'COM3', baudRate: 115200 },
+    }),
+  }));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    type: 'server-response',
+    rpcId: 'rpc-open',
+    result: {
+      ok: true,
+      value: {
+        session: { id: 'session-2', path: 'COM3', baudRate: 115200 },
+      },
+    },
+  });
+});
+
 test('the Fetch route accepts a client-request envelope and returns a server-response envelope', async () => {
   const handler = createSerialLogRpcHandler({
     catalog: { list: async () => PORTS },
@@ -136,42 +287,66 @@ test('the Fetch route rejects malformed and mismatched client-request envelopes 
   });
 });
 
-test('the Host plugin registers the exact /api/serialLog/ports/list Fetch route', async () => {
+test('the Host plugin registers all three exact Fetch routes and the stream upgrade', async () => {
   const mod = await import('../index.js');
-  const registrations = [];
+  const effects = [];
+  const fetchRoutes = [];
+  const upgradeRoutes = [];
   const ctx = {
     effect(callback, label) {
       const dispose = callback();
-      registrations.push({ label, dispose });
+      effects.push({ label, dispose });
       return dispose;
     },
     connection: {
+      admitConnection() {
+        return { peer: { id: 'test-peer' }, release: () => {} };
+      },
       fetch: {
         register(route) {
-          registrations.push({ route });
+          fetchRoutes.push(route);
           return () => {};
         },
+      },
+    },
+    webServer: {
+      registerUpgrade(route) {
+        upgradeRoutes.push(route);
+        return () => {};
       },
     },
   };
 
   mod.apply(ctx);
 
-  assert.deepEqual(mod.inject, ['connection']);
-  const registration = registrations.find((entry) => entry.route);
-  assert.ok(registration, 'a Fetch route must be registered');
-  assert.equal(registration.route.path, '/api/serialLog/ports/list');
-  assert.deepEqual(registration.route.methods, ['POST']);
-  assert.equal(registration.route.requestBody, 'buffered');
-  assert.equal(typeof registration.route.fetch, 'function');
-  const malformed = await registration.route.fetch(new Request('http://localhost/api/serialLog/ports/list', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: '{',
-  }));
-  assert.equal(malformed.status, 400);
-  assert.ok(
-    registrations.some((entry) => entry.label === 'serial-log: rpc'),
-    'the Fetch route registration must be owned by the serial-log effect',
+  assert.deepEqual(mod.inject, ['connection', 'webServer']);
+  assert.deepEqual(
+    fetchRoutes.map((route) => route.path).sort(),
+    [
+      '/api/serialLog/ports/list',
+      '/api/serialLog/session/close',
+      '/api/serialLog/session/open',
+    ],
   );
+  for (const route of fetchRoutes) {
+    assert.deepEqual(route.methods, ['POST']);
+    assert.equal(route.requestBody, 'buffered');
+    assert.equal(typeof route.fetch, 'function');
+  }
+
+  assert.equal(upgradeRoutes.length, 1);
+  assert.equal(upgradeRoutes[0].path, '/serialLog/stream');
+  assert.equal(typeof upgradeRoutes[0].handler, 'function');
+
+  const malformed = await fetchRoutes
+    .find((route) => route.path.endsWith('/ports/list'))
+    .fetch(new Request('http://localhost/api/serialLog/ports/list', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: '{',
+    }));
+  assert.equal(malformed.status, 400);
+  assert.ok(effects.some((entry) => entry.label === 'serial-log: rpc ports/list'));
+  assert.ok(effects.some((entry) => entry.label === 'serial-log: stream'));
+  assert.ok(effects.some((entry) => entry.label === 'serial-log: service'));
 });

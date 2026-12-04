@@ -45,6 +45,27 @@ const PORT_LIST_KEYS = [
   'selectHint',
 ];
 
+const SERIAL_KEYS = [
+  'connectionHeading',
+  'baudRate',
+  'connect',
+  'disconnect',
+  'connecting',
+  'connected',
+  'disconnecting',
+  'disconnected',
+  'connectionIdle',
+  'connectionError',
+  'connectionFailed',
+  'baudIgnored',
+  'logHeading',
+  'logEmpty',
+  'logWaiting',
+  'linesCount',
+  'timeUnavailable',
+  'disconnectToSwitch',
+];
+
 /** A React-shaped tree node; enough for view assertions without React itself. */
 function createElement(type, props, ...children) {
   return {
@@ -142,6 +163,15 @@ function createHarness(options = {}) {
         return request({ channel, endpoint, payload, signal });
       },
     },
+    openWebSocket(path) {
+      calls.push({ channel: 'websocket', endpoint: path });
+      return {
+        addEventListener() {},
+        removeEventListener() {},
+        send() {},
+        close() {},
+      };
+    },
   };
 
   const slots = {
@@ -203,10 +233,13 @@ function boot(options = {}) {
   plugin.apply(harness.ctx);
   const main = harness.slotRegistrations.find(({ options: slotOptions }) => slotOptions.name === 'main');
   assert.ok(main, 'apply must register the main panel');
-  assert.equal(typeof main.options.inject, 'function', 'the main panel must inject its port model');
-  const model = main.options.inject().model;
+  assert.equal(typeof main.options.inject, 'function', 'the main panel must inject its models');
+  const injected = main.options.inject();
+  const model = injected.model;
+  const logModel = injected.logModel;
   assert.ok(model, 'the main panel inject face must expose the port model');
-  return { entry, plugin, required, model, ...harness };
+  assert.ok(logModel, 'the main panel inject face must expose the serial log model');
+  return { entry, plugin, required, model, logModel, ...harness };
 }
 
 function textOf(node) {
@@ -268,7 +301,7 @@ test('apply registers complete English and Chinese runtime dictionaries for seri
   assert.ok(registration.dicts.zh && typeof registration.dicts.zh === 'object');
   assert.deepEqual(Object.keys(registration.dicts.en).sort(), Object.keys(registration.dicts.zh).sort());
 
-  for (const key of [...REQUIRED_KEYS, ...PORT_LIST_KEYS]) {
+  for (const key of [...REQUIRED_KEYS, ...PORT_LIST_KEYS, ...SERIAL_KEYS]) {
     for (const locale of ['en', 'zh']) {
       const value = registration.dicts[locale][key];
       assert.equal(typeof value, 'string', `${locale}.${key} must be a string`);
@@ -297,7 +330,7 @@ test('every slot registration happens through slots.inject inside a named effect
 });
 
 test('the main panel is registered as the keyed serial-log main slot with the serialLog locale', () => {
-  const { slotRegistrations, model } = boot();
+  const { slotRegistrations, model, logModel } = boot();
   const main = singleton(slotRegistrations, ({ options }) => options.name === 'main', 'main registration');
 
   assert.equal(main.options.key, 'serial-log');
@@ -306,11 +339,18 @@ test('the main panel is registered as the keyed serial-log main slot with the se
   assert.equal(main.component.name, 'SerialLogPanel');
   assert.equal(typeof main.options.inject, 'function');
   assert.equal(main.options.inject().model, model);
+  assert.equal(main.options.inject().logModel, logModel);
   assert.equal(typeof model.refresh, 'function');
   assert.equal(typeof model.select, 'function');
   assert.equal(typeof model.subscribe, 'function');
   assert.equal(typeof model.getSnapshot, 'function');
   assert.equal(typeof model.dispose, 'function');
+  assert.equal(typeof logModel.connect, 'function');
+  assert.equal(typeof logModel.disconnect, 'function');
+  assert.equal(typeof logModel.setBaudRate, 'function');
+  assert.equal(typeof logModel.subscribe, 'function');
+  assert.equal(typeof logModel.getSnapshot, 'function');
+  assert.equal(typeof logModel.dispose, 'function');
 });
 
 test('the panel model loads ports through the shared /api serialLog/ports/list RPC', async () => {

@@ -1,0 +1,127 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SerialLogService } from '../host/serial-service.js';
+
+class FakeSession {
+  constructor(options, events) {
+    this.options = options;
+    this.events = events;
+    this.closed = false;
+    this.opened = false;
+    this.listener = null;
+  }
+
+  async open() {
+    this.opened = true;
+    this.events.push(`open:${this.options.id}`);
+    return this;
+  }
+
+  async close() {
+    this.closed = true;
+    this.events.push(`close:${this.options.id}`);
+  }
+
+  getInfo() {
+    return {
+      id: this.options.id,
+      path: this.options.path,
+      baudRate: this.options.baudRate,
+    };
+  }
+
+  subscribe(listener) {
+    this.listener = listener;
+    listener({ type: 'snapshot', session: this.getInfo(), lines: [] });
+    return () => {
+      this.listener = null;
+    };
+  }
+}
+
+test('SerialLogService: open returns the session and assigns increasing ids', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+
+  const first = await service.open({ path: 'COM1', baudRate: 115200 });
+  const second = await service.open({ path: 'COM2', baudRate: 9600 });
+
+  assert.equal(first.options.id, 'serial-log-1');
+  assert.equal(second.options.id, 'serial-log-2');
+  assert.equal(service.getActiveSession(), second);
+  assert.deepEqual(events, ['open:serial-log-1', 'close:serial-log-1', 'open:serial-log-2']);
+});
+
+test('SerialLogService: opening a new session closes the old one before opening the replacement', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+
+  const first = await service.open({ path: 'COM1', baudRate: 115200, kind: 'bridge' });
+  await service.open({ path: 'COM2', baudRate: 115200 });
+
+  assert.equal(first.closed, true);
+  assert.equal(first.opened, true);
+  assert.deepEqual(events, ['open:serial-log-1', 'close:serial-log-1', 'open:serial-log-2']);
+});
+
+test('SerialLogService: close releases only the matching session', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+
+  const session = await service.open({ path: 'COM1', baudRate: 115200 });
+  const id = session.getInfo().id;
+
+  assert.equal(await service.close('missing'), false);
+  assert.equal(await service.close(id), true);
+  assert.equal(session.closed, true);
+  assert.equal(service.getActiveSession(), null);
+  assert.equal(await service.close(id), false);
+});
+
+test('SerialLogService: subscribe delegates to the active session and reports unknown ids', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+
+  const session = await service.open({ path: 'COM1', baudRate: 115200 });
+  const frames = [];
+  const unsubscribe = service.subscribe(session.getInfo().id, (frame) => frames.push(frame));
+
+  assert.deepEqual(frames, [
+    {
+      type: 'snapshot',
+      session: {
+        id: 'serial-log-1',
+        path: 'COM1',
+        baudRate: 115200,
+      },
+      lines: [],
+    },
+  ]);
+  unsubscribe();
+  assert.throws(
+    () => service.subscribe('missing', () => {}),
+    (error) => error.code === 'session/not-found',
+  );
+});
+
+test('SerialLogService: dispose closes the active session once', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+
+  const session = await service.open({ path: 'COM1', baudRate: 115200 });
+  await service.dispose();
+  assert.equal(session.closed, true);
+  assert.equal(service.getActiveSession(), null);
+  await service.dispose();
+  assert.deepEqual(events, ['open:serial-log-1', 'close:serial-log-1']);
+});

@@ -362,7 +362,9 @@ async function buildPlan({ args, fileSystem, service }) {
 }
 
 function parseProbeOutput(stdout) {
-  const chip = /Chip is\s+([^\s(]+)/i.exec(stdout)?.[1] ?? null;
+  const chip = /Chip is\s+([^\s(]+)/i.exec(stdout)?.[1]
+    ?? /Chip type:\s+([^\s(]+)/i.exec(stdout)?.[1]
+    ?? null;
   const mac = /MAC:\s*([0-9a-f:]{17})/i.exec(stdout)?.[1] ?? null;
   const flashSize = /Flash size:\s*([^\r\n]+)/i.exec(stdout)?.[1]?.trim() ?? null;
   return { chip, mac, flashSize };

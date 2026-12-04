@@ -20,6 +20,16 @@ Install the local bundle from DSH's Plugins page using **Add plugin**, or point 
 
 The panel is the human-facing view; the `serial_log` Agent tool provides bounded read-only `ports`, `tail`, `search`, and `wait` access to the same buffer. `serial_flash` can probe/plan and, after one-shot human approval, flash or erase while the Host suspends and resumes the same session so human and AI keep seeing the same live output. Hardware connection and disconnect remain human actions.
 
+`serial_flash` execution needs `esptool` available to the DSH Host (`python -m esptool`); `plan` works without it. The flashing workflow never lets AI open a separate COM port, and every flash/erase requires human approval.
+
+## Firmware Flashing
+
+- `esptool` must be installed for the Python used by DSH; `serial_flash` reports `flash/esptool-missing` otherwise.
+- AI prepares `plan` with firmware path, SHA-256, size, port, offset, and command preview.
+- Human approval is one-shot per flash/erase.
+- During flashing, the same Serial Log session is suspended and resumed; esptool output appears live in the panel with a `flash` source marker.
+
+
 ## Target Environment
 
 - DSH Desktop `0.2.2-rc.5` or newer

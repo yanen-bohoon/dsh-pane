@@ -1,4 +1,53 @@
 import { SerialPort as NativeSerialPort } from 'serialport';
+import { fork, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const DEFAULT_WORKER_PATH = fileURLToPath(new URL('./serial-worker.js', import.meta.url));
+
+function toTransportError(error, fallbackCode = 'session/transport-failed') {
+  let value;
+  if (error instanceof Error) {
+    value = error;
+  } else if (error !== null && typeof error === 'object') {
+    value = new Error(typeof error.message === 'string' ? error.message : String(error));
+    if (typeof error.name === 'string') value.name = error.name;
+    if (typeof error.code === 'string' && error.code.length > 0) value.code = error.code;
+  } else {
+    value = new Error(String(error ?? 'Serial transport failed'));
+  }
+  if (typeof value.code !== 'string' || value.code.length === 0) value.code = fallbackCode;
+  return value;
+}
+
+function toChunk(value) {
+  if (Buffer.isBuffer(value)) return value;
+  if (value !== null && typeof value === 'object' && value.type === 'Buffer' && Array.isArray(value.data)) {
+    return Buffer.from(value.data);
+  }
+  if (value instanceof Uint8Array) return Buffer.from(value);
+  return Buffer.from(String(value ?? ''));
+}
+
+function defaultForceKill(child) {
+  if (child === null || child === undefined) return;
+  const pid = child.pid;
+  if (process.platform === 'win32' && typeof pid === 'number' && pid > 0) {
+    try {
+      const result = spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], {
+        windowsHide: true,
+        stdio: 'ignore',
+      });
+      if (result.status === 0) return;
+    } catch {
+      // Fall through to kill if taskkill itself cannot start.
+    }
+  }
+  try {
+    child.kill('SIGKILL');
+  } catch {
+    // The process may already have exited.
+  }
+}
 
 /**
  * Transport seam for the serial session. Tests inject a fake implementation
@@ -260,5 +309,338 @@ export class SerialPortTransport extends SerialTransport {
       for (const [event, listener] of this.#portListeners) port.removeListener(event, listener);
     }
     this.#portListeners = [];
+  }
+}
+
+/**
+ * Production serial transport: the native serialport handle lives in a child
+ * process. Killing that process is the only reliable way to release an ESP32
+ * native-USB COM handle on Windows when serialport's close callback hangs.
+ */
+export class ChildProcessSerialTransport extends SerialTransport {
+  #path;
+  #baudRate;
+  #forkImpl;
+  #workerPath;
+  #closeTimeoutMs;
+  #openTimeoutMs;
+  #forceKill;
+  #forceKillTimeoutMs;
+  #child = null;
+  #opened = false;
+  #closing = false;
+  #exitHandled = false;
+  #dataListeners = new Set();
+  #errorListeners = new Set();
+  #closeListeners = new Set();
+  #signalWaiters = new Map();
+  #nextSignalId = 0;
+  #openWaiter = null;
+  #closeNotified = false;
+  #exitWaiters = new Set();
+
+  constructor({
+    path,
+    baudRate = 115200,
+    forkImpl = fork,
+    workerPath = DEFAULT_WORKER_PATH,
+    closeTimeoutMs = 1000,
+    openTimeoutMs = 10000,
+    forceKill = defaultForceKill,
+    forceKillTimeoutMs = 4000,
+  } = {}) {
+    super();
+    if (typeof path !== 'string' || path.length === 0) {
+      throw new TypeError('ChildProcessSerialTransport requires a non-empty path');
+    }
+    if (!Number.isInteger(baudRate) || baudRate <= 0) {
+      throw new TypeError('ChildProcessSerialTransport requires a positive baudRate');
+    }
+    if (typeof forkImpl !== 'function') {
+      throw new TypeError('ChildProcessSerialTransport requires a fork function');
+    }
+    if (typeof workerPath !== 'string' || workerPath.length === 0) {
+      throw new TypeError('ChildProcessSerialTransport requires a workerPath');
+    }
+    if (!Number.isFinite(closeTimeoutMs) || closeTimeoutMs <= 0) {
+      throw new TypeError('ChildProcessSerialTransport closeTimeoutMs must be positive');
+    }
+    if (!Number.isFinite(openTimeoutMs) || openTimeoutMs <= 0) {
+      throw new TypeError('ChildProcessSerialTransport openTimeoutMs must be positive');
+    }
+    if (typeof forceKill !== 'function') {
+      throw new TypeError('ChildProcessSerialTransport forceKill must be a function');
+    }
+    if (!Number.isFinite(forceKillTimeoutMs) || forceKillTimeoutMs <= 0) {
+      throw new TypeError('ChildProcessSerialTransport forceKillTimeoutMs must be positive');
+    }
+    this.#path = path;
+    this.#baudRate = baudRate;
+    this.#forkImpl = forkImpl;
+    this.#workerPath = workerPath;
+    this.#closeTimeoutMs = closeTimeoutMs;
+    this.#openTimeoutMs = openTimeoutMs;
+    this.#forceKill = forceKill;
+    this.#forceKillTimeoutMs = forceKillTimeoutMs;
+  }
+
+  get isOpen() {
+    return this.#opened && this.#child !== null;
+  }
+
+  async open() {
+    if (this.#child !== null) return;
+
+    let child;
+    try {
+      child = this.#forkImpl(this.#workerPath, [], {
+        execPath: process.execPath,
+        env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
+        stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
+      });
+    } catch (error) {
+      throw toTransportError(error, 'port/open-failed');
+    }
+    if (child === null || typeof child !== 'object' || typeof child.send !== 'function') {
+      throw toTransportError(new Error('Serial worker did not provide an IPC channel'), 'port/open-failed');
+    }
+
+    this.#child = child;
+    this.#opened = false;
+    this.#closing = false;
+    this.#closeNotified = false;
+    this.#exitHandled = false;
+    this.#attachChild(child);
+
+    await new Promise((resolve, reject) => {
+      let settled = false;
+      const finish = (error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (this.#openWaiter?.finish === finish) this.#openWaiter = null;
+        if (error) reject(error);
+        else resolve();
+      };
+      this.#openWaiter = { finish };
+      const timer = setTimeout(() => {
+        const error = toTransportError(new Error('Serial worker open timed out'), 'port/open-failed');
+        finish(error);
+        this.#terminateChild();
+      }, this.#openTimeoutMs);
+
+      try {
+        child.send({ type: 'open', path: this.#path, baudRate: this.#baudRate });
+      } catch (error) {
+        this.#terminateChild();
+        finish(toTransportError(error, 'port/open-failed'));
+      }
+    });
+
+    return this;
+  }
+
+  async close() {
+    const child = this.#child;
+    if (child === null) return;
+
+    this.#closing = true;
+    try {
+      child.send({ type: 'close' });
+    } catch {
+      // The child may already be gone; exit/close below is authoritative.
+    }
+
+    let exited = await this.#waitForExit(this.#closeTimeoutMs);
+    if (!exited) {
+      await this.#forceKillChild(child);
+      exited = await this.#waitForExit(this.#forceKillTimeoutMs);
+    }
+
+    if (!exited) {
+      this.#closing = false;
+      throw toTransportError(
+        new Error('Serial worker did not exit after close/force-kill; COM handle is still held'),
+        'session/close-timeout',
+      );
+    }
+
+    this.#child = null;
+    this.#opened = false;
+    this.#closing = false;
+    this.#rejectSignalWaiters(toTransportError(new Error('Serial worker closed'), 'session/closed'));
+    this.#notifyClose();
+  }
+
+  async setSignals({ dtr, rts } = {}) {
+    const child = this.#child;
+    if (!this.#opened || child === null) throw toTransportError(new Error('Serial port is not open'), 'port/not-open');
+    const id = String(++this.#nextSignalId);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.#signalWaiters.delete(id);
+        reject(toTransportError(new Error('Serial signal request timed out'), 'session/signal-timeout'));
+      }, this.#closeTimeoutMs);
+      timer.unref?.();
+      this.#signalWaiters.set(id, { resolve, reject, timer });
+      try {
+        child.send({ type: 'setSignals', id, dtr: dtr === true, rts: rts === true });
+      } catch (error) {
+        clearTimeout(timer);
+        this.#signalWaiters.delete(id);
+        reject(toTransportError(error, 'session/signal-failed'));
+      }
+    });
+  }
+
+  onData(listener) {
+    if (typeof listener !== 'function') throw new TypeError('onData requires a function');
+    this.#dataListeners.add(listener);
+    return () => this.#dataListeners.delete(listener);
+  }
+
+  onError(listener) {
+    if (typeof listener !== 'function') throw new TypeError('onError requires a function');
+    this.#errorListeners.add(listener);
+    return () => this.#errorListeners.delete(listener);
+  }
+
+  onClose(listener) {
+    if (typeof listener !== 'function') throw new TypeError('onClose requires a function');
+    this.#closeListeners.add(listener);
+    return () => this.#closeListeners.delete(listener);
+  }
+
+  #attachChild(child) {
+    child.on?.('message', (message) => this.#handleMessage(message));
+    child.on?.('error', (error) => this.#handleChildError(error));
+    child.on?.('exit', (code, signal) => this.#handleChildExit(code, signal));
+    child.on?.('close', (code, signal) => this.#handleChildExit(code, signal));
+  }
+
+  #handleMessage(message) {
+    if (message === null || typeof message !== 'object') return;
+    if (message.type === 'data') {
+      const chunk = toChunk(message.chunk);
+      for (const listener of this.#dataListeners) listener(chunk);
+      return;
+    }
+    if (message.type === 'open') {
+      this.#opened = true;
+      this.#openWaiter?.finish();
+      return;
+    }
+    if (message.type === 'open-error' || (message.type === 'error' && !this.#opened)) {
+      this.#opened = false;
+      this.#openWaiter?.finish(toTransportError(message.error, 'port/open-failed'));
+      this.#handleChildError(message.error);
+      return;
+    }
+    if (message.type === 'error') {
+      this.#handleChildError(message.error);
+      return;
+    }
+    if (message.type === 'close' || message.type === 'closed') {
+      this.#opened = false;
+      return;
+    }
+    if (message.type === 'signal-result') {
+      const waiter = this.#signalWaiters.get(String(message.id));
+      if (waiter === undefined) return;
+      this.#signalWaiters.delete(String(message.id));
+      clearTimeout(waiter.timer);
+      if (message.error) waiter.reject(toTransportError(message.error, 'session/signal-failed'));
+      else waiter.resolve();
+    }
+  }
+
+  #handleChildError(error) {
+    const normalized = toTransportError(error, 'session/transport-failed');
+    if (this.#openWaiter !== null) {
+      this.#openWaiter.finish(normalized);
+      return;
+    }
+    for (const listener of this.#errorListeners) listener(normalized);
+  }
+
+  #handleChildExit(code, signal) {
+    if (this.#exitHandled) return;
+    this.#exitHandled = true;
+    const wasOpen = this.#opened;
+    this.#opened = false;
+    const exitedError = toTransportError(
+      new Error(`Serial worker exited unexpectedly (code ${String(code)}, signal ${String(signal)})`),
+      'session/transport-exited',
+    );
+    if (this.#openWaiter !== null) {
+      this.#openWaiter.finish(exitedError);
+    } else if (wasOpen && !this.#closing) {
+      for (const listener of this.#errorListeners) listener(exitedError);
+    }
+    this.#notifyClose();
+    for (const waiter of [...this.#signalWaiters.values()]) {
+      clearTimeout(waiter.timer);
+      waiter.reject(exitedError);
+    }
+    this.#signalWaiters.clear();
+    for (const waiter of [...this.#exitWaiters]) waiter();
+    this.#exitWaiters.clear();
+    if (this.#child !== null) this.#child = null;
+  }
+
+  #notifyClose() {
+    if (this.#closeNotified) return;
+    this.#closeNotified = true;
+    for (const listener of this.#closeListeners) listener();
+  }
+
+  #rejectSignalWaiters(error) {
+    for (const waiter of this.#signalWaiters.values()) {
+      clearTimeout(waiter.timer);
+      waiter.reject(error);
+    }
+    this.#signalWaiters.clear();
+  }
+
+  #terminateChild() {
+    const child = this.#child;
+    if (child === null) return;
+    try {
+      child.kill('SIGTERM');
+    } catch {
+      // The process may already have exited.
+    }
+    const killTimer = setTimeout(() => {
+      try {
+        child.kill('SIGKILL');
+      } catch {
+        // The process may already have exited.
+      }
+    }, 300);
+    killTimer.unref?.();
+  }
+
+  async #forceKillChild(child) {
+    try {
+      await this.#forceKill(child);
+    } catch {
+      // A force-kill failure is followed by the exit wait and close timeout.
+    }
+  }
+
+  #waitForExit(ms) {
+    if (this.#child === null) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.#exitWaiters.delete(finish);
+        resolve(value);
+      };
+      const timer = setTimeout(() => finish(false), ms);
+      this.#exitWaiters.add(finish);
+    });
   }
 }

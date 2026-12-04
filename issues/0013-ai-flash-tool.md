@@ -55,4 +55,4 @@ Covers 57–70 and 73.
 
 ## Implementation status
 
-Implemented with the host-owned observation model and human-equal privileges: `serial_flash` plan/probe/flash/erase, direct execution with no approval gate, suspend/resume of the same SerialSession, esptool output and AI timeline events written to the shared buffer with `source` markers, and `finally` resume. `npm test` passes 198/198. See [verification](../docs/VERIFICATION-0013.md). Real flash and live UI remain for issue 0011.
+Implemented with the host-owned observation model and human-equal privileges: `serial_flash` plan/probe/flash/erase, direct execution with no approval gate, suspend/resume of the same SerialSession, esptool output and AI timeline events written to the shared buffer with `source` markers, and `finally` resume. Production serial I/O now runs through a forked worker process so native USB handles are released on close; COM18 three-cycle open/close lifecycle passed live. `npm test` passes 210/210. See [verification](../docs/VERIFICATION-0013.md). Real flash and live UI remain for issue 0011.

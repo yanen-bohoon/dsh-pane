@@ -6,8 +6,10 @@
 
 ## Automated checks
 
-`npm test` passes 198/198, including:
+`npm test` passes 210/210, including:
 
+- Native serial lifecycle: three live COM18 open/close cycles after reboot/re-enumeration, 174–306 ms per close, immediate reopen, no residual `serial-worker` process; close-timeout retry retains the transport (`b4d334b`).
+- Child-process serial transport: open/data/signals/close, remote exit, open timeout, kill fallback, and native Windows handle close.
 - AI connection parity: `serial_session` open/close/status and `/api/serialLog/session/current`; panel auto-attach to an AI-created session.
 - Direct `serial_flash` execution: no approval service, no token, no `exec.agent`; `flash`/`erase` run after plan validation.
 - Probe partial success: a timed-out esptool process that already emitted `Chip is ...` is accepted; no chip output still reports `flash/timeout`.

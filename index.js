@@ -1,7 +1,7 @@
 import { SerialPort } from 'serialport';
 import { WebSocketServer } from 'ws';
 import { listPorts } from './host/port-catalog.js';
-import { SerialPortTransport } from './host/serial-transport.js';
+import { ChildProcessSerialTransport } from './host/serial-transport.js';
 import { SerialSession } from './host/serial-session.js';
 import { SerialLogService } from './host/serial-service.js';
 import { registerSerialLogStream } from './host/stream.js';
@@ -26,7 +26,7 @@ export function apply(ctx) {
 
   const service = new SerialLogService({
     catalog,
-    transportFactory: (options) => new SerialPortTransport(options),
+    transportFactory: (options) => new ChildProcessSerialTransport(options),
   });
 
   const handler = createSerialLogRpcHandler({ catalog, service });

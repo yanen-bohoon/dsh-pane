@@ -4,7 +4,17 @@ A Windows-first DeepSeek Harness (DSH) bundle for viewing serial logs from both 
 
 ## Status
 
-Planning. This repository currently contains the product requirements document; implementation has not started.
+Plugin shell (issue 0001) is implemented. The bundle installs, registers the sidebar entry and global panel, and shows the empty state. Port discovery, serial connections, and log streaming are not implemented yet.
+
+## Development
+
+Run the unit tests with:
+
+```powershell
+node --test --test-isolation=none "test/*.test.mjs"
+```
+
+Install the local bundle from DSH's Plugins page using **Add plugin**, or point `plugin_manager` at this directory.
 
 ## Target Environment
 
@@ -28,4 +38,4 @@ Planning. This repository currently contains the product requirements document; 
 
 ## Next Step
 
-Implement the MVP described in the PRD, then verify it with real CP210x/CH340 and ESP32-S3/C3 hardware.
+Continue with [issue 0002](issues/0002-port-catalog.md) to add port discovery and classification, then connect it to the panel in issue 0003.

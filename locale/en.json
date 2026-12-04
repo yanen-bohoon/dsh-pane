@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Serial Log",
+    "description": "Adds a Serial Log entry to the DSH sidebar and opens a global Serial Log panel in the main area. This version provides the plugin shell and an empty state only; port discovery, serial connections, and log streaming are not enabled yet.",
+    "detail": "docs/DETAIL.md"
+  }
+}

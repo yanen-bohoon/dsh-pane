@@ -27,3 +27,8 @@ Covers 1, 2, 3, 50.
 ## Blocked by
 
 None - can start immediately.
+
+## Implementation status
+
+Implemented in the plugin-shell slice. Automated tests pass 17/17; the bundle is installed in the local DSH profile with `application: applied`, and its Host row `serial-log` is active. See [verification](../docs/VERIFICATION-0001.md). Visual confirmation of the sidebar entry and panel remains for the user because this session has no authenticated browser control over the running DSH window.
+

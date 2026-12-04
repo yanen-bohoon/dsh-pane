@@ -77,6 +77,7 @@ export class SerialSession {
   #transport = null;
   #fixedTransport = null;
   #transportFactory = null;
+  #transportRelease = null;
   #transportUnsubscribers = [];
   #listeners = new Set();
   #state = 'disconnected';
@@ -221,18 +222,13 @@ export class SerialSession {
     this.#cancelReconnect();
     this.#flush();
 
-    const transport = this.#transport;
-    this.#transport = null;
-    this.#detachTransport();
-    if (transport !== null && typeof transport.close === 'function') {
-      try {
-        await transport.close();
-      } catch (error) {
-        this.#suspendedForFlash = false;
-        const normalized = normalizeError(error, CLOSE_FAILED);
-        this.#setState('error', normalized.message);
-        throw normalized;
-      }
+    try {
+      await this.#releaseTransport();
+    } catch (error) {
+      this.#suspendedForFlash = false;
+      const normalized = normalizeError(error, CLOSE_FAILED);
+      this.#setState('error', normalized.message);
+      throw normalized;
     }
 
     this.#setState('flashing');
@@ -378,23 +374,34 @@ export class SerialSession {
     }
 
     this.#flush();
-    const transport = this.#transport;
-    this.#transport = null;
-    this.#detachTransport();
-
-    if (transport !== null && typeof transport.close === 'function') {
-      try {
-        await transport.close();
-      } catch (error) {
-        const normalized = normalizeError(error, CLOSE_FAILED);
-        this.#closing = false;
-        this.#setState('error', normalized.message);
-        throw normalized;
-      }
+    try {
+      await this.#releaseTransport();
+    } catch (error) {
+      const normalized = normalizeError(error, CLOSE_FAILED);
+      this.#closing = false;
+      this.#setState('error', normalized.message);
+      throw normalized;
     }
 
     this.#closing = false;
     this.#setState('disconnected');
+  }
+
+  async #releaseTransport() {
+    if (this.#transportRelease !== null) return this.#transportRelease;
+    const transport = this.#transport;
+    if (transport === null) return;
+    this.#detachTransport();
+
+    this.#transportRelease = Promise.resolve().then(async () => {
+      await transport.close?.();
+      if (this.#transport === transport) this.#transport = null;
+    });
+    try {
+      await this.#transportRelease;
+    } finally {
+      this.#transportRelease = null;
+    }
   }
 
   #createTransport() {

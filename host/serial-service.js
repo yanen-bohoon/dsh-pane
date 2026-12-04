@@ -52,9 +52,10 @@ export class SerialLogService {
   async open({ path, baudRate, kind, stableId, autoReconnect, maxLines, maxBytes } = {}) {
     const previous = this.#session;
     if (previous !== null) {
-      this.#cancelPendingApprovals(previous.getInfo().id, 'cancelled');
-      this.#session = null;
-      await previous.close();
+      await this.close(previous.getInfo().id);
+      if (this.#session !== null) {
+        throw new SerialSessionError('session/already-active', 'Another serial session opened while closing the previous session');
+      }
     }
 
     const sessionOptions = {
@@ -103,8 +104,8 @@ export class SerialLogService {
     if (session === null || session.getInfo().id !== sessionId) return false;
 
     this.#cancelPendingApprovals(sessionId, 'cancelled');
-    this.#session = null;
     await session.close();
+    if (this.#session === session) this.#session = null;
     return true;
   }
 

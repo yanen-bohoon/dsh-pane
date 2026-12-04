@@ -121,6 +121,28 @@ test('SerialLogService: close releases only the matching session', async () => {
   assert.equal(await service.close(id), false);
 });
 
+test('SerialLogService: a close timeout keeps the transport available for retry', async () => {
+  let closeAttempts = 0;
+  const transport = {
+    async open() {},
+    async close() {
+      closeAttempts += 1;
+      if (closeAttempts === 1) {
+        throw Object.assign(new Error('worker still owns the port'), { code: 'session/close-timeout' });
+      }
+    },
+  };
+  const service = new SerialLogService({ transportFactory: () => transport });
+  const session = await service.open({ path: 'COM18', baudRate: 115200 });
+  const { id } = session.getInfo();
+
+  await assert.rejects(service.close(id), { code: 'session/close-timeout' });
+  assert.equal(service.getActiveSession(), session);
+  assert.equal(await service.close(id), true);
+  assert.equal(closeAttempts, 2);
+  assert.equal(service.getActiveSession(), null);
+});
+
 test('SerialLogService: subscribe delegates to the active session and reports unknown ids', async () => {
   const events = [];
   const service = new SerialLogService({

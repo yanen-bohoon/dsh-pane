@@ -35,7 +35,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | Chinese/English | all visible copy | PASS (unit) | Runtime dictionaries checked; no live locale switch |
 | Error states | busy/driver-missing/not-found | PASS (unit) | Code-specific tests; no physical driver removal |
 | AI tool | ports/tail/search/wait live | PASS | `serial_log ports` returned COM15/COM18; live `serial-log-1` on COM18 returned `tail` 33 lines, `search` 7 matches, `wait` 1 match; no dropped lines |
-| AI flash | probe/plan/flash/erase; AI/human equal rights, no approval; flash output visible to human | **PASS (live, verify:false)** | Probe matched ESP32-S3; flash wrote 315072 bytes and esptool reported `Hash of data verified`; use `verify:false` because esptool 5.7 rejects `--verify` |
+| AI flash | probe/plan/flash/erase; AI/human equal rights, no approval; flash output visible to human | **PASS (live, verify:false before fix)** | Probe matched ESP32-S3; flash wrote 315072 bytes and esptool reported `Hash of data verified`; code now omits the obsolete `--verify` flag (esptool verifies by default) |
 | Human observation during flash | panel stays mounted, same session id, flash source lines | **PASS** | Shared buffer recorded flash plan, `flash` source lines, `flash succeeded`, and `Serial session resumed` under the same session; receiver booted and printed `RX_KEEPALIVE READY` |
 | Copy AI summary | clipboard + visible status | PASS (unit) | Fake clipboard test; no live clipboard check |
 | Release | no P0/P1, docs, version | NOT READY | Hardware matrix above incomplete |
@@ -113,7 +113,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 **Finding (2026-12-04):** `serial_flash flash` with default `verify:true` fails before writing with `No such option '--verify'` because esptool 5.7 removed that flag. `verify:false` writes successfully and esptool still verifies the written data by default.
 
-**Action:** omit `--verify` for esptool 5.7+, or gate it by esptool version. The current live pass used `verify:false`; no data loss.
+**Action:** fixed in code: `serial_flash` no longer passes `--verify`; esptool's default verification remains. The live pass used `verify:false` before this fix; default-flag live re-test pending. No data loss.
 
 ## Final status
 

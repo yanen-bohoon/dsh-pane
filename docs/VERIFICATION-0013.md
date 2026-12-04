@@ -12,6 +12,7 @@
 - Child-process serial transport: open/data/signals/close, remote exit, open timeout, kill fallback, and native Windows handle close.
 - AI connection parity: `serial_session` open/close/status and `/api/serialLog/session/current`; panel auto-attach to an AI-created session.
 - Direct `serial_flash` execution: no approval service, no token, no `exec.agent`; `flash`/`erase` run after plan validation.
+- Probe parser accepts both esptool 5.7 `Chip type:` and legacy `Chip is`; flash command omits the obsolete `--verify` flag while esptool still verifies by default.
 - Probe partial success: a timed-out esptool process that already emitted `Chip is ...` is accepted; no chip output still reports `flash/timeout`.
 - Suspend/resume keeps the same session id, buffer, and subscribers; esptool output and AI timeline events are written to the shared buffer.
 - Existing 0001–0012 tests remain green.

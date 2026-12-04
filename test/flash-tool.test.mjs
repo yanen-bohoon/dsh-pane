@@ -125,7 +125,7 @@ test('serial_flash plan: hashes firmware, returns preview, and does not run a pr
   assert.equal(result.port, 'COM7');
   assert.equal(result.chip, 'esp32s3');
   assert.equal(result.offset, '0x10000');
-  assert.match(result.commandPreview, /^python -m esptool --chip esp32s3 --port COM7 --baud 115200 write_flash --verify 0x10000 C:\\firmware\.bin$/);
+  assert.match(result.commandPreview, /^python -m esptool --chip esp32s3 --port COM7 --baud 115200 write_flash 0x10000 C:\\firmware\.bin$/);
   assert.equal(process.calls.length, 0);
   assert.equal(service.approvalCalls.length, 0);
   assert.equal(service.events.length, 0);
@@ -259,7 +259,6 @@ test('serial_flash flash: executes directly without approval, closes/suspends th
     '--port', 'COM7',
     '--baud', '115200',
     'write_flash',
-    '--verify',
     '0x10000',
     'C:\\firmware.bin',
   ]);

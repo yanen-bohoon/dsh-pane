@@ -156,7 +156,6 @@ function commandPreview(chip, port, baudRate, verify, offset, firmwarePath) {
     '--baud',
     String(baudRate),
     'write_flash',
-    ...verify ? ['--verify'] : [],
     offset,
     firmwarePath,
   ].join(' ');
@@ -350,7 +349,6 @@ async function buildPlan({ args, fileSystem, service }) {
         '--baud',
         String(args.baudRate),
         'write_flash',
-        ...args.verify ? ['--verify'] : [],
         offset,
         firmwarePath,
       ],
@@ -619,7 +617,7 @@ async function runFlashOperation({ action, args, service, processRunner, fileSys
       if (canWrite) {
         const commandArgs = action === 'flash'
           ? [...esptool.args, '--chip', plan.chip, '--port', plan.port, '--baud', String(plan.baudRate), 'write_flash',
-              ...plan.verify ? ['--verify'] : [], plan.offset, plan.firmwarePath]
+              plan.offset, plan.firmwarePath]
           : [...esptool.args, '--chip', plan.chip, '--port', plan.port, '--baud', String(plan.baudRate), 'erase_flash'];
 
         let result;

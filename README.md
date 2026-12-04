@@ -17,6 +17,7 @@ Planning. This repository currently contains the product requirements document; 
 ## Documents
 
 - [Product Requirements Document](PRD.md)
+- [Issue Index](issues/README.md)
 
 ## Planned Shape
 

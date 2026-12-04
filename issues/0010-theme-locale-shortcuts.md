@@ -27,3 +27,8 @@ Covers 37, 38, 39.
 - [0001](0001-plugin-shell.md)
 - [0003](0003-uart-bridge-log-stream.md)
 - [0007](0007-bounded-buffer-and-controls.md)
+
+## Implementation status
+
+Implemented. Theme tokens cover the panel and new controls; en/zh copy is complete; keyboard shortcuts cover search focus, pause/resume, clear, save, and connect/disconnect with input-field guards; log rows expose listbox/option and aria metadata. `npm test` passes 162/162. See [verification](../docs/VERIFICATION-0010.md). Live keyboard/dark-light visual review remains for user acceptance.
+

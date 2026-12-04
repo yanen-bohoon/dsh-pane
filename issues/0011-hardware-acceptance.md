@@ -39,3 +39,4 @@ Covers 9–13, 29–34, 43.
 - [0008](0008-esp-idf-parser-and-filters.md)
 - [0009](0009-settings-persistence.md)
 - [0010](0010-theme-locale-shortcuts.md)
+- [0012](0012-ai-serial-log-tools.md)

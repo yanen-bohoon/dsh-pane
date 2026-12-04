@@ -16,7 +16,8 @@ All issues are published with triage `ready-for-agent`. `HITL` marks the single 
 | 0008 | [ESP-IDF 解析、过滤、搜索与复制](0008-esp-idf-parser-and-filters.md) | AFK | 0003, 0007 |
 | 0009 | [设置持久化](0009-settings-persistence.md) | AFK | 0001, 0003, 0007 |
 | 0010 | [主题、本地化与键盘操作](0010-theme-locale-shortcuts.md) | AFK | 0001, 0003, 0007 |
-| 0011 | [真实硬件验收与发布](0011-hardware-acceptance.md) | HITL | 0001–0010 |
+| 0011 | [真实硬件验收与发布](0011-hardware-acceptance.md) | HITL | 0001–0010, 0012 |
+| 0012 | [AI 串口日志工具与人类可复核摘要](0012-ai-serial-log-tools.md) | AFK | 0003, 0007, 0008 |
 
 ## Dependency order
 
@@ -31,7 +32,8 @@ All issues are published with triage `ready-for-agent`. `HITL` marks the single 
                  ├─ 0008
                  ├─ 0009
                  └─ 0010
-                       └─ 0011 (HITL; also needs 0004–0009)
+                       └─ 0012
+                            └─ 0011 (HITL; also needs 0004–0010)
 ```
 
 ## Notes

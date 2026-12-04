@@ -5,6 +5,7 @@ import { SerialPortTransport } from './host/serial-transport.js';
 import { SerialSession } from './host/serial-session.js';
 import { SerialLogService } from './host/serial-service.js';
 import { registerSerialLogStream } from './host/stream.js';
+import { registerSerialLogTool } from './host/agent-tool.js';
 import {
   createSerialLogFetchHandler,
   createSerialLogRpcHandler,
@@ -50,4 +51,6 @@ export function apply(ctx) {
   }), 'serial-log: stream');
 
   ctx.effect(() => () => service.dispose(), 'serial-log: service');
+
+  registerSerialLogTool(ctx, { catalog, service });
 }

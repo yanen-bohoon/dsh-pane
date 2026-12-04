@@ -83,6 +83,12 @@ test('SerialSession: open publishes connecting then connected and disables DTR/R
     path: 'COM3',
     baudRate: 115200,
   });
+  assert.deepEqual(session.getSnapshot(), {
+    type: 'snapshot',
+    session: { id: 's1', path: 'COM3', baudRate: 115200 },
+    lines: [],
+    droppedLines: 0,
+  });
 });
 
 test('SerialSession: data frames carry assembled lines and subscriber snapshots include history', async () => {

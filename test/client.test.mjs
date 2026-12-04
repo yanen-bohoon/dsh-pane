@@ -126,6 +126,18 @@ const SERIAL_KEYS = [
   'rawMode',
   'parsedMode',
   'copy',
+  'copyAiSummary',
+  'copyAiSummaryCopied',
+  'copySucceeded',
+  'copyFailed',
+  'shortcutsHint',
+  'shortcutSearch',
+  'shortcutPause',
+  'shortcutResume',
+  'shortcutClear',
+  'shortcutSave',
+  'shortcutConnect',
+  'shortcutDisconnect',
   'selectedCount',
   'noFilteredLines',
   'paused',
@@ -539,6 +551,8 @@ test('the panel CSS uses DSH theme variables for every color', async () => {
   const css = style.props.children.join('\n');
 
   assert.ok((css.match(/var\(--dsw-alias-/g) ?? []).length >= 10, 'CSS should lean on theme alias tokens');
+  assert.match(css, /\.dsl-shortcuts\s*\{/, 'the shortcut hint must have theme-aware styling');
+  assert.match(css, /\.dsl-copy-status\s*\{/, 'copy status text must have theme-aware styling');
   assert.doesNotMatch(css, /#[0-9a-f]{3,8}\b/i, 'CSS must not hardcode hex colors');
   assert.doesNotMatch(css, /\b(?:rgb|hsl)a?\(/i, 'CSS must not hardcode rgb/hsl colors');
 

@@ -86,6 +86,12 @@
 48. 作为 DSH 用户，我希望看到当前连接的字节/秒和行/秒，以便判断日志速率和性能是否正常。
 49. 作为 DSH 用户，我希望复制选中的日志行，以便粘贴到 issue 或聊天中。
 50. 作为 DSH 用户，我希望面板有清晰的空状态和错误状态，以便第一次使用时知道下一步该做什么。
+51. 作为 AI Agent，我希望列出本机串口及其 VID/PID/类型，以便帮助用户确认应该操作哪个设备。
+52. 作为 AI Agent，我希望读取当前活动串口会话的有界日志尾部，并按级别、TAG 和关键字过滤，以便定位问题而不把整份日志塞进上下文。
+53. 作为 AI Agent，我希望在插件缓冲区中搜索错误或模式并拿到有限条匹配及上下文，以便快速定位根因。
+54. 作为 AI Agent，我希望等待某个日志模式、级别或启动标志出现并设置超时，以便观察复位/启动循环。
+55. 作为用户，我希望 AI 默认只能读取日志，不能静默打开或关闭串口，以便硬件控制始终由我确认。
+56. 作为用户，我希望 AI 的日志结论带上端口、会话、时间范围、截断和丢弃信息，以便判断结论是否可信。
 
 ## Implementation Decisions
 
@@ -191,14 +197,27 @@ Client 向 Host 发送的控制项只包括：
 
 ### DSH Integration
 
-- Host 半通过 DSH 的 Typert Remote 服务暴露 `serialLog` 命名空间；Client 通过 `ctx.remote.serialLog` 调用。
+- Host 半通过 DSH Connection 的精确 Fetch 路由 + `client-request`/`server-response` envelope 暴露端口和会话接口；Client 通过 `ctx.connection.rpc.call` 调用。该选择避免手写 bundle 依赖 Typert 生成物，同时保留 DSH 的认证和传输适配。
 - Client 半通过 `ctx.slots` 注册：
   - `main` 的 keyed panel，用于全局面板；
   - `sidebar.panellist` 的列表项，用于左侧栏入口。
 - Client 插件启动时加载，使左侧栏入口在 DSH 启动后即可见。
 - 插件必须提供本地化标题、描述、图标和详情文档，安装后在 Plugins 页面显示正确元数据。
 - 插件安装是 profile 级操作；安装后所有会话可用，但串口会话本身是机器级的，不绑定某个 DSH 会话。
-- 不把串口日志写成新的 Session 事件类型；如果未来需要让 Agent 读取日志，应通过独立的 Host 工具读取插件缓冲区，而不是污染 Session log。
+- 不把串口日志写成新的 Session 事件类型；Agent 读取日志通过独立的 Host 工具读取插件缓冲区，而不是污染 Session log。
+
+### AI Integration
+
+- Host 半注册一个只读 Agent 工具 `serial_log`，让模型和人类共用同一个插件缓冲区：
+  - `action: ports`：列出端口及 VID/PID/原生或桥分类。
+  - `action: tail`：读取当前活动会话的最近 N 行，可按级别、TAG、关键字过滤。
+  - `action: search`：在缓冲区内搜索错误/模式，返回有限匹配和上下文。
+  - `action: wait`：等待指定模式或级别出现，带明确超时。
+- 工具输出必须是有界的：默认 100 行，最大 500 行；结果带 `session`、端口、时间范围、`totalMatches`、`truncated`、`droppedLines`，明确标注截断。
+- v0.1 的 AI 工具**只读**：不提供打开、关闭、重连串口或写串口的 action；硬件连接/断开仍由人类在面板或明确操作中完成。这样 AI 可以参与诊断，但不会静默抢占或复位设备。
+- 工具读取的是插件自己的环形缓冲，不把完整串口日志写进 Session log；工具结果只包含必要的片段，便于人类复核，也避免上下文膨胀。
+- 面板的人类 UI 提供“复制 AI 摘要/当前日志片段”入口，方便用户把同一份有界上下文交给 AI；AI 工具结果与面板使用相同的解析、过滤和丢弃统计语义。
+- 如果当前没有活动会话，工具返回明确的“请先在 Serial Log 面板连接设备”提示，不自动打开端口。
 
 ### Error Taxonomy
 
@@ -218,8 +237,8 @@ UI 对每类错误显示不同提示，而不是统一显示“连接失败”�
 ### Milestones
 
 - **MVP（v0.1）**：全局面板、端口枚举与分类、USB-UART 桥连接、ESP32 原生 USB 连接、实时原始日志、主机时间戳、暂停/清空/保存、自动重连、错误提示、明暗主题、中英文。
-- **v0.2**：ESP-IDF 日志解析、级别/TAG/关键字过滤、搜索、复制选中行、字节/行速率、丢弃统计。
-- **v0.3（候补）**：右侧栏 Tab、多串口同时查看、Agent 日志快照工具、原始字节录制、panic 回溯解析。
+- **v0.2**：ESP-IDF 日志解析、级别/TAG/关键字过滤、搜索、复制选中行、字节/行速率、丢弃统计；只读 Agent 工具 `serial_log`（ports/tail/search/wait）和面板“复制 AI 摘要”。
+- **v0.3（候补）**：右侧栏 Tab、多串口同时查看、AI 多会话对比、原始字节录制、panic 回溯解析。
 
 ## Testing Decisions
 

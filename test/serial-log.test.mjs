@@ -357,6 +357,28 @@ function findButtons(tree) {
   return findAll(tree, node => node.type === 'button');
 }
 
+function keyboardEvent(key, options = {}) {
+  const event = {
+    key,
+    ctrlKey: options.ctrlKey !== undefined ? options.ctrlKey : options.metaKey !== true,
+    metaKey: options.metaKey === true,
+    shiftKey: options.shiftKey === true,
+    repeat: options.repeat === true,
+    isComposing: options.isComposing === true,
+    target: options.target ?? { tagName: 'DIV' },
+    currentTarget: options.currentTarget,
+    prevented: false,
+    preventDefault() {
+      event.prevented = true;
+    },
+  };
+  return event;
+}
+
+function panelRoot(tree) {
+  return findAll(tree, node => node.props?.className === 'dsl-panel')[0];
+}
+
 function findRows(tree) {
   return findAll(tree, node => node.type === 'tr' && node.props && node.props['data-stable-id']);
 }
@@ -1465,6 +1487,200 @@ test('SerialLogSettingsStore rejects invalid fields and falls back individually'
   const noStorage = new Store(null).save({ defaultBaudRate: 9600 });
   assert.equal(noStorage.ok, false);
   assert.equal(noStorage.error.code, 'serialLog/settings-storage-unavailable');
+});
+
+test('getAiSummary includes session, rates, dropped lines, counts and timestamps', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['I (1) app: hello', 'E (2) net: fail']));
+  socket.message({
+    type: 'stats',
+    bytesPerSecond: 1234.5,
+    linesPerSecond: 67.8,
+    droppedLines: 4,
+  });
+
+  const summary = harness.logModel.getAiSummary();
+  assert.match(summary, /Serial Log AI Summary/);
+  assert.match(summary, /session: COM5/);
+  assert.match(summary, /baudRate: 115200/);
+  assert.match(summary, /kind: bridge/);
+  assert.match(summary, /visibleLines: 2/);
+  assert.match(summary, /storedLines: 2/);
+  assert.match(summary, /droppedLines: 4/);
+  assert.match(summary, /bytesPerSecond: 1234\.5/);
+  assert.match(summary, /linesPerSecond: 67\.8/);
+  assert.match(summary, /truncated: false/);
+  assert.match(summary, /\[\d{2}:\d{2}:\d{2}\.\d{3}\] I \(1\) app: hello/);
+  unsubscribe();
+});
+
+test('getAiSummary bounds output to the default 100 lines and caps an explicit limit at 500', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(Array.from({ length: 600 }, (_, index) => `I (${index}) app: line-${index}`)));
+
+  let summary = harness.logModel.getAiSummary();
+  let included = summary.split('\n').filter(line => line.startsWith('['));
+  assert.equal(included.length, 100);
+  assert.match(summary, /truncated: true/);
+  assert.match(summary, /windowLimit: 100/);
+  assert.match(summary, /includedLines: 100/);
+  assert.match(summary, /omittedLines: 500/);
+
+  summary = harness.logModel.getAiSummary({ limit: 9999 });
+  included = summary.split('\n').filter(line => line.startsWith('['));
+  assert.equal(included.length, 500);
+  assert.match(summary, /truncated: true/);
+  assert.match(summary, /windowLimit: 500/);
+  assert.match(summary, /omittedLines: 100/);
+  unsubscribe();
+});
+
+test('getAiSummary marks a missing active session clearly', () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const summary = harness.logModel.getAiSummary();
+  assert.match(summary, /session: none/);
+  assert.match(summary, /noActiveSession: true/);
+  assert.match(summary, /No active session/);
+  assert.match(summary, /droppedLines: 0/);
+  assert.match(summary, /truncated: false/);
+});
+
+test('the Copy AI summary button copies the bounded summary and shows a short status', async () => {
+  savedClipboard.length = 0;
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['I (1) app: hello']));
+
+  let tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const button = findButtons(tree).find(item => flattenText(item) === 'Copy AI summary');
+  assert.ok(button, 'the log toolbar must expose Copy AI summary');
+  button.props.onClick();
+  assert.equal(savedClipboard.length, 1);
+  assert.match(savedClipboard[0], /Serial Log AI Summary/);
+  assert.match(savedClipboard[0], /session: COM5/);
+  assert.match(savedClipboard[0], /I \(1\) app: hello/);
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  assert.match(flattenText(tree), /AI summary copied\./);
+  unsubscribe();
+});
+
+test('panel shortcuts pause, resume, clear, focus search, and save with browser default prevented', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['one', 'two']));
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const root = panelRoot(tree);
+  assert.ok(root.props.onKeyDown, 'the panel root must handle keyboard shortcuts');
+
+  let event = keyboardEvent('p', { shiftKey: true });
+  assert.equal(root.props.onKeyDown(event), true);
+  assert.equal(event.prevented, true);
+  assert.equal(harness.logModel.getSnapshot().paused, true);
+
+  event = keyboardEvent('p', { shiftKey: true });
+  assert.equal(root.props.onKeyDown(event), true);
+  assert.equal(harness.logModel.getSnapshot().paused, false);
+
+  event = keyboardEvent('p', { shiftKey: true, target: { tagName: 'INPUT' } });
+  assert.equal(root.props.onKeyDown(event), false, 'shortcuts must not fire while typing in an input');
+  assert.equal(harness.logModel.getSnapshot().paused, false);
+
+  let focusCalls = 0;
+  let selectCalls = 0;
+  const searchNode = {
+    focus() { focusCalls += 1; },
+    select() { selectCalls += 1; },
+  };
+  const currentTarget = {
+    querySelector(selector) {
+      assert.equal(selector, '[data-dsl-search="true"]');
+      return searchNode;
+    },
+  };
+  event = keyboardEvent('k', { currentTarget });
+  assert.equal(root.props.onKeyDown(event), true);
+  assert.equal(event.prevented, true);
+  assert.equal(focusCalls, 1);
+  assert.equal(selectCalls, 1);
+  event = keyboardEvent('k', { target: { tagName: 'TEXTAREA' }, currentTarget });
+  assert.equal(root.props.onKeyDown(event), false, 'Ctrl/Cmd+K must not fire from a textarea');
+
+  savedDownloads.blobs.length = 0;
+  savedDownloads.anchors.length = 0;
+  savedDownloads.bodyAppends = 0;
+  event = keyboardEvent('s', { target: { tagName: 'INPUT' } });
+  assert.equal(root.props.onKeyDown(event), true);
+  assert.equal(event.prevented, true);
+  assert.equal(savedDownloads.blobs.length, 1);
+  assert.equal(String(savedDownloads.blobs[0].parts[0]), 'one\ntwo');
+
+  event = keyboardEvent('l', { shiftKey: true });
+  assert.equal(root.props.onKeyDown(event), true);
+  assert.equal(harness.logModel.getSnapshot().lineCount, 0);
+  assert.equal(harness.logModel.getSnapshot().session.id, 'session-1');
+  assert.equal(socket.closed, false, 'clear shortcut must not close the session');
+
+  event = keyboardEvent('p', { shiftKey: true, repeat: true });
+  assert.equal(root.props.onKeyDown(event), false, 'held keys must not repeat actions');
+  unsubscribe();
+});
+
+test('panel shortcuts connect and disconnect with Ctrl/Cmd+Enter', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const unsubscribe = await selectPort(harness, 'bridge-1');
+  const tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  const root = panelRoot(tree);
+
+  let event = keyboardEvent('Enter');
+  assert.equal(root.props.onKeyDown(event), true);
+  assert.equal(event.prevented, true);
+  await tick();
+  const openCall = harness.calls.find(call => call.endpoint === 'serialLog/session/open');
+  assert.ok(openCall, 'Ctrl/Cmd+Enter must open the selected port');
+
+  harness.sockets[harness.sockets.length - 1].open();
+  event = keyboardEvent('Enter');
+  assert.equal(root.props.onKeyDown(event), true);
+  await tick();
+  const closeCall = harness.calls.find(call => call.endpoint === 'serialLog/session/close');
+  assert.ok(closeCall, 'a second Ctrl/Cmd+Enter must close the active session');
+  unsubscribe();
+});
+
+test('keyboard help text and accessibility metadata are localized', async () => {
+  const harness = boot({ ports: [BRIDGE] });
+  const { socket, unsubscribe } = await connectBridge(harness);
+  socket.message(dataFrame(['one']));
+  let tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  let text = flattenText(tree);
+  assert.match(text, /Shortcuts:/);
+  assert.match(text, /Ctrl\/Cmd\+K/);
+  assert.match(text, /Ctrl\/Cmd\+Shift\+P/);
+  assert.match(text, /Ctrl\/Cmd\+Enter/);
+
+  const search = findAll(tree, node => node.props?.['data-dsl-search'] === 'true')[0];
+  assert.ok(search, 'the search input must be targetable by Ctrl/Cmd+K');
+  assert.equal(search.props['aria-keyshortcuts'], 'Control+K Meta+K');
+  const pause = findButtons(tree).find(button => flattenText(button) === 'Pause');
+  assert.equal(pause.props['aria-keyshortcuts'], 'Control+Shift+P Meta+Shift+P');
+  assert.match(pause.props.title, /Pause/);
+  const viewport = findAll(tree, node => node.props?.className === 'dsl-log-viewport')[0];
+  assert.equal(viewport.props.role, 'listbox');
+  assert.equal(viewport.props['aria-multiselectable'], 'true');
+  const logLine = findAll(tree, node => node.props?.role === 'option')[0];
+  assert.ok(logLine, 'log rows must expose option semantics for keyboard selection');
+  assert.equal(logLine.props['aria-selected'], false);
+  assert.equal(logLine.props.tabIndex, 0);
+
+  harness.locales.setActive('zh');
+  tree = harness.component({ t: harness.t, model: harness.model, logModel: harness.logModel });
+  text = flattenText(tree);
+  assert.match(text, /快捷键/);
+  assert.match(text, /暂停\/继续/);
+  assert.match(text, /连接\/断开/);
+  unsubscribe();
 });
 
 test('ESP-IDF parsing is table-driven and preserves unparsed lines verbatim', () => {

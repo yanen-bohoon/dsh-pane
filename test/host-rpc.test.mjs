@@ -387,6 +387,9 @@ test('the Host plugin registers all three exact Fetch routes and the stream upgr
       effects.push({ label, dispose });
       return dispose;
     },
+    inject() {
+      // The optional tools service is not present in this routing test.
+    },
     connection: {
       admitConnection() {
         return { peer: { id: 'test-peer' }, release: () => {} };

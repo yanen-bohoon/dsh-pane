@@ -117,6 +117,18 @@ window.__ModuleLoader__.load({
       rawMode: '原始',
       parsedMode: '解析',
       copy: '复制',
+      copyAiSummary: '复制 AI 摘要',
+      copyAiSummaryCopied: '已复制 AI 摘要。',
+      copySucceeded: '已复制。',
+      copyFailed: '复制失败。',
+      shortcutsHint: '快捷键：Ctrl/Cmd+K 搜索 · Ctrl/Cmd+Shift+P 暂停/继续 · Ctrl/Cmd+Shift+L 清空 · Ctrl/Cmd+S 保存 · Ctrl/Cmd+Enter 连接/断开',
+      shortcutSearch: '搜索（Ctrl/Cmd+K）',
+      shortcutPause: '暂停（Ctrl/Cmd+Shift+P）',
+      shortcutResume: '继续（Ctrl/Cmd+Shift+P）',
+      shortcutClear: '清空（Ctrl/Cmd+Shift+L）',
+      shortcutSave: '保存（Ctrl/Cmd+S）',
+      shortcutConnect: '连接（Ctrl/Cmd+Enter）',
+      shortcutDisconnect: '断开（Ctrl/Cmd+Enter）',
       selectedCount: '已选中 {count} 行',
       noFilteredLines: '没有符合当前过滤条件的日志。',
       paused: '已暂停',
@@ -239,6 +251,18 @@ window.__ModuleLoader__.load({
       rawMode: 'Raw',
       parsedMode: 'Parsed',
       copy: 'Copy',
+      copyAiSummary: 'Copy AI summary',
+      copyAiSummaryCopied: 'AI summary copied.',
+      copySucceeded: 'Copied.',
+      copyFailed: 'Could not copy.',
+      shortcutsHint: 'Shortcuts: Ctrl/Cmd+K Search · Ctrl/Cmd+Shift+P Pause/Resume · Ctrl/Cmd+Shift+L Clear · Ctrl/Cmd+S Save · Ctrl/Cmd+Enter Connect/Disconnect',
+      shortcutSearch: 'Search (Ctrl/Cmd+K)',
+      shortcutPause: 'Pause (Ctrl/Cmd+Shift+P)',
+      shortcutResume: 'Resume (Ctrl/Cmd+Shift+P)',
+      shortcutClear: 'Clear (Ctrl/Cmd+Shift+L)',
+      shortcutSave: 'Save (Ctrl/Cmd+S)',
+      shortcutConnect: 'Connect (Ctrl/Cmd+Enter)',
+      shortcutDisconnect: 'Disconnect (Ctrl/Cmd+Enter)',
       selectedCount: 'Selected: {count}',
       noFilteredLines: 'No lines match the current filters.',
       paused: 'Paused',
@@ -369,6 +393,7 @@ window.__ModuleLoader__.load({
       search: '',
       selectedLineIds: EMPTY_LINES,
       selectedCount: 0,
+      copyStatus: '',
       settings: SETTINGS_DEFAULTS,
       settingsDraft: SETTINGS_DEFAULTS,
       settingsStatus: Object.freeze({ type: 'idle', message: '' }),
@@ -410,6 +435,19 @@ window.__ModuleLoader__.load({
       selectedText: () => '',
       copySelectedText: () => '',
       copyText: () => '',
+      getAiSummary: () => [
+        'Serial Log AI Summary',
+        'session: none',
+        'noActiveSession: true',
+        'message: No active session (无活动会话). 请先在 Serial Log 面板连接设备 / Connect a device in the Serial Log panel first.',
+        'visibleLines: 0',
+        'storedLines: 0',
+        'droppedLines: 0',
+        'bytesPerSecond: 0',
+        'linesPerSecond: 0',
+        'truncated: false',
+      ].join('\n'),
+      setCopyStatus: () => {},
       getSettings: () => SETTINGS_DEFAULTS,
       updateSettingsDraft: () => {},
       saveSettings: () => ({ ok: false, error: { code: 'serialLog/no-model', message: 'settings model unavailable' } }),
@@ -1042,6 +1080,8 @@ window.__ModuleLoader__.load({
       #excludeFilter = '';
       #search = '';
       #selected = new Set();
+      #copyStatus = '';
+      #copyStatusTimer = null;
       #settingsStore;
       #settings = SETTINGS_DEFAULTS;
       #settingsDraft = SETTINGS_DEFAULTS;
@@ -1313,6 +1353,84 @@ window.__ModuleLoader__.load({
         return visible.map(line => plainText(line.text)).join('\n');
       };
 
+      getAiSummary = (options = {}) => {
+        const requested = options && Object.prototype.hasOwnProperty.call(options, 'limit')
+          ? Number(options.limit)
+          : 100;
+        const limit = Number.isFinite(requested) && requested > 0
+          ? Math.min(500, Math.max(1, Math.floor(requested)))
+          : 100;
+        const snapshot = this.#snapshot;
+        const lines = Array.isArray(snapshot.visibleLines) ? snapshot.visibleLines : (snapshot.lines || EMPTY_LINES);
+        const totalLines = lines.length;
+        const included = totalLines > limit ? lines.slice(totalLines - limit) : lines;
+        const truncated = totalLines > limit;
+        const storedLines = Number.isFinite(snapshot.lineCount) ? snapshot.lineCount : this.#lines.length;
+        const session = snapshot.session;
+        const selectedPort = snapshot.selectedPort;
+        const active = session !== null;
+        const path = session?.path || selectedPort?.path || session?.id || 'none';
+        const baudRate = active ? (session?.baudRate ?? snapshot.baudRate ?? 'unknown') : 'none';
+        const kind = active ? (session?.kind || selectedPort?.kind || 'unknown') : 'none';
+        const formatNumber = value => {
+          const number = Number(value);
+          return Number.isFinite(number) ? String(number) : '0';
+        };
+        const firstTime = included.length > 0
+          ? formatHostTime(included[0].hostTime, '--:--:--.---')
+          : 'none';
+        const lastTime = included.length > 0
+          ? formatHostTime(included[included.length - 1].hostTime, '--:--:--.---')
+          : 'none';
+        const header = [
+          'Serial Log AI Summary',
+          `status: ${snapshot.status || 'unknown'}`,
+          `session: ${session === null ? 'none' : path}`,
+          `port: ${path}`,
+          `path: ${path}`,
+          `baudRate: ${baudRate}`,
+          `kind: ${kind}`,
+          `visibleLines: ${totalLines}`,
+          `storedLines: ${storedLines}`,
+          `totalMatches: ${totalLines}`,
+          `droppedLines: ${Number.isFinite(snapshot.droppedLines) ? snapshot.droppedLines : 0}`,
+          `bytesPerSecond: ${formatNumber(snapshot.bytesPerSecond)}`,
+          `linesPerSecond: ${formatNumber(snapshot.linesPerSecond)}`,
+          `truncated: ${truncated}`,
+          `windowLimit: ${limit}`,
+          `includedLines: ${included.length}`,
+          `omittedLines: ${Math.max(0, totalLines - included.length)}`,
+          `timeRange: ${firstTime} - ${lastTime}`,
+          'ansi: preserved',
+        ];
+        if (session === null) {
+          header.push('noActiveSession: true');
+          header.push('message: No active session (无活动会话). 请先在 Serial Log 面板连接设备 / Connect a device in the Serial Log panel first.');
+        }
+        if (included.length === 0) return header.join('\n');
+        return `${header.join('\n')}\n----\n${included.map(line =>
+          `[${formatHostTime(line.hostTime, '--:--:--.---')}] ${line.text}`).join('\n')}`;
+      };
+
+      setCopyStatus = (status) => {
+        if (this.#disposed) return;
+        const next = status === 'copied' || status === 'ai-copied' || status === 'failed' ? status : '';
+        if (this.#copyStatusTimer !== null && typeof clearTimeout === 'function') {
+          clearTimeout(this.#copyStatusTimer);
+        }
+        this.#copyStatusTimer = null;
+        this.#copyStatus = next;
+        if (next !== '' && typeof setTimeout === 'function') {
+          this.#copyStatusTimer = setTimeout(() => {
+            this.#copyStatusTimer = null;
+            if (this.#disposed) return;
+            this.#copyStatus = '';
+            this.#publish(this.#snapshot);
+          }, 2500);
+        }
+        this.#publish(this.#snapshot);
+      };
+
       getSettings = () => this.#settings;
 
       getSettingsDraft = () => this.#settingsDraft;
@@ -1491,6 +1609,10 @@ window.__ModuleLoader__.load({
         this.#openController = null;
         this.#closeController = null;
         this.#closeSocket();
+        if (this.#copyStatusTimer !== null && typeof clearTimeout === 'function') {
+          clearTimeout(this.#copyStatusTimer);
+          this.#copyStatusTimer = null;
+        }
         if (this.#portUnsubscribe !== null) {
           this.#portUnsubscribe();
           this.#portUnsubscribe = null;
@@ -1850,6 +1972,7 @@ window.__ModuleLoader__.load({
           search: this.#search,
           selectedLineIds,
           selectedCount: selectedLineIds.length,
+          copyStatus: this.#copyStatus,
           settings: this.#settings,
           settingsDraft: this.#settingsDraft,
           settingsStatus: this.#settingsStatus,
@@ -2471,6 +2594,12 @@ window.__ModuleLoader__.load({
   gap: 8px;
   flex-wrap: wrap;
 }
+.dsl-shortcuts {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 11px;
+  line-height: 17px;
+}
 .dsl-toggle {
   display: inline-flex;
   align-items: center;
@@ -2602,6 +2731,17 @@ window.__ModuleLoader__.load({
   color: var(--dsw-alias-label-secondary);
   font-size: 11px;
   line-height: 16px;
+}
+.dsl-copy-status {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  line-height: 16px;
+}
+.dsl-copy-status-success {
+  color: var(--dsw-alias-state-success-primary);
+}
+.dsl-copy-status-error {
+  color: var(--dsw-alias-state-error-primary);
 }
 .dsl-settings {
   display: flex;
@@ -3152,11 +3292,13 @@ window.__ModuleLoader__.load({
       return h('div', {
         className: selected ? 'dsl-log-line dsl-log-line-selected' : 'dsl-log-line',
         key: line.id ?? `log-${index}`,
+        role: 'option',
         'data-line-id': line.id,
         'aria-selected': selected,
         tabIndex: 0,
         onClick: () => options.onToggle(line),
         onKeyDown: (event) => {
+          if (event.ctrlKey === true || event.metaKey === true || event.altKey === true) return;
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault();
             options.onToggle(line);
@@ -3212,6 +3354,7 @@ window.__ModuleLoader__.load({
       const selectedCount = Number.isFinite(logSnapshot.selectedCount)
         ? logSnapshot.selectedCount
         : selectedLineIds.size;
+      const copyStatus = typeof logSnapshot.copyStatus === 'string' ? logSnapshot.copyStatus : '';
       const lineCount = Number.isFinite(logSnapshot.lineCount)
         ? logSnapshot.lineCount
         : lines.length + (Number.isFinite(logSnapshot.pendingLines) ? logSnapshot.pendingLines : 0);
@@ -3267,6 +3410,9 @@ window.__ModuleLoader__.load({
             type: 'button',
             className: canDisconnect ? 'dsl-button' : 'dsl-button dsl-button-primary',
             disabled: buttonDisabled,
+            title: canDisconnect ? t('shortcutDisconnect') : t('shortcutConnect'),
+            'aria-label': buttonLabel,
+            'aria-keyshortcuts': 'Control+Enter Meta+Enter',
             onClick: () => canDisconnect ? logModel.disconnect() : logModel.connect(),
           }, buttonLabel),
         ),
@@ -3275,38 +3421,69 @@ window.__ModuleLoader__.load({
             type: 'button',
             className: 'dsl-mode-button',
             'aria-pressed': rawMode ? 'true' : 'false',
+            'aria-label': t('rawMode'),
             onClick: () => logModel.setRawMode(true),
           }, t('rawMode')),
           h('button', {
             type: 'button',
             className: 'dsl-mode-button',
             'aria-pressed': rawMode ? 'false' : 'true',
+            'aria-label': t('parsedMode'),
             onClick: () => logModel.setParsedMode(true),
           }, t('parsedMode')),
           h('button', {
             type: 'button',
             className: 'dsl-button',
             'aria-pressed': paused ? 'true' : 'false',
+            'aria-label': paused ? t('resume') : t('pause'),
+            'aria-keyshortcuts': 'Control+Shift+P Meta+Shift+P',
+            title: paused ? t('shortcutResume') : t('shortcutPause'),
             onClick: () => paused ? logModel.resume() : logModel.pause(),
           }, paused ? t('resume') : t('pause')),
           h('button', {
             type: 'button',
             className: 'dsl-button',
             disabled: lineCount === 0,
+            'aria-label': t('clear'),
+            'aria-keyshortcuts': 'Control+Shift+L Meta+Shift+L',
+            title: t('shortcutClear'),
             onClick: () => logModel.clear(),
           }, t('clear')),
           h('button', {
             type: 'button',
             className: 'dsl-button',
             disabled: lineCount === 0,
+            'aria-label': t('save'),
+            'aria-keyshortcuts': 'Control+S Meta+S',
+            title: t('shortcutSave'),
             onClick: () => downloadLogText(logModel.exportText(), 'serial-log.txt'),
           }, t('save')),
           h('button', {
             type: 'button',
             className: 'dsl-button',
             disabled: selectedCount === 0 && visibleLines.length === 0,
-            onClick: () => copyLogText(logModel.copyText()),
+            'aria-label': t('copy'),
+            onClick: () => {
+              const copied = copyLogText(logModel.copyText());
+              logModel.setCopyStatus(copied ? 'copied' : 'failed');
+            },
           }, t('copy')),
+          h('button', {
+            type: 'button',
+            className: 'dsl-button',
+            'aria-label': t('copyAiSummary'),
+            onClick: () => {
+              const copied = copyLogText(logModel.getAiSummary());
+              logModel.setCopyStatus(copied ? 'ai-copied' : 'failed');
+            },
+          }, t('copyAiSummary')),
+          copyStatus === 'ai-copied'
+            ? h('span', { className: 'dsl-copy-status dsl-copy-status-success', role: 'status' }, t('copyAiSummaryCopied'))
+            : (copyStatus === 'copied'
+              ? h('span', { className: 'dsl-copy-status dsl-copy-status-success', role: 'status' }, t('copySucceeded'))
+              : (copyStatus === 'failed'
+                ? h('span', { className: 'dsl-copy-status dsl-copy-status-error', role: 'alert' }, t('copyFailed'))
+                : null)),
           h('span', { className: 'dsl-selected-count' },
             t('selectedCount', { count: selectedCount })),
           h('label', { className: 'dsl-toggle' },
@@ -3318,6 +3495,7 @@ window.__ModuleLoader__.load({
             h('span', null, t('autoScroll')),
           ),
         ),
+        h('p', { className: 'dsl-shortcuts' }, t('shortcutsHint')),
         h('section', { className: 'dsl-filters', 'aria-label': t('filtersHeading') },
           h('h3', { className: 'dsl-filter-title' }, t('filtersHeading')),
           h('div', { className: 'dsl-filter-row' },
@@ -3384,8 +3562,13 @@ window.__ModuleLoader__.load({
               h('input', {
                 className: 'dsl-input',
                 type: 'search',
+                name: 'search',
+                'data-dsl-search': 'true',
+                'aria-label': t('search'),
+                'aria-keyshortcuts': 'Control+K Meta+K',
                 value: search,
                 placeholder: t('searchPlaceholder'),
+                ref: node => { activeSearchInput = node; },
                 onChange: event => logModel.setSearch(event.target.value),
               }),
             ),
@@ -3432,6 +3615,9 @@ window.__ModuleLoader__.load({
           ),
           h('div', {
             className: 'dsl-log-viewport',
+            role: visibleLines.length > 0 ? 'listbox' : undefined,
+            'aria-multiselectable': visibleLines.length > 0 ? 'true' : undefined,
+            'aria-label': t('logHeading'),
             ref: autoScroll && !paused ? attachLogViewport : undefined,
           },
             visibleLines.length > 0
@@ -3528,6 +3714,7 @@ function renderSettingsSection(t, logSnapshot, logModel) {
           h('button', {
             type: 'button',
             className: 'dsl-button dsl-button-primary',
+            'aria-label': t('settingsSave'),
             onClick: () => logModel.saveSettings(),
           }, t('settingsSave')),
         ),
@@ -3543,6 +3730,77 @@ function renderSettingsSection(t, logSnapshot, logModel) {
             t('settingsLoadWarning', { count: loadErrors.length }))
           : null,
       );
+    }
+
+    function shortcutTargetIsEditable(target) {
+      if (target === null || typeof target !== 'object') return false;
+      const tagName = typeof target.tagName === 'string' ? target.tagName.toLowerCase() : '';
+      if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') return true;
+      if (target.isContentEditable === true) return true;
+      return typeof target.getAttribute === 'function' && target.getAttribute('contenteditable') === 'true';
+    }
+
+    let activeSearchInput = null;
+
+    function handlePanelKeyDown(event, t, logModel) {
+      if (!event || typeof event.key !== 'string') return false;
+      if (event.isComposing === true || event.repeat === true) return false;
+      if (!(event.ctrlKey === true || event.metaKey === true)) return false;
+      const key = event.key.toLowerCase();
+      const prevent = () => {
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+      };
+
+      // Ctrl/Cmd+S is intentionally global inside the panel, including inputs.
+      if (key === 's') {
+        prevent();
+        downloadLogText(logModel.exportText(), 'serial-log.txt');
+        return true;
+      }
+      if (shortcutTargetIsEditable(event.target)) return false;
+
+      if (key === 'k') {
+        const search = (event.currentTarget && typeof event.currentTarget.querySelector === 'function'
+          ? event.currentTarget.querySelector('[data-dsl-search="true"]')
+          : null) || activeSearchInput;
+        if (!search || typeof search.focus !== 'function') return false;
+        prevent();
+        search.focus();
+        if (typeof search.select === 'function') search.select();
+        return true;
+      }
+
+      if (key === 'p' && event.shiftKey === true) {
+        prevent();
+        const snapshot = logModel.getSnapshot();
+        if (snapshot.paused) logModel.resume();
+        else logModel.pause();
+        return true;
+      }
+
+      if (key === 'l' && event.shiftKey === true) {
+        prevent();
+        logModel.clear();
+        return true;
+      }
+
+      if (key === 'enter') {
+        prevent();
+        const snapshot = logModel.getSnapshot();
+        const status = snapshot.status;
+        const active = status === 'connecting'
+          || status === 'connected'
+          || status === 'reconnecting'
+          || status === 'disconnecting';
+        if (active || (status === 'error' && snapshot.session !== null)) {
+          void logModel.disconnect();
+        } else {
+          void logModel.connect();
+        }
+        return true;
+      }
+
+      return false;
     }
 
     function SerialLogPanel(props) {
@@ -3587,7 +3845,11 @@ function renderSettingsSection(t, logSnapshot, logModel) {
         || logSnapshot.session !== null
       );
 
-      return h('section', { className: 'dsl-panel', 'aria-label': t('title') },
+      return h('section', {
+        className: 'dsl-panel',
+        'aria-label': t('title'),
+        onKeyDown: event => handlePanelKeyDown(event, t, logModel),
+      },
         h('style', null, PANEL_CSS),
         h('div', { className: 'dsl-page' },
           h('header', { className: 'dsl-head' },

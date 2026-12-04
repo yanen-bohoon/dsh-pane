@@ -4,7 +4,7 @@ A Windows-first DeepSeek Harness (DSH) bundle for viewing serial logs from both 
 
 ## Status
 
-Plugin shell (issue 0001) is implemented. The bundle installs, registers the sidebar entry and global panel, and shows the empty state. Port discovery, serial connections, and log streaming are not implemented yet.
+Issues 0001–0010 and 0012 are implemented: plugin shell, port discovery, live serial sessions, native USB reconnect, error diagnostics, bounded buffering and controls, ESP-IDF parsing/filters, settings persistence, keyboard/accessibility polish, and the read-only AI `serial_log` tool plus Copy AI summary. Issue 0011 remains the real-hardware acceptance/release gate.
 
 ## Development
 
@@ -15,6 +15,10 @@ node --test --test-isolation=none "test/*.test.mjs"
 ```
 
 Install the local bundle from DSH's Plugins page using **Add plugin**, or point `plugin_manager` at this directory.
+
+## AI and human use
+
+The panel is the human-facing view; the `serial_log` Agent tool provides bounded read-only `ports`, `tail`, `search`, and `wait` access to the same buffer. Hardware connection and disconnect remain human actions.
 
 ## Target Environment
 
@@ -38,4 +42,4 @@ Install the local bundle from DSH's Plugins page using **Add plugin**, or point 
 
 ## Next Step
 
-Continue with [issue 0002](issues/0002-port-catalog.md) to add port discovery and classification, then connect it to the panel in issue 0003.
+Complete the [issue 0011](issues/0011-hardware-acceptance.md) hardware acceptance matrix (ESP32-S3 dual USB, C3, CP2102, CH340, FTDI, Windows 10/11, hot-plug, 1 MB/s soak) and release v0.1.

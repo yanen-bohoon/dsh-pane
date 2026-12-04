@@ -150,6 +150,10 @@ export class SerialSession {
     return this.#state;
   }
 
+  getSnapshot() {
+    return this.#snapshotFrame();
+  }
+
   getStats() {
     const buffer = this.#buffer.getStats();
     return {

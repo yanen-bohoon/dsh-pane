@@ -81,6 +81,8 @@ function createHarness(request) {
   const locales = createLocaleService();
   const calls = [];
   const slotRegistrations = [];
+  const rightTabs = [];
+  const openedTabs = [];
   const effects = [];
   let insideInject = 0;
 
@@ -125,10 +127,27 @@ function createHarness(request) {
     },
   };
 
+  const sidebarRight = {
+    mounted: null,
+    openTab(kind) {
+      openedTabs.push(kind);
+    },
+  };
+  const sidebarRightTabs = {
+    register(options) {
+      const record = { options, disposed: false };
+      rightTabs.push(record);
+      return () => {
+        record.disposed = true;
+      };
+    },
+  };
   const ctx = {
     locale: locales.service,
     slots,
     connection,
+    sidebarRight,
+    sidebarRightTabs,
     effect(callback, label) {
       const record = { label, disposed: false, cleanup: null };
       effects.push(record);
@@ -142,7 +161,7 @@ function createHarness(request) {
     },
   };
 
-  return { ctx, locales, calls, slotRegistrations, effects };
+  return { ctx, locales, calls, slotRegistrations, rightTabs, openedTabs, effects };
 }
 
 function boot(request) {

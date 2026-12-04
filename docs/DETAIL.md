@@ -1,6 +1,6 @@
 # Serial Log
 
-Serial Log is a DSH bundle that adds a **Serial Log** entry to the DSH sidebar and opens a global **Serial Log** panel in the main area. The panel belongs to the main workspace rather than a temporary dialog.
+Serial Log is a DSH bundle that adds a **Serial Log** tab to the right sidebar and a compact header utility button in the conversation title bar. The button sits with the right-sidebar controls and opens the tab; there is no left-sidebar "more" entry. The panel belongs to the right sidebar workspace, not a temporary dialog.
 
 ## Current status
 
@@ -23,7 +23,7 @@ Port discovery is **read-only**. The plugin enumerates ports and does not write 
 
 ## Usage
 
-Install and enable the bundle in DSH, then select **Serial Log** in the sidebar. Use **Refresh ports** after connecting or removing a device. Select a port, choose the baud rate for a UART bridge, and click **Connect**. Use the filter bar, raw/parsed toggle, search, copy/save, pause, clear, and settings controls as needed. Keyboard shortcuts include `Ctrl/Cmd+K` (search), `Ctrl/Cmd+Shift+P` (pause/resume), `Ctrl/Cmd+Shift+L` (clear), `Ctrl/Cmd+S` (save), and `Ctrl/Cmd+Enter` (connect/disconnect).
+Install and enable the bundle in DSH, then click the Serial Log header button beside the right-sidebar controls (or open the **Serial Log** tab in the right sidebar). Use **Refresh ports** after connecting or removing a device. Select a port, choose the baud rate for a UART bridge, and click **Connect**. Use the filter bar, raw/parsed toggle, search, copy/save, pause, clear, and settings controls as needed. Keyboard shortcuts include `Ctrl/Cmd+K` (search), `Ctrl/Cmd+Shift+P` (pause/resume), `Ctrl/Cmd+Shift+L` (clear), `Ctrl/Cmd+S` (save), and `Ctrl/Cmd+Enter` (connect/disconnect).
 
 The **Copy AI summary** button produces a bounded, human-readable excerpt for pasting into an AI conversation. The Agent `serial_log` tool exposes the same read-only semantics directly to the model.
 
@@ -48,7 +48,7 @@ The `serial_log` tool is read-only: it never opens, closes, reconnects, or write
 
 # 串口日志
 
-Serial Log 是一个 DSH bundle：它在 DSH 左侧栏添加「串口日志」入口，并在主区域打开全局「串口日志」面板。面板属于主工作区，不是临时弹窗。
+Serial Log 是一个 DSH bundle：它在右侧栏添加「串口日志」标签，并在会话标题栏右侧栏控件旁添加一个紧凑入口按钮；不再使用左侧栏「更多」里的入口。面板属于右侧栏工作区，不是临时弹窗。
 
 ## 当前状态
 
@@ -70,7 +70,7 @@ Serial Log 是一个 DSH bundle：它在 DSH 左侧栏添加「串口日志」�
 
 ## 使用方式
 
-在 DSH 中安装并启用该 bundle 后，在左侧栏选择「串口日志」。连接或移除设备后点击「刷新端口」。选择端口、为 UART 桥选择波特率，然后点击「连接」。可使用过滤栏、原始/解析切换、搜索、复制/保存、暂停、清空和设置。快捷键包括 `Ctrl/Cmd+K`（搜索）、`Ctrl/Cmd+Shift+P`（暂停/继续）、`Ctrl/Cmd+Shift+L`（清空）、`Ctrl/Cmd+S`（保存）和 `Ctrl/Cmd+Enter`（连接/断开）。
+在 DSH 中安装并启用该 bundle 后，在会话标题栏右侧栏控件旁点击「串口日志」按钮（或在右侧栏打开「串口日志」标签）。连接或移除设备后点击「刷新端口」。选择端口、为 UART 桥选择波特率，然后点击「连接」。可使用过滤栏、原始/解析切换、搜索、复制/保存、暂停、清空和设置。快捷键包括 `Ctrl/Cmd+K`（搜索）、`Ctrl/Cmd+Shift+P`（暂停/继续）、`Ctrl/Cmd+Shift+L`（清空）、`Ctrl/Cmd+S`（保存）和 `Ctrl/Cmd+Enter`（连接/断开）。
 
 「复制 AI 摘要」会生成有界、可读的日志摘要，便于粘贴给 AI；Agent 的 `serial_log` 工具直接提供同样语义的只读访问。
 

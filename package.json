@@ -33,11 +33,13 @@
         "@deepseek-ai/dsh-client-connection",
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-ui-layout",
-        "@deepseek-ai/dsh-client-ui-sidebar"
+        "@deepseek-ai/dsh-client-ui-sidebar",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
       ]
     }
   },
   "dependencies": {
+    "koffi": "^3.4.0",
     "serialport": "^13.0.0",
     "ws": "^8.23.1"
   }

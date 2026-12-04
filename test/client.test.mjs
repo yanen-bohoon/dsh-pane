@@ -252,6 +252,8 @@ function createHarness(options = {}) {
   const locales = createLocaleService();
   const injections = [];
   const slotRegistrations = [];
+  const rightTabs = [];
+  const openedTabs = [];
   const effects = [];
   const calls = [];
   let insideInject = 0;
@@ -301,10 +303,27 @@ function createHarness(options = {}) {
     },
   };
 
+  const sidebarRight = {
+    mounted: null,
+    openTab(kind) {
+      openedTabs.push(kind);
+    },
+  };
+  const sidebarRightTabs = {
+    register(options) {
+      const record = { options, disposed: false };
+      rightTabs.push(record);
+      return () => {
+        record.disposed = true;
+      };
+    },
+  };
   const ctx = {
     locale: locales.service,
     slots,
     connection,
+    sidebarRight,
+    sidebarRightTabs,
     effect(callback, label) {
       const record = { label, disposed: false, cleanup: null };
       effects.push(record);
@@ -318,7 +337,7 @@ function createHarness(options = {}) {
     },
   };
 
-  return { ctx, locales, injections, slotRegistrations, effects, calls };
+  return { ctx, locales, injections, slotRegistrations, rightTabs, openedTabs, effects, calls };
 }
 
 function boot(options = {}) {
@@ -394,10 +413,12 @@ test('client.js loads the @local/dsh-serial-log entry and declares the required 
   assert.equal(typeof plugin.parseEspLog, 'function');
   assert.equal(typeof plugin.parseEspLogLine, 'function');
   // The plugin object comes from another VM realm, so compare its array by value.
-  assert.equal(plugin.inject.length, 3);
+  assert.equal(plugin.inject.length, 5);
   assert.equal(plugin.inject[0], 'slots');
   assert.equal(plugin.inject[1], 'locale');
   assert.equal(plugin.inject[2], 'connection');
+  assert.equal(plugin.inject[3], 'sidebarRight');
+  assert.equal(plugin.inject[4], 'sidebarRightTabs');
   assert.equal(typeof plugin.apply, 'function');
 });
 
@@ -429,9 +450,10 @@ test('apply registers complete English and Chinese runtime dictionaries for seri
 test('every slot registration happens through slots.inject inside a named effect', () => {
   const { injections, slotRegistrations, effects } = boot();
 
-  assert.deepEqual(injections, ['main', 'sidebar.panellist']);
-  assert.equal(slotRegistrations.length, 2);
-  assert.equal(effects.length, 4);
+  assert.deepEqual(injections, ['main', 'sidebar.right.pane.tab', 'conversation.session.header.utilities']);
+  assert.equal(slotRegistrations.length, 3);
+  assert.equal(effects.length, 6);
+  assert.ok(!injections.includes('sidebar.panellist'), 'the old sidebar entry must be removed');
 
   for (const effect of effects) {
     assert.equal(typeof effect.label, 'string');
@@ -474,27 +496,84 @@ test('the panel model loads ports through the shared /api serialLog/ports/list R
   assert.equal(typeof calls[0].signal.aborted, 'boolean');
 });
 
-test('the sidebar entry is registered as serial-log at order 20 and its label resolves through locale', () => {
-  const { slotRegistrations, locales } = boot();
-  const sidebar = singleton(
-    slotRegistrations,
-    ({ options }) => options.name === 'sidebar.panellist',
-    'sidebar.panellist registration',
-  );
+test('the sidebar-right tab type is registered as serial-log with a locale-resolved title', () => {
+  const { rightTabs, locales } = boot();
+  assert.equal(rightTabs.length, 1);
+  const tab = rightTabs[0];
 
-  assert.equal(sidebar.options.id, 'serial-log');
-  assert.equal(sidebar.options.order, 20);
-  assert.equal(sidebar.options.locale, 'serialLog');
-  assert.equal(typeof sidebar.options.label, 'function');
-  assert.equal(typeof sidebar.component, 'function');
+  assert.equal(tab.options.id, '@local/dsh-serial-log/serial-log');
+  assert.equal(tab.options.kind, 'serial-log');
+  assert.equal(tab.options.keepMounted, true);
+  assert.equal(typeof tab.options.title, 'function');
 
   locales.setActive('en');
-  assert.equal(sidebar.options.label(), locales.translate('serialLog', 'panel'));
-  assert.equal(sidebar.options.label(), 'Serial Log');
+  assert.equal(tab.options.title(), locales.translate('serialLog', 'panel'));
+  assert.equal(tab.options.title(), 'Serial Log');
 
   locales.setActive('zh');
-  assert.equal(sidebar.options.label(), locales.translate('serialLog', 'panel'));
-  assert.equal(sidebar.options.label(), '串口日志');
+  assert.equal(tab.options.title(), locales.translate('serialLog', 'panel'));
+  assert.equal(tab.options.title(), '串口日志');
+});
+
+test('the sidebar-right pane body injects the same models and renders SerialLogPanel', () => {
+  const { slotRegistrations, model, logModel, locales } = boot();
+  const pane = singleton(
+    slotRegistrations,
+    ({ options }) => options.name === 'sidebar.right.pane.tab',
+    'sidebar.right.pane.tab registration',
+  );
+
+  assert.equal(pane.options.key, '@local/dsh-serial-log/serial-log');
+  assert.equal(pane.options.locale, 'serialLog');
+  assert.equal(typeof pane.options.inject, 'function');
+  const injected = pane.options.inject('session-1');
+  assert.equal(injected.model, model);
+  assert.equal(injected.logModel, logModel);
+  assert.equal(typeof injected.t, 'function');
+  assert.equal(pane.component, singleton(
+    slotRegistrations,
+    ({ options }) => options.name === 'main',
+    'main registration',
+  ).component);
+
+  const tree = pane.component({ ...injected, t: locales.service.bind('serialLog') });
+  assert.ok(findAll(tree, node => node.props?.className === 'dsl-panel').length === 1);
+});
+
+test('the conversation header utility renders a compact button that opens the serial-log tab', () => {
+  const { slotRegistrations, locales, openedTabs } = boot();
+  const header = singleton(
+    slotRegistrations,
+    ({ options }) => options.name === 'conversation.session.header.utilities',
+    'conversation.session.header.utilities registration',
+  );
+
+  assert.equal(header.options.id, 'serial-log');
+  assert.equal(header.options.order, 20);
+  assert.equal(header.options.locale, 'serialLog');
+  assert.equal(typeof header.options.inject, 'function');
+  const injected = header.options.inject('session-1');
+  assert.equal(typeof injected.t, 'function');
+
+  const t = locales.service.bind('serialLog');
+  const tree = header.component({ ...injected, t });
+  const button = singleton(findAll(tree, node => node.type === 'button'), () => true, 'header button');
+  assert.equal(button.props.type, 'button');
+  assert.equal(button.props.className, 'dsl-header-button');
+  assert.equal(button.props.title, locales.translate('serialLog', 'panel'));
+  assert.equal(button.props['aria-label'], locales.translate('serialLog', 'panel'));
+  button.props.onClick();
+  assert.deepEqual(openedTabs, ['serial-log']);
+
+  const icon = singleton(findAll(button, node => node.type === 'svg'), () => true, 'header icon');
+  assert.equal(icon.props.width, 18);
+  assert.equal(icon.props.height, 18);
+  assert.equal(icon.props.stroke, 'currentColor');
+  const style = singleton(findAll(button, node => node.type === 'style'), () => true, 'header style');
+  const css = style.props.children.join('\n');
+  assert.match(css, /\.dsl-header-button\s*\{/);
+  assert.match(css, /:focus-visible/);
+  assert.match(css, /var\(--dsw-alias-/);
 });
 
 test('the panel renders the empty state, all three connection steps, and the shell limitation in English', async () => {
@@ -583,37 +662,35 @@ test('the panel CSS uses DSH theme variables for every color', async () => {
   }
 });
 
-test('the sidebar icon is an original currentColor SVG sized by the sidebar', () => {
-  const { slotRegistrations } = boot();
-  const sidebar = singleton(
+test('the header icon is an original currentColor SVG sized compactly', () => {
+  const { slotRegistrations, locales } = boot();
+  const header = singleton(
     slotRegistrations,
-    ({ options }) => options.name === 'sidebar.panellist',
-    'sidebar.panellist registration',
+    ({ options }) => options.name === 'conversation.session.header.utilities',
+    'conversation.session.header.utilities registration',
   );
+  const button = header.component({ t: locales.service.bind('serialLog') });
+  const icon = singleton(findAll(button, node => node.type === 'svg'), () => true, 'header icon');
 
-  for (const [size, active] of [[16, false], [22, true]]) {
-    const icon = sidebar.component({ size, active });
-    assert.equal(icon.type, 'svg');
-    assert.equal(icon.props.width, size);
-    assert.equal(icon.props.height, size);
-    assert.equal(icon.props.viewBox, '0 0 24 24');
-    assert.equal(icon.props.stroke, 'currentColor');
-    assert.equal(icon.props.fill, 'none');
-    assert.equal(icon.props['aria-hidden'], true);
-    assert.equal(icon.props.style.opacity, active ? 1 : 0.85);
+  assert.equal(icon.props.width, 18);
+  assert.equal(icon.props.height, 18);
+  assert.equal(icon.props.viewBox, '0 0 24 24');
+  assert.equal(icon.props.stroke, 'currentColor');
+  assert.equal(icon.props.fill, 'none');
+  assert.equal(icon.props['aria-hidden'], true);
 
-    const shapes = findAll(icon, (node) => ['path', 'rect', 'circle'].includes(node.type));
-    assert.ok(shapes.length >= 4, 'the icon needs a recognizable serial-terminal drawing');
-    for (const shape of shapes) {
-      if ('fill' in shape.props) assert.ok(['none', 'currentColor'].includes(shape.props.fill));
-      if ('stroke' in shape.props) assert.ok(['none', 'currentColor'].includes(shape.props.stroke));
-    }
+  const shapes = findAll(icon, (node) => ['path', 'rect', 'circle'].includes(node.type));
+  assert.ok(shapes.length >= 4, 'the icon needs a recognizable serial-terminal drawing');
+  for (const shape of shapes) {
+    if ('fill' in shape.props) assert.ok(['none', 'currentColor'].includes(shape.props.fill));
+    if ('stroke' in shape.props) assert.ok(['none', 'currentColor'].includes(shape.props.stroke));
   }
 });
 
 test('unloading the effects disposes every slot and dictionary registration without throwing', async () => {
-  const { slotRegistrations, effects, locales, model, calls } = boot();
+  const { slotRegistrations, rightTabs, effects, locales, model, calls } = boot();
   assert.equal(slotRegistrations.every(({ disposed }) => disposed === false), true);
+  assert.equal(rightTabs.every(({ disposed }) => disposed === false), true);
 
   for (const effect of [...effects].reverse()) {
     assert.doesNotThrow(() => effect.cleanup?.());
@@ -625,6 +702,9 @@ test('unloading the effects disposes every slot and dictionary registration with
   assert.equal(locales.dictionaries.has('serialLog'), false);
   for (const registration of slotRegistrations) {
     assert.equal(registration.disposed, true);
+  }
+  for (const tab of rightTabs) {
+    assert.equal(tab.disposed, true);
   }
 
   const callsBefore = calls.length;

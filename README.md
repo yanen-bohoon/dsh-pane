@@ -20,7 +20,7 @@ Install the local bundle from DSH's Plugins page using **Add plugin**, or point 
 
 The panel is the human-facing view; the `serial_log` Agent tool provides bounded read-only `ports`, `tail`, `search`, and `wait` access to the same buffer. `serial_session` lets AI open/close the same Host serial session as a human, and the panel auto-attaches to an AI-created session. `serial_flash` can probe/plan and directly flash or erase without approval, same as a human, while the Host suspends and resumes the same session so human and AI keep seeing the same live output. Hardware connection, flashing, and disconnect use the same service for both.
 
-`serial_flash` execution needs `esptool` available to the DSH Host (`python -m esptool`); `plan` works without it. The flashing workflow never lets AI open a separate COM port; AI and human have the same flash/erase rights with no approval prompt.
+`serial_flash` execution needs `esptool` available to the DSH Host (`python -m esptool`); `plan` works without it. The flashing workflow never lets AI open a separate COM port; AI and human have the same flash/erase rights with no approval prompt. Production serial I/O runs in a forked worker process so a native USB COM handle is released when the session is closed or suspended for esptool.
 
 ## Firmware Flashing
 
@@ -46,7 +46,7 @@ The panel is the human-facing view; the `serial_log` Agent tool provides bounded
 ## Planned Shape
 
 - A DSH bundle with a Host half that owns serial-port access.
-- A Client half that registers a global **Serial Log** panel in the DSH left sidebar and main area.
+- A Client half that registers a **Serial Log** tab in the right sidebar and a header utility button in the conversation title bar; the left-sidebar "more" entry is no longer used.
 - One active serial session at a time in the first release, with fast switching between ports.
 - Raw log capture, host timestamps, filters, and optional ESP-IDF log parsing.
 

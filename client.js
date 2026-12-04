@@ -5,6 +5,8 @@ window.__ModuleLoader__.load({
     const h = React.createElement;
 
     const NS = 'serialLog';
+    const TAB_ID = '@local/dsh-serial-log/serial-log';
+    const KIND = 'serial-log';
 
     const zh = {
       panel: '串口日志',
@@ -2403,10 +2405,35 @@ window.__ModuleLoader__.load({
       }
     }
 
+    const HEADER_CSS = `
+.dsl-header-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+.dsl-header-button:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+.dsl-header-button:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+`;
+
     const PANEL_CSS = `
 .dsl-panel {
   box-sizing: border-box;
   width: 100%;
+  min-width: 0;
   height: 100%;
   min-height: 0;
   flex: 1 1 auto;
@@ -4508,7 +4535,7 @@ function renderApprovalBanner(t, logSnapshot, logModel) {
     }
 
     return {
-      inject: ['slots', 'locale', 'connection'],
+      inject: ['slots', 'locale', 'connection', 'sidebarRight', 'sidebarRightTabs'],
       SerialLogSettingsStore,
       parseEspLogLine,
       parseEspLog,
@@ -4532,19 +4559,44 @@ function renderApprovalBanner(t, logSnapshot, logModel) {
           logModel.dispose();
           portModel.dispose();
         }, 'serial-log: state models');
+
+        const HeaderButton = ({ t: translate }) => h('button', {
+          type: 'button',
+          className: 'dsl-header-button',
+          title: translate('panel'),
+          'aria-label': translate('panel'),
+          'data-dsh-serial-log-header': 'true',
+          onClick: () => ctx.sidebarRight.openTab(KIND),
+        },
+          h('style', null, HEADER_CSS),
+          SerialLogIcon({ size: 18, active: true }),
+        );
+
+        ctx.effect(() => ctx.sidebarRightTabs.register({
+          id: TAB_ID,
+          kind: KIND,
+          title: () => t('panel'),
+          keepMounted: true,
+        }), 'serial-log: sidebar-right tab type');
         ctx.effect(() => ctx.slots.inject('main', () => ctx.slots.register({
           name: 'main',
           key: 'serial-log',
           locale: NS,
           inject: () => ({ model: portModel, logModel }),
         }, SerialLogPanel)), 'serial-log: global panel');
-        ctx.effect(() => ctx.slots.inject('sidebar.panellist', () => ctx.slots.register({
-          name: 'sidebar.panellist',
+        ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
+          name: 'sidebar.right.pane.tab',
+          key: TAB_ID,
+          locale: NS,
+          inject: () => ({ model: portModel, logModel, t }),
+        }, SerialLogPanel)), 'serial-log: sidebar-right tab body');
+        ctx.effect(() => ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
+          name: 'conversation.session.header.utilities',
           id: 'serial-log',
           order: 20,
           locale: NS,
-          label: () => t('panel'),
-        }, SerialLogIcon)), 'serial-log: sidebar entry');
+          inject: (sessionId) => ({ t }),
+        }, HeaderButton)), 'serial-log: header button');
       },
     };
   },

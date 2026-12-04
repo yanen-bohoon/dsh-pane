@@ -237,6 +237,8 @@ function createHarness(options = {}) {
   const calls = [];
   const sockets = [];
   const slotRegistrations = [];
+  const rightTabs = [];
+  const openedTabs = [];
   const effects = [];
   let insideInject = 0;
 
@@ -279,10 +281,27 @@ function createHarness(options = {}) {
     },
   };
 
+  const sidebarRight = {
+    mounted: null,
+    openTab(kind) {
+      openedTabs.push(kind);
+    },
+  };
+  const sidebarRightTabs = {
+    register(options) {
+      const record = { options, disposed: false };
+      rightTabs.push(record);
+      return () => {
+        record.disposed = true;
+      };
+    },
+  };
   const ctx = {
     locale: locales.service,
     slots,
     connection,
+    sidebarRight,
+    sidebarRightTabs,
     effect(callback, label) {
       const record = { label, disposed: false, cleanup: null };
       effects.push(record);
@@ -296,7 +315,7 @@ function createHarness(options = {}) {
     },
   };
 
-  return { ctx, locales, calls, sockets, slotRegistrations, effects };
+  return { ctx, locales, calls, sockets, slotRegistrations, rightTabs, openedTabs, effects };
 }
 
 function boot(options = {}) {

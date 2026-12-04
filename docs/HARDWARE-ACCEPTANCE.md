@@ -58,7 +58,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 - `serial_log` live: **PASS API**; after AI open, tail/search/wait returned valid empty results (receiver silent); no `session/not-found`.
 - `serial_flash probe` on COM18: **FAIL**; `flash/port-busy` after the session suspend; `esptool 5.7.0` could not open COM18. `resumeAfterFlash` also failed with `Access denied`.
 - `serial_flash flash`: **NOT RUN**; no firmware bytes written.
-- Direct esptool after `serial_session close`: **FAIL**; COM18 still busy/hung, so a physical USB re-enumeration is required before flashing.
+- Direct esptool after `serial_session close`: **FAIL**; COM18 still busy. However, manual connection from the Serial Log panel works, so this is **not a hardware/USB enumeration problem**; it is the plugin's AI-created session close/suspend path not releasing the Node serialport handle.
 - Hardware blockers: no CP210x/CH340/FTDI, ESP32-C3/S2, Windows 11, or hub.
 
 ## P0 finding: AI connection parity
@@ -94,7 +94,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 **Finding (2026-12-04):** `serial_flash probe` reports `Probe started; serial session suspended for esptool.` but esptool then fails with `Could not open COM18 ... PermissionError(13)`. `resumeAfterFlash` also fails with `Opening COM18: Access denied`. Closing the session first does not release the native ESP32 USB CDC handle; direct esptool still reports busy.
 
-**Impact:** real probe/flash/erase cannot be accepted on the ESP32-S3 native USB port until the suspend/close release path is fixed or the port is physically re-enumerated. No firmware bytes were written.
+**Impact:** real probe/flash/erase cannot be accepted on the ESP32-S3 native USB port until the suspend/close release path is fixed. The port is not defective: a manual panel connection succeeds, so this is a plugin lifecycle bug, not a hardware re-enumeration issue. No firmware bytes were written.
 
 **Status: OPEN P1.**
 

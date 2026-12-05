@@ -38,6 +38,7 @@ export class LogRingBuffer {
       const entry = { text, hostTime: line?.hostTime };
       if (line !== null && typeof line === 'object' && line.source !== undefined) entry.source = line.source;
       if (line !== null && typeof line === 'object' && line.kind !== undefined) entry.kind = line.kind;
+      if (line !== null && typeof line === 'object' && line.direction !== undefined) entry.direction = line.direction;
       this.#lines.push(entry);
       this.#bytes += Buffer.byteLength(text, 'utf8');
     }
@@ -64,6 +65,7 @@ export class LogRingBuffer {
         hostTime: line.hostTime,
         ...line.source === undefined ? {} : { source: line.source },
         ...line.kind === undefined ? {} : { kind: line.kind },
+        ...line.direction === undefined ? {} : { direction: line.direction },
       })),
       droppedLines: this.#droppedLines,
     };

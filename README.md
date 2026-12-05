@@ -4,7 +4,7 @@ A Windows-first DeepSeek Harness (DSH) bundle for viewing serial logs from both 
 
 ## Status
 
-Issues 0001–0010, 0012, and 0013 are implemented: plugin shell, port discovery, live serial sessions, native USB reconnect, error diagnostics, bounded buffering and controls, ESP-IDF parsing/filters, settings persistence, keyboard/accessibility polish, the read-only AI `serial_log` tool plus Copy AI summary, AI `serial_session` connection parity, and AI/human-equal `serial_flash` with live flash output in the same human-visible session. Issue 0011 remains the real-hardware acceptance/release gate.
+Issues 0001–0010, 0012, and 0013 are implemented, and the v0.2 multi-session workbench is implemented: plugin shell, port discovery, multiple concurrent live serial sessions, native USB reconnect, error diagnostics, bounded buffering and controls, ESP-IDF parsing/filters, settings persistence, keyboard/accessibility polish, the read-only AI `serial_log` tool, AI `serial_session` connection parity, AI/human-equal `serial_flash`, and serial TX with text/HEX + inline CLI input. The finalized UI uses a collapsible session rail, terminal tabs, single/side-by-side/stacked panes, a terminal-internal one-row composer, and per-pane action bars. Issue 0011 remains the real-hardware acceptance/release gate.
 
 ## Development
 
@@ -47,8 +47,8 @@ The panel is the human-facing view; the `serial_log` Agent tool provides bounded
 
 - A DSH bundle with a Host half that owns serial-port access.
 - A Client half that registers a **Serial Log** tab in the right sidebar and a header utility button in the conversation title bar; the left-sidebar "more" entry is no longer used.
-- One active serial session at a time in the first release, with fast switching between ports.
-- Raw log capture, host timestamps, filters, and optional ESP-IDF log parsing.
+- Multiple concurrent serial sessions, a terminal tab per session, and single / side-by-side / stacked pane layouts.
+- Raw log capture, host timestamps, filters, optional ESP-IDF log parsing, and serial transmit from a one-row terminal composer or inline CLI prompt.
 
 ## Next Step
 

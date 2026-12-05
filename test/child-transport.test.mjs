@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { ChildProcessSerialTransport } from '../host/serial-transport.js';
+import { createSerialOpenOptions } from '../host/serial-open-options.js';
 
 class FakeChild extends EventEmitter {
   constructor(onSend) {
@@ -75,6 +76,211 @@ test('ChildProcessSerialTransport: opens, streams data, forwards signals, and cl
   await transport.close();
   assert.equal(transport.isOpen, false);
   assert.equal(closes.length, 1);
+});
+
+test('serial worker open options carry framing and flow control into serialport', () => {
+  assert.deepEqual(createSerialOpenOptions({
+    path: 'COM18',
+    baudRate: 921600,
+    dataBits: 6,
+    parity: 'odd',
+    stopBits: 2,
+    rtscts: true,
+  }), {
+    path: 'COM18',
+    baudRate: 921600,
+    autoOpen: false,
+    dataBits: 6,
+    parity: 'odd',
+    stopBits: 2,
+    rtscts: true,
+  });
+
+  assert.deepEqual(createSerialOpenOptions({ path: 'COM18' }), {
+    path: 'COM18',
+    baudRate: 115200,
+    autoOpen: false,
+  });
+});
+
+test('ChildProcessSerialTransport: framing options are included in the worker open message', async () => {
+  const { forkImpl, children } = createForked((child, message) => {
+    if (message.type === 'open') queueMicrotask(() => child.emit('message', { type: 'open' }));
+    if (message.type === 'close') {
+      queueMicrotask(() => {
+        child.emit('message', { type: 'closed' });
+        child.emit('exit', 0, null);
+      });
+    }
+  });
+  const transport = new ChildProcessSerialTransport({
+    path: 'COM18',
+    baudRate: 921600,
+    dataBits: 6,
+    parity: 'odd',
+    stopBits: 2,
+    flow: 'rtscts',
+    rts: true,
+    dtr: true,
+    forkImpl,
+    workerPath: 'worker.js',
+    closeTimeoutMs: 300,
+  });
+
+  await transport.open();
+  assert.deepEqual(children[0].sent[0], {
+    type: 'open',
+    path: 'COM18',
+    baudRate: 921600,
+    dataBits: 6,
+    parity: 'odd',
+    stopBits: 2,
+    rtscts: true,
+  });
+  await transport.close();
+});
+
+test('ChildProcessSerialTransport: writes a byte array to the worker and resolves write-result', async () => {
+  const { forkImpl, children } = createForked((child, message) => {
+    if (message.type === 'open') {
+      queueMicrotask(() => child.emit('message', { type: 'open' }));
+    } else if (message.type === 'write') {
+      queueMicrotask(() => child.emit('message', {
+        type: 'write-result',
+        id: message.id,
+        bytesWritten: Buffer.from(message.data).length,
+      }));
+    } else if (message.type === 'close') {
+      queueMicrotask(() => {
+        child.emit('message', { type: 'closed' });
+        child.emit('exit', 0, null);
+      });
+    }
+  });
+  const transport = new ChildProcessSerialTransport({
+    path: 'COM18',
+    baudRate: 115200,
+    forkImpl,
+    workerPath: 'worker.js',
+    closeTimeoutMs: 300,
+  });
+
+  await transport.open();
+  const result = await transport.write('AT\r\n');
+
+  assert.deepEqual(result, { bytesWritten: 4 });
+  const message = children[0].sent.find((entry) => entry.type === 'write');
+  assert.equal(typeof message.id, 'string');
+  assert.ok(Array.isArray(message.data));
+  assert.deepEqual(message.data, [...Buffer.from('AT\r\n')]);
+  assert.equal(Buffer.from(message.data).toString(), 'AT\r\n');
+
+  await transport.close();
+});
+
+test('ChildProcessSerialTransport: write rejects when the worker reports an error', async () => {
+  const { forkImpl } = createForked((child, message) => {
+    if (message.type === 'open') {
+      queueMicrotask(() => child.emit('message', { type: 'open' }));
+    } else if (message.type === 'write') {
+      queueMicrotask(() => child.emit('message', {
+        type: 'write-result',
+        id: message.id,
+        error: { message: 'write failed', code: 'port/write-failed' },
+      }));
+    }
+  });
+  const transport = new ChildProcessSerialTransport({
+    path: 'COM18',
+    baudRate: 115200,
+    forkImpl,
+    workerPath: 'worker.js',
+    closeTimeoutMs: 300,
+  });
+
+  await transport.open();
+  await assert.rejects(transport.write('AT'), (error) => {
+    assert.equal(error.code, 'port/write-failed');
+    assert.match(error.message, /write failed/);
+    return true;
+  });
+});
+
+test('ChildProcessSerialTransport: write times out without a worker answer', async () => {
+  const { forkImpl } = createForked((child, message) => {
+    if (message.type === 'open') queueMicrotask(() => child.emit('message', { type: 'open' }));
+  });
+  const transport = new ChildProcessSerialTransport({
+    path: 'COM18',
+    baudRate: 115200,
+    forkImpl,
+    workerPath: 'worker.js',
+    writeTimeoutMs: 20,
+    closeTimeoutMs: 300,
+  });
+
+  await transport.open();
+  await assert.rejects(transport.write('AT'), (error) => {
+    assert.equal(error.code, 'session/write-timeout');
+    return true;
+  });
+});
+
+test('ChildProcessSerialTransport: an explicit closeTimeoutMs also bounds write requests', async () => {
+  const { forkImpl } = createForked((child, message) => {
+    if (message.type === 'open') queueMicrotask(() => child.emit('message', { type: 'open' }));
+  });
+  const transport = new ChildProcessSerialTransport({
+    path: 'COM18',
+    baudRate: 115200,
+    forkImpl,
+    workerPath: 'worker.js',
+    closeTimeoutMs: 20,
+  });
+
+  await transport.open();
+  await assert.rejects(transport.write('AT'), (error) => {
+    assert.equal(error.code, 'session/write-timeout');
+    return true;
+  });
+});
+
+test('ChildProcessSerialTransport: write against a closed transport rejects without sending', async () => {
+  const { forkImpl, children } = createForked(() => {});
+  const transport = new ChildProcessSerialTransport({
+    path: 'COM18',
+    baudRate: 115200,
+    forkImpl,
+    workerPath: 'worker.js',
+  });
+
+  await assert.rejects(transport.write('AT'), (error) => {
+    assert.equal(error.code, 'port/not-open');
+    return true;
+  });
+  assert.equal(children.length, 0);
+});
+
+test('ChildProcessSerialTransport: a pending write rejects when the worker exits', async () => {
+  const { forkImpl, children } = createForked((child, message) => {
+    if (message.type === 'open') queueMicrotask(() => child.emit('message', { type: 'open' }));
+  });
+  const transport = new ChildProcessSerialTransport({
+    path: 'COM18',
+    baudRate: 115200,
+    forkImpl,
+    workerPath: 'worker.js',
+    writeTimeoutMs: 1000,
+  });
+
+  await transport.open();
+  const pending = transport.write('AT');
+  children[0].emit('exit', 1, null);
+
+  await assert.rejects(pending, (error) => {
+    assert.equal(error.code, 'session/transport-exited');
+    return true;
+  });
 });
 
 test('ChildProcessSerialTransport: open errors reject with the worker error code', async () => {

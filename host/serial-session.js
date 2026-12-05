@@ -4,8 +4,33 @@ import { LogRingBuffer } from './log-ring-buffer.js';
 const OPEN_FAILED = 'port/open-failed';
 const CLOSE_FAILED = 'session/close-failed';
 const STREAM_FAILED = 'session/stream-failed';
+const WRITE_FAILED = 'session/write-failed';
 const DEFAULT_RECONNECT_DELAYS = [500, 1000, 2000];
 const DEFAULT_STATS_INTERVAL_MS = 1000;
+const DEFAULT_DATA_BITS = 8;
+const DEFAULT_PARITY = 'none';
+const DEFAULT_STOP_BITS = 1;
+const DEFAULT_FLOW = 'none';
+
+const DATA_BITS_VALUES = [5, 6, 7, 8];
+const PARITY_VALUES = ['none', 'even', 'odd'];
+const FLOW_VALUES = ['none', 'rtscts'];
+
+function normalizeDataBits(value) {
+  return DATA_BITS_VALUES.includes(value) ? value : DEFAULT_DATA_BITS;
+}
+
+function normalizeParity(value) {
+  return PARITY_VALUES.includes(value) ? value : DEFAULT_PARITY;
+}
+
+function normalizeStopBits(value) {
+  return value === 2 ? 2 : DEFAULT_STOP_BITS;
+}
+
+function normalizeFlow(value) {
+  return FLOW_VALUES.includes(value) ? value : DEFAULT_FLOW;
+}
 
 const OPEN_ERROR_PATTERNS = [
   { code: 'port/busy', pattern: /access (?:is )?denied|\bebusy\b|\bbusy\b|被占用/i },
@@ -59,6 +84,25 @@ function normalizeOpenError(error) {
   });
 }
 
+function normalizeWriteData(data) {
+  if (Buffer.isBuffer(data)) return data;
+  if (typeof data === 'string') return Buffer.from(data, 'utf8');
+  if (data instanceof Uint8Array) return Buffer.from(data);
+  if (data instanceof ArrayBuffer) return Buffer.from(new Uint8Array(data));
+  if (data !== null && typeof data === 'object' && data.type === 'Buffer' && Array.isArray(data.data)) {
+    return Buffer.from(data.data);
+  }
+  throw new TypeError('SerialSession.write requires a string, Buffer, or Uint8Array');
+}
+
+function splitWriteLines(buffer) {
+  if (buffer.length === 0) return [];
+  const text = buffer.toString('utf8');
+  const parts = text.split(/\r\n|\n|\r/);
+  if (parts.length > 0 && parts[parts.length - 1] === '') parts.pop();
+  return parts;
+}
+
 function normalizeReconnectDelays(value) {
   if (!Array.isArray(value)) return [...DEFAULT_RECONNECT_DELAYS];
   const delays = value.filter((delay) => typeof delay === 'number' && Number.isFinite(delay) && delay >= 0);
@@ -107,6 +151,12 @@ export class SerialSession {
     path,
     baudRate = 115200,
     kind = 'unknown',
+    dataBits = DEFAULT_DATA_BITS,
+    parity = DEFAULT_PARITY,
+    stopBits = DEFAULT_STOP_BITS,
+    flow = DEFAULT_FLOW,
+    rts = false,
+    dtr = false,
     transport,
     transportFactory,
     autoReconnect = false,
@@ -128,6 +178,12 @@ export class SerialSession {
     this.path = path;
     this.baudRate = baudRate;
     this.kind = kind;
+    this.dataBits = normalizeDataBits(dataBits);
+    this.parity = normalizeParity(parity);
+    this.stopBits = normalizeStopBits(stopBits);
+    this.flow = normalizeFlow(flow);
+    this.rts = rts === true;
+    this.dtr = dtr === true;
     this.#buffer = new LogRingBuffer({ maxLines, maxBytes });
     this.#statsIntervalMs = typeof statsIntervalMs === 'number' && Number.isFinite(statsIntervalMs) && statsIntervalMs > 0
       ? statsIntervalMs
@@ -145,6 +201,12 @@ export class SerialSession {
       id: this.id,
       path: this.path,
       baudRate: this.baudRate,
+      dataBits: this.dataBits,
+      parity: this.parity,
+      stopBits: this.stopBits,
+      flow: this.flow,
+      rts: this.rts,
+      dtr: this.dtr,
     };
     if (this.#stableId !== null) info.stableId = this.#stableId;
     return info;
@@ -286,7 +348,7 @@ export class SerialSession {
     try {
       await transport.open();
       if (typeof transport.setSignals === 'function') {
-        await transport.setSignals({ dtr: false, rts: false });
+        await transport.setSignals({ dtr: this.dtr, rts: this.rts });
       }
       this.#setState('connected');
       this.#startStats();
@@ -314,6 +376,44 @@ export class SerialSession {
     };
   }
 
+  /**
+   * Write bytes to the open transport, then append the written text to the
+   * shared log buffer as TX lines. TX lines are emitted through the normal
+   * `data` frame but are never fed back into the RX line assembler.
+   *
+   * @param {string | Buffer | Uint8Array} data
+   * @param {{source?: string}} [options]
+   * @returns {Promise<{bytesWritten: number}>}
+   */
+  async write(data, { source = 'human' } = {}) {
+    if (this.#state !== 'connected') {
+      throw new SerialSessionError('session/not-connected', `Session ${this.id} is not connected`);
+    }
+    const transport = this.#transport;
+    if (transport === null || typeof transport.write !== 'function') {
+      throw new SerialSessionError('session/write-unavailable', `Session ${this.id} has no writable transport`);
+    }
+
+    const buffer = normalizeWriteData(data);
+    try {
+      await transport.write(buffer);
+    } catch (error) {
+      const message = errorMessage(error);
+      const code = error !== null && typeof error === 'object'
+        && typeof error.code === 'string'
+        && (error.code.startsWith('session/') || error.code.startsWith('port/'))
+        ? error.code
+        : WRITE_FAILED;
+      throw new SerialSessionError(code, message, {
+        cause: error instanceof Error ? error.name : undefined,
+      });
+    }
+
+    const sourceName = typeof source === 'string' && source.length > 0 ? source : 'human';
+    this.#appendWriteLines(buffer, sourceName);
+    return { bytesWritten: buffer.length };
+  }
+
   async open() {
     if (this.#state === 'connecting' || this.#state === 'connected' || this.#state === 'reconnecting' || this.#state === 'flashing' || this.#state === 'resuming') {
       throw new SerialSessionError('session/already-open', `Session ${this.id} is already open`);
@@ -339,7 +439,7 @@ export class SerialSession {
     try {
       await transport.open();
       if (typeof transport.setSignals === 'function') {
-        await transport.setSignals({ dtr: false, rts: false });
+        await transport.setSignals({ dtr: this.dtr, rts: this.rts });
       }
       this.#setState('connected');
       this.#startStats();
@@ -411,6 +511,12 @@ export class SerialSession {
         path: this.path,
         baudRate: this.baudRate,
         kind: this.kind,
+        dataBits: this.dataBits,
+        parity: this.parity,
+        stopBits: this.stopBits,
+        flow: this.flow,
+        rts: this.rts,
+        dtr: this.dtr,
       });
     }
     return this.#fixedTransport;
@@ -556,7 +662,7 @@ export class SerialSession {
         return;
       }
       if (typeof transport.setSignals === 'function') {
-        await transport.setSignals({ dtr: false, rts: false });
+        await transport.setSignals({ dtr: this.dtr, rts: this.rts });
       }
       if (!this.#isReconnectCurrent(generation)) {
         await this.#discardTransport(transport);
@@ -594,6 +700,19 @@ export class SerialSession {
     const lines = this.#flashAssembler.flush(Date.now())
       .map((line) => ({ ...line, source: 'flash' }));
     if (lines.length > 0) this.#appendLines(lines);
+  }
+
+  #appendWriteLines(buffer, source) {
+    const parts = splitWriteLines(buffer);
+    if (parts.length === 0) return;
+    const hostTime = Date.now();
+    this.#appendLines(parts.map((text) => ({
+      text,
+      hostTime,
+      source,
+      kind: 'tx',
+      direction: 'tx',
+    })));
   }
 
   #appendLines(lines) {

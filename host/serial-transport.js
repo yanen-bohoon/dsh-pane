@@ -1,8 +1,11 @@
 import { SerialPort as NativeSerialPort } from 'serialport';
 import { fork, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createSerialOpenOptions } from './serial-open-options.js';
 
 const DEFAULT_WORKER_PATH = fileURLToPath(new URL('./serial-worker.js', import.meta.url));
+const DEFAULT_CLOSE_TIMEOUT_MS = 1000;
+const DEFAULT_WRITE_TIMEOUT_MS = 5000;
 
 function toTransportError(error, fallbackCode = 'session/transport-failed') {
   let value;
@@ -77,6 +80,10 @@ export class SerialTransport {
   async setSignals() {
     throw new Error('SerialTransport.setSignals must be implemented');
   }
+
+  async write() {
+    throw new Error('SerialTransport.write must be implemented');
+  }
 }
 
 function invokeCallbackMethod(target, method, args) {
@@ -126,6 +133,12 @@ export class SerialPortTransport extends SerialTransport {
   constructor({
     path,
     baudRate = 115200,
+    dataBits,
+    parity,
+    stopBits,
+    flow,
+    rts = false,
+    dtr = false,
     SerialPortClass = NativeSerialPort,
     SerialPort: InjectedSerialPort,
     serialPort: InjectedSerialPortLowercase,
@@ -142,6 +155,12 @@ export class SerialPortTransport extends SerialTransport {
     }
     this.path = path;
     this.baudRate = baudRate;
+    this.dataBits = Number.isInteger(dataBits) ? dataBits : null;
+    this.parity = typeof parity === 'string' ? parity : null;
+    this.stopBits = Number.isInteger(stopBits) ? stopBits : null;
+    this.flow = flow === 'rtscts' || flow === 'none' ? flow : null;
+    this.rts = rts === true;
+    this.dtr = dtr === true;
     this.SerialPortClass = InjectedSerialPort ?? InjectedSerialPortLowercase ?? SerialPortClass;
     this.portFactory = SerialPortFactory ?? portFactory ?? null;
     this.closeTimeoutMs = closeTimeoutMs;
@@ -154,11 +173,14 @@ export class SerialPortTransport extends SerialTransport {
   async open() {
     if (this.#port !== null) return;
 
-    const options = {
+    const options = createSerialOpenOptions({
       path: this.path,
       baudRate: this.baudRate,
-      autoOpen: false,
-    };
+      dataBits: this.dataBits,
+      parity: this.parity,
+      stopBits: this.stopBits,
+      rtscts: this.flow === null ? null : this.flow === 'rtscts',
+    });
     const port = this.portFactory === null
       ? new this.SerialPortClass(options)
       : this.portFactory(options);
@@ -187,7 +209,7 @@ export class SerialPortTransport extends SerialTransport {
 
     try {
       await invokeCallbackMethod(port, 'open', []);
-      await invokeCallbackMethod(port, 'set', [{ dtr: false, rts: false }]);
+      await invokeCallbackMethod(port, 'set', [{ dtr: this.dtr, rts: this.rts }]);
     } catch (error) {
       this.#detachPortListeners(port);
       this.#port = null;
@@ -302,6 +324,44 @@ export class SerialPortTransport extends SerialTransport {
     await invokeCallbackMethod(this.#port, 'set', [{ dtr, rts }]);
   }
 
+  /**
+   * Write a Buffer through serialport's callback API. Rejects when the port is
+   * not open or the write callback reports an error.
+   *
+   * @param {string | Buffer | Uint8Array} data
+   * @returns {Promise<{bytesWritten: number}>}
+   */
+  async write(data) {
+    const port = this.#port;
+    if (port === null || port.isOpen !== true) {
+      throw Object.assign(new Error('Serial port is not open'), { code: 'port/not-open' });
+    }
+
+    const buffer = toChunk(data);
+    await new Promise((resolve, reject) => {
+      let settled = false;
+      const done = (error) => {
+        if (settled) return;
+        settled = true;
+        if (error) reject(error);
+        else resolve();
+      };
+
+      let result;
+      try {
+        result = port.write(buffer, done);
+      } catch (error) {
+        done(error);
+        return;
+      }
+      if (result !== null && result !== undefined && typeof result.then === 'function') {
+        result.then(() => done(), done);
+      }
+    });
+
+    return { bytesWritten: buffer.length };
+  }
+
   #detachPortListeners(port) {
     if (port !== null && typeof port.off === 'function') {
       for (const [event, listener] of this.#portListeners) port.off(event, listener);
@@ -320,10 +380,17 @@ export class SerialPortTransport extends SerialTransport {
 export class ChildProcessSerialTransport extends SerialTransport {
   #path;
   #baudRate;
+  #dataBits;
+  #parity;
+  #stopBits;
+  #flow;
+  #rts;
+  #dtr;
   #forkImpl;
   #workerPath;
   #closeTimeoutMs;
   #openTimeoutMs;
+  #writeTimeoutMs;
   #forceKill;
   #forceKillTimeoutMs;
   #child = null;
@@ -335,6 +402,8 @@ export class ChildProcessSerialTransport extends SerialTransport {
   #closeListeners = new Set();
   #signalWaiters = new Map();
   #nextSignalId = 0;
+  #writeWaiters = new Map();
+  #nextWriteId = 0;
   #openWaiter = null;
   #closeNotified = false;
   #exitWaiters = new Set();
@@ -342,14 +411,26 @@ export class ChildProcessSerialTransport extends SerialTransport {
   constructor({
     path,
     baudRate = 115200,
+    dataBits,
+    parity,
+    stopBits,
+    flow,
+    rts = false,
+    dtr = false,
     forkImpl = fork,
     workerPath = DEFAULT_WORKER_PATH,
-    closeTimeoutMs = 1000,
+    closeTimeoutMs = DEFAULT_CLOSE_TIMEOUT_MS,
     openTimeoutMs = 10000,
+    writeTimeoutMs,
     forceKill = defaultForceKill,
     forceKillTimeoutMs = 4000,
   } = {}) {
     super();
+    // An explicitly tightened closeTimeoutMs also bounds write requests, so
+    // the existing request timeout pattern applies. Otherwise writes get a
+    // longer budget than a close.
+    const resolvedWriteTimeoutMs = writeTimeoutMs
+      ?? (closeTimeoutMs === DEFAULT_CLOSE_TIMEOUT_MS ? DEFAULT_WRITE_TIMEOUT_MS : closeTimeoutMs);
     if (typeof path !== 'string' || path.length === 0) {
       throw new TypeError('ChildProcessSerialTransport requires a non-empty path');
     }
@@ -368,6 +449,9 @@ export class ChildProcessSerialTransport extends SerialTransport {
     if (!Number.isFinite(openTimeoutMs) || openTimeoutMs <= 0) {
       throw new TypeError('ChildProcessSerialTransport openTimeoutMs must be positive');
     }
+    if (!Number.isFinite(resolvedWriteTimeoutMs) || resolvedWriteTimeoutMs <= 0) {
+      throw new TypeError('ChildProcessSerialTransport writeTimeoutMs must be positive');
+    }
     if (typeof forceKill !== 'function') {
       throw new TypeError('ChildProcessSerialTransport forceKill must be a function');
     }
@@ -376,10 +460,17 @@ export class ChildProcessSerialTransport extends SerialTransport {
     }
     this.#path = path;
     this.#baudRate = baudRate;
+    this.#dataBits = Number.isInteger(dataBits) ? dataBits : null;
+    this.#parity = typeof parity === 'string' ? parity : null;
+    this.#stopBits = Number.isInteger(stopBits) ? stopBits : null;
+    this.#flow = flow === 'rtscts' || flow === 'none' ? flow : null;
+    this.#rts = rts === true;
+    this.#dtr = dtr === true;
     this.#forkImpl = forkImpl;
     this.#workerPath = workerPath;
     this.#closeTimeoutMs = closeTimeoutMs;
     this.#openTimeoutMs = openTimeoutMs;
+    this.#writeTimeoutMs = resolvedWriteTimeoutMs;
     this.#forceKill = forceKill;
     this.#forceKillTimeoutMs = forceKillTimeoutMs;
   }
@@ -430,7 +521,12 @@ export class ChildProcessSerialTransport extends SerialTransport {
       }, this.#openTimeoutMs);
 
       try {
-        child.send({ type: 'open', path: this.#path, baudRate: this.#baudRate });
+        const openMessage = { type: 'open', path: this.#path, baudRate: this.#baudRate };
+        if (this.#dataBits !== null) openMessage.dataBits = this.#dataBits;
+        if (this.#parity !== null) openMessage.parity = this.#parity;
+        if (this.#stopBits !== null) openMessage.stopBits = this.#stopBits;
+        if (this.#flow !== null) openMessage.rtscts = this.#flow === 'rtscts';
+        child.send(openMessage);
       } catch (error) {
         this.#terminateChild();
         finish(toTransportError(error, 'port/open-failed'));
@@ -445,6 +541,7 @@ export class ChildProcessSerialTransport extends SerialTransport {
     if (child === null) return;
 
     this.#closing = true;
+    this.#rejectWriteWaiters(toTransportError(new Error('Serial worker closing'), 'session/closed'));
     try {
       child.send({ type: 'close' });
     } catch {
@@ -491,6 +588,49 @@ export class ChildProcessSerialTransport extends SerialTransport {
         reject(toTransportError(error, 'session/signal-failed'));
       }
     });
+  }
+
+  /**
+   * Send a write request to the worker and wait for its `write-result`. Bytes
+   * are sent as a byte array so child_process JSON serialization cannot mangle
+   * a Buffer. Rejects when the worker reports an error, exits, closes, or does
+   * not answer within `writeTimeoutMs`.
+   *
+   * @param {string | Buffer | Uint8Array} data
+   * @returns {Promise<{bytesWritten: number}>}
+   */
+  async write(data) {
+    const child = this.#child;
+    if (!this.#opened || this.#closing || child === null) {
+      throw toTransportError(new Error('Serial port is not open'), 'port/not-open');
+    }
+
+    const buffer = toChunk(data);
+    const bytesWritten = buffer.length;
+    const id = String(++this.#nextWriteId);
+
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.#writeWaiters.delete(id);
+        reject(toTransportError(new Error('Serial write timed out'), 'session/write-timeout'));
+      }, this.#writeTimeoutMs);
+      timer.unref?.();
+      this.#writeWaiters.set(id, { resolve, reject, timer });
+
+      try {
+        child.send({
+          type: 'write',
+          id,
+          data: [...buffer],
+        });
+      } catch (error) {
+        clearTimeout(timer);
+        this.#writeWaiters.delete(id);
+        reject(toTransportError(error, 'session/write-failed'));
+      }
+    });
+
+    return { bytesWritten };
   }
 
   onData(listener) {
@@ -542,6 +682,16 @@ export class ChildProcessSerialTransport extends SerialTransport {
     }
     if (message.type === 'close' || message.type === 'closed') {
       this.#opened = false;
+      this.#rejectWriteWaiters(toTransportError(new Error('Serial worker closed'), 'session/closed'));
+      return;
+    }
+    if (message.type === 'write-result') {
+      const waiter = this.#writeWaiters.get(String(message.id));
+      if (waiter === undefined) return;
+      this.#writeWaiters.delete(String(message.id));
+      clearTimeout(waiter.timer);
+      if (message.error) waiter.reject(toTransportError(message.error, 'session/write-failed'));
+      else waiter.resolve();
       return;
     }
     if (message.type === 'signal-result') {
@@ -556,6 +706,7 @@ export class ChildProcessSerialTransport extends SerialTransport {
 
   #handleChildError(error) {
     const normalized = toTransportError(error, 'session/transport-failed');
+    this.#rejectWriteWaiters(normalized);
     if (this.#openWaiter !== null) {
       this.#openWaiter.finish(normalized);
       return;
@@ -577,6 +728,7 @@ export class ChildProcessSerialTransport extends SerialTransport {
     } else if (wasOpen && !this.#closing) {
       for (const listener of this.#errorListeners) listener(exitedError);
     }
+    this.#rejectWriteWaiters(exitedError);
     this.#notifyClose();
     for (const waiter of [...this.#signalWaiters.values()]) {
       clearTimeout(waiter.timer);
@@ -600,6 +752,14 @@ export class ChildProcessSerialTransport extends SerialTransport {
       waiter.reject(error);
     }
     this.#signalWaiters.clear();
+  }
+
+  #rejectWriteWaiters(error) {
+    for (const waiter of this.#writeWaiters.values()) {
+      clearTimeout(waiter.timer);
+      waiter.reject(error);
+    }
+    this.#writeWaiters.clear();
   }
 
   #terminateChild() {

@@ -17,8 +17,8 @@ window.__ModuleLoader__.load({
       step1: '用 USB 线连接开发板。',
       step2: '确认 Windows 设备管理器中出现了新的 COM 口。',
       step3: '在下方端口表中选择该端口，然后点击「连接」。',
-      status: '本机串口 · 单会话',
-      limitation: '当前版本支持单个串口会话和原始日志流；过滤、搜索与保存尚未启用。',
+      status: '本机串口 · 多会话',
+      limitation: '串口会话由 Host 共享；面板只读观察日志，发送与烧录由 Host 执行。',
       portsHeading: '可用端口',
       refreshPorts: '刷新端口',
       refreshing: '正在刷新端口…',
@@ -160,6 +160,92 @@ window.__ModuleLoader__.load({
       droppedLines: '已丢弃 {count} 行',
       timeUnavailable: '--:--:--.---',
       disconnectToSwitch: '请先断开连接再切换端口。',
+      sessionsHeading: '会话',
+      sessionCount: '{count} 个会话',
+      newSession: '新建会话',
+      newTerminal: '新建终端',
+      hostSharedReadonly: 'Host 共享 · 只读',
+      portLabel: '端口',
+      dataBits: '数据位',
+      parity: '校验位',
+      stopBits: '停止位',
+      flowControl: '流控',
+      parityNone: '无校验',
+      parityEven: '偶校验',
+      parityOdd: '奇校验',
+      stopOne: '1 停止位',
+      stopTwo: '2 停止位',
+      flowNone: '无流控',
+      flowRtsCts: 'RTS/CTS',
+      rts: 'RTS',
+      dtr: 'DTR',
+      autoReconnect: '自动重连',
+      stateIdle: '空闲',
+      stateConnected: '已连接',
+      stateConnecting: '连接中',
+      stateReconnecting: '重连中',
+      stateDisconnecting: '断开中',
+      stateDisconnected: '已断开',
+      stateError: '错误',
+      stateExternal: '外部',
+      stateFlashing: '烧录中',
+      stateResuming: '恢复中',
+      layoutSingle: '单终端',
+      layoutSplitV: '左右分栏',
+      layoutSplitH: '上下分栏',
+      sendModeLabel: '发送方式',
+      sendComposer: '发送栏',
+      sendCli: '命令行',
+      layoutLabel: '终端分栏',
+      rxRate: 'RX {value}',
+      rowsCount: '{count} 行',
+      rowsUnit: '行',
+      noSessions: '还没有串口会话',
+      noSessionsBody: '连接开发板后刷新端口，再选择一个端口建立会话。',
+      selectSessionHint: '选择左侧会话，或新建终端。',
+      emptyTerminalTitle: '终端还没有会话',
+      refreshSessions: '刷新会话',
+      copyVisible: '复制日志',
+      aiSummary: 'AI 摘要',
+      saveSession: '保存 {path}',
+      copiedSession: '日志已复制。',
+      savedSession: '日志已保存。',
+      sessionOpenFailed: '无法打开串口会话',
+      sessionCloseFailed: '无法关闭串口会话',
+      sessionWriteFailed: '发送失败',
+      sessionWriteUnavailable: '当前版本不支持发送。',
+      invalidHex: 'HEX 数据无效。',
+      writeSent: '已发送 {bytes} 字节。',
+      sendPlaceholder: '输入要发送的内容…',
+      cliPlaceholder: '输入命令，回车发送',
+      send: '发送',
+      textMode: '文本',
+      hexMode: 'HEX',
+      lineEnding: '行结束符',
+      crlf: 'CRLF',
+      lf: 'LF',
+      cr: 'CR',
+      noLineEnding: '无',
+      encoding: '编码',
+      encodingUtf8: 'UTF-8',
+      encodingAscii: 'ASCII',
+      encodingGbk: 'GBK',
+      nonAsciiPayload: 'ASCII 模式只能发送 7 位 ASCII 字符。',
+      emptyPayload: '没有可发送的内容。',
+      settingsOpen: '打开设置',
+      closeSettings: '关闭设置',
+      filterButton: '过滤',
+      filterOpen: '过滤 {path}',
+      filterClose: '关闭过滤',
+      filterReset: '重置',
+      refreshShort: '刷新 {name}',
+      sessionNameFallback: '串口',
+      closeTab: '关闭终端并断开 {path}',
+      connectHint: '连接 {path}',
+      disconnectHint: '断开 {path}',
+      collapseRail: '收起左侧栏',
+      expandRail: '展开左侧栏',
+      noPortYet: '还没有选择串口。',
     };
 
     const en = {
@@ -171,8 +257,8 @@ window.__ModuleLoader__.load({
       step1: 'Connect the development board with a USB cable.',
       step2: 'Confirm that Windows Device Manager lists a new COM port.',
       step3: 'Select that port row below, then choose Connect.',
-      status: 'Local serial · one session',
-      limitation: 'This version supports one serial session and raw log streaming; filters, search, and saving are not enabled yet.',
+      status: 'Local serial · multi-session',
+      limitation: 'Serial sessions are shared with the Host; this panel observes logs while sending and flashing run on the Host.',
       portsHeading: 'Available ports',
       refreshPorts: 'Refresh ports',
       refreshing: 'Refreshing ports…',
@@ -314,6 +400,92 @@ window.__ModuleLoader__.load({
       droppedLines: 'Dropped {count} lines',
       timeUnavailable: '--:--:--.---',
       disconnectToSwitch: 'Disconnect before switching ports.',
+      sessionsHeading: 'Sessions',
+      sessionCount: '{count} sessions',
+      newSession: 'New session',
+      newTerminal: 'New terminal',
+      hostSharedReadonly: 'Host shared · read-only',
+      portLabel: 'Port',
+      dataBits: 'Data bits',
+      parity: 'Parity',
+      stopBits: 'Stop bits',
+      flowControl: 'Flow control',
+      parityNone: 'None',
+      parityEven: 'Even',
+      parityOdd: 'Odd',
+      stopOne: '1 stop bit',
+      stopTwo: '2 stop bits',
+      flowNone: 'None',
+      flowRtsCts: 'RTS/CTS',
+      rts: 'RTS',
+      dtr: 'DTR',
+      autoReconnect: 'Auto-reconnect',
+      stateIdle: 'Idle',
+      stateConnected: 'Connected',
+      stateConnecting: 'Connecting',
+      stateReconnecting: 'Reconnecting',
+      stateDisconnecting: 'Disconnecting',
+      stateDisconnected: 'Disconnected',
+      stateError: 'Error',
+      stateExternal: 'External',
+      stateFlashing: 'Flashing',
+      stateResuming: 'Resuming',
+      layoutSingle: 'Single',
+      layoutSplitV: 'Side by side',
+      layoutSplitH: 'Stacked',
+      sendModeLabel: 'Send mode',
+      sendComposer: 'Composer',
+      sendCli: 'Command line',
+      layoutLabel: 'Terminal layout',
+      rxRate: 'RX {value}',
+      rowsCount: '{count} rows',
+      rowsUnit: 'rows',
+      noSessions: 'No serial sessions yet',
+      noSessionsBody: 'Connect a board, refresh the ports, then pick a port to create a session.',
+      selectSessionHint: 'Choose a session on the left or create a terminal.',
+      emptyTerminalTitle: 'No terminal session yet',
+      refreshSessions: 'Refresh sessions',
+      copyVisible: 'Copy log',
+      aiSummary: 'AI summary',
+      saveSession: 'Save {path}',
+      copiedSession: 'Log copied.',
+      savedSession: 'Log saved.',
+      sessionOpenFailed: 'Could not open the session',
+      sessionCloseFailed: 'Could not close the session',
+      sessionWriteFailed: 'Send failed',
+      sessionWriteUnavailable: 'Sending is not available in this build.',
+      invalidHex: 'Invalid HEX payload.',
+      writeSent: 'Sent {bytes} bytes.',
+      sendPlaceholder: 'Type what to send…',
+      cliPlaceholder: 'Type a command, then press Enter',
+      send: 'Send',
+      textMode: 'Text',
+      hexMode: 'HEX',
+      lineEnding: 'Line ending',
+      crlf: 'CRLF',
+      lf: 'LF',
+      cr: 'CR',
+      noLineEnding: 'None',
+      encoding: 'Encoding',
+      encodingUtf8: 'UTF-8',
+      encodingAscii: 'ASCII',
+      encodingGbk: 'GBK',
+      nonAsciiPayload: 'ASCII mode only sends 7-bit ASCII characters.',
+      emptyPayload: 'There is nothing to send.',
+      settingsOpen: 'Open settings',
+      closeSettings: 'Close settings',
+      filterButton: 'Filter',
+      filterOpen: 'Filter {path}',
+      filterClose: 'Close filters',
+      filterReset: 'Reset',
+      refreshShort: 'Refresh {name}',
+      sessionNameFallback: 'Serial',
+      closeTab: 'Close terminal and disconnect {path}',
+      connectHint: 'Connect {path}',
+      disconnectHint: 'Disconnect {path}',
+      collapseRail: 'Collapse session list',
+      expandRail: 'Expand session list',
+      noPortYet: 'No serial port has been selected.',
     };
 
     const FALLBACK_TRANSLATE = (key, params) => {
@@ -328,12 +500,6 @@ window.__ModuleLoader__.load({
       bridge: 'kindBridge',
       unknown: 'kindUnknown',
     };
-    const KIND_CLASS = {
-      native: 'dsl-badge-native',
-      bridge: 'dsl-badge-bridge',
-      unknown: 'dsl-badge-unknown',
-    };
-
     const DEFAULT_BAUD_RATE = 115200;
     const BAUD_RATES = Object.freeze([9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]);
     const MAX_LOG_LINES = 2000;
@@ -345,6 +511,7 @@ window.__ModuleLoader__.load({
       autoReconnect: true,
       defaultRawMode: false,
       autoScroll: true,
+      sendMode: 'composer',
       lastPortStableId: null,
       lastBaudRate: null,
     });
@@ -355,21 +522,11 @@ window.__ModuleLoader__.load({
       'autoReconnect',
       'defaultRawMode',
       'autoScroll',
+      'sendMode',
       'lastPortStableId',
       'lastBaudRate',
     ]);
     const EMPTY_LINES = Object.freeze([]);
-    const CONNECTION_STATUS_KEY = {
-      idle: 'connectionIdle',
-      connecting: 'connecting',
-      connected: 'connected',
-      reconnecting: 'reconnecting',
-      disconnecting: 'disconnecting',
-      flashing: 'flashing',
-      resuming: 'resuming',
-      disconnected: 'disconnected',
-      error: 'connectionError',
-    };
 
     const CONNECTION_ERROR_INFO = Object.freeze({
       'port/busy': { title: 'errorPortBusyTitle', body: 'errorPortBusyBody', action: 'retry' },
@@ -515,6 +672,14 @@ window.__ModuleLoader__.load({
       return String(value).trim();
     }
 
+    function isAsciiText(value) {
+      const text = typeof value === 'string' ? value : String(value ?? '');
+      for (let index = 0; index < text.length; index += 1) {
+        if (text.charCodeAt(index) > 0x7F) return false;
+      }
+      return true;
+    }
+
     function normalizePort(port) {
       if (port === null || typeof port !== 'object') return null;
       const path = textValue(port.path);
@@ -624,6 +789,22 @@ window.__ModuleLoader__.load({
         text: typeof value.text === 'string' ? value.text : String(value.text ?? ''),
         hostTime: value.hostTime === undefined ? null : value.hostTime,
       };
+      if (value.direction === 'tx' || value.direction === 'rx') {
+        Object.defineProperty(line, 'direction', {
+          value: value.direction,
+          enumerable: true,
+          configurable: false,
+          writable: false,
+        });
+      }
+      if (typeof value.kind === 'string' && value.kind !== '') {
+        Object.defineProperty(line, 'kind', {
+          value: value.kind,
+          enumerable: true,
+          configurable: false,
+          writable: false,
+        });
+      }
       const source = normalizeSource(value.source)
         || normalizeSource(value.kind)
         || (value.direction === 'tx' ? 'human' : null);
@@ -871,6 +1052,10 @@ window.__ModuleLoader__.load({
         case 'defaultRawMode':
         case 'autoScroll':
           return typeof value === 'boolean' ? null : 'must be a boolean';
+        case 'sendMode':
+          return value === 'composer' || value === 'cli'
+            ? null
+            : 'must be composer or cli';
         case 'lastPortStableId':
           return value === null || (typeof value === 'string' && value.trim() !== '')
             ? null
@@ -1150,66 +1335,176 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** Pure connection and log state store; the panel owns one instance. */
+
+const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
+    const SEND_MODES = Object.freeze(['composer', 'cli']);
+    const SESSION_STATES = Object.freeze([
+      'idle',
+      'connecting',
+      'connected',
+      'reconnecting',
+      'flashing',
+      'resuming',
+      'disconnecting',
+      'disconnected',
+      'error',
+    ]);
+    const SESSION_STATE_SET = new Set(SESSION_STATES);
+    const ACTIVE_SESSION_STATES = new Set([
+      'connecting',
+      'connected',
+      'reconnecting',
+      'flashing',
+      'resuming',
+      'disconnecting',
+    ]);
+    const DRAFT_CARD_PREFIX = 'port:';
+    const DEFAULT_CHARSET = 'UTF-8';
+    const LINE_ENDINGS = Object.freeze({ CRLF: '\r\n', LF: '\n', CR: '\r', none: '' });
+    const COPY_TTL_MS = 2500;
+
+    function normalizeSessionState(value) {
+      if (typeof value !== 'string') return null;
+      const state = value.trim();
+      if (state === 'open' || state === 'ready') return 'connected';
+      if (state === 'closed') return 'disconnected';
+      if (state === 'failed') return 'error';
+      return SESSION_STATE_SET.has(state) ? state : null;
+    }
+
+    function normalizeSessionInfo(value) {
+      if (value === null || typeof value !== 'object') return null;
+      const id = textValue(value.id);
+      if (id === '') return null;
+      const baudRate = Number.isInteger(value.baudRate) && value.baudRate > 0
+        ? value.baudRate
+        : DEFAULT_BAUD_RATE;
+      return Object.freeze({
+        id,
+        path: textValue(value.path),
+        baudRate,
+        kind: value.kind === 'native' || value.kind === 'bridge' ? value.kind : 'unknown',
+        stableId: textValue(value.stableId),
+        state: normalizeSessionState(value.state),
+        external: value.external === true,
+      });
+    }
+
+    function sessionInfoOf(record) {
+      if (record === null || record === undefined) return null;
+      return Object.freeze({
+        id: record.id,
+        path: record.path,
+        baudRate: record.baudRate,
+        kind: record.kind,
+        stableId: record.stableId,
+        state: record.state,
+      });
+    }
+
+    function draftSendState() {
+      return Object.freeze({
+        text: '',
+        mode: 'text',
+        lineEnding: 'CRLF',
+        encoding: DEFAULT_CHARSET,
+        charset: DEFAULT_CHARSET,
+        status: '',
+        error: '',
+        bytesWritten: null,
+      });
+    }
+
+    function sessionFilterCount(record) {
+      if (record === null || record === undefined) return 0;
+      let count = 0;
+      if (record.levelFilter.size > 0 && record.levelFilter.size < ESP_LEVELS.length) count += 1;
+      if (record.tagFilter !== '') count += 1;
+      if (splitFilterTerms(record.includeFilter).length > 0) count += 1;
+      if (splitFilterTerms(record.excludeFilter).length > 0) count += 1;
+      return count;
+    }
+
+    function approvalCountdown(value) {
+      const expiry = approvalExpiryMs(value);
+      if (expiry === null) return { seconds: null, expired: false };
+      const remaining = expiry - Date.now();
+      return { seconds: Math.max(0, Math.ceil(remaining / 1000)), expired: remaining <= 0 };
+    }
+
+    function tagKeyForState(state) {
+      switch (state) {
+        case 'connected':
+          return 'stateConnected';
+        case 'connecting':
+          return 'stateConnecting';
+        case 'reconnecting':
+          return 'stateReconnecting';
+        case 'flashing':
+          return 'stateFlashing';
+        case 'resuming':
+          return 'stateResuming';
+        case 'disconnecting':
+          return 'stateDisconnecting';
+        case 'disconnected':
+          return 'stateDisconnected';
+        case 'error':
+          return 'stateError';
+        default:
+          return 'stateIdle';
+      }
+    }
+
+    /** Multi-session serial workbench store; every pane owns its own view state. */
     class SerialLogModel {
       #portModel;
       #openSession;
       #closeSession;
+      #writeSession = null;
       #openWebSocket;
+      #listSessions = null;
       #getCurrentSession = null;
       #resolveApprovalRpc = null;
-      #disposed = false;
-      #listeners = new Set();
-      #snapshot = EMPTY_SERIAL_SNAPSHOT;
-      #portUnsubscribe = null;
-      #pollTimer = null;
-      #polling = false;
-      #pollController = null;
-      #ignoredSessionId = null;
-      #externalSessionAttached = false;
-      #pendingApproval = null;
-      #approvalError = '';
-      #approvalResolving = false;
-      #approvalSecondsRemaining = null;
-      #approvalExpired = false;
-      #approvalTimer = null;
-      #approvalController = null;
-      #generation = 0;
-      #openController = null;
-      #closeController = null;
-      #socket = null;
-      #baudByPort = new Map();
-      #lines = EMPTY_LINES;
-      #pendingLineCount = 0;
-      #paused = false;
-      #autoScroll = true;
-      #droppedLines = 0;
-      #bytesPerSecond = 0;
-      #linesPerSecond = 0;
-      #lineSeq = 1_000_000;
-      #rawMode = false;
-      #levelFilter = new Set();
-      #tagFilter = '';
-      #tagMode = 'prefix';
-      #includeFilter = '';
-      #excludeFilter = '';
-      #search = '';
-      #selected = new Set();
-      #copyStatus = '';
-      #copyStatusTimer = null;
       #settingsStore;
       #settings = SETTINGS_DEFAULTS;
       #settingsDraft = SETTINGS_DEFAULTS;
       #settingsStatus = Object.freeze({ type: 'idle', message: '' });
       #settingsError = '';
       #settingsLoadErrors = EMPTY_LINES;
-      #restorePortId = null;
-      #restoreBaud = null;
-      #restoringBaud = null;
+      #disposed = false;
+      #listeners = new Set();
+      #snapshot = EMPTY_SERIAL_SNAPSHOT;
+      #portUnsubscribe = null;
+      #listRequest = null;
+      #listController = null;
+      #sessions = new Map();
+      #drafts = new Map();
+      #draftStates = new Map();
+      #opening = new Map();
+      #closing = new Map();
+      #openControllers = new Map();
+      #closeControllers = new Map();
+      #tabs = [];
+      #closedTabIds = new Set();
+      #activeSessionId = null;
+      #activeCardId = null;
+      #expandedCardId = null;
+      #expandedTouched = false;
+      #layout = 'single';
+      #splitSessionId = null;
+      #sendMode = 'composer';
+      #railCollapsed = false;
+      #settingsOpen = false;
+      #filterSessionId = null;
+      #sessionListAvailable = null;
+      #lineSeq = 1_000_000;
+      #pollTimer = null;
 
       constructor(options = {}) {
         const portModel = options.portModel;
-        if (!portModel || typeof portModel.getSnapshot !== 'function' || typeof portModel.subscribe !== 'function') {
+        if (!portModel
+          || typeof portModel.getSnapshot !== 'function'
+          || typeof portModel.subscribe !== 'function') {
           throw new TypeError('SerialLogModel needs a port model');
         }
         if (typeof options.openSession !== 'function'
@@ -1221,6 +1516,8 @@ window.__ModuleLoader__.load({
         this.#openSession = options.openSession;
         this.#closeSession = options.closeSession;
         this.#openWebSocket = options.openWebSocket;
+        this.#writeSession = typeof options.writeSession === 'function' ? options.writeSession : null;
+        this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
         this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
         this.#resolveApprovalRpc = typeof options.resolveApproval === 'function' ? options.resolveApproval : null;
         this.#settingsStore = options.settingsStore ?? new SerialLogSettingsStore(null);
@@ -1228,9 +1525,12 @@ window.__ModuleLoader__.load({
           throw new TypeError('SerialLogModel needs a settings store');
         }
         if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
+        const stored = this.#settingsStore.get() || {};
         const settings = Object.freeze({
           ...SETTINGS_DEFAULTS,
-          ...(this.#settingsStore.get() || {}),
+          ...stored,
+          sendMode: stored.sendMode === 'cli' ? 'cli' : 'composer',
+          autoScroll: stored.autoScroll !== false,
         });
         this.#settings = settings;
         this.#settingsDraft = Object.freeze({ ...settings });
@@ -1238,161 +1538,28 @@ window.__ModuleLoader__.load({
           ? this.#settingsStore.getErrors()
           : EMPTY_LINES;
         this.#settingsLoadErrors = Array.isArray(loadErrors) ? loadErrors : EMPTY_LINES;
-        this.#rawMode = settings.defaultRawMode === true;
-        this.#autoScroll = settings.autoScroll !== false;
-        this.#restorePortId = settings.lastPortStableId;
-        this.#restoreBaud = settings.lastBaudRate;
-        this.#snapshot = Object.freeze({
-          ...EMPTY_SERIAL_SNAPSHOT,
-          baudRate: settings.defaultBaudRate,
-          rawMode: this.#rawMode,
-          parsedMode: !this.#rawMode,
-          autoScroll: this.#autoScroll,
-          settings: this.#settings,
-          settingsDraft: this.#settingsDraft,
-          settingsStatus: this.#settingsStatus,
-          settingsError: '',
-          settingsLoadErrors: Object.freeze([...this.#settingsLoadErrors]),
-          autoReconnect: this.#settings.autoReconnect !== false,
-          maxLines: this.#settings.maxLines ?? SETTINGS_DEFAULTS.maxLines,
-          maxBytes: this.#settings.maxBytes ?? SETTINGS_DEFAULTS.maxBytes,
-        });
+        this.#sendMode = settings.sendMode;
+        this.#snapshot = Object.freeze(this.#buildSnapshot());
       }
 
       getSnapshot = () => this.#snapshot;
-
-      attachSession = (info) => {
-        if (this.#disposed) return false;
-        const raw = info && typeof info === 'object'
-          ? (Object.prototype.hasOwnProperty.call(info, 'session')
-            ? info.session
-            : (Object.prototype.hasOwnProperty.call(info, 'activeSession') ? info.activeSession : info))
-          : info;
-        const session = normalizeSession(raw);
-        if (session === null) return false;
-        const existing = this.#snapshot.session;
-        if (existing !== null) {
-          if (existing.id !== session.id) return false;
-          if (this.#socket !== null) return true;
-          this.#externalSessionAttached = true;
-          this.#publish({ ...this.#snapshot, status: 'connected', session, error: null });
-          this.#openSocket(session);
-          return true;
-        }
-        if (this.#isActive() || this.#openController !== null) return false;
-
-        const stableId = textValue(info?.stableId ?? raw?.stableId);
-        const portsSnapshot = this.#portModel.getSnapshot();
-        const matchedPort = portsSnapshot.ports.find(port =>
-          (stableId !== '' && port.stableId === stableId) || port.path === session.path) || null;
-        if (info && typeof info === 'object' && Object.prototype.hasOwnProperty.call(info, 'pendingApproval')) {
-          this.#setPendingApproval(info.pendingApproval);
-        } else if (raw && typeof raw === 'object' && Object.prototype.hasOwnProperty.call(raw, 'pendingApproval')) {
-          this.#setPendingApproval(raw.pendingApproval);
-        }
-        this.#closeSocket();
-        this.#lines = EMPTY_LINES;
-        this.#selected.clear();
-        this.#pendingLineCount = 0;
-        this.#droppedLines = 0;
-        this.#bytesPerSecond = 0;
-        this.#linesPerSecond = 0;
-        this.#externalSessionAttached = true;
-        this.#ignoredSessionId = null;
-        if (matchedPort !== null) this.#portModel.select(matchedPort.stableId);
-        this.#publish({
-          ...this.#snapshot,
-          status: 'connected',
-          session,
-          selectedPort: matchedPort,
-          baudRate: session.baudRate,
-          externalSessionAttached: true,
-          error: null,
-          statusMessage: '',
-        });
-        this.#openSocket(session);
-        this.#startSessionPolling();
-        return true;
-      };
-
-      setPendingApproval = (value) => {
-        if (this.#disposed) return;
-        this.#setPendingApproval(value);
-        this.#publish(this.#snapshot);
-      };
-
-      getCurrentSession = (signal) => (this.#getCurrentSession === null
-        ? Promise.resolve(null)
-        : this.#getCurrentSession(signal));
-
-      pollCurrentSession = () => this.#pollCurrentSession(true);
-
-      #startSessionPolling() {
-        if (this.#disposed || this.#getCurrentSession === null || this.#listeners.size === 0) return;
-        if (this.#pollTimer !== null) return;
-        void this.#pollCurrentSession();
-        if (typeof setInterval === 'function') {
-          this.#pollTimer = setInterval(() => {
-            void this.#pollCurrentSession();
-          }, 1000);
-        }
-      }
-
-      #stopSessionPolling() {
-        if (this.#pollTimer !== null && typeof clearInterval === 'function') {
-          clearInterval(this.#pollTimer);
-        }
-        this.#pollTimer = null;
-        if (this.#pollController !== null) {
-          this.#pollController.abort();
-          this.#pollController = null;
-        }
-        this.#polling = false;
-      }
-
-      async #pollCurrentSession(force = false) {
-        if (this.#disposed
-          || (!force && this.#listeners.size === 0)
-          || this.#getCurrentSession === null
-          || this.#polling
-          || this.#snapshot.session !== null) return null;
-        const controller = new AbortController();
-        this.#polling = true;
-        this.#pollController = controller;
-        try {
-          const result = await this.#getCurrentSession(controller.signal);
-          if (this.#disposed || controller.signal.aborted) return null;
-          if (result === null || typeof result !== 'object' || result.ok === false) return null;
-          const value = result.ok === true ? (result.value ?? result) : result;
-          const raw = value && typeof value === 'object'
-            ? (Object.prototype.hasOwnProperty.call(value, 'session')
-              ? value.session
-              : (Object.prototype.hasOwnProperty.call(value, 'activeSession') ? value.activeSession : value))
-            : value;
-          if (raw === null || raw === undefined) return null;
-          const session = normalizeSession(raw);
-          if (session === null || session.id === this.#ignoredSessionId) return null;
-          const info = { ...raw, stableId: textValue(raw?.stableId) || undefined };
-          if (value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, 'pendingApproval')) {
-            info.pendingApproval = value.pendingApproval;
-          }
-          return this.attachSession(info);
-        } catch {
-          return null;
-        } finally {
-          if (this.#pollController === controller) this.#pollController = null;
-          this.#polling = false;
-        }
-      }
 
       subscribe = (listener) => {
         if (this.#disposed || typeof listener !== 'function') return () => {};
         const first = this.#listeners.size === 0;
         this.#listeners.add(listener);
         if (first) {
-          this.#portUnsubscribe = this.#portModel.subscribe(() => this.#syncPort());
-          this.#syncPort();
-          if (this.#snapshot.session === null) this.#startSessionPolling();
+          this.#portUnsubscribe = this.#portModel.subscribe(() => {
+            this.#syncPortDrafts();
+            this.#ensureExpanded();
+            this.#publish();
+          });
+          this.#syncPortDrafts();
+          this.#ensureExpanded();
+          if (this.#portModel.getSnapshot().status === 'idle') void this.#portModel.refresh();
+          if (this.#listSessions !== null || this.#getCurrentSession !== null) void this.refreshSessions();
+          this.#startSessionPolling();
+          this.#publish();
         }
         return () => {
           this.#listeners.delete(listener);
@@ -1406,65 +1573,1306 @@ window.__ModuleLoader__.load({
         };
       };
 
-      setBaudRate = (value) => {
+      refreshPorts = async () => {
         if (this.#disposed) return;
-        this.#syncPort();
-        const port = this.#snapshot.selectedPort;
-        if (!port || port.kind === 'native' || this.#isActive() || this.#snapshot.session !== null) return;
-        const baudRate = typeof value === 'number' ? value : Number(value);
-        if (!Number.isInteger(baudRate) || !BAUD_RATES.includes(baudRate)) return;
-        if (baudRate === this.#snapshot.baudRate) return;
-        this.#publish({ ...this.#snapshot, baudRate });
-      };
-
-      pause = () => {
-        if (this.#disposed || this.#paused) return;
-        this.#paused = true;
-        this.#pendingLineCount = 0;
-        this.#publish(this.#snapshot);
-      };
-
-      resume = () => {
-        if (this.#disposed || !this.#paused) return;
-        this.#paused = false;
-        this.#pendingLineCount = 0;
-        this.#publish(this.#snapshot);
-      };
-
-      clear = () => {
+        await this.#portModel.refresh();
         if (this.#disposed) return;
-        this.#lines = EMPTY_LINES;
-        this.#pendingLineCount = 0;
-        this.#selected.clear();
-        this.#publish(this.#snapshot);
+        this.#syncPortDrafts();
+        this.#ensureExpanded();
+        this.#publish();
       };
 
-      setAutoScroll = (value) => {
+      refreshSessions = () => {
+        if (this.#disposed) return Promise.resolve(null);
+        if (this.#listRequest !== null) return this.#listRequest;
+        if (this.#listSessions === null && this.#getCurrentSession === null) {
+          return Promise.resolve(null);
+        }
+        this.#syncPortDrafts();
+        this.#ensureExpanded();
+        const controller = new AbortController();
+        this.#listController = controller;
+        const request = (async () => {
+          try {
+            let result = null;
+            if (this.#listSessions !== null) {
+              try {
+                result = await Promise.resolve().then(() => this.#listSessions(controller.signal));
+              } catch (error) {
+                result = { ok: false, error: errorFromThrow(error) };
+              }
+            }
+            if (result !== null && result.ok === true) {
+              this.#sessionListAvailable = true;
+              const value = result.value ?? {};
+              const sessions = Array.isArray(value.sessions)
+                ? value.sessions
+                : (value.session === null || value.session === undefined ? [] : [value.session]);
+              let adopted = false;
+              for (const raw of sessions) {
+                if (this.#adopt(raw, { external: true, activateOnFirst: true }) !== null) adopted = true;
+              }
+              if (adopted) this.#ensureExpanded();
+              this.#publish();
+              return result;
+            }
+
+            const code = result && result.error && typeof result.error.code === 'string'
+              ? result.error.code
+              : '';
+            if (this.#listSessions !== null
+              && (code === '' || /unknown|unsupported|not-impl|unavailable|not-found/i.test(code))) {
+              this.#sessionListAvailable = false;
+            }
+            let currentResult = null;
+            if (this.#getCurrentSession !== null) {
+              try {
+                currentResult = await Promise.resolve().then(() => this.#getCurrentSession(controller.signal));
+              } catch (error) {
+                currentResult = { ok: false, error: errorFromThrow(error) };
+              }
+            }
+            if (currentResult !== null && currentResult.ok === true) {
+              const value = currentResult.value ?? {};
+              const raw = value.session === undefined ? value.activeSession : value.session;
+              if (raw !== null && raw !== undefined) {
+                this.#adopt(raw, { external: true, activateOnFirst: true });
+                this.#ensureExpanded();
+              }
+              this.#publish();
+              return currentResult;
+            }
+            this.#publish();
+            return result ?? currentResult;
+          } finally {
+            if (this.#listController === controller) this.#listController = null;
+            if (this.#listRequest === request) this.#listRequest = null;
+          }
+        })();
+        this.#listRequest = request;
+        return request;
+      };
+
+      getCurrentSession = (signal) => (this.#getCurrentSession === null
+        ? Promise.resolve(null)
+        : this.#getCurrentSession(signal));
+
+      attachSession = (info) => {
+        if (this.#disposed) return false;
+        const raw = info && typeof info === 'object'
+          ? (Object.prototype.hasOwnProperty.call(info, 'session')
+            ? info.session
+            : (Object.prototype.hasOwnProperty.call(info, 'activeSession') ? info.activeSession : info))
+          : info;
+        const normalized = normalizeSessionInfo(raw);
+        if (normalized === null) return false;
+        const record = this.#adopt({ ...normalized, external: true }, {
+          external: true,
+          tab: true,
+          activate: true,
+        });
+        if (record === null) return false;
+        if (info && typeof info === 'object'
+          && Object.prototype.hasOwnProperty.call(info, 'pendingApproval')) {
+          this.#setPendingApproval(record, info.pendingApproval);
+        }
+        this.#publish();
+        return true;
+      };
+
+      pollCurrentSession = () => this.refreshSessions();
+
+      #startSessionPolling() {
+        if (this.#disposed || typeof setInterval !== 'function') return;
+        if (this.#listSessions === null && this.#getCurrentSession === null) return;
+        if (this.#pollTimer !== null) return;
+        this.#pollTimer = setInterval(() => {
+          if (this.#disposed || this.#listeners.size === 0) return;
+          void this.refreshSessions();
+        }, 2000);
+        this.#pollTimer.unref?.();
+      }
+
+      #stopSessionPolling() {
+        if (this.#pollTimer !== null && typeof clearInterval === 'function') {
+          clearInterval(this.#pollTimer);
+        }
+        this.#pollTimer = null;
+      }
+
+      #adopt(raw, options = {}) {
+        const info = normalizeSessionInfo(raw);
+        if (info === null) return null;
+        const external = options.external === true;
+        let record = this.#sessions.get(info.id) ?? null;
+        if (record === null) {
+          record = this.#createRecord(info, external);
+          this.#sessions.set(record.id, record);
+        } else {
+          this.#mergeRecordInfo(record, info);
+        }
+        if (options.tab !== false
+          && !this.#tabs.includes(record.id)
+          && !this.#closedTabIds.has(record.id)) {
+          this.#tabs.push(record.id);
+        }
+        if (options.activate === true
+          || (options.activateOnFirst === true && this.#activeSessionId === null)) {
+          this.#activeSessionId = record.id;
+          this.#activeCardId = record.id;
+          this.#expandedCardId = record.id;
+          this.#expandedTouched = true;
+        }
+        if (this.#expandedCardId === null) this.#expandedCardId = record.id;
+        this.#recomputeSplit();
+        if (record.socket === null) this.#openSocket(record);
+        return record;
+      }
+
+      #createRecord(info, external) {
+        const maxLines = Number.isInteger(this.#settings.maxLines)
+          ? this.#settings.maxLines
+          : SETTINGS_DEFAULTS.maxLines;
+        return {
+          id: info.id,
+          path: info.path,
+          baudRate: info.baudRate,
+          kind: info.kind,
+          stableId: info.stableId,
+          state: info.state ?? 'connected',
+          statusMessage: '',
+          error: null,
+          external,
+          socket: null,
+          lines: EMPTY_LINES,
+          pendingLineCount: 0,
+          paused: false,
+          autoScroll: this.#settings.autoScroll !== false,
+          droppedLines: 0,
+          bytesPerSecond: 0,
+          linesPerSecond: 0,
+          rawMode: this.#settings.defaultRawMode === true,
+          levelFilter: new Set(),
+          tagFilter: '',
+          tagMode: 'prefix',
+          includeFilter: '',
+          excludeFilter: '',
+          search: '',
+          selected: new Set(),
+          copyStatus: '',
+          copyTimer: null,
+          pendingApproval: null,
+          approvalError: '',
+          approvalResolving: false,
+          approvalExpired: false,
+          approvalSecondsRemaining: null,
+          approvalTimer: null,
+          approvalController: null,
+          sendDraft: draftSendState(),
+          sendStatus: '',
+          sendError: '',
+          searchOpen: false,
+          filtersOpen: false,
+          dataBits: 8,
+          parity: 'none',
+          stopBits: 1,
+          flow: 'none',
+          rts: false,
+          dtr: false,
+          autoReconnect: this.#settings.autoReconnect !== false,
+          maxLines,
+        };
+      }
+
+      #mergeRecordInfo(record, info) {
+        if (info.path !== '') record.path = info.path;
+        if (Number.isInteger(info.baudRate) && info.baudRate > 0) record.baudRate = info.baudRate;
+        if (info.kind !== 'unknown') record.kind = info.kind;
+        if (info.stableId !== '') record.stableId = info.stableId;
+        if (info.state !== null) record.state = info.state;
+      }
+
+      #openSocket(record) {
+        if (this.#disposed || record === null || record.socket !== null) return;
+        let socket;
+        try {
+          socket = this.#openWebSocket('/serialLog/stream?sessionId=' + encodeURIComponent(record.id));
+        } catch (error) {
+          record.error = normalizeError({
+            code: 'serialLog/stream-open-failed',
+            message: errorMessage(error),
+          }, 'serialLog/stream-open-failed');
+          record.state = 'error';
+          return;
+        }
+        if (!socket
+          || typeof socket.addEventListener !== 'function'
+          || typeof socket.close !== 'function') {
+          record.error = normalizeError({ code: 'serialLog/stream-invalid' }, 'serialLog/stream-invalid');
+          record.state = 'error';
+          return;
+        }
+        record.socket = socket;
+        socket.addEventListener('open', () => {
+          if (this.#disposed || record.socket !== socket) return;
+          if (record.state === 'connecting' || record.state === 'idle' || record.state === 'disconnected') {
+            record.state = 'connected';
+          }
+          record.error = null;
+          this.#publish();
+        });
+        socket.addEventListener('message', (event) => {
+          if (this.#disposed || record.socket !== socket) return;
+          const data = event !== null && typeof event === 'object' ? event.data : event;
+          this.#handleFrame(record, socket, data);
+        });
+        socket.addEventListener('error', () => {
+          if (this.#disposed || record.socket !== socket) return;
+          record.socket = null;
+          try { socket.close(); } catch { /* the carrier may already be closed */ }
+          record.state = 'error';
+          record.error = normalizeError({ code: 'serialLog/stream-error' }, 'serialLog/stream-error');
+          this.#publish();
+        });
+        socket.addEventListener('close', () => {
+          if (this.#disposed || record.socket !== socket) return;
+          record.socket = null;
+          if (record.state !== 'disconnecting' && record.state !== 'error') {
+            record.state = 'disconnected';
+            record.statusMessage = '';
+            record.error = null;
+          }
+          this.#publish();
+        });
+      }
+
+      #handleFrame(record, socket, data) {
+        if (this.#disposed || record.socket !== socket) return;
+        let frame = data;
+        if (typeof data === 'string') {
+          try {
+            frame = JSON.parse(data);
+          } catch {
+            record.error = normalizeError({ code: 'serialLog/invalid-frame' }, 'serialLog/invalid-frame');
+            this.#publish();
+            return;
+          }
+        }
+        if (frame === null || typeof frame !== 'object' || typeof frame.type !== 'string') return;
+
+        if (frame.type === 'snapshot') {
+          const info = normalizeSessionInfo(frame.session);
+          if (info !== null) {
+            record.path = info.path === '' ? record.path : info.path;
+            record.baudRate = info.baudRate;
+            record.kind = info.kind === 'unknown' ? record.kind : info.kind;
+            record.stableId = info.stableId === '' ? record.stableId : info.stableId;
+            record.state = info.state ?? 'connected';
+          }
+          record.lines = this.#adoptLines(record, normalizeLines(frame.lines));
+          record.selected.clear();
+          record.pendingLineCount = record.paused ? record.lines.length : 0;
+          const dropped = Number(frame.droppedLines);
+          if (Number.isFinite(dropped)) record.droppedLines = Math.max(0, Math.round(dropped));
+          if (Object.prototype.hasOwnProperty.call(frame, 'pendingApproval')) {
+            this.#setPendingApproval(record, frame.pendingApproval);
+          }
+          record.error = null;
+          this.#publish();
+          return;
+        }
+
+        if (frame.type === 'data') {
+          const incoming = this.#adoptLines(record, normalizeLines(frame.lines));
+          if (incoming.length === 0) return;
+          record.lines = Object.freeze(capLines([...record.lines, ...incoming]));
+          if (record.paused) record.pendingLineCount += incoming.length;
+          if (record.state === 'connecting' || record.state === 'idle') record.state = 'connected';
+          record.error = null;
+          this.#publish();
+          return;
+        }
+
+        if (frame.type === 'dropped') {
+          const count = Number(frame.count);
+          const total = Number(frame.total);
+          record.droppedLines = Number.isFinite(total)
+            ? Math.max(0, Math.round(total))
+            : record.droppedLines + (Number.isFinite(count) ? Math.max(0, Math.round(count)) : 0);
+          this.#publish();
+          return;
+        }
+
+        if (frame.type === 'stats') {
+          const bytesPerSecond = Number(frame.bytesPerSecond);
+          const linesPerSecond = Number(frame.linesPerSecond);
+          const droppedLines = Number(frame.droppedLines);
+          if (Number.isFinite(bytesPerSecond)) record.bytesPerSecond = Math.max(0, bytesPerSecond);
+          if (Number.isFinite(linesPerSecond)) record.linesPerSecond = Math.max(0, linesPerSecond);
+          if (Number.isFinite(droppedLines)) record.droppedLines = Math.max(0, Math.round(droppedLines));
+          this.#publish();
+          return;
+        }
+
+        if (frame.type === 'approval') {
+          const approval = normalizeApproval(frame);
+          if (approval !== null) this.#setPendingApproval(record, approval);
+          this.#publish();
+          return;
+        }
+
+        if (frame.type === 'approval-resolved') {
+          const token = textValue(frame.token);
+          if (record.pendingApproval !== null
+            && (token === '' || record.pendingApproval.token === token)) {
+            this.#setPendingApproval(record, null);
+            this.#publish();
+          }
+          return;
+        }
+
+        if (frame.type === 'state') {
+          const state = normalizeSessionState(frame.state);
+          if (state !== null) {
+            record.state = state;
+            record.statusMessage = typeof frame.message === 'string' ? frame.message : '';
+            if (state === 'connected' || state === 'connecting') record.error = null;
+            if (state === 'error') {
+              record.error = normalizeError({
+                code: 'serialLog/stream-error',
+                message: typeof frame.message === 'string' ? frame.message : '',
+              }, 'serialLog/stream-error');
+            }
+            if (state === 'disconnected') {
+              record.pendingLineCount = 0;
+              record.error = null;
+            }
+            this.#publish();
+          }
+          return;
+        }
+
+        if (frame.type === 'error') {
+          const raw = frame.error !== null && typeof frame.error === 'object'
+            ? frame.error
+            : { code: frame.code, message: frame.message };
+          record.error = normalizeError(raw, 'serialLog/stream-error');
+          record.state = 'error';
+          this.#publish();
+        }
+      }
+
+      #adoptLines(record, lines) {
+        if (!Array.isArray(lines) || lines.length === 0) return EMPTY_LINES;
+        return Object.freeze(lines.map((line) => {
+          const next = { ...line };
+          if (line.source === 'flash' || line.source === 'agent' || line.source === 'human') {
+            Object.defineProperty(next, 'source', {
+              value: line.source,
+              enumerable: false,
+              configurable: false,
+              writable: false,
+            });
+          }
+          Object.defineProperty(next, 'id', {
+            value: this.#lineSeq++,
+            enumerable: false,
+            configurable: false,
+            writable: false,
+          });
+          return Object.freeze(next);
+        }));
+      }
+
+      openDraft = (cardId) => {
+        if (this.#disposed) return Promise.resolve(null);
+        const found = this.#findDraftForCard(cardId);
+        if (found === null) return Promise.resolve(null);
+        return this.#startOpen(found.cardId, found.draft);
+      };
+
+      openPort = (portRequest) => {
+        if (this.#disposed || portRequest === null || typeof portRequest !== 'object') {
+          return Promise.resolve(null);
+        }
+        const path = textValue(portRequest.path);
+        if (path === '') return Promise.resolve(null);
+        const stableId = textValue(portRequest.stableId) || path;
+        let draft = this.#drafts.get(stableId) ?? null;
+        if (draft === null) {
+          draft = this.#makeDraftFromPort(portRequest, stableId);
+          this.#drafts.set(stableId, draft);
+        }
+        return this.#startOpen(DRAFT_CARD_PREFIX + stableId, draft);
+      };
+
+      connectCard = (cardId) => {
+        if (this.#disposed) return Promise.resolve(null);
+        const id = typeof cardId === 'string' && cardId !== ''
+          ? cardId
+          : (this.#activeCardId ?? this.#expandedCardId);
+        if (id === null) return Promise.resolve(null);
+        if (this.#sessions.has(id)) {
+          this.activateSession(id);
+          return Promise.resolve({ ok: true, value: { session: sessionInfoOf(this.#sessions.get(id)) } });
+        }
+        return this.openDraft(id);
+      };
+
+      connect = (target) => {
+        if (this.#disposed) return Promise.resolve();
+        const cardId = typeof target === 'string' && target !== ''
+          ? target
+          : (this.#activeCardId ?? this.#expandedCardId);
+        if (cardId === null) {
+          this.#publish();
+          return Promise.resolve();
+        }
+        if (this.#sessions.has(cardId)) {
+          this.activateSession(cardId);
+          return Promise.resolve();
+        }
+        return this.openDraft(cardId);
+      };
+
+      #findDraftForCard(cardId) {
+        if (typeof cardId !== 'string' || cardId === '') return null;
+        if (cardId.startsWith(DRAFT_CARD_PREFIX)) {
+          const stableId = cardId.slice(DRAFT_CARD_PREFIX.length);
+          const draft = this.#drafts.get(stableId);
+          return draft === undefined ? null : { cardId, draft };
+        }
+        if (this.#drafts.has(cardId)) {
+          return { cardId: DRAFT_CARD_PREFIX + cardId, draft: this.#drafts.get(cardId) };
+        }
+        for (const draft of this.#drafts.values()) {
+          if (draft.path === cardId) {
+            return { cardId: DRAFT_CARD_PREFIX + draft.stableId, draft };
+          }
+        }
+        return null;
+      }
+
+      #startOpen(cardId, draft) {
+        if (this.#opening.has(cardId)) return this.#opening.get(cardId);
+        const controller = new AbortController();
+        this.#openControllers.set(cardId, controller);
+        this.#draftStates.set(cardId, { state: 'connecting', error: null });
+        this.#expandedCardId = cardId;
+        this.#expandedTouched = true;
+        this.#activeCardId = cardId;
+        this.#publish();
+        const request = {
+          path: draft.path,
+          baudRate: draft.baudRate,
+          kind: draft.kind,
+          stableId: draft.stableId,
+          autoReconnect: draft.autoReconnect === true,
+          maxLines: this.#settings.maxLines ?? SETTINGS_DEFAULTS.maxLines,
+          maxBytes: this.#settings.maxBytes ?? SETTINGS_DEFAULTS.maxBytes,
+          dataBits: draft.dataBits,
+          parity: draft.parity,
+          stopBits: draft.stopBits,
+          flow: draft.flow,
+          rts: draft.rts === true,
+          dtr: draft.dtr === true,
+        };
+        const promise = (async () => {
+          try {
+            const result = await Promise.resolve().then(() => this.#openSession(request, controller.signal));
+            if (this.#disposed || controller.signal.aborted) return null;
+            if (result === null || typeof result !== 'object' || result.ok !== true) {
+              const error = errorFromResult(result, 'serialLog/session-open-failed');
+              this.#draftStates.set(cardId, { state: 'error', error });
+              this.#publish();
+              return result ?? { ok: false, error };
+            }
+            const value = result.value ?? {};
+            const raw = value.session ?? value.activeSession ?? value;
+            const info = normalizeSessionInfo(raw);
+            if (info === null) {
+              const error = normalizeError({ code: 'serialLog/invalid-open-response' }, 'serialLog/invalid-open-response');
+              this.#draftStates.set(cardId, { state: 'error', error });
+              this.#publish();
+              return { ok: false, error };
+            }
+            const record = this.#adopt({
+              ...info,
+              path: info.path === '' ? draft.path : info.path,
+              baudRate: Number.isInteger(info.baudRate) ? info.baudRate : draft.baudRate,
+              stableId: info.stableId === '' ? draft.stableId : info.stableId,
+              state: 'connected',
+            }, { external: false, tab: true, activate: true });
+            if (record !== null) {
+              record.dataBits = draft.dataBits;
+              record.parity = draft.parity;
+              record.stopBits = draft.stopBits;
+              record.flow = draft.flow;
+              record.rts = draft.rts === true;
+              record.dtr = draft.dtr === true;
+              record.autoReconnect = draft.autoReconnect === true;
+              record.state = 'connected';
+              record.error = null;
+              this.#draftStates.delete(cardId);
+              this.#expandedCardId = record.id;
+              this.#expandedTouched = true;
+              this.#activeCardId = record.id;
+            }
+            this.#persistPreference({ lastPortStableId: draft.stableId, lastBaudRate: draft.baudRate });
+            this.#publish();
+            return result;
+          } catch (error) {
+            if (this.#disposed || controller.signal.aborted) return null;
+            const normalized = errorFromThrow(error);
+            this.#draftStates.set(cardId, { state: 'error', error: normalized });
+            this.#publish();
+            return { ok: false, error: normalized };
+          } finally {
+            if (this.#openControllers.get(cardId) === controller) this.#openControllers.delete(cardId);
+            if (this.#opening.get(cardId) === promise) this.#opening.delete(cardId);
+          }
+        })();
+        this.#opening.set(cardId, promise);
+        return promise;
+      }
+
+      closeSession = (sessionId) => {
+        if (this.#disposed) return Promise.resolve(null);
+        const id = typeof sessionId === 'string' && sessionId !== ''
+          ? sessionId
+          : this.#activeSessionId;
+        const record = id === null ? null : this.#sessions.get(id) ?? null;
+        if (record === null) {
+          return Promise.resolve({
+            ok: false,
+            error: { code: 'session/not-found', message: 'No active serial session' },
+          });
+        }
+        if (this.#closing.has(record.id)) return this.#closing.get(record.id);
+        const controller = new AbortController();
+        this.#closeControllers.set(record.id, controller);
+        record.state = 'disconnecting';
+        record.error = null;
+        this.#publish();
+        const promise = (async () => {
+          try {
+            const result = await Promise.resolve().then(() =>
+              this.#closeSession({ sessionId: record.id }, controller.signal));
+            if (this.#disposed || controller.signal.aborted) return null;
+            const notFound = result && result.ok === false
+              && result.error && result.error.code === 'session/not-found';
+            if (result !== null && typeof result === 'object' && result.ok === true) {
+              this.#removeSession(record);
+              return result;
+            }
+            if (notFound) {
+              this.#removeSession(record);
+              return { ok: true, value: { closed: true } };
+            }
+            record.state = 'error';
+            record.error = errorFromResult(result, 'serialLog/session-close-failed');
+            this.#publish();
+            return result ?? { ok: false, error: record.error };
+          } catch (error) {
+            if (this.#disposed || controller.signal.aborted) return null;
+            record.state = 'error';
+            record.error = errorFromThrow(error);
+            this.#publish();
+            return { ok: false, error: record.error };
+          } finally {
+            if (this.#closeControllers.get(record.id) === controller) this.#closeControllers.delete(record.id);
+            if (this.#closing.get(record.id) === promise) this.#closing.delete(record.id);
+          }
+        })();
+        this.#closing.set(record.id, promise);
+        return promise;
+      };
+
+      disconnect = (sessionId) => {
+        if (this.#disposed) return Promise.resolve();
+        const id = typeof sessionId === 'string' && sessionId !== ''
+          ? sessionId
+          : this.#activeSessionId;
+        if (id === null) {
+          this.#publish();
+          return Promise.resolve();
+        }
+        if (!this.#sessions.has(id)) return Promise.resolve();
+        return this.closeSession(id);
+      };
+
+      toggleSessionConnection = (cardId) => {
+        if (this.#disposed) return Promise.resolve(null);
+        const id = typeof cardId === 'string' && cardId !== '' ? cardId : this.#activeCardId;
+        if (id === null) return Promise.resolve(null);
+        const record = this.#sessions.get(id);
+        if (record !== undefined && record !== null) {
+          if (record.state === 'connected'
+            || record.state === 'connecting'
+            || record.state === 'reconnecting'
+            || record.state === 'flashing'
+            || record.state === 'resuming') {
+            return this.closeSession(record.id);
+          }
+          if (record.state === 'disconnected' || record.state === 'error') {
+            return this.retrySession(record.id);
+          }
+          return Promise.resolve(null);
+        }
+        return this.openDraft(id);
+      };
+
+      retrySession = async (sessionId) => {
+        if (this.#disposed) return null;
+        const record = this.#target(sessionId);
+        if (record === null) return null;
+        const payload = {
+          path: record.path,
+          baudRate: record.baudRate,
+          kind: record.kind,
+          stableId: record.stableId,
+        };
+        const closed = await this.closeSession(record.id);
+        if (!closed || closed.ok !== true) return closed;
+        return this.openPort(payload);
+      };
+
+      #removeSession(record) {
+        if (record === null) return;
+        this.#closeSocket(record);
+        this.#stopApprovalTimer(record);
+        if (record.copyTimer !== null && typeof clearTimeout === 'function') {
+          clearTimeout(record.copyTimer);
+          record.copyTimer = null;
+        }
+        if (record.approvalController !== null) {
+          record.approvalController.abort();
+          record.approvalController = null;
+        }
+        this.#sessions.delete(record.id);
+        this.#closedTabIds.delete(record.id);
+        const tabIndex = this.#tabs.indexOf(record.id);
+        if (tabIndex >= 0) this.#tabs.splice(tabIndex, 1);
+        if (this.#activeSessionId === record.id) {
+          const next = this.#tabs[Math.min(tabIndex, this.#tabs.length - 1)] ?? null;
+          this.#activeSessionId = next;
+          this.#activeCardId = next;
+          if (next !== null) this.#expandedCardId = next;
+        }
+        if (this.#expandedCardId === record.id) {
+          const draftCard = this.#draftCardFor(record.stableId || record.path);
+          this.#expandedCardId = this.#activeSessionId ?? draftCard ?? this.#firstCardId();
+        }
+        if (this.#filterSessionId === record.id) this.#filterSessionId = null;
+        this.#recomputeSplit();
+        this.#publish();
+      }
+
+      #closeSocket(record) {
+        if (record === null) return;
+        const socket = record.socket;
+        record.socket = null;
+        if (socket !== null) {
+          try { socket.close(); } catch { /* the carrier may already be closed */ }
+        }
+      }
+
+      #draftCardFor(value) {
+        if (typeof value !== 'string' || value === '') return null;
+        if (this.#drafts.has(value)) return DRAFT_CARD_PREFIX + value;
+        for (const draft of this.#drafts.values()) {
+          if (draft.path === value) return DRAFT_CARD_PREFIX + draft.stableId;
+        }
+        return null;
+      }
+
+      #firstCardId() {
+        const firstSession = this.#sessions.keys().next();
+        if (!firstSession.done) return firstSession.value;
+        const firstDraft = this.#drafts.keys().next();
+        if (!firstDraft.done) return DRAFT_CARD_PREFIX + firstDraft.value;
+        return null;
+      }
+
+      #makeDraftFromPort(port, stableId) {
+        return {
+          stableId,
+          path: textValue(port.path),
+          name: textValue(port.name) || textValue(port.path),
+          kind: port.kind === 'native' || port.kind === 'bridge' ? port.kind : 'unknown',
+          baudRate: port.kind === 'native'
+            ? DEFAULT_BAUD_RATE
+            : this.#settings.defaultBaudRate ?? DEFAULT_BAUD_RATE,
+          dataBits: 8,
+          parity: 'none',
+          stopBits: 1,
+          flow: 'none',
+          rts: false,
+          dtr: false,
+          autoReconnect: port.kind === 'native'
+            ? this.#settings.autoReconnect !== false
+            : false,
+        };
+      }
+
+      #syncPortDrafts() {
         if (this.#disposed) return;
+        const portsSnapshot = this.#portModel.getSnapshot();
+        const ports = Array.isArray(portsSnapshot.ports) ? portsSnapshot.ports : [];
+        const seen = new Set();
+        for (const port of ports) {
+          const stableId = textValue(port.stableId) || textValue(port.path);
+          if (stableId === '') continue;
+          seen.add(stableId);
+          const current = this.#drafts.get(stableId);
+          if (current === undefined) {
+            const draft = this.#makeDraftFromPort(port, stableId);
+            const savedBaud = this.#settings.lastBaudRate;
+            if (Number.isInteger(savedBaud) && savedBaud > 0 && port.kind !== 'native'
+              && stableId === this.#settings.lastPortStableId) {
+              draft.baudRate = savedBaud;
+            }
+            this.#drafts.set(stableId, draft);
+          } else {
+            current.path = textValue(port.path) || current.path;
+            current.name = textValue(port.name) || current.name;
+            current.kind = port.kind === 'native' || port.kind === 'bridge' ? port.kind : current.kind;
+            if (current.kind === 'native') current.baudRate = DEFAULT_BAUD_RATE;
+          }
+        }
+        for (const stableId of [...this.#drafts.keys()]) {
+          if (!seen.has(stableId) && !this.#opening.has(DRAFT_CARD_PREFIX + stableId)) {
+            this.#drafts.delete(stableId);
+            this.#draftStates.delete(DRAFT_CARD_PREFIX + stableId);
+          }
+        }
+        for (const record of this.#sessions.values()) {
+          if (record.stableId !== '') continue;
+          const match = ports.find(port => port.path === record.path);
+          if (match !== undefined) record.stableId = textValue(match.stableId) || match.path;
+        }
+        const lastPort = textValue(this.#settings.lastPortStableId);
+        if (this.#activeSessionId === null && this.#activeCardId === null
+          && lastPort !== '' && this.#drafts.has(lastPort)) {
+          const draft = this.#drafts.get(lastPort);
+          const savedBaud = this.#settings.lastBaudRate;
+          if (draft.kind !== 'native' && Number.isInteger(savedBaud) && savedBaud > 0) {
+            draft.baudRate = savedBaud;
+          }
+          this.#activeCardId = DRAFT_CARD_PREFIX + lastPort;
+          if (!this.#expandedTouched) this.#expandedCardId = this.#activeCardId;
+          if (typeof this.#portModel.select === 'function') this.#portModel.select(lastPort);
+        }
+      }
+
+      #ensureExpanded() {
+        const cardIds = this.#cards().map(card => card.cardId);
+        if (this.#expandedCardId !== null && cardIds.includes(this.#expandedCardId)) {
+          if (this.#activeCardId === null) this.#activeCardId = this.#expandedCardId;
+          return;
+        }
+        if (this.#expandedTouched && this.#expandedCardId === null && this.#activeSessionId === null) {
+          this.#activeCardId = cardIds[0] ?? null;
+          return;
+        }
+        const next = this.#activeSessionId
+          ?? (this.#activeCardId !== null && cardIds.includes(this.#activeCardId) ? this.#activeCardId : null)
+          ?? cardIds[0]
+          ?? null;
+        this.#expandedCardId = next;
+        if (this.#activeCardId === null) this.#activeCardId = next;
+      }
+
+      #cards() {
+        const cards = [];
+        const matchedStableIds = new Set();
+        const matchedPaths = new Set();
+        for (const record of this.#sessions.values()) {
+          if (record.stableId !== '') matchedStableIds.add(record.stableId);
+          if (record.path !== '') matchedPaths.add(record.path);
+          cards.push(this.#cardForSession(record));
+        }
+        for (const draft of this.#drafts.values()) {
+          if (draft.stableId !== '' && matchedStableIds.has(draft.stableId)) continue;
+          if (draft.path !== '' && matchedPaths.has(draft.path)) continue;
+          cards.push(this.#cardForDraft(draft));
+        }
+        return cards;
+      }
+
+      #cardForSession(record) {
+        const port = this.#portFor(record);
+        return {
+          cardId: record.id,
+          sessionId: record.id,
+          portId: record.stableId,
+          path: record.path,
+          name: port?.name || record.path,
+          baudRate: record.baudRate,
+          kind: record.kind,
+          state: record.state,
+          external: record.external,
+          expanded: this.#expandedCardId === record.id,
+          active: this.#activeSessionId === record.id,
+          dataBits: record.dataBits,
+          parity: record.parity,
+          stopBits: record.stopBits,
+          flow: record.flow,
+          rts: record.rts,
+          dtr: record.dtr,
+          autoReconnect: record.autoReconnect,
+          error: record.error,
+        };
+      }
+
+      #cardForDraft(draft) {
+        const cardId = DRAFT_CARD_PREFIX + draft.stableId;
+        const status = this.#draftStates.get(cardId) ?? null;
+        const state = status?.state ?? 'idle';
+        return {
+          cardId,
+          sessionId: null,
+          portId: draft.stableId,
+          path: draft.path,
+          name: draft.name || draft.path,
+          baudRate: draft.baudRate,
+          kind: draft.kind,
+          state,
+          external: false,
+          expanded: this.#expandedCardId === cardId,
+          active: this.#activeCardId === cardId,
+          dataBits: draft.dataBits,
+          parity: draft.parity,
+          stopBits: draft.stopBits,
+          flow: draft.flow,
+          rts: draft.rts,
+          dtr: draft.dtr,
+          autoReconnect: draft.autoReconnect,
+          error: status?.error ?? null,
+        };
+      }
+
+      #portFor(record) {
+        const portsSnapshot = this.#portModel.getSnapshot();
+        const ports = Array.isArray(portsSnapshot.ports) ? portsSnapshot.ports : [];
+        return ports.find(port =>
+          (record.stableId !== '' && port.stableId === record.stableId)
+          || (record.path !== '' && port.path === record.path)) ?? null;
+      }
+
+      #portForCard(cardId) {
+        if (typeof cardId !== 'string' || cardId === '') return null;
+        if (this.#sessions.has(cardId)) return this.#portFor(this.#sessions.get(cardId));
+        const stableId = cardId.startsWith(DRAFT_CARD_PREFIX)
+          ? cardId.slice(DRAFT_CARD_PREFIX.length)
+          : cardId;
+        const draft = this.#drafts.get(stableId);
+        if (draft === undefined) return null;
+        const port = this.#portFor({
+          stableId: draft.stableId,
+          path: draft.path,
+        });
+        if (port !== null) return port;
+        return Object.freeze({
+          path: draft.path,
+          name: draft.name || draft.path,
+          manufacturer: '',
+          serialNumber: '',
+          pnpId: '',
+          vendorId: '',
+          productId: '',
+          kind: draft.kind,
+          chip: '',
+          stableId: draft.stableId,
+        });
+      }
+toggleSession = (cardId) => {
+        if (this.#disposed) return;
+        const card = this.#cards().find(item => item.cardId === cardId);
+        if (card === undefined) return;
+        this.#expandedTouched = true;
+        if (card.expanded) {
+          this.#expandedCardId = null;
+          this.#activeCardId = this.#activeSessionId;
+          this.#publish();
+          return;
+        }
+        this.#expandedCardId = card.cardId;
+        this.#activeCardId = card.cardId;
+        if (card.sessionId !== null) {
+          this.activateSession(card.sessionId, { publish: false });
+        }
+        this.#publish();
+      };
+
+      setActiveCard = (cardId) => {
+        if (this.#disposed) return;
+        if (this.#sessions.has(cardId)) {
+          this.activateSession(cardId);
+          return;
+        }
+        if (!this.#drafts.has(cardId.startsWith(DRAFT_CARD_PREFIX)
+          ? cardId.slice(DRAFT_CARD_PREFIX.length)
+          : cardId)) return;
+        this.#activeCardId = cardId;
+        this.#expandedCardId = cardId;
+        this.#expandedTouched = true;
+        this.#publish();
+      };
+
+      activateSession = (sessionId, options = {}) => {
+        if (this.#disposed || typeof sessionId !== 'string') return false;
+        const record = this.#sessions.get(sessionId);
+        if (record === undefined) return false;
+        if (options.ensureTab !== false) {
+          this.#closedTabIds.delete(sessionId);
+          if (!this.#tabs.includes(sessionId)) this.#tabs.push(sessionId);
+        }
+        this.#activeSessionId = sessionId;
+        this.#activeCardId = sessionId;
+        this.#expandedCardId = sessionId;
+        this.#expandedTouched = true;
+        this.#recomputeSplit();
+        if (options.publish !== false) this.#publish();
+        return true;
+      };
+
+      openTab = (sessionId) => {
+        if (this.#disposed) return false;
+        const record = this.#sessions.get(sessionId);
+        if (record === undefined) return false;
+        this.#closedTabIds.delete(sessionId);
+        if (!this.#tabs.includes(sessionId)) this.#tabs.push(sessionId);
+        this.#activeSessionId = sessionId;
+        this.#activeCardId = sessionId;
+        this.#expandedCardId = sessionId;
+        this.#expandedTouched = true;
+        this.#recomputeSplit();
+        this.#publish();
+        return true;
+      };
+
+      closeTab = (sessionId) => {
+        if (this.#disposed) return Promise.resolve(null);
+        const id = typeof sessionId === 'string' && sessionId !== ''
+          ? sessionId
+          : this.#activeSessionId;
+        if (id === null || !this.#sessions.has(id)) {
+          return Promise.resolve({
+            ok: false,
+            error: { code: 'session/not-found', message: 'No active serial session' },
+          });
+        }
+        // Closing a terminal closes its Host session/port. The tab stays if the RPC fails.
+        return this.closeSession(id);
+      };
+
+      newTerminal = () => {
+        if (this.#disposed) return null;
+        const candidate = this.#activeSessionId
+          ?? this.#tabs[0]
+          ?? this.#sessions.keys().next().value
+          ?? null;
+        if (candidate !== null) {
+          this.#closedTabIds.delete(candidate);
+          if (!this.#tabs.includes(candidate)) this.#tabs.push(candidate);
+          this.#activeSessionId = candidate;
+          this.#activeCardId = candidate;
+          this.#expandedCardId = candidate;
+          this.#expandedTouched = true;
+          this.#recomputeSplit();
+          this.#publish();
+          return candidate;
+        }
+        const draft = this.#firstDraftCard();
+        if (draft !== null) {
+          this.#activeCardId = draft;
+          this.#expandedCardId = draft;
+          this.#expandedTouched = true;
+          this.#publish();
+          return draft;
+        }
+        void this.refreshPorts();
+        return null;
+      };
+
+      newSession = () => {
+        if (this.#disposed) return null;
+        const draft = this.#firstDraftCard();
+        if (draft !== null) {
+          this.#activeCardId = draft;
+          this.#expandedCardId = draft;
+          this.#expandedTouched = true;
+          this.#publish();
+          return draft;
+        }
+        void this.refreshPorts();
+        return null;
+      };
+
+      #firstDraftCard() {
+        for (const card of this.#cards()) {
+          if (card.sessionId !== null) continue;
+          if (card.state === 'connecting') continue;
+          return card.cardId;
+        }
+        return null;
+      }
+
+      setRailCollapsed = (value) => {
+        if (this.#disposed) return;
+        const collapsed = Boolean(value);
+        if (collapsed === this.#railCollapsed) return;
+        this.#railCollapsed = collapsed;
+        this.#publish();
+      };
+
+      toggleRail = () => {
+        this.setRailCollapsed(!this.#railCollapsed);
+      };
+
+      setLayout = (value) => {
+        if (this.#disposed) return;
+        const layout = LAYOUTS.includes(value) ? value : 'single';
+        if (layout === this.#layout) return;
+        this.#layout = layout;
+        this.#recomputeSplit();
+        this.#publish();
+      };
+
+      setSplitSession = (sessionId) => {
+        if (this.#disposed) return;
+        if (sessionId !== null && !this.#tabs.includes(sessionId)) return;
+        this.#splitSessionId = sessionId === null ? null : sessionId;
+        this.#recomputeSplit();
+        this.#publish();
+      };
+
+      #recomputeSplit() {
+        if (this.#layout === 'single') {
+          this.#splitSessionId = null;
+          return;
+        }
+        if (this.#activeSessionId === null && this.#tabs.length > 0) {
+          this.#activeSessionId = this.#tabs[0];
+        }
+        const candidates = this.#tabs.filter(id => id !== this.#activeSessionId);
+        if (this.#splitSessionId === this.#activeSessionId
+          || this.#splitSessionId === null
+          || !candidates.includes(this.#splitSessionId)) {
+          this.#splitSessionId = candidates[0] ?? null;
+        }
+      }
+
+      setSendMode = (value) => {
+        if (this.#disposed) return;
+        const mode = SEND_MODES.includes(value) ? value : 'composer';
+        if (mode === this.#sendMode) return;
+        this.#sendMode = mode;
+        this.#persistPreference({ sendMode: mode });
+        this.#publish();
+      };
+
+      toggleSendMode = () => {
+        this.setSendMode(this.#sendMode === 'composer' ? 'cli' : 'composer');
+      };
+
+      setSettingsOpen = (value) => {
+        if (this.#disposed) return;
+        const open = Boolean(value);
+        if (open === this.#settingsOpen) return;
+        this.#settingsOpen = open;
+        this.#publish();
+      };
+
+      toggleSettings = () => {
+        this.setSettingsOpen(!this.#settingsOpen);
+      };
+
+      toggleFilters = (sessionId) => {
+        if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
+        if (this.#filterSessionId === record.id && record.filtersOpen) {
+          record.filtersOpen = false;
+          this.#filterSessionId = null;
+        } else {
+          for (const other of this.#sessions.values()) other.filtersOpen = false;
+          record.filtersOpen = true;
+          this.#filterSessionId = record.id;
+        }
+        this.#publish();
+      };
+
+      openFilters = (sessionId) => {
+        if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
+        for (const other of this.#sessions.values()) other.filtersOpen = false;
+        record.filtersOpen = true;
+        this.#filterSessionId = record.id;
+        this.#publish();
+      };
+
+      closeFilters = () => {
+        if (this.#disposed || this.#filterSessionId === null) return;
+        const record = this.#sessions.get(this.#filterSessionId);
+        if (record !== undefined) record.filtersOpen = false;
+        this.#filterSessionId = null;
+        this.#publish();
+      };
+
+      updateSessionDraft = (cardId, patch) => {
+        if (this.#disposed || patch === null || typeof patch !== 'object') return;
+        const found = this.#findDraftForCard(cardId);
+        if (found === null) return;
+        const draft = found.draft;
+        if (Object.prototype.hasOwnProperty.call(patch, 'path')
+          || Object.prototype.hasOwnProperty.call(patch, 'portId')) {
+          const wanted = textValue(patch.portId) || textValue(patch.path);
+          const portsSnapshot = this.#portModel.getSnapshot();
+          const ports = Array.isArray(portsSnapshot.ports) ? portsSnapshot.ports : [];
+          const port = ports.find(item => item.stableId === wanted || item.path === wanted) ?? null;
+          if (port !== null) {
+            draft.stableId = textValue(port.stableId) || port.path;
+            draft.path = textValue(port.path);
+            draft.name = textValue(port.name) || port.path;
+            draft.kind = port.kind === 'native' || port.kind === 'bridge' ? port.kind : 'unknown';
+            if (draft.kind === 'native') draft.baudRate = DEFAULT_BAUD_RATE;
+          } else if (wanted !== '') {
+            draft.path = wanted;
+          }
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, 'baudRate')) {
+          const baud = Number(patch.baudRate);
+          if (Number.isInteger(baud) && baud > 0) draft.baudRate = baud;
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, 'dataBits')) {
+          const bits = Number(patch.dataBits);
+          if (bits === 5 || bits === 6 || bits === 7 || bits === 8) draft.dataBits = bits;
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, 'parity')) {
+          if (patch.parity === 'none' || patch.parity === 'even' || patch.parity === 'odd') {
+            draft.parity = patch.parity;
+          }
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, 'stopBits')) {
+          const stop = Number(patch.stopBits);
+          if (stop === 1 || stop === 2) draft.stopBits = stop;
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, 'flow')
+          && (patch.flow === 'none' || patch.flow === 'rtscts')) {
+          draft.flow = patch.flow;
+        }
+        for (const key of ['rts', 'dtr', 'autoReconnect']) {
+          if (Object.prototype.hasOwnProperty.call(patch, key)) draft[key] = patch[key] === true;
+        }
+        this.#publish();
+      };
+
+      setBaudRate = (value, sessionId) => {
+        if (this.#disposed) return;
+        const target = typeof sessionId === 'string' && sessionId !== ''
+          ? sessionId
+          : this.#activeCardId;
+        if (target !== null) this.updateSessionDraft(target, { baudRate: value });
+      };
+
+      selectPort = (stableId) => {
+        if (this.#disposed) return;
+        const cardId = DRAFT_CARD_PREFIX + stableId;
+        if (this.#drafts.has(stableId)) {
+          this.setActiveCard(cardId);
+        }
+        if (typeof this.#portModel.select === 'function') this.#portModel.select(stableId);
+      };
+
+      #target(sessionId) {
+        const id = typeof sessionId === 'string' && sessionId !== ''
+          ? sessionId
+          : this.#activeSessionId;
+        if (id === null) return null;
+        return this.#sessions.get(id) ?? null;
+      }
+
+      pause = (sessionId) => {
+        if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null || record.paused) return;
+        record.paused = true;
+        record.pendingLineCount = 0;
+        this.#publish();
+      };
+
+      resume = (sessionId) => {
+        if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null || !record.paused) return;
+        record.paused = false;
+        record.pendingLineCount = 0;
+        this.#publish();
+      };
+
+      togglePause = (sessionId) => {
+        const record = this.#target(sessionId);
+        if (record === null) return;
+        if (record.paused) this.resume(record.id);
+        else this.pause(record.id);
+      };
+
+      clear = (sessionId) => {
+        if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
+        record.lines = EMPTY_LINES;
+        record.pendingLineCount = 0;
+        record.selected.clear();
+        record.copyStatus = '';
+        this.#publish();
+      };
+
+      setAutoScroll = (value, sessionId) => {
+        if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
         const autoScroll = Boolean(value);
-        if (autoScroll === this.#autoScroll) return;
-        this.#autoScroll = autoScroll;
+        if (autoScroll === record.autoScroll) return;
+        record.autoScroll = autoScroll;
         this.#persistPreference({ autoScroll });
-        this.#publish(this.#snapshot);
+        this.#publish();
       };
 
-      exportText = () => this.#lines.map(line => line.text).join('\n');
+      exportText = (sessionId) => {
+        const record = this.#target(sessionId);
+        if (record === null) return '';
+        return record.lines.map(line => line.text).join('\n');
+      };
 
-      setRawMode = (value) => {
+      exportVisibleText = (sessionId) => {
+        const record = this.#target(sessionId);
+        if (record === null) return '';
+        return this.#visibleLines(record).map(line => plainText(line.text)).join('\n');
+      };
+
+      setRawMode = (value, sessionId) => {
         if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
         const rawMode = Boolean(value);
-        if (rawMode === this.#rawMode) return;
-        this.#rawMode = rawMode;
+        if (rawMode === record.rawMode) return;
+        record.rawMode = rawMode;
         this.#persistPreference({ defaultRawMode: rawMode });
-        this.#publish(this.#snapshot);
+        this.#publish();
       };
 
-      setParsedMode = (value) => {
-        this.setRawMode(!Boolean(value));
+      setParsedMode = (value, sessionId) => {
+        this.setRawMode(!Boolean(value), sessionId);
       };
 
-      setLevels = (levels) => {
+      setLevels = (levels, sessionId) => {
         if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
         const source = typeof levels === 'string'
           ? [levels]
           : Array.isArray(levels)
@@ -1472,151 +2880,198 @@ window.__ModuleLoader__.load({
             : (levels && typeof levels[Symbol.iterator] === 'function' ? [...levels] : []);
         const normalized = [...new Set(source.map(normalizeLevel).filter(level => level !== null))];
         if (normalized.length === 0 || normalized.length === ESP_LEVELS.length) {
-          this.#levelFilter.clear();
+          record.levelFilter.clear();
         } else {
-          this.#levelFilter = new Set(normalized);
+          record.levelFilter = new Set(normalized);
         }
-        this.#publish(this.#snapshot);
+        this.#publish();
       };
 
-      setLevelFilter = (levels) => {
-        this.setLevels(levels);
+      setLevelFilter = (levels, sessionId) => {
+        this.setLevels(levels, sessionId);
       };
 
-      toggleLevel = (value) => {
+      toggleLevel = (value, sessionId) => {
         if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
         const level = normalizeLevel(value);
         if (level === null) return;
-        const active = this.#levelFilter.size === 0
+        const active = record.levelFilter.size === 0
           ? new Set(ESP_LEVELS)
-          : new Set(this.#levelFilter);
+          : new Set(record.levelFilter);
         if (active.has(level)) active.delete(level);
         else active.add(level);
-        if (active.size === 0 || active.size === ESP_LEVELS.length) this.#levelFilter.clear();
-        else this.#levelFilter = active;
-        this.#publish(this.#snapshot);
+        if (active.size === 0 || active.size === ESP_LEVELS.length) record.levelFilter.clear();
+        else record.levelFilter = active;
+        this.#publish();
       };
 
-      setTagFilter = (value, mode) => {
+      setTagFilter = (value, mode, sessionId) => {
         if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
         const tagFilter = typeof value === 'string' ? value : '';
-        const tagMode = mode === 'exact' || mode === 'prefix' ? mode : this.#tagMode;
-        if (tagFilter === this.#tagFilter && tagMode === this.#tagMode) return;
-        this.#tagFilter = tagFilter;
-        this.#tagMode = tagMode;
-        this.#publish(this.#snapshot);
+        const tagMode = mode === 'exact' || mode === 'prefix' ? mode : record.tagMode;
+        if (tagFilter === record.tagFilter && tagMode === record.tagMode) return;
+        record.tagFilter = tagFilter;
+        record.tagMode = tagMode;
+        this.#publish();
       };
 
-      setTagMode = (value) => {
+      setTagMode = (value, sessionId) => {
         if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
         const tagMode = value === 'exact' ? 'exact' : 'prefix';
-        if (tagMode === this.#tagMode) return;
-        this.#tagMode = tagMode;
-        this.#publish(this.#snapshot);
+        if (tagMode === record.tagMode) return;
+        record.tagMode = tagMode;
+        this.#publish();
       };
 
-      setIncludeFilter = (value) => {
+      setIncludeFilter = (value, sessionId) => {
         if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
         const includeFilter = typeof value === 'string' ? value : '';
-        if (includeFilter === this.#includeFilter) return;
-        this.#includeFilter = includeFilter;
-        this.#publish(this.#snapshot);
+        if (includeFilter === record.includeFilter) return;
+        record.includeFilter = includeFilter;
+        this.#publish();
       };
 
-      setExcludeFilter = (value) => {
+      setExcludeFilter = (value, sessionId) => {
         if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
         const excludeFilter = typeof value === 'string' ? value : '';
-        if (excludeFilter === this.#excludeFilter) return;
-        this.#excludeFilter = excludeFilter;
-        this.#publish(this.#snapshot);
+        if (excludeFilter === record.excludeFilter) return;
+        record.excludeFilter = excludeFilter;
+        this.#publish();
       };
 
-      setInclude = (value) => {
-        this.setIncludeFilter(value);
+      setInclude = (value, sessionId) => {
+        this.setIncludeFilter(value, sessionId);
       };
 
-      setExclude = (value) => {
-        this.setExcludeFilter(value);
+      setExclude = (value, sessionId) => {
+        this.setExcludeFilter(value, sessionId);
       };
 
-      setSearch = (value) => {
+      setSearch = (value, sessionId) => {
         if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
         const search = typeof value === 'string' ? value : '';
-        if (search === this.#search) return;
-        this.#search = search;
-        this.#publish(this.#snapshot);
+        if (search === record.search) return;
+        record.search = search;
+        this.#publish();
       };
 
-      clearSearch = () => {
-        this.setSearch('');
+      clearSearch = (sessionId) => {
+        this.setSearch('', sessionId);
       };
 
-      clearFilters = () => {
+      clearFilters = (sessionId) => {
         if (this.#disposed) return;
-        this.#levelFilter.clear();
-        this.#tagFilter = '';
-        this.#tagMode = 'prefix';
-        this.#includeFilter = '';
-        this.#excludeFilter = '';
-        this.#search = '';
-        this.#publish(this.#snapshot);
+        const record = this.#target(sessionId);
+        if (record === null) return;
+        record.levelFilter.clear();
+        record.tagFilter = '';
+        record.tagMode = 'prefix';
+        record.includeFilter = '';
+        record.excludeFilter = '';
+        record.search = '';
+        this.#publish();
       };
 
-      toggleLine = (target) => {
+      toggleLine = (target, sessionId) => {
         if (this.#disposed) return;
-        const id = this.#lineId(target);
+        const record = this.#target(sessionId);
+        if (record === null) return;
+        const id = this.#lineId(record, target);
         if (id === null) return;
-        if (this.#selected.has(id)) this.#selected.delete(id);
-        else this.#selected.add(id);
-        this.#publish(this.#snapshot);
+        if (record.selected.has(id)) record.selected.delete(id);
+        else record.selected.add(id);
+        this.#publish();
       };
 
-      selectLine = (target) => {
+      selectLine = (target, sessionId) => {
         if (this.#disposed) return;
-        const id = this.#lineId(target);
-        if (id === null || this.#selected.has(id)) return;
-        this.#selected.add(id);
-        this.#publish(this.#snapshot);
+        const record = this.#target(sessionId);
+        if (record === null) return;
+        const id = this.#lineId(record, target);
+        if (id === null || record.selected.has(id)) return;
+        record.selected.add(id);
+        this.#publish();
       };
 
-      clearSelection = () => {
-        if (this.#disposed || this.#selected.size === 0) return;
-        this.#selected.clear();
-        this.#publish(this.#snapshot);
+      clearSelection = (sessionId) => {
+        if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null || record.selected.size === 0) return;
+        record.selected.clear();
+        this.#publish();
       };
 
-      selectedText = () => this.#lines
-        .filter(line => this.#selected.has(line.id))
-        .map(line => plainText(line.text))
-        .join('\n');
-
-      copySelectedText = () => this.copyText();
-
-      copyText = () => {
-        if (this.#selected.size > 0) return this.selectedText();
-        const visible = Array.isArray(this.#snapshot.visibleLines) ? this.#snapshot.visibleLines : [];
-        return visible.map(line => plainText(line.text)).join('\n');
+      selectedText = (sessionId) => {
+        const record = this.#target(sessionId);
+        if (record === null) return '';
+        return record.lines
+          .filter(line => record.selected.has(line.id))
+          .map(line => plainText(line.text))
+          .join('\n');
       };
 
-      getAiSummary = (options = {}) => {
+      copySelectedText = (sessionId) => this.copyText(sessionId);
+
+      copyText = (sessionId) => {
+        const record = this.#target(sessionId);
+        if (record === null) return '';
+        if (record.selected.size > 0) return this.selectedText(record.id);
+        return this.#visibleLines(record).map(line => plainText(line.text)).join('\n');
+      };
+
+      getAiSummary = (options = {}, sessionId) => {
+        const record = this.#target(sessionId);
         const requested = options && Object.prototype.hasOwnProperty.call(options, 'limit')
           ? Number(options.limit)
           : 100;
         const limit = Number.isFinite(requested) && requested > 0
           ? Math.min(500, Math.max(1, Math.floor(requested)))
           : 100;
-        const snapshot = this.#snapshot;
-        const lines = Array.isArray(snapshot.visibleLines) ? snapshot.visibleLines : (snapshot.lines || EMPTY_LINES);
+        const header = [
+          'Serial Log AI Summary',
+          `status: ${record === null ? 'no-session' : record.state || 'unknown'}`,
+          `session: ${record === null ? 'none' : record.path || record.id}`,
+          `port: ${record === null ? 'none' : record.path || 'none'}`,
+          `path: ${record === null ? 'none' : record.path || 'none'}`,
+          `baudRate: ${record === null ? 'none' : record.baudRate}`,
+          `kind: ${record === null ? 'none' : record.kind}`,
+          'visibleLines: 0',
+          'storedLines: 0',
+          'totalMatches: 0',
+          'flashLines: 0',
+          'agentLines: 0',
+          'humanLines: 0',
+          'droppedLines: 0',
+          'bytesPerSecond: 0',
+          'linesPerSecond: 0',
+          'truncated: false',
+          `windowLimit: ${limit}`,
+          'includedLines: 0',
+          'omittedLines: 0',
+          'timeRange: none - none',
+          'ansi: preserved',
+        ];
+        if (record === null) {
+          header.push('noActiveSession: true');
+          header.push('message: No active session (无活动会话). 请先在 Serial Log 面板连接设备 / Connect a device in the Serial Log panel first.');
+          return header.join('\n');
+        }
+        const lines = this.#visibleLines(record);
         const totalLines = lines.length;
         const included = totalLines > limit ? lines.slice(totalLines - limit) : lines;
         const truncated = totalLines > limit;
-        const storedLines = Number.isFinite(snapshot.lineCount) ? snapshot.lineCount : this.#lines.length;
-        const session = snapshot.session;
-        const selectedPort = snapshot.selectedPort;
-        const active = session !== null;
-        const path = session?.path || selectedPort?.path || session?.id || 'none';
-        const baudRate = active ? (session?.baudRate ?? snapshot.baudRate ?? 'unknown') : 'none';
-        const kind = active ? (session?.kind || selectedPort?.kind || 'unknown') : 'none';
         const formatNumber = value => {
           const number = Number(value);
           return Number.isFinite(number) ? String(number) : '0';
@@ -1627,108 +3082,106 @@ window.__ModuleLoader__.load({
         const lastTime = included.length > 0
           ? formatHostTime(included[included.length - 1].hostTime, '--:--:--.---')
           : 'none';
-        const flashCount = lines.filter(line => line.source === 'flash').length;
-        const agentCount = lines.filter(line => line.source === 'agent').length;
-        const humanCount = lines.filter(line => line.source === 'human').length;
-        const header = [
-          'Serial Log AI Summary',
-          `status: ${snapshot.status || 'unknown'}`,
-          `session: ${session === null ? 'none' : path}`,
-          `port: ${path}`,
-          `path: ${path}`,
-          `baudRate: ${baudRate}`,
-          `kind: ${kind}`,
-          `visibleLines: ${totalLines}`,
-          `storedLines: ${storedLines}`,
-          `totalMatches: ${totalLines}`,
-          `flashLines: ${flashCount}`,
-          `agentLines: ${agentCount}`,
-          `humanLines: ${humanCount}`,
-          `droppedLines: ${Number.isFinite(snapshot.droppedLines) ? snapshot.droppedLines : 0}`,
-          `bytesPerSecond: ${formatNumber(snapshot.bytesPerSecond)}`,
-          `linesPerSecond: ${formatNumber(snapshot.linesPerSecond)}`,
-          `truncated: ${truncated}`,
-          `windowLimit: ${limit}`,
-          `includedLines: ${included.length}`,
-          `omittedLines: ${Math.max(0, totalLines - included.length)}`,
-          `timeRange: ${firstTime} - ${lastTime}`,
-          'ansi: preserved',
-        ];
-        if (session === null) {
-          header.push('noActiveSession: true');
-          header.push('message: No active session (无活动会话). 请先在 Serial Log 面板连接设备 / Connect a device in the Serial Log panel first.');
-        }
+        header[7] = `visibleLines: ${totalLines}`;
+        header[8] = `storedLines: ${record.lines.length}`;
+        header[9] = `totalMatches: ${totalLines}`;
+        header[10] = `flashLines: ${lines.filter(line => line.source === 'flash').length}`;
+        header[11] = `agentLines: ${lines.filter(line => line.source === 'agent').length}`;
+        header[12] = `humanLines: ${lines.filter(line => line.source === 'human' || line.direction === 'tx').length}`;
+        header[13] = `droppedLines: ${formatNumber(record.droppedLines)}`;
+        header[14] = `bytesPerSecond: ${formatNumber(record.bytesPerSecond)}`;
+        header[15] = `linesPerSecond: ${formatNumber(record.linesPerSecond)}`;
+        header[16] = `truncated: ${truncated}`;
+        header[18] = `includedLines: ${included.length}`;
+        header[19] = `omittedLines: ${Math.max(0, totalLines - included.length)}`;
+        header[20] = `timeRange: ${firstTime} - ${lastTime}`;
         if (included.length === 0) return header.join('\n');
         return `${header.join('\n')}\n----\n${included.map(line => {
-          const source = line.source === 'flash' ? '[flash] ' : (line.source === 'agent' ? '[AI] ' : (line.source === 'human' ? '[human] ' : ''));
+          const source = line.source === 'flash'
+            ? '[flash] '
+            : (line.source === 'agent'
+              ? '[AI] '
+              : (line.source === 'human' || line.direction === 'tx' ? '[human] ' : ''));
           return `[${formatHostTime(line.hostTime, '--:--:--.---')}] ${source}${line.text}`;
         }).join('\n')}`;
       };
 
-      setCopyStatus = (status) => {
+      setCopyStatus = (status, sessionId) => {
         if (this.#disposed) return;
-        const next = status === 'copied' || status === 'ai-copied' || status === 'failed' ? status : '';
-        if (this.#copyStatusTimer !== null && typeof clearTimeout === 'function') {
-          clearTimeout(this.#copyStatusTimer);
+        const record = this.#target(sessionId);
+        if (record === null) return;
+        const next = status === 'copied' || status === 'ai-copied' || status === 'saved' || status === 'failed'
+          ? status
+          : '';
+        if (record.copyTimer !== null && typeof clearTimeout === 'function') {
+          clearTimeout(record.copyTimer);
         }
-        this.#copyStatusTimer = null;
-        this.#copyStatus = next;
+        record.copyTimer = null;
+        record.copyStatus = next;
         if (next !== '' && typeof setTimeout === 'function') {
-          this.#copyStatusTimer = setTimeout(() => {
-            this.#copyStatusTimer = null;
+          record.copyTimer = setTimeout(() => {
+            record.copyTimer = null;
             if (this.#disposed) return;
-            this.#copyStatus = '';
-            this.#publish(this.#snapshot);
-          }, 2500);
+            record.copyStatus = '';
+            this.#publish();
+          }, COPY_TTL_MS);
         }
-        this.#publish(this.#snapshot);
+        this.#publish();
       };
 
-      resolveApproval = async (decision) => {
+      markSaved = (sessionId) => {
+        this.setCopyStatus('saved', sessionId);
+      };
+
+      resolveApproval = async (decision, sessionId) => {
         if (this.#disposed) {
           return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
         }
         if (decision !== 'allow-once' && decision !== 'reject') {
           return { ok: false, error: { code: 'serialLog/invalid-decision', message: 'decision must be allow-once or reject' } };
         }
-        const pending = this.#pendingApproval;
+        const record = this.#target(sessionId);
+        if (record === null) {
+          return { ok: false, error: { code: 'serialLog/no-session', message: 'no active session' } };
+        }
+        const pending = record.pendingApproval;
         if (pending === null) {
           return { ok: false, error: { code: 'serialLog/no-approval', message: 'no pending approval' } };
         }
-        if (this.#approvalResolving) {
+        if (record.approvalResolving) {
           return { ok: false, error: { code: 'serialLog/approval-busy', message: 'approval is already being submitted' } };
         }
         if (this.#resolveApprovalRpc === null) {
-          this.#approvalError = 'approval service is unavailable';
-          this.#publish(this.#snapshot);
-          return { ok: false, error: { code: 'serialLog/approval-unavailable', message: this.#approvalError } };
+          record.approvalError = 'approval service is unavailable';
+          this.#publish();
+          return { ok: false, error: { code: 'serialLog/approval-unavailable', message: record.approvalError } };
         }
         const controller = new AbortController();
-        this.#approvalController = controller;
-        this.#approvalResolving = true;
-        this.#approvalError = '';
-        this.#publish(this.#snapshot);
+        record.approvalController = controller;
+        record.approvalResolving = true;
+        record.approvalError = '';
+        this.#publish();
         try {
-          const result = await this.#resolveApprovalRpc(
+          const result = await Promise.resolve().then(() => this.#resolveApprovalRpc(
             { token: pending.token, decision },
             controller.signal,
-          );
+          ));
           if (this.#disposed || controller.signal.aborted) {
             return { ok: false, error: { code: 'serialLog/approval-cancelled', message: 'approval request was cancelled' } };
           }
           if (result !== null && typeof result === 'object' && result.ok === true) {
-            this.#setPendingApproval(null);
-            this.#approvalResolving = false;
-            this.#approvalError = '';
-            this.#publish(this.#snapshot);
+            this.#setPendingApproval(record, null);
+            record.approvalResolving = false;
+            record.approvalError = '';
+            this.#publish();
             return result;
           }
           const message = result && result.error && result.error.message
             ? result.error.message
             : 'approval request failed';
-          this.#approvalResolving = false;
-          this.#approvalError = message;
-          this.#publish(this.#snapshot);
+          record.approvalResolving = false;
+          record.approvalError = message;
+          this.#publish();
           return result && typeof result === 'object'
             ? result
             : { ok: false, error: { code: 'serialLog/approval-failed', message } };
@@ -1736,43 +3189,189 @@ window.__ModuleLoader__.load({
           if (this.#disposed || controller.signal.aborted) {
             return { ok: false, error: { code: 'serialLog/approval-cancelled', message: 'approval request was cancelled' } };
           }
-          this.#approvalResolving = false;
-          this.#approvalError = errorMessage(error);
-          this.#publish(this.#snapshot);
-          return { ok: false, error: { code: 'serialLog/approval-failed', message: this.#approvalError } };
+          record.approvalResolving = false;
+          record.approvalError = errorMessage(error);
+          this.#publish();
+          return { ok: false, error: { code: 'serialLog/approval-failed', message: record.approvalError } };
         } finally {
-          if (this.#approvalController === controller) this.#approvalController = null;
-          if (this.#approvalResolving) {
-            this.#approvalResolving = false;
-            this.#publish(this.#snapshot);
+          if (record.approvalController === controller) record.approvalController = null;
+          if (record.approvalResolving) {
+            record.approvalResolving = false;
+            this.#publish();
           }
         }
       };
 
-      #setPendingApproval(value) {
+      setPendingApproval = (value, sessionId) => {
+        if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
+        this.#setPendingApproval(record, value);
+        this.#publish();
+      };
+
+      #setPendingApproval(record, value) {
         const approval = normalizeApproval(value);
-        this.#pendingApproval = approval;
-        this.#approvalError = '';
-        this.#approvalResolving = false;
-        this.#stopApprovalTimer();
-        if (approval !== null) this.#startApprovalTimer();
+        record.pendingApproval = approval;
+        record.approvalError = '';
+        record.approvalResolving = false;
+        this.#stopApprovalTimer(record);
+        if (approval !== null) this.#startApprovalTimer(record);
       }
 
-      #startApprovalTimer() {
-        if (this.#pendingApproval === null || this.#pendingApproval.expiresAt === null) return;
+      #startApprovalTimer(record) {
+        if (record.pendingApproval === null || record.pendingApproval.expiresAt === null) return;
         if (typeof setInterval !== 'function') return;
-        this.#approvalTimer = setInterval(() => {
-          if (this.#disposed || this.#pendingApproval === null) return;
-          this.#publish(this.#snapshot);
+        record.approvalTimer = setInterval(() => {
+          if (this.#disposed || record.pendingApproval === null) return;
+          this.#publish();
         }, 1000);
       }
 
-      #stopApprovalTimer() {
-        if (this.#approvalTimer !== null && typeof clearInterval === 'function') {
-          clearInterval(this.#approvalTimer);
+      #stopApprovalTimer(record) {
+        if (record !== null && record.approvalTimer !== null && typeof clearInterval === 'function') {
+          clearInterval(record.approvalTimer);
         }
-        this.#approvalTimer = null;
+        if (record !== null) record.approvalTimer = null;
       }
+
+      updateSendDraft = (sessionId, patch) => {
+        if (this.#disposed || patch === null || typeof patch !== 'object') return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
+        const next = { ...record.sendDraft };
+        if (Object.prototype.hasOwnProperty.call(patch, 'text')) {
+          next.text = typeof patch.text === 'string' ? patch.text : '';
+        }
+        if (patch.mode === 'text' || patch.mode === 'hex') next.mode = patch.mode;
+        if (patch.lineEnding === 'CRLF' || patch.lineEnding === 'LF'
+          || patch.lineEnding === 'CR' || patch.lineEnding === 'none') {
+          next.lineEnding = patch.lineEnding;
+        }
+        const requestedEncoding = patch.encoding ?? patch.charset;
+        if (requestedEncoding === 'UTF-8' || requestedEncoding === 'ASCII') {
+          next.encoding = requestedEncoding;
+          next.charset = requestedEncoding;
+        }
+        record.sendDraft = Object.freeze(next);
+        record.sendStatus = '';
+        record.sendError = '';
+        this.#publish();
+      };
+
+      setSessionDraft = (sessionId, patch) => {
+        this.updateSendDraft(sessionId, patch);
+      };
+
+      send = (sessionId, override) => this.writeSession(sessionId, override);
+
+      writeSession = async (sessionId, override = {}) => {
+        if (this.#disposed) {
+          return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
+        }
+        const record = this.#target(sessionId);
+        if (record === null) {
+          return { ok: false, error: { code: 'serialLog/no-session', message: 'no active session' } };
+        }
+        if (this.#writeSession === null) {
+          record.sendStatus = 'error';
+          record.sendError = 'serialLog/write-unavailable';
+          this.#publish();
+          return { ok: false, error: { code: 'serialLog/write-unavailable', message: 'session/write is unavailable' } };
+        }
+        const draft = record.sendDraft;
+        const options = override !== null && typeof override === 'object' ? override : {};
+        let data;
+        let encoding;
+        if (typeof options.data === 'string' && typeof options.encoding === 'string') {
+          data = options.data;
+          encoding = options.encoding;
+          if (encoding !== 'utf8' && encoding !== 'hex' && encoding !== 'base64') {
+            return { ok: false, error: { code: 'serialLog/invalid-encoding', message: 'encoding must be utf8, hex, or base64' } };
+          }
+        } else {
+          const source = typeof options.text === 'string' ? options.text : draft.text;
+          const mode = options.mode === 'hex' || options.mode === 'text' ? options.mode : draft.mode;
+          if (mode === 'hex') {
+            const hex = source.replace(/\s+/g, '');
+            if (hex === '' || !/^[0-9a-f]+$/i.test(hex) || hex.length % 2 !== 0) {
+              record.sendStatus = 'error';
+              record.sendError = 'serialLog/invalid-hex';
+              this.#publish();
+              return { ok: false, error: { code: 'serialLog/invalid-hex', message: 'invalid HEX payload' } };
+            }
+            data = hex;
+            encoding = 'hex';
+          } else {
+            const ending = options.lineEnding ?? draft.lineEnding;
+            const suffix = Object.prototype.hasOwnProperty.call(LINE_ENDINGS, ending)
+              ? LINE_ENDINGS[ending]
+              : '';
+            data = source + suffix;
+            const charset = options.charset === 'ASCII' || options.charset === 'UTF-8'
+              ? options.charset
+              : (draft.encoding ?? draft.charset);
+            if (charset === 'ASCII' && !isAsciiText(data)) {
+              record.sendStatus = 'error';
+              record.sendError = 'serialLog/non-ascii';
+              this.#publish();
+              return {
+                ok: false,
+                error: {
+                  code: 'serialLog/non-ascii',
+                  message: 'ASCII mode only sends 7-bit ASCII characters',
+                },
+              };
+            }
+            encoding = 'utf8';
+          }
+        }
+        if (data === '') {
+          record.sendStatus = 'error';
+          record.sendError = 'serialLog/empty-payload';
+          this.#publish();
+          return { ok: false, error: { code: 'serialLog/empty-payload', message: 'payload is empty' } };
+        }
+        const controller = new AbortController();
+        record.sendStatus = 'sending';
+        record.sendError = '';
+        this.#publish();
+        try {
+          const result = await Promise.resolve().then(() => this.#writeSession(
+            { sessionId: record.id, data, encoding },
+            controller.signal,
+          ));
+          if (this.#disposed || controller.signal.aborted) {
+            return { ok: false, error: { code: 'serialLog/write-cancelled', message: 'write was cancelled' } };
+          }
+          if (result !== null && typeof result === 'object' && result.ok === true) {
+            const bytes = Number(result.value && result.value.bytesWritten);
+            record.sendStatus = 'sent';
+            record.sendError = '';
+            record.sendDraft = Object.freeze({ ...record.sendDraft, text: '' });
+            record.lastBytesWritten = Number.isFinite(bytes) ? Math.max(0, bytes) : null;
+            this.#publish();
+            return result;
+          }
+          const message = result && result.error && result.error.message
+            ? result.error.message
+            : 'write failed';
+          record.sendStatus = 'error';
+          record.sendError = message;
+          this.#publish();
+          return result && typeof result === 'object'
+            ? result
+            : { ok: false, error: { code: 'serialLog/write-failed', message } };
+        } catch (error) {
+          if (this.#disposed || controller.signal.aborted) {
+            return { ok: false, error: { code: 'serialLog/write-cancelled', message: 'write was cancelled' } };
+          }
+          record.sendStatus = 'error';
+          record.sendError = errorMessage(error);
+          this.#publish();
+          return { ok: false, error: { code: 'serialLog/write-failed', message: record.sendError } };
+        }
+      };
 
       getSettings = () => this.#settings;
 
@@ -1787,7 +3386,7 @@ window.__ModuleLoader__.load({
         this.#settingsDraft = Object.freeze(next);
         this.#settingsStatus = Object.freeze({ type: 'idle', message: '' });
         this.#settingsError = '';
-        this.#publish(this.#snapshot);
+        this.#publish();
       };
 
       saveSettings = () => {
@@ -1807,6 +3406,7 @@ window.__ModuleLoader__.load({
           maxBytes: numberOrValue(draft.maxBytes),
           autoReconnect: booleanValue(draft.autoReconnect),
           defaultRawMode: booleanValue(draft.defaultRawMode),
+          sendMode: draft.sendMode === 'cli' ? 'cli' : 'composer',
         };
         const result = typeof this.#settingsStore.save === 'function'
           ? this.#settingsStore.save(patch)
@@ -1817,7 +3417,7 @@ window.__ModuleLoader__.load({
             : 'settings could not be saved';
           this.#settingsStatus = Object.freeze({ type: 'error', message });
           this.#settingsError = message;
-          this.#publish(this.#snapshot);
+          this.#publish();
           return result;
         }
         this.#settings = result.value ?? (typeof this.#settingsStore.get === 'function' ? this.#settingsStore.get() : this.#settings);
@@ -1825,9 +3425,8 @@ window.__ModuleLoader__.load({
         this.#settingsStatus = Object.freeze({ type: 'saved', message: '' });
         this.#settingsError = '';
         this.#settingsLoadErrors = EMPTY_LINES;
-        this.#rawMode = this.#settings.defaultRawMode === true;
-        if (!this.#isActive() && this.#snapshot.session === null) this.#syncPort();
-        this.#publish(this.#snapshot);
+        this.#sendMode = this.#settings.sendMode === 'cli' ? 'cli' : 'composer';
+        this.#publish();
         return result;
       };
 
@@ -1852,127 +3451,34 @@ window.__ModuleLoader__.load({
         return result;
       }
 
-      #lineId(target) {
-        if (typeof target === 'number') {
-          const byId = this.#lines.find(line => line.id === target);
-          if (byId !== undefined) return byId.id;
-          const byIndex = this.#lines[target];
-          return byIndex === undefined ? null : byIndex.id;
-        }
-        if (target !== null && typeof target === 'object') {
-          if (Number.isInteger(target.id) && this.#lines.some(line => line.id === target.id)) return target.id;
-          const byIndex = this.#lines.indexOf(target);
-          if (byIndex >= 0) return this.#lines[byIndex].id;
-          if (typeof target.text === 'string') {
-            const byShape = this.#lines.find(line => line.text === target.text && line.hostTime === target.hostTime);
-            if (byShape !== undefined) return byShape.id;
-          }
-          return null;
-        }
-        return null;
-      }
-
-      #adoptLines(lines) {
-        return Object.freeze(lines.map(line => {
-          const next = { ...line };
-          if (line.source === 'flash' || line.source === 'agent' || line.source === 'human') {
-            Object.defineProperty(next, 'source', {
-              value: line.source,
-              enumerable: false,
-              configurable: false,
-              writable: false,
-            });
-          }
-          Object.defineProperty(next, 'id', {
-            value: this.#lineSeq++,
-            enumerable: false,
-            configurable: false,
-            writable: false,
-          });
-          return Object.freeze(next);
-        }));
-      }
-
-      connect = () => {
-        if (this.#disposed) return Promise.resolve();
-        if (this.#isActive() || this.#snapshot.session !== null) return Promise.resolve();
-        this.#syncPort();
-        const port = this.#snapshot.selectedPort;
-        if (port === null) {
-          this.#publish({
-            ...this.#snapshot,
-            status: 'error',
-            error: normalizeError({ code: 'serialLog/no-port' }, 'serialLog/no-port'),
-          });
-          return Promise.resolve();
-        }
-        const baudRate = port.kind === 'native' ? DEFAULT_BAUD_RATE : this.#snapshot.baudRate;
-        const generation = ++this.#generation;
-        this.#openController?.abort();
-        const controller = new AbortController();
-        this.#openController = controller;
-        this.#closeSocket();
-        this.#externalSessionAttached = false;
-        this.#ignoredSessionId = null;
-        this.#publish({
-          ...this.#snapshot,
-          status: 'connecting',
-          session: null,
-          baudRate,
-          error: null,
-          selectedPort: port,
-        });
-        return this.#runOpen(generation, controller, port, baudRate);
-      };
-
-      disconnect = () => {
-        if (this.#disposed) return Promise.resolve();
-        if (this.#snapshot.status === 'disconnecting') return Promise.resolve();
-        const session = this.#snapshot.session;
-        const active = this.#isActive() || this.#socket !== null;
-        if (session !== null) this.#ignoredSessionId = session.id;
-        if (!active && session === null) {
-          if (this.#snapshot.status !== 'disconnected') {
-            this.#publish({ ...this.#snapshot, status: 'disconnected', session: null, error: null });
-          }
-          this.#syncPort();
-          return Promise.resolve();
-        }
-        const generation = ++this.#generation;
-        this.#openController?.abort();
-        this.#openController = null;
-        this.#closeSocket();
-        if (session === null) {
-          this.#publish({ ...this.#snapshot, status: 'disconnected', session: null, error: null });
-          this.#syncPort();
-          return Promise.resolve();
-        }
-        const controller = new AbortController();
-        this.#closeController?.abort();
-        this.#closeController = controller;
-        this.#publish({ ...this.#snapshot, status: 'disconnecting', session, error: null });
-        return this.#runClose(generation, controller, session);
-      };
-
       dispose = () => {
         if (this.#disposed) return;
         this.#disposed = true;
-        this.#generation += 1;
-        this.#openController?.abort();
-        this.#closeController?.abort();
-        this.#openController = null;
-        this.#closeController = null;
-        this.#closeSocket();
         this.#stopSessionPolling();
-        this.#stopApprovalTimer();
-        if (this.#approvalController !== null) {
-          this.#approvalController.abort();
-          this.#approvalController = null;
+        this.#listController?.abort();
+        this.#listController = null;
+        this.#listRequest = null;
+        for (const controller of this.#openControllers.values()) controller.abort();
+        for (const controller of this.#closeControllers.values()) controller.abort();
+        this.#openControllers.clear();
+        this.#closeControllers.clear();
+        for (const record of this.#sessions.values()) {
+          this.#closeSocket(record);
+          this.#stopApprovalTimer(record);
+          record.approvalController?.abort();
+          record.approvalController = null;
+          if (record.copyTimer !== null && typeof clearTimeout === 'function') {
+            clearTimeout(record.copyTimer);
+            record.copyTimer = null;
+          }
         }
-        if (this.#copyStatusTimer !== null && typeof clearTimeout === 'function') {
-          clearTimeout(this.#copyStatusTimer);
-          this.#copyStatusTimer = null;
-        }
+        this.#sessions.clear();
+        this.#drafts.clear();
+        this.#draftStates.clear();
+        this.#opening.clear();
+        this.#closing.clear();
+        this.#tabs = [];
+        this.#closedTabIds.clear();
         if (this.#portUnsubscribe !== null) {
           this.#portUnsubscribe();
           this.#portUnsubscribe = null;
@@ -1980,436 +3486,218 @@ window.__ModuleLoader__.load({
         this.#listeners.clear();
       };
 
-      #isActive() {
-        return this.#snapshot.status === 'connecting'
-          || this.#snapshot.status === 'connected'
-          || this.#snapshot.status === 'reconnecting'
-          || this.#snapshot.status === 'flashing'
-          || this.#snapshot.status === 'resuming'
-          || this.#snapshot.status === 'disconnecting';
-      }
-
-      #syncPort() {
-        if (this.#disposed) return;
-        // While a session is opening or open, the active port owns the displayed baud rate.
-        if (this.#isActive() || this.#snapshot.session !== null) return;
-        const portsSnapshot = this.#portModel.getSnapshot();
-        if (portsSnapshot.status === 'ready'
-          && portsSnapshot.selectedStableId === null
-          && this.#restorePortId !== null) {
-          const restored = portsSnapshot.ports.find(port => port.stableId === this.#restorePortId) || null;
-          if (restored !== null) {
-            const restoreBaud = this.#restoreBaud;
-            this.#restorePortId = null;
-            this.#restoreBaud = null;
-            this.#restoringBaud = restoreBaud;
-            this.#portModel.select(restored.stableId);
-            return;
-          }
-          this.#restorePortId = null;
-          this.#restoreBaud = null;
-        }
-        const selected = portsSnapshot.ports.find(port => port.stableId === portsSnapshot.selectedStableId) || null;
-        if (selected !== null && this.#restorePortId !== null && selected.stableId !== this.#restorePortId) {
-          this.#restorePortId = null;
-          this.#restoreBaud = null;
-        }
-        const current = this.#snapshot;
-        const previous = current.selectedPort;
-        const samePort = previous !== null && selected !== null && previous.stableId === selected.stableId;
-        const restoreBaud = this.#restoringBaud
-          ?? (selected !== null && selected.stableId === this.#restorePortId ? this.#restoreBaud : null);
-        if (selected !== null && selected.stableId === this.#restorePortId) {
-          this.#restorePortId = null;
-          this.#restoreBaud = null;
-        }
-        this.#restoringBaud = null;
-        let baudRate = current.baudRate;
-        if (!samePort) {
-          baudRate = selected === null
-            ? this.#settings.defaultBaudRate
-            : selected.kind === 'native'
-              ? DEFAULT_BAUD_RATE
-              : this.#baudByPort.get(selected.stableId) ?? restoreBaud ?? this.#settings.defaultBaudRate;
-        } else if (selected.kind === 'native') {
-          baudRate = DEFAULT_BAUD_RATE;
-        }
-        if ((previous?.stableId ?? null) === (selected?.stableId ?? null)
-          && (previous?.kind ?? null) === (selected?.kind ?? null)
-          && (previous?.path ?? null) === (selected?.path ?? null)
-          && current.baudRate === baudRate) return;
-        this.#publish({ ...current, selectedPort: selected, baudRate });
-      }
-
-      async #runOpen(generation, controller, port, baudRate) {
-        try {
-          const result = await this.#openSession({
-            path: port.path,
-            baudRate,
-            kind: port.kind,
-            stableId: port.stableId,
-            autoReconnect: port.kind === 'native' ? this.#settings.autoReconnect !== false : false,
-            maxLines: this.#settings.maxLines ?? SETTINGS_DEFAULTS.maxLines,
-            maxBytes: this.#settings.maxBytes ?? SETTINGS_DEFAULTS.maxBytes,
-          }, controller.signal);
-          if (this.#disposed || generation !== this.#generation || controller.signal.aborted) return;
-          if (result === null || typeof result !== 'object' || result.ok !== true) {
-            this.#publish({
-              ...this.#snapshot,
-              status: 'error',
-              error: errorFromResult(result, 'serialLog/session-open-failed'),
-            });
-            return;
-          }
-          const session = normalizeSession(result.value && result.value.session);
-          if (session === null) {
-            this.#publish({
-              ...this.#snapshot,
-              status: 'error',
-              error: normalizeError({ code: 'serialLog/invalid-open-response' }, 'serialLog/invalid-open-response'),
-            });
-            return;
-          }
-          if (port.kind !== 'native') this.#baudByPort.set(port.stableId, baudRate);
-          this.#persistPreference({ lastPortStableId: port.stableId, lastBaudRate: baudRate });
-          this.#externalSessionAttached = false;
-          this.#ignoredSessionId = null;
-          this.#lines = EMPTY_LINES;
-          this.#selected.clear();
-          this.#pendingLineCount = 0;
-          this.#droppedLines = 0;
-          this.#bytesPerSecond = 0;
-          this.#linesPerSecond = 0;
-          this.#publish({
-            ...this.#snapshot,
-            status: 'connecting',
-            session,
-            baudRate,
-            selectedPort: port,
-            error: null,
-          });
-          this.#openSocket(session);
-        } catch (error) {
-          if (this.#disposed || generation !== this.#generation || controller.signal.aborted) return;
-          this.#publish({ ...this.#snapshot, status: 'error', error: errorFromThrow(error) });
-        } finally {
-          if (this.#openController === controller) this.#openController = null;
-        }
-      }
-
-      #openSocket(session) {
-        let socket;
-        try {
-          socket = this.#openWebSocket('/serialLog/stream?sessionId=' + encodeURIComponent(session.id));
-        } catch (error) {
-          const message = error !== null && typeof error === 'object' && typeof error.message === 'string'
-            ? error.message
-            : '';
-          this.#publish({
-            ...this.#snapshot,
-            status: 'error',
-            error: normalizeError({ code: 'serialLog/stream-open-failed', message }, 'serialLog/stream-open-failed'),
-          });
-          return;
-        }
-        if (!socket
-          || typeof socket.addEventListener !== 'function'
-          || typeof socket.close !== 'function') {
-          this.#publish({
-            ...this.#snapshot,
-            status: 'error',
-            error: normalizeError({ code: 'serialLog/stream-invalid' }, 'serialLog/stream-invalid'),
-          });
-          return;
-        }
-        this.#socket = socket;
-        const onOpen = () => {
-          if (this.#socket !== socket) return;
-          this.#publish({
-            ...this.#snapshot,
-            status: this.#snapshot.status === 'flashing' || this.#snapshot.status === 'resuming'
-              ? this.#snapshot.status
-              : 'connected',
-            error: null,
-          });
-        };
-        const onMessage = (event) => {
-          if (this.#socket !== socket) return;
-          this.#handleFrame(socket, event !== null && typeof event === 'object' ? event.data : event);
-        };
-        const onError = () => {
-          if (this.#socket !== socket) return;
-          this.#socket = null;
-          try { socket.close(); } catch { /* the carrier may already be closed */ }
-          this.#publish({
-            ...this.#snapshot,
-            status: 'error',
-            error: normalizeError({ code: 'serialLog/stream-error' }, 'serialLog/stream-error'),
-          });
-        };
-        const onClose = () => {
-          if (this.#socket !== socket) return;
-          this.#socket = null;
-          this.#publish({ ...this.#snapshot, status: 'disconnected', session: null, error: null });
-          this.#syncPort();
-        };
-        socket.addEventListener('open', onOpen);
-        socket.addEventListener('message', onMessage);
-        socket.addEventListener('error', onError);
-        socket.addEventListener('close', onClose);
-      }
-
-      #handleFrame(socket, data) {
-        if (this.#socket !== socket || typeof data !== 'string') return;
-        let frame;
-        try {
-          frame = JSON.parse(data);
-        } catch {
-          this.#publish({
-            ...this.#snapshot,
-            status: 'error',
-            error: normalizeError({ code: 'serialLog/invalid-frame' }, 'serialLog/invalid-frame'),
-          });
-          return;
-        }
-        if (frame === null || typeof frame !== 'object' || typeof frame.type !== 'string') return;
-        if (frame.type === 'snapshot') {
-          const session = normalizeSession(frame.session);
-          const lines = this.#adoptLines(capLines(normalizeLines(frame.lines)));
-          this.#lines = lines;
-          this.#selected.clear();
-          this.#pendingLineCount = this.#paused ? lines.length : 0;
-          const dropped = Number(frame.droppedLines);
-          if (Number.isFinite(dropped)) this.#droppedLines = Math.max(0, Math.round(dropped));
-          if (Object.prototype.hasOwnProperty.call(frame, 'pendingApproval')) {
-            this.#setPendingApproval(frame.pendingApproval);
-          }
-          this.#publish({
-            ...this.#snapshot,
-            status: this.#snapshot.status === 'flashing' || this.#snapshot.status === 'resuming'
-              ? this.#snapshot.status
-              : 'connected',
-            session: session ?? this.#snapshot.session,
-            error: null,
-          });
-          return;
-        }
-        if (frame.type === 'data') {
-          const incoming = this.#adoptLines(normalizeLines(frame.lines));
-          if (incoming.length === 0) return;
-          this.#lines = Object.freeze(capLines([...this.#lines, ...incoming]));
-          if (this.#paused) this.#pendingLineCount += incoming.length;
-          this.#publish({
-            ...this.#snapshot,
-            status: this.#snapshot.status === 'flashing' || this.#snapshot.status === 'resuming'
-              ? this.#snapshot.status
-              : 'connected',
-            error: null,
-          });
-          return;
-        }
-        if (frame.type === 'dropped') {
-          const count = Number(frame.count);
-          const total = Number(frame.total);
-          const next = Number.isFinite(total)
-            ? total
-            : this.#droppedLines + (Number.isFinite(count) ? count : 0);
-          this.#droppedLines = Math.max(0, Math.round(next));
-          this.#publish(this.#snapshot);
-          return;
-        }
-        if (frame.type === 'stats') {
-          const bytesPerSecond = Number(frame.bytesPerSecond);
-          const linesPerSecond = Number(frame.linesPerSecond);
-          const droppedLines = Number(frame.droppedLines);
-          if (Number.isFinite(bytesPerSecond)) this.#bytesPerSecond = Math.max(0, bytesPerSecond);
-          if (Number.isFinite(linesPerSecond)) this.#linesPerSecond = Math.max(0, linesPerSecond);
-          if (Number.isFinite(droppedLines)) this.#droppedLines = Math.max(0, Math.round(droppedLines));
-          this.#publish(this.#snapshot);
-          return;
-        }
-        if (frame.type === 'approval') {
-          const approval = normalizeApproval(frame);
-          if (approval !== null) {
-            this.#setPendingApproval(approval);
-            this.#publish(this.#snapshot);
-          }
-          return;
-        }
-        if (frame.type === 'approval-resolved') {
-          const token = textValue(frame.token);
-          if (this.#pendingApproval !== null && (token === '' || this.#pendingApproval.token === token)) {
-            this.#setPendingApproval(null);
-            this.#publish(this.#snapshot);
-          }
-          return;
-        }
-        if (frame.type === 'state') {
-          if (frame.state === 'error') {
-            this.#publish({
-              ...this.#snapshot,
-              status: 'error',
-              error: normalizeError({
-                code: 'serialLog/stream-error',
-                message: typeof frame.message === 'string' ? frame.message : '',
-              }, 'serialLog/stream-error'),
-            });
-          } else if (frame.state === 'flashing' || frame.state === 'resuming') {
-            this.#publish({
-              ...this.#snapshot,
-              status: frame.state,
-              session: this.#snapshot.session,
-              error: null,
-              statusMessage: typeof frame.message === 'string' ? frame.message : '',
-            });
-          } else if (frame.state === 'reconnecting') {
-            this.#publish({
-              ...this.#snapshot,
-              status: 'reconnecting',
-              session: this.#snapshot.session,
-              error: null,
-              statusMessage: typeof frame.message === 'string' ? frame.message : '',
-            });
-          } else if (frame.state === 'connecting' || frame.state === 'connected' || frame.state === 'disconnected') {
-            if (frame.state === 'disconnected') {
-              this.#closeSocket();
-              this.#externalSessionAttached = false;
-            }
-            this.#publish({
-              ...this.#snapshot,
-              status: frame.state,
-              session: frame.state === 'disconnected' ? null : this.#snapshot.session,
-              error: null,
-            });
-            if (frame.state === 'disconnected') {
-              this.#syncPort();
-              this.#startSessionPolling();
-            }
-          }
-          return;
-        }
-        if (frame.type === 'error') {
-          const raw = frame.error !== null && typeof frame.error === 'object'
-            ? frame.error
-            : { code: frame.code, message: frame.message };
-          this.#publish({
-            ...this.#snapshot,
-            status: 'error',
-            error: normalizeError(raw, 'serialLog/stream-error'),
-          });
-        }
-      }
-
-      async #runClose(generation, controller, session) {
-        try {
-          const result = await this.#closeSession({ sessionId: session.id }, controller.signal);
-          if (this.#disposed || generation !== this.#generation || controller.signal.aborted) return;
-          if (result === null || typeof result !== 'object' || result.ok !== true) {
-            this.#externalSessionAttached = false;
-            this.#publish({
-              ...this.#snapshot,
-              status: 'error',
-              session: null,
-              error: errorFromResult(result, 'serialLog/session-close-failed'),
-            });
-            this.#syncPort();
-            this.#startSessionPolling();
-            return;
-          }
-          this.#ignoredSessionId = session.id;
-          this.#externalSessionAttached = false;
-          this.#publish({ ...this.#snapshot, status: 'disconnected', session: null, error: null });
-          this.#syncPort();
-          this.#startSessionPolling();
-        } catch (error) {
-          if (this.#disposed || generation !== this.#generation || controller.signal.aborted) return;
-          this.#externalSessionAttached = false;
-          this.#publish({ ...this.#snapshot, status: 'error', session: null, error: errorFromThrow(error) });
-          this.#syncPort();
-          this.#startSessionPolling();
-        } finally {
-          if (this.#closeController === controller) this.#closeController = null;
-        }
-      }
-
-      #closeSocket() {
-        const socket = this.#socket;
-        this.#socket = null;
-        if (socket !== null) {
-          try { socket.close(); } catch { /* the carrier may already be closed */ }
-        }
-      }
-
-      #publish(snapshot) {
-        if (this.#disposed) return;
-        const next = (snapshot.status === 'reconnecting' || snapshot.status === 'flashing' || snapshot.status === 'resuming')
-          ? snapshot
-          : { ...snapshot, statusMessage: '' };
-        const approvalExpiry = this.#pendingApproval === null
-          ? null
-          : approvalExpiryMs(this.#pendingApproval.expiresAt);
-        const approvalNow = Date.now();
-        this.#approvalExpired = approvalExpiry !== null && approvalExpiry <= approvalNow;
-        this.#approvalSecondsRemaining = approvalExpiry === null
-          ? null
-          : Math.max(0, Math.ceil((approvalExpiry - approvalNow) / 1000));
-        const visibleRaw = this.#paused
-          ? this.#lines.slice(0, Math.max(0, this.#lines.length - this.#pendingLineCount))
-          : this.#lines;
-        const levelFilter = Object.freeze([...this.#levelFilter]);
-        const filteredLines = Object.freeze(filterLogLines(visibleRaw, {
-          levelFilter,
-          tagFilter: this.#tagFilter,
-          tagMode: this.#tagMode,
-          includeFilter: this.#includeFilter,
-          excludeFilter: this.#excludeFilter,
+      #visibleLines(record) {
+        const visibleRaw = record.paused
+          ? record.lines.slice(0, Math.max(0, record.lines.length - record.pendingLineCount))
+          : record.lines;
+        return Object.freeze(filterLogLines(visibleRaw, {
+          levelFilter: [...record.levelFilter],
+          tagFilter: record.tagFilter,
+          tagMode: record.tagMode,
+          includeFilter: record.includeFilter,
+          excludeFilter: record.excludeFilter,
         }));
-        const existingIds = new Set(this.#lines.map(line => line.id));
-        for (const id of this.#selected) {
-          if (!existingIds.has(id)) this.#selected.delete(id);
+      }
+
+      #lineId(record, target) {
+        if (typeof target === 'number') {
+          const byId = record.lines.find(line => line.id === target);
+          if (byId !== undefined) return byId.id;
+          const byIndex = record.lines[target];
+          return byIndex === undefined ? null : byIndex.id;
         }
-        const selectedLineIds = Object.freeze(this.#lines
-          .filter(line => this.#selected.has(line.id))
+        if (target !== null && typeof target === 'object') {
+          if (Number.isInteger(target.id) && record.lines.some(line => line.id === target.id)) return target.id;
+          const byIndex = record.lines.indexOf(target);
+          if (byIndex >= 0) return record.lines[byIndex].id;
+          if (typeof target.text === 'string') {
+            const byShape = record.lines.find(line => line.text === target.text && line.hostTime === target.hostTime);
+            if (byShape !== undefined) return byShape.id;
+          }
+          return null;
+        }
+        return null;
+      }
+
+      #buildSessionView(record) {
+        const visibleLines = this.#visibleLines(record);
+        const existingIds = new Set(record.lines.map(line => line.id));
+        for (const id of record.selected) {
+          if (!existingIds.has(id)) record.selected.delete(id);
+        }
+        const selectedLineIds = Object.freeze(record.lines
+          .filter(line => record.selected.has(line.id))
           .map(line => line.id));
-        this.#snapshot = Object.freeze({
-          ...next,
-          lines: visibleRaw,
-          visibleLines: filteredLines,
-          filteredCount: filteredLines.length,
-          lineCount: this.#lines.length,
-          pendingLines: this.#paused ? this.#pendingLineCount : 0,
-          paused: this.#paused,
-          autoScroll: this.#autoScroll,
-          droppedLines: this.#droppedLines,
-          bytesPerSecond: this.#bytesPerSecond,
-          linesPerSecond: this.#linesPerSecond,
-          rawMode: this.#rawMode,
-          parsedMode: !this.#rawMode,
-          levelFilter,
-          levels: levelFilter,
-          tagFilter: this.#tagFilter,
-          tagMode: this.#tagMode,
-          includeFilter: this.#includeFilter,
-          excludeFilter: this.#excludeFilter,
-          search: this.#search,
+        const approval = record.pendingApproval;
+        const countdown = approval === null
+          ? { seconds: null, expired: false }
+          : approvalCountdown(approval.expiresAt);
+        record.approvalSecondsRemaining = countdown.seconds;
+        record.approvalExpired = countdown.expired;
+        return Object.freeze({
+          id: record.id,
+          path: record.path,
+          name: this.#portFor(record)?.name || '',
+          baudRate: record.baudRate,
+          kind: record.kind,
+          stableId: record.stableId,
+          state: record.state,
+          status: record.state,
+          statusMessage: record.statusMessage,
+          error: record.error,
+          external: record.external,
+          socketOpen: record.socket !== null,
+          lines: record.paused
+            ? Object.freeze(record.lines.slice(0, Math.max(0, record.lines.length - record.pendingLineCount)))
+            : record.lines,
+          visibleLines,
+          filteredCount: visibleLines.length,
+          lineCount: record.lines.length,
+          pendingLines: record.paused ? record.pendingLineCount : 0,
+          paused: record.paused,
+          autoScroll: record.autoScroll,
+          droppedLines: record.droppedLines,
+          bytesPerSecond: record.bytesPerSecond,
+          linesPerSecond: record.linesPerSecond,
+          rawMode: record.rawMode,
+          parsedMode: !record.rawMode,
+          levelFilter: Object.freeze([...record.levelFilter]),
+          levels: Object.freeze([...record.levelFilter]),
+          tagFilter: record.tagFilter,
+          tagMode: record.tagMode,
+          includeFilter: record.includeFilter,
+          excludeFilter: record.excludeFilter,
+          search: record.search,
           selectedLineIds,
           selectedCount: selectedLineIds.length,
-          copyStatus: this.#copyStatus,
-          externalSessionAttached: this.#externalSessionAttached,
-          pendingApproval: this.#pendingApproval,
-          approvalError: this.#approvalError,
-          approvalResolving: this.#approvalResolving,
-          approvalSecondsRemaining: this.#approvalSecondsRemaining,
-          approvalExpired: this.#approvalExpired,
+          copyStatus: record.copyStatus,
+          externalSessionAttached: record.external,
+          pendingApproval: approval,
+          approvalError: record.approvalError,
+          approvalResolving: record.approvalResolving,
+          approvalSecondsRemaining: record.approvalSecondsRemaining,
+          approvalExpired: record.approvalExpired,
+          filterCount: sessionFilterCount(record),
+          filtersOpen: record.filtersOpen,
+          searchOpen: record.searchOpen,
+          sendDraft: Object.freeze({ ...record.sendDraft }),
+          sendStatus: record.sendStatus,
+          sendError: record.sendError,
+          lastBytesWritten: record.lastBytesWritten,
+          dataBits: record.dataBits,
+          parity: record.parity,
+          stopBits: record.stopBits,
+          flow: record.flow,
+          rts: record.rts,
+          dtr: record.dtr,
+          autoReconnect: record.autoReconnect,
+          maxLines: record.maxLines,
+        });
+      }
+
+      #buildSnapshot() {
+        this.#ensureExpanded();
+        const cards = this.#cards();
+        const sessions = [];
+        const views = new Map();
+        for (const record of this.#sessions.values()) {
+          const view = this.#buildSessionView(record);
+          sessions.push(view);
+          views.set(record.id, view);
+        }
+        const activeRecord = this.#activeSessionId === null
+          ? null
+          : this.#sessions.get(this.#activeSessionId) ?? null;
+        const activeView = activeRecord === null ? null : views.get(activeRecord.id);
+        const filterRecord = this.#filterSessionId === null
+          ? null
+          : this.#sessions.get(this.#filterSessionId) ?? null;
+        const portsSnapshot = this.#portModel.getSnapshot();
+        const selectedPort = activeRecord === null
+          ? this.#portForCard(this.#activeCardId)
+          : this.#portFor(activeRecord);
+        const selectedDraft = this.#activeCardId !== null && this.#activeCardId.startsWith(DRAFT_CARD_PREFIX)
+          ? this.#drafts.get(this.#activeCardId.slice(DRAFT_CARD_PREFIX.length)) ?? null
+          : null;
+        const panes = this.#layout === 'single'
+          ? (activeRecord === null ? [] : [activeRecord.id])
+          : [activeRecord?.id, this.#splitSessionId]
+            .filter(id => typeof id === 'string' && id !== '');
+        const mirror = activeView === null
+          ? {}
+          : {
+            lines: activeView.lines,
+            visibleLines: activeView.visibleLines,
+            filteredCount: activeView.filteredCount,
+            lineCount: activeView.lineCount,
+            pendingLines: activeView.pendingLines,
+            paused: activeView.paused,
+            autoScroll: activeView.autoScroll,
+            droppedLines: activeView.droppedLines,
+            bytesPerSecond: activeView.bytesPerSecond,
+            linesPerSecond: activeView.linesPerSecond,
+            rawMode: activeView.rawMode,
+            parsedMode: activeView.parsedMode,
+            levelFilter: activeView.levelFilter,
+            levels: activeView.levels,
+            tagFilter: activeView.tagFilter,
+            tagMode: activeView.tagMode,
+            includeFilter: activeView.includeFilter,
+            excludeFilter: activeView.excludeFilter,
+            search: activeView.search,
+            selectedLineIds: activeView.selectedLineIds,
+            selectedCount: activeView.selectedCount,
+            copyStatus: activeView.copyStatus,
+            externalSessionAttached: activeView.external,
+            pendingApproval: activeView.pendingApproval,
+            approvalError: activeView.approvalError,
+            approvalResolving: activeView.approvalResolving,
+            approvalSecondsRemaining: activeView.approvalSecondsRemaining,
+            approvalExpired: activeView.approvalExpired,
+            statusMessage: activeView.statusMessage,
+            error: activeView.error,
+          };
+        return {
+          ...EMPTY_SERIAL_SNAPSHOT,
+          ...mirror,
+          status: activeRecord?.state ?? 'idle',
+          session: sessionInfoOf(activeRecord),
+          selectedPort,
+          baudRate: activeRecord?.baudRate
+            ?? selectedDraft?.baudRate
+            ?? this.#settings.defaultBaudRate,
+          sessions: Object.freeze(sessions),
+          sessionCards: Object.freeze(cards),
+          activeSessionId: this.#activeSessionId,
+          activeCardId: this.#activeCardId,
+          tabs: Object.freeze([...this.#tabs]),
+          panes: Object.freeze(panes),
+          layout: this.#layout,
+          splitSessionId: this.#splitSessionId,
+          sendMode: this.#sendMode,
+          railCollapsed: this.#railCollapsed,
+          settingsOpen: this.#settingsOpen,
+          filterSessionId: this.#filterSessionId,
+          filtersOpen: filterRecord !== null,
+          filterSession: filterRecord === null ? null : views.get(filterRecord.id) ?? null,
+          ports: Array.isArray(portsSnapshot.ports) ? portsSnapshot.ports : EMPTY_LINES,
+          portsStatus: portsSnapshot.status,
+          portsError: portsSnapshot.error,
+          sessionListAvailable: this.#sessionListAvailable,
           settings: this.#settings,
           settingsDraft: this.#settingsDraft,
           settingsStatus: this.#settingsStatus,
           settingsError: this.#settingsError,
           settingsLoadErrors: Object.freeze([...(Array.isArray(this.#settingsLoadErrors) ? this.#settingsLoadErrors : EMPTY_LINES)]),
-          autoReconnect: this.#settings.autoReconnect !== false,
+          autoReconnect: activeRecord?.autoReconnect ?? this.#settings.autoReconnect !== false,
           maxLines: this.#settings.maxLines ?? SETTINGS_DEFAULTS.maxLines,
           maxBytes: this.#settings.maxBytes ?? SETTINGS_DEFAULTS.maxBytes,
-        });
+        };
+      }
+
+      #publish() {
+        if (this.#disposed) return;
+        this.#snapshot = Object.freeze(this.#buildSnapshot());
         for (const listener of [...this.#listeners]) {
           try {
             listener();
@@ -2419,1509 +3707,954 @@ window.__ModuleLoader__.load({
         }
       }
     }
-
-    const HEADER_CSS = `
-.dsl-header-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-}
-.dsl-header-button:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
-}
-.dsl-header-button:focus-visible {
-  outline: 2px solid var(--dsw-alias-state-business-primary);
-  outline-offset: 2px;
-}
-`;
-
-    const PANEL_CSS = `.dsl-panel {
-  --dsl-radius-card: 14px;
-  --dsl-radius-control: 8px;
-  --dsl-space-1: 4px;
-  --dsl-space-2: 8px;
-  --dsl-space-3: 12px;
-  --dsl-space-4: 16px;
-  --dsl-font-ui: "Inter", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", system-ui, sans-serif;
-  --dsl-font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+const PANEL_CSS = `.dsl-panel {
+  --dsl-bg: var(--dsw-alias-bg-base);
+  --dsl-surface: var(--dsw-alias-bg-primary);
+  --dsl-surface-muted: var(--dsw-alias-bg-layer-1);
+  --dsl-text: var(--dsw-alias-label-primary);
+  --dsl-muted: var(--dsw-alias-label-secondary);
+  --dsl-faint: var(--dsw-alias-label-tertiary);
+  --dsl-line: var(--dsw-alias-border-l1);
+  --dsl-line-strong: var(--dsw-alias-border-l2);
+  --dsl-primary: var(--dsw-alias-state-business-primary);
+  --dsl-primary-hover: var(--dsw-alias-button-primary-hover);
+  --dsl-on-primary: var(--dsw-alias-label-on-color);
+  --dsl-accent: var(--dsw-alias-state-success-primary);
+  --dsl-accent-ink: color-mix(in srgb, var(--dsw-alias-state-success-primary) 68%, var(--dsw-alias-label-primary));
+  --dsl-accent-soft: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent);
+  --dsl-success: var(--dsw-alias-state-success-primary);
+  --dsl-success-ink: color-mix(in srgb, var(--dsw-alias-state-success-primary) 68%, var(--dsw-alias-label-primary));
+  --dsl-success-soft: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent);
+  --dsl-warn: var(--dsw-alias-state-warn-primary);
+  --dsl-warn-soft: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent);
+  --dsl-danger: var(--dsw-alias-state-error-primary);
+  --dsl-danger-soft: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent);
+  --dsl-ai: var(--dsw-alias-json-tree-keyword);
+  --dsl-ai-ink: color-mix(in srgb, var(--dsw-alias-json-tree-keyword) 78%, var(--dsw-alias-label-primary));
+  --dsl-ai-soft: color-mix(in srgb, var(--dsw-alias-json-tree-keyword) 7%, var(--dsw-alias-bg-primary));
+  --dsl-shadow: 0 1px 3px color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+  --dsl-font-ui: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Inter", system-ui, sans-serif;
+  --dsl-font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
   box-sizing: border-box;
+  position: relative;
+  display: flex;
   width: 100%;
-  min-width: 0;
   height: 100%;
+  min-width: 0;
   min-height: 0;
-  flex: 1 1 auto;
-  overflow-y: auto;
-  color: var(--dsw-alias-label-primary);
-  background: var(--dsw-alias-bg-layer-1);
+  overflow: auto;
+  color: var(--dsl-text);
+  background: var(--dsl-bg);
   font-family: var(--dsl-font-ui);
   font-size: 13px;
   line-height: 1.45;
-}
-.dsl-page {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: calc(14px + var(--dsh-frame-top-clearance, 0px)) clamp(12px, 2.4vw, 24px) 28px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--dsl-space-3);
   container-type: inline-size;
   container-name: dsl;
 }
-.dsl-head {
+.dsl-panel *,
+.dsl-panel *::before,
+.dsl-panel *::after { box-sizing: border-box; }
+.dsl-panel button,
+.dsl-panel input,
+.dsl-panel select,
+.dsl-panel textarea { font: inherit; }
+.dsl-panel button { cursor: pointer; }
+.dsl-panel :focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--dsl-primary) 60%, transparent);
+  outline-offset: 1px;
+}
+.dsl-app {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--dsl-space-3);
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  height: 100%;
   min-width: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: var(--dsl-radius-card);
-  background: var(--dsw-alias-card-fill);
+  min-height: 460px;
+  padding: 12px 14px 8px;
+  background: var(--dsl-bg);
+  color: var(--dsl-text);
 }
 .dsl-appbar {
-  position: relative;
-}
-.dsl-appbar-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-  flex: 1 1 260px;
-}
-.dsl-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 38px;
-  height: 38px;
-  border: 1px solid var(--dsw-alias-state-success-secondary);
-  border-radius: 10px;
-  background: var(--dsw-alias-state-success-tertiary);
-  color: var(--dsw-alias-state-success-primary);
-}
-.dsl-heading {
-  min-width: 0;
-}
-.dsl-title {
-  margin: 0;
-  color: var(--dsw-alias-label-primary);
-  font-size: 16px;
-  font-weight: 650;
-  line-height: 20px;
-  letter-spacing: -0.01em;
-}
-.dsl-desc {
-  margin: 2px 0 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 16px;
-}
-.dsl-appbar-meta {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 6px;
-  flex-wrap: wrap;
-  min-width: 0;
-  margin-left: auto;
-}
-.dsl-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
   min-height: 44px;
-  padding: 2px 8px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 16px;
-  white-space: nowrap;
+  padding: 0 2px;
+  flex: none;
 }
+.dsl-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--dsl-muted);
+  flex: none;
+}
+.dsl-icon-btn:hover { background: var(--dsl-surface-muted); color: var(--dsl-text); }
+.dsl-icon-btn svg { width: 17px; height: 17px; }
+.dsl-sidebar-toggle svg { transition: transform .18s ease; }
+.dsl-sidebar-collapsed .dsl-sidebar-toggle svg { transform: rotate(180deg); }
+.dsl-brand { display: flex; align-items: center; gap: 9px; flex: none; min-width: 0; }
+.dsl-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: var(--dsl-primary);
+  color: var(--dsl-on-primary);
+  box-shadow: var(--dsl-shadow);
+  flex: none;
+}
+.dsl-brand-mark svg { width: 18px; height: 18px; }
+.dsl-brand-name {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -.1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dsl-appbar-spacer { flex: 1; min-width: 4px; }
 .dsl-status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  padding: 2px 8px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--dsl-line);
   border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-secondary);
+  background: var(--dsl-surface);
+  color: var(--dsl-muted);
   font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
   white-space: nowrap;
-}
-.dsl-status-dot {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  background: var(--dsw-alias-label-tertiary);
-}
-.dsl-status-pill-connected,
-.dsl-status-pill-flashing,
-.dsl-status-pill-resuming {
-  border: 1px solid var(--dsw-alias-state-success-secondary);
-  background: var(--dsw-alias-state-success-tertiary);
-  color: var(--dsw-alias-state-success-primary);
-}
-.dsl-status-pill-connected .dsl-status-dot,
-.dsl-status-pill-flashing .dsl-status-dot,
-.dsl-status-pill-resuming .dsl-status-dot {
-  background: var(--dsw-alias-state-success-primary);
-}
-.dsl-status-pill-connecting,
-.dsl-status-pill-reconnecting,
-.dsl-status-pill-disconnecting {
-  border: 1px solid var(--dsw-alias-state-warn-secondary);
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-primary);
-}
-.dsl-status-pill-connecting .dsl-status-dot,
-.dsl-status-pill-reconnecting .dsl-status-dot,
-.dsl-status-pill-disconnecting .dsl-status-dot {
-  background: var(--dsw-alias-state-warn-primary);
-}
-.dsl-status-pill-error {
-  border: 1px solid var(--dsw-alias-state-error-secondary);
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-state-error-primary);
-}
-.dsl-status-pill-error .dsl-status-dot {
-  background: var(--dsw-alias-state-error-primary);
-}
-.dsl-icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
-  min-height: 44px;
-  padding: 0;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: var(--dsl-radius-control);
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-}
-.dsl-icon-button:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
-}
-.dsl-icon-button:focus-visible,
-.dsl-button:focus-visible,
-.dsl-mode-button:focus-visible,
-.dsl-select:focus-visible,
-.dsl-input:focus-visible,
-.dsl-filter-summary:focus-visible,
-.dsl-settings-summary:focus-visible,
-.dsl-row:focus-visible,
-.dsl-log-line:focus-visible {
-  outline: 2px solid var(--dsw-alias-brand-primary);
-  outline-offset: 2px;
-}
-.dsl-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 48%;
   min-width: 0;
-  margin: 0;
-  padding: 7px 10px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: var(--dsl-radius-control);
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 16px;
+  flex: 0 1 auto;
 }
-.dsl-note-glyph {
-  flex: 0 0 auto;
-  margin-top: 1px;
-  color: var(--dsw-alias-state-warn-primary);
-}
-.dsl-note-text {
-  min-width: 0;
-  margin: 0;
-}
+.dsl-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dsl-success); flex: none; }
+.dsl-dot-amber { background: var(--dsl-warn); }
+.dsl-dot-blue { background: var(--dsl-primary); }
+.dsl-dot-red { background: var(--dsl-danger); }
+.dsl-dot-gray { background: var(--dsl-line-strong); }
 .dsl-workspace {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--dsl-space-3);
-  align-items: flex-start;
-  min-width: 0;
-}
-.dsl-sidebar-column {
-  display: flex;
-  flex: 1 1 280px;
-  flex-direction: column;
-  gap: var(--dsl-space-3);
-  min-width: 0;
-  max-width: 420px;
-}
-.dsl-terminal {
-  flex: 1 1 360px;
-}
-@container dsl (min-width: 700px) {
-  .dsl-workspace {
-    align-items: flex-start;
-  }
-  .dsl-sidebar-column {
-    flex: 0 1 350px;
-  }
-  .dsl-terminal {
-    flex: 1 1 0;
-  }
-}
-.dsl-ports[data-dsl-ports-locked="true"] .dsl-table-wrap {
-  display: none;
-}
-.dsl-ports[data-dsl-ports-locked="true"] {
-  padding-bottom: 8px;
-}
-.dsl-ports,
-.dsl-connection,
-.dsl-terminal,
-.dsl-settings {
-  box-sizing: border-box;
-  min-width: 0;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: var(--dsl-radius-card);
-  background: var(--dsw-alias-card-fill);
-}
-.dsl-ports {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 302px minmax(0, 1fr);
   gap: 10px;
-  padding: 11px 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  transition: grid-template-columns .18s ease;
 }
-.dsl-toolbar {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.dsl-toolbar-copy {
+.dsl-sidebar-collapsed .dsl-workspace { grid-template-columns: 0 minmax(0, 1fr); }
+.dsl-sidebar-collapsed .dsl-rail { visibility: hidden; opacity: 0; overflow: hidden; padding: 0; }
+.dsl-rail {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 8px;
+  padding-right: 2px;
+  scrollbar-width: thin;
+  transition: opacity .16s ease;
+}
+.dsl-rail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
+  min-height: 30px;
+  padding: 0 2px 2px;
+  flex: none;
 }
-.dsl-ports-title {
-  margin: 0;
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 18px;
-}
-.dsl-list-status {
-  margin: 0;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 15px;
-}
-.dsl-button {
+.dsl-rail-title { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.dsl-rail-count { color: var(--dsl-muted); font-size: 12px; white-space: nowrap; }
+.dsl-rail-head .dsl-spacer { flex: 1; }
+.dsl-tag {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 5px;
-  min-height: 44px;
-  padding: 4px 9px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: var(--dsl-radius-control);
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-primary);
-  font-family: var(--dsl-font-ui);
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--dsl-accent-soft);
+  color: var(--dsl-accent-ink);
   font-size: 12px;
   font-weight: 600;
-  line-height: 16px;
-  cursor: pointer;
-  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
-}
-.dsl-button:hover:not(:disabled) {
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-.dsl-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-.dsl-button-primary {
-  border: 1px solid var(--dsw-alias-button-primary-fill);
-  background: var(--dsw-alias-button-primary-fill);
-  color: var(--dsw-alias-label-on-color);
-}
-.dsl-button-primary:hover:not(:disabled) {
-  border: 1px solid var(--dsw-alias-button-primary-hover);
-  background: var(--dsw-alias-button-primary-hover);
-}
-.dsl-button-ghost {
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-}
-.dsl-button-label {
   white-space: nowrap;
 }
-.dsl-loading,
-.dsl-error,
-.dsl-empty {
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: var(--dsl-radius-control);
-  background: var(--dsw-alias-bg-layer-2);
+.dsl-tag-blue { background: color-mix(in srgb, var(--dsl-primary) 10%, transparent); color: var(--dsl-primary); }
+.dsl-tag-gray { background: var(--dsl-surface-muted); color: var(--dsl-muted); }
+.dsl-tag-green { background: var(--dsl-success-soft); color: var(--dsl-success-ink); }
+.dsl-tag-orange { background: var(--dsl-warn-soft); color: var(--dsl-warn); }
+.dsl-tag-red { background: var(--dsl-danger-soft); color: var(--dsl-danger); }
+.dsl-tag-ai { background: var(--dsl-ai-soft); color: var(--dsl-ai-ink); }
+.dsl-session-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dsl-session {
+  min-width: 0;
+  border: 1px solid var(--dsl-line);
+  border-radius: 8px;
+  background: var(--dsl-surface);
+  box-shadow: var(--dsl-shadow);
+  overflow: hidden;
 }
-.dsl-loading {
+.dsl-session.dsl-expanded { border-color: color-mix(in srgb, var(--dsl-primary) 35%, var(--dsl-line)); }
+.dsl-session.dsl-active-session .dsl-session-summary { box-shadow: inset 2px 0 0 var(--dsl-primary); }
+.dsl-session.dsl-session-error { border-color: color-mix(in srgb, var(--dsl-danger) 40%, var(--dsl-line)); }
+.dsl-session-summary {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-}
-.dsl-spinner {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 auto;
-  border: 2px solid var(--dsw-alias-border-l1);
-  border-top-color: var(--dsw-alias-brand-primary);
-  border-radius: 50%;
-  animation: dsl-spin 800ms linear infinite;
-}
-@keyframes dsl-spin {
-  to { transform: rotate(360deg); }
-}
-.dsl-error {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px;
-  border-color: var(--dsw-alias-state-error-secondary);
-  background: var(--dsw-alias-bg-layer-2);
-}
-.dsl-error-copy {
-  min-width: 0;
-}
-.dsl-error-title {
-  margin: 0;
-  color: var(--dsw-alias-state-error-primary);
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 17px;
-}
-.dsl-error-body,
-.dsl-error-raw,
-.dsl-error-code {
-  margin: 2px 0 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 15px;
-  overflow-wrap: anywhere;
-}
-.dsl-error-code {
-  font-family: var(--dsl-font-mono);
-  color: var(--dsw-alias-label-tertiary);
-}
-.dsl-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 7px;
-  padding: 14px;
-}
-.dsl-empty-art {
-  display: inline-flex;
-  color: var(--dsw-alias-brand-primary);
-}
-.dsl-empty-title {
-  margin: 0;
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 18px;
-}
-.dsl-empty-body {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 16px;
-}
-.dsl-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.dsl-step {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  line-height: 16px;
-}
-.dsl-step-index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 50%;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-.dsl-step-text {
-  min-width: 0;
-}
-.dsl-table-wrap {
-  max-width: 100%;
-  overflow-x: auto;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 9px;
-  background: var(--dsw-alias-bg-layer-1);
-}
-.dsl-table {
   width: 100%;
-  min-width: 610px;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-.dsl-th {
-  padding: 7px 8px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  line-height: 14px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+  color: var(--dsl-text);
   text-align: left;
+  user-select: none;
+}
+.dsl-session-summary:hover { background: var(--dsl-surface-muted); }
+.dsl-session-summary:focus-visible { outline-offset: -2px; }
+.dsl-session-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; flex: 1; }
+.dsl-session-main b {
+  font: 600 12.5px/1.35 var(--dsl-font-mono);
+  color: var(--dsl-text);
   white-space: nowrap;
-}
-.dsl-row {
-  cursor: pointer;
-}
-.dsl-row:focus-visible {
-  outline: 2px solid var(--dsw-alias-brand-primary);
-  outline-offset: -2px;
-}
-.dsl-row > .dsl-cell {
-  padding: 7px 8px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-  color: var(--dsw-alias-label-secondary);
-  vertical-align: middle;
-}
-.dsl-row:last-child > .dsl-cell {
-  border-bottom-width: 0;
-}
-.dsl-row:hover > .dsl-cell {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-.dsl-row-selected > .dsl-cell,
-.dsl-row-selected:hover > .dsl-cell {
-  background: var(--dsw-alias-state-business-tertiary);
-}
-.dsl-row-locked {
-  cursor: default;
-}
-.dsl-path {
-  color: var(--dsw-alias-label-primary);
-  font-family: var(--dsl-font-mono);
-  font-size: 12px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-.dsl-device {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-.dsl-device-name {
   overflow: hidden;
-  color: var(--dsw-alias-label-secondary);
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.dsl-device-meta {
-  color: var(--dsw-alias-label-tertiary);
+.dsl-session-main span {
+  color: var(--dsl-muted);
   font-size: 12px;
-  line-height: 13px;
-}
-.dsl-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 5px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 999px;
-  font-size: 12px;
-  line-height: 14px;
   white-space: nowrap;
-}
-.dsl-badge-native {
-  border-color: var(--dsw-alias-state-success-secondary);
-  background: var(--dsw-alias-state-success-tertiary);
-  color: var(--dsw-alias-state-success-primary);
-}
-.dsl-badge-bridge {
-  border-color: var(--dsw-alias-state-business-primary);
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
-}
-.dsl-badge-unknown {
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-}
-.dsl-chip {
-  display: inline-block;
-  max-width: 120px;
   overflow: hidden;
-  color: var(--dsw-alias-label-tertiary);
-  font-family: var(--dsl-font-mono);
-  font-size: 12px;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.dsl-identity {
-  display: inline-block;
-  max-width: 130px;
-  overflow: hidden;
-  color: var(--dsw-alias-label-tertiary);
-  font-family: var(--dsl-font-mono);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dsl-select-hint {
-  margin: 0;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 15px;
-}
-.dsl-connection {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 11px 12px;
-}
-.dsl-card-eyebrow {
-  margin: 0 0 2px;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  line-height: 13px;
-  text-transform: uppercase;
-}
-.dsl-conn-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-.dsl-conn-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-.dsl-conn-title {
-  margin: 0;
-  overflow: hidden;
-  color: var(--dsw-alias-label-primary);
-  font-family: var(--dsl-font-mono);
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 19px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dsl-conn-port {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-family: var(--dsl-font-mono);
-  font-size: 12px;
-}
-.dsl-conn-name {
-  margin: 0;
-  overflow: hidden;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dsl-conn-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: 0 0 auto;
-  min-height: 22px;
-  padding: 1px 7px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 16px;
-  white-space: nowrap;
-}
-.dsl-conn-badge::before {
-  content: "";
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--dsw-alias-label-tertiary);
-}
-.dsl-conn-connected,
-.dsl-conn-flashing,
-.dsl-conn-resuming {
-  border-color: var(--dsw-alias-state-success-secondary);
-  background: var(--dsw-alias-state-success-tertiary);
-  color: var(--dsw-alias-state-success-primary);
-}
-.dsl-conn-connected::before,
-.dsl-conn-flashing::before,
-.dsl-conn-resuming::before {
-  background: var(--dsw-alias-state-success-primary);
-}
-.dsl-conn-connecting,
-.dsl-conn-reconnecting,
-.dsl-conn-disconnecting {
-  border-color: var(--dsw-alias-state-warn-secondary);
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-primary);
-}
-.dsl-conn-connecting::before,
-.dsl-conn-reconnecting::before,
-.dsl-conn-disconnecting::before {
-  background: var(--dsw-alias-state-warn-primary);
-}
-.dsl-conn-error {
-  border-color: var(--dsw-alias-state-error-secondary);
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-state-error-primary);
-}
-.dsl-conn-error::before {
-  background: var(--dsw-alias-state-error-primary);
-}
-.dsl-conn-disconnected,
-.dsl-conn-idle {
-  color: var(--dsw-alias-label-secondary);
-}
-.dsl-conn-controls {
-  display: flex;
-  align-items: flex-end;
-  gap: 7px;
-  flex-wrap: wrap;
-}
-.dsl-conn-baud {
-  flex: 1 1 130px;
-  min-width: 0;
+.dsl-session-aside { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; }
+.dsl-session-rate { color: var(--dsl-muted); font: 12px/1 var(--dsl-font-mono); font-variant-numeric: tabular-nums; }
+.dsl-session-chevron { width: 14px; height: 14px; color: var(--dsl-muted); transition: transform .16s ease; flex: none; }
+.dsl-expanded .dsl-session-chevron { transform: rotate(180deg); }
+.dsl-session-body {
+  padding: 7px 10px 10px;
+  border-top: 1px solid var(--dsl-line);
+  background: var(--dsl-surface);
 }
 .dsl-field {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
+  display: grid;
+  grid-template-columns: 58px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 29px;
+  margin-bottom: 4px;
 }
-.dsl-field-label {
-  color: var(--dsw-alias-label-tertiary);
+.dsl-field:last-child { margin-bottom: 0; }
+.dsl-field > label {
+  color: var(--dsl-muted);
   font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  line-height: 13px;
-  text-transform: uppercase;
-}
-.dsl-select,
-.dsl-input {
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 44px;
-  padding: 4px 7px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: var(--dsl-radius-control);
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-primary);
-  font-family: var(--dsl-font-ui);
-  font-size: 12px;
-  line-height: 16px;
-}
-.dsl-select:disabled {
-  color: var(--dsw-alias-label-tertiary);
-  cursor: not-allowed;
-  opacity: 0.65;
-}
-.dsl-conn-action {
-  flex: 0 0 auto;
-  min-height: 44px;
-}
-.dsl-conn-hint {
-  flex: 1 1 100%;
-  margin: 0;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 15px;
-}
-.dsl-observe {
-  margin: 0;
+  white-space: nowrap;
   overflow: hidden;
-  color: var(--dsw-alias-state-success-primary);
-  font-size: 12px;
-  line-height: 15px;
   text-overflow: ellipsis;
-  white-space: nowrap;
 }
-.dsl-conn-kind {
-  display: inline-flex;
-  align-self: flex-start;
-  padding: 1px 6px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 999px;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 14px;
-  text-transform: uppercase;
-}
-.dsl-flash-note {
-  margin: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--dsw-alias-state-warn-secondary);
-  border-left: 3px solid var(--dsw-alias-state-warn-primary);
-  border-radius: 7px;
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-label);
-  font-size: 12px;
-  line-height: 15px;
-}
-.dsl-external-session {
-  margin: 0;
-  padding: 6px 8px;
-  border: 1px solid var(--dsw-alias-state-business-primary);
-  border-radius: 7px;
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
-  font-size: 12px;
-  line-height: 15px;
-}
-.dsl-reconnect {
-  margin: 0;
-  color: var(--dsw-alias-state-warn-primary);
-  font-size: 12px;
-  line-height: 15px;
-}
-.dsl-terminal {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--dsw-alias-bg-layer-1);
-}
-.dsl-terminal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-card-fill);
-}
-.dsl-log-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.dsl-terminal-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  color: var(--dsw-alias-label-secondary);
-}
-.dsl-log-title {
-  margin: 0;
-  color: var(--dsw-alias-label-primary);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 18px;
-}
-.dsl-log-count {
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 15px;
-  white-space: nowrap;
-}
-.dsl-stats {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-.dsl-stat {
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  padding: 1px 6px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 999px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-family: var(--dsl-font-mono);
-  font-size: 12px;
-  line-height: 14px;
-  white-space: nowrap;
-}
-.dsl-dropped {
-  border-color: var(--dsw-alias-state-warn-secondary);
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-primary);
-}
-.dsl-terminal-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  padding: 7px 10px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-layer-1);
-}
-.dsl-mode-switch {
-  display: inline-flex;
-  align-items: center;
-  gap: 1px;
-  padding: 2px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: var(--dsl-radius-control);
-  background: var(--dsw-alias-bg-layer-2);
-}
-.dsl-toolbar-search {
-  flex: 0 0 auto;
-}
-.dsl-mode-button {
-  min-height: 44px;
-  padding: 2px 7px;
-  border-width: 0;
-  border-radius: 6px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-secondary);
-  font-family: var(--dsl-font-ui);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.dsl-mode-button[aria-pressed="true"] {
-  background: var(--dsw-alias-card-fill);
-  color: var(--dsw-alias-label-primary);
-}
-.dsl-log-actions {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  flex-wrap: wrap;
-  flex: 1 1 auto;
-  min-width: 0;
-}
-.dsl-log-actions .dsl-button {
-  min-height: 44px;
-  padding: 2px 6px;
-  font-size: 12px;
-}
-.dsl-selected-count {
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 14px;
-  white-space: nowrap;
-}
-.dsl-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.dsl-toggle input,
-.dsl-checkbox input {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  min-height: 24px;
-  margin: 0;
-  accent-color: var(--dsw-alias-brand-primary);
-}
-.dsl-copy-status {
-  display: inline-flex;
-  align-items: center;
-  min-height: 20px;
-  padding: 1px 6px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 999px;
-  font-size: 12px;
-  line-height: 14px;
-}
-.dsl-copy-status-success {
-  border-color: var(--dsw-alias-state-success-secondary);
-  background: var(--dsw-alias-state-success-tertiary);
-  color: var(--dsw-alias-state-success-primary);
-}
-.dsl-copy-status-error {
-  border-color: var(--dsw-alias-state-error-secondary);
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-state-error-primary);
-}
-.dsl-shortcuts {
-  margin: 0;
-  padding: 0 10px 6px;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 14px;
-}
-.dsl-paused-note {
-  margin: 0;
-  padding: 5px 10px;
-  border-top: 1px solid var(--dsw-alias-state-warn-secondary);
-  border-bottom: 1px solid var(--dsw-alias-state-warn-secondary);
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-primary);
-  font-size: 12px;
-  line-height: 15px;
-}
-.dsl-filters {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  padding: 6px 10px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-bg-layer-1);
-}
-.dsl-search-row {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-}
-.dsl-search-icon {
-  display: inline-flex;
-  flex: 0 0 auto;
-  color: var(--dsw-alias-label-tertiary);
-}
-.dsl-search-field {
-  flex: 1 1 auto;
-}
-.dsl-search-field .dsl-input {
-  min-height: 44px;
-  padding-left: 7px;
-}
-.dsl-clear-search {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: 2px 6px;
-  font-size: 12px;
-}
-.dsl-filter-details {
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 7px;
-  background: var(--dsw-alias-bg-layer-2);
-}
-.dsl-filter-summary {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 44px;
-  padding: 2px 7px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  list-style: none;
-}
-.dsl-filter-summary::-webkit-details-marker,
-.dsl-settings-summary::-webkit-details-marker {
-  display: none;
-}
-.dsl-filter-body {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 0 7px 7px;
-  border-top: 1px solid var(--dsw-alias-border-l1);
-}
-.dsl-filter-details:not([open]) > .dsl-filter-body {
-  display: none;
-}
-.dsl-filter-row {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  flex-wrap: wrap;
-  min-width: 0;
-}
-.dsl-filter-title {
-  margin: 0;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  font-weight: 650;
-}
-.dsl-filter-label {
-  flex: 1 1 100%;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  line-height: 13px;
-  text-transform: uppercase;
-}
-.dsl-field-grow {
-  flex: 1 1 130px;
-}
-.dsl-checkbox {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  min-height: 44px;
-  color: var(--dsw-alias-label-secondary);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.dsl-filter-hint {
-  margin: 0;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 14px;
-}
-.dsl-log {
-  min-width: 0;
-  padding: 8px 10px 10px;
-  background: var(--dsw-alias-bg-layer-1);
-}
-.dsl-log-viewport {
-  box-sizing: border-box;
+.dsl-input,
+.dsl-select {
   width: 100%;
-  height: clamp(280px, 48vh, 640px);
-  min-height: 240px;
-  overflow: auto;
-  padding: 4px 0;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 9px;
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-primary);
-  font-family: var(--dsl-font-mono);
-  font-size: 12px;
-  line-height: 17px;
-  scrollbar-color: var(--dsw-alias-border-l2) var(--dsw-alias-bg-layer-2);
-}
-.dsl-log-line {
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  box-sizing: border-box;
-  width: max-content;
-  min-width: 100%;
-  padding: 1px 8px;
-  border-left: 2px solid var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-primary);
-  cursor: pointer;
-  white-space: pre;
-  overflow-wrap: normal;
-}
-.dsl-log-line:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-}
-.dsl-log-line-selected {
-  border-left-color: var(--dsw-alias-brand-primary);
-  background: var(--dsw-alias-state-business-tertiary);
-}
-.dsl-log-line-flash {
-  border-left-color: var(--dsw-alias-state-business-primary);
-}
-.dsl-log-line-agent {
-  border-left-color: var(--dsw-alias-json-tree-keyword);
-}
-.dsl-log-line-human {
-  border-left-color: var(--dsw-alias-state-warn-primary);
-}
-.dsl-log-time {
-  flex: 0 0 auto;
-  color: var(--dsw-alias-label-tertiary);
+  height: 29px;
+  min-width: 0;
+  padding: 0 8px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  background: var(--dsl-surface-muted);
+  color: var(--dsl-text);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  line-height: 16px;
 }
-.dsl-log-text {
+.dsl-input:hover,
+.dsl-select:hover { border-color: var(--dsl-line-strong); }
+.dsl-select {
+  appearance: none;
+  padding-right: 24px;
+  background-image: linear-gradient(45deg, transparent 50%, var(--dsl-muted) 50%), linear-gradient(135deg, var(--dsl-muted) 50%, transparent 50%);
+  background-position: calc(100% - 11px) 13px, calc(100% - 7px) 13px;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+}
+.dsl-select:disabled,
+.dsl-input:disabled { color: var(--dsl-faint); opacity: .75; cursor: default; }
+.dsl-port-row { display: flex; gap: 6px; min-width: 0; }
+.dsl-port-row .dsl-icon-btn { width: 29px; height: 29px; border-color: var(--dsl-line); background: var(--dsl-surface); }
+.dsl-checks {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 2px 0 7px;
+}
+.dsl-check {
   display: inline-flex;
-  align-items: baseline;
-  gap: 5px;
-  min-width: 0;
-  flex-wrap: nowrap;
-  white-space: pre;
-  overflow-wrap: normal;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  color: var(--dsl-muted);
+  font-size: 12px;
+  white-space: nowrap;
 }
-.dsl-log-parsed {
-  align-items: baseline;
-}
-.dsl-level {
+.dsl-check input { width: 24px; height: 24px; margin: 0; accent-color: var(--dsl-primary); }
+.dsl-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: 0 0 auto;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 4px;
+  gap: 6px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  background: var(--dsl-surface);
+  color: var(--dsl-text);
   font-size: 12px;
-  font-weight: 700;
-  line-height: 13px;
+  white-space: nowrap;
 }
-.dsl-level-I {
-  border-color: var(--dsw-alias-state-success-secondary);
-  background: var(--dsw-alias-state-success-tertiary);
-  color: var(--dsw-alias-state-success-primary);
-}
-.dsl-level-W {
-  border-color: var(--dsw-alias-state-warn-secondary);
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-primary);
-}
-.dsl-level-E {
-  border-color: var(--dsw-alias-state-error-secondary);
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-state-error-primary);
-}
-.dsl-level-D {
-  border-color: var(--dsw-alias-state-business-primary);
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
-}
-.dsl-level-V {
-  border-color: var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-label-tertiary);
-}
-.dsl-device-time {
-  flex: 0 0 auto;
-  color: var(--dsw-alias-label-tertiary);
+.dsl-btn:hover { background: var(--dsl-surface-muted); border-color: var(--dsl-line-strong); }
+.dsl-btn.dsl-primary { border-color: var(--dsl-primary); background: var(--dsl-primary); color: var(--dsl-on-primary); }
+.dsl-btn.dsl-primary:hover { background: var(--dsl-primary-hover); border-color: var(--dsl-primary-hover); }
+.dsl-btn.dsl-small { height: 28px; width: auto; padding: 0 10px; }
+.dsl-btn svg { width: 14px; height: 14px; }
+.dsl-btn:disabled { opacity: .6; cursor: default; }
+.dsl-session-empty {
+  margin: 2px 0 6px;
+  padding: 9px 10px;
+  border: 1px dashed var(--dsl-line-strong);
+  border-radius: 8px;
+  background: var(--dsl-surface);
+  color: var(--dsl-muted);
   font-size: 12px;
-  line-height: 15px;
+  line-height: 1.55;
 }
-.dsl-tag {
-  flex: 0 0 auto;
-  color: var(--dsw-alias-label-secondary);
-  font-weight: 650;
+.dsl-session-empty b { display: block; color: var(--dsl-text); font-size: 12px; margin-bottom: 2px; }
+.dsl-error {
+  margin: 2px 0 6px;
+  padding: 7px 8px;
+  border: 1px solid color-mix(in srgb, var(--dsl-danger) 35%, var(--dsl-line));
+  border-radius: 6px;
+  background: var(--dsl-danger-soft);
+  color: var(--dsl-danger);
+  font-size: 12px;
+  line-height: 1.5;
 }
-.dsl-message {
+.dsl-error b { display: block; color: var(--dsl-danger); font-size: 12px; }
+.dsl-error code { font-family: var(--dsl-font-mono); font-size: 11px; color: var(--dsl-muted); overflow-wrap: anywhere; }
+.dsl-terminal-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   min-width: 0;
-  color: var(--dsw-alias-label-primary);
-  white-space: pre;
-  overflow-wrap: normal;
+  min-height: 0;
+  height: 100%;
+  border: 1px solid var(--dsl-line);
+  border-radius: 8px;
+  background: var(--dsl-surface);
+  box-shadow: var(--dsl-shadow);
+  overflow: hidden;
+  container-type: inline-size;
+  container-name: dsl-terminal;
 }
-.dsl-source-marker {
+.dsl-terminal-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--dsl-line);
+  flex: none;
+  min-width: 0;
+}
+.dsl-tab-scroll {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.dsl-term-tab {
   display: inline-flex;
   align-items: center;
-  flex: 0 0 auto;
-  padding: 0 4px;
-  border: 1px solid var(--dsw-alias-border-l1);
+  gap: 6px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsl-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  flex: none;
+}
+.dsl-term-tab:hover { background: var(--dsl-surface-muted); color: var(--dsl-text); }
+.dsl-term-tab .dsl-tab-port { font-family: var(--dsl-font-mono); font-size: 12px; }
+.dsl-term-tab .dsl-tab-name { color: var(--dsl-muted); }
+.dsl-term-tab.dsl-term-tab-active {
+  border-color: color-mix(in srgb, var(--dsl-primary) 35%, var(--dsl-line));
+  background: color-mix(in srgb, var(--dsl-primary) 10%, var(--dsl-surface));
+  color: var(--dsl-primary);
+  box-shadow: inset 0 -2px 0 var(--dsl-primary);
+  font-weight: 600;
+}
+.dsl-term-tab.dsl-term-tab-active .dsl-tab-name { color: var(--dsl-primary); }
+.dsl-term-tab.dsl-term-tab-split {
+  border-color: color-mix(in srgb, var(--dsl-accent) 38%, var(--dsl-line));
+  background: color-mix(in srgb, var(--dsl-accent) 10%, var(--dsl-surface));
+  color: var(--dsl-accent-ink);
+  box-shadow: inset 0 -2px 0 var(--dsl-accent);
+}
+.dsl-term-tab.dsl-term-tab-split .dsl-tab-name { color: var(--dsl-accent-ink); }
+.dsl-term-tab.dsl-term-tab-active .dsl-tab-close { color: var(--dsl-primary); }
+.dsl-tab-close {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
   border-radius: 4px;
-  font-family: var(--dsl-font-ui);
+  background: transparent;
+  color: var(--dsl-muted);
+  flex: none;
+}
+.dsl-tab-close:hover { background: var(--dsl-line); color: var(--dsl-text); }
+.dsl-tab-close svg { width: 11px; height: 11px; }
+.dsl-tab-new {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px dashed var(--dsl-line-strong);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dsl-muted);
+  flex: none;
+}
+.dsl-tab-new:hover { border-color: var(--dsl-primary); color: var(--dsl-primary); }
+.dsl-tab-new svg { width: 14px; height: 14px; }
+.dsl-tabs-spacer { flex: 1; min-width: 8px; }
+.dsl-send-mode,
+.dsl-layout-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  background: var(--dsl-surface-muted);
+  flex: none;
+}
+.dsl-send-mode button {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dsl-muted);
   font-size: 12px;
-  font-weight: 700;
-  line-height: 13px;
-  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
-.dsl-source-flash {
-  border-color: var(--dsw-alias-state-business-primary);
-  background: var(--dsw-alias-state-business-tertiary);
-  color: var(--dsw-alias-state-business-primary);
+.dsl-send-mode button.dsl-on {
+  background: var(--dsl-surface);
+  color: var(--dsl-text);
+  box-shadow: var(--dsl-shadow);
+  font-weight: 500;
 }
-.dsl-source-agent {
-  border-color: var(--dsw-alias-json-tree-keyword);
-  background: var(--dsw-alias-bg-layer-2);
-  color: var(--dsw-alias-json-tree-keyword);
-}
-.dsl-source-human {
-  border-color: var(--dsw-alias-state-warn-secondary);
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-primary);
-}
-.dsl-log-empty {
-  margin: 0;
-  padding: 32px 12px;
-  color: var(--dsw-alias-label-tertiary);
-  font-family: var(--dsl-font-ui);
-  font-size: 12px;
-  line-height: 17px;
-  text-align: center;
-}
-.dsl-search-hit {
-  border-radius: 2px;
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-primary);
-}
-.dsl-ansi-30 { color: var(--dsw-alias-label-tertiary); }
-.dsl-ansi-31 { color: var(--dsw-alias-state-error-primary); }
-.dsl-ansi-32 { color: var(--dsw-alias-state-success-primary); }
-.dsl-ansi-33 { color: var(--dsw-alias-state-warn-primary); }
-.dsl-ansi-34 { color: var(--dsw-alias-state-business-primary); }
-.dsl-ansi-35 { color: var(--dsw-alias-json-tree-keyword); }
-.dsl-ansi-36 { color: var(--dsw-alias-json-tree-string); }
-.dsl-ansi-37 { color: var(--dsw-alias-label-primary); }
-.dsl-ansi-90 { color: var(--dsw-alias-label-dimmed); }
-.dsl-ansi-91 { color: var(--dsw-alias-state-error-secondary); }
-.dsl-ansi-92 { color: var(--dsw-alias-state-success-secondary); }
-.dsl-ansi-93 { color: var(--dsw-alias-state-warn-secondary); }
-.dsl-ansi-94 { color: var(--dsw-alias-link); }
-.dsl-ansi-95 { color: var(--dsw-alias-markdown-citation); }
-.dsl-ansi-96 { color: var(--dsw-alias-markdown-tag); }
-.dsl-ansi-97 { color: var(--dsw-alias-label-primary-bluish); }
-.dsl-statusbar {
+.dsl-layout-switch .dsl-icon-btn { width: 26px; height: 26px; border-radius: 4px; }
+.dsl-layout-switch .dsl-icon-btn.dsl-on { background: var(--dsl-surface); color: var(--dsl-primary); box-shadow: var(--dsl-shadow); }
+.dsl-terminal-subbar {
   display: flex;
   align-items: center;
-  gap: 7px;
-  flex-wrap: wrap;
+  gap: 8px;
   min-width: 0;
-  padding: 6px 10px;
-  border-top: 1px solid var(--dsw-alias-border-l1);
-  background: var(--dsw-alias-card-fill);
-  color: var(--dsw-alias-label-tertiary);
+  min-height: 40px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--dsl-line);
+  flex: none;
+  flex-wrap: wrap;
+  row-gap: 5px;
+}
+.dsl-search { position: relative; flex: 1 1 auto; min-width: 100px; max-width: 380px; }
+.dsl-search svg {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: 14px;
+  height: 14px;
+  color: var(--dsl-muted);
+  pointer-events: none;
+}
+.dsl-search input {
+  width: 100%;
+  height: 30px;
+  padding: 0 54px 0 28px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  background: var(--dsl-surface-muted);
+  color: var(--dsl-text);
+  font-size: 12px;
+}
+.dsl-search input::placeholder { color: var(--dsl-faint); }
+.dsl-search kbd {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  height: 18px;
+  padding: 0 5px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 4px;
+  background: var(--dsl-surface);
+  color: var(--dsl-muted);
+  font: 12px/17px var(--dsl-font-ui);
+}
+.dsl-filter-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  background: var(--dsl-surface);
+  color: var(--dsl-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  flex: none;
+}
+.dsl-filter-summary b { color: var(--dsl-text); font-weight: 500; }
+.dsl-filter-summary svg { width: 13px; height: 13px; }
+.dsl-subbar-spacer { flex: 1; }
+.dsl-line-count { color: var(--dsl-muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dsl-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  background: var(--dsl-surface);
+  color: var(--dsl-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  flex: none;
+}
+.dsl-mini-btn svg { width: 13px; height: 13px; color: var(--dsl-ai); }
+.dsl-mini-btn:hover { background: var(--dsl-surface-muted); border-color: var(--dsl-line-strong); }
+.dsl-copy-status { color: var(--dsl-success-ink); font-size: 12px; white-space: nowrap; }
+.dsl-copy-status.dsl-send-error { color: var(--dsl-danger); }
+.dsl-split-area {
+  display: grid;
+  min-height: 0;
+  gap: 6px;
+  padding: 0;
+  background: var(--dsl-surface-muted);
+  flex: 1 1 auto;
+}
+.dsl-split-area[data-layout="split-v"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  padding: 6px;
+}
+.dsl-split-area[data-layout="split-h"] {
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  padding: 6px;
+}
+.dsl-pane {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  background: var(--dsl-surface);
+  container-type: inline-size;
+  container-name: dsl-pane;
+}
+.dsl-split-area[data-layout="single"] .dsl-pane { border: 0; border-radius: 0; }
+.dsl-pane.dsl-pane-active { border-color: var(--dsl-primary); box-shadow: inset 2px 0 0 var(--dsl-primary); }
+.dsl-pane.dsl-pane-secondary-split {
+  border-color: color-mix(in srgb, var(--dsl-accent) 45%, var(--dsl-line));
+  box-shadow: inset 2px 0 0 var(--dsl-accent);
+}
+.dsl-pane.dsl-pane-active.dsl-pane-secondary-split { box-shadow: inset 2px 0 0 var(--dsl-accent); }
+.dsl-pane-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 34px;
+  height: 34px;
+  padding: 0 6px;
+  border-top: 1px solid var(--dsl-line);
+  background: var(--dsl-surface-muted);
+  color: var(--dsl-muted);
+  font-size: 12px;
+  position: static;
+  flex: none;
+  overflow: hidden;
+}
+.dsl-pane-actions .dsl-spacer { flex: 1; }
+.dsl-pane-actions .dsl-icon-btn { width: 25px; height: 25px; }
+.dsl-pane-actions .dsl-icon-btn svg { width: 14px; height: 14px; }
+.dsl-pane-actions .dsl-filter-summary { height: 25px; padding: 0 6px; font-size: 12px; }
+.dsl-pane-actions .dsl-filter-summary svg { width: 12px; height: 12px; }
+.dsl-pane-metric { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 12px; }
+.dsl-pane-metric b { color: var(--dsl-text); font: 600 12px/1 var(--dsl-font-mono); font-variant-numeric: tabular-nums; }
+.dsl-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
   font-family: var(--dsl-font-mono);
   font-size: 12px;
-  line-height: 14px;
+  line-height: 1.65;
+  scrollbar-width: thin;
+  background: var(--dsl-surface);
 }
-.dsl-statusbar-item {
-  white-space: nowrap;
+.dsl-log-empty {
+  padding: 28px 16px;
+  text-align: center;
+  color: var(--dsl-muted);
+  font: 12px/1.6 var(--dsl-font-ui);
 }
-.dsl-statusbar-session {
-  min-width: 0;
-  max-width: 46%;
-  margin-left: auto;
-  overflow: hidden;
-  color: var(--dsw-alias-label-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dsl-settings {
-  padding: 0;
-  overflow: hidden;
-}
-.dsl-settings-summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 44px;
-  padding: 7px 11px;
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-  list-style: none;
-}
-.dsl-settings-summary-title {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-.dsl-settings-title {
-  margin: 0;
-  color: var(--dsw-alias-label-primary);
-  font-size: 12px;
-  font-weight: 650;
-  line-height: 17px;
-}
-.dsl-settings-hint {
-  overflow: hidden;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.dsl-settings-body {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
-  padding: 0 11px 11px;
-  border-top: 1px solid var(--dsw-alias-border-l1);
-}
-.dsl-settings:not([open]) > .dsl-settings-body {
-  display: none;
-}
-.dsl-settings-grid {
+.dsl-log-row {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding-top: 9px;
+  grid-template-columns: 96px 42px 42px minmax(0, 1fr);
+  align-items: start;
+  min-height: 27px;
+  padding: 3px 10px;
+  border-bottom: 1px solid var(--dsl-surface-muted);
+  border-left: 2px solid transparent;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
 }
-.dsl-settings-checks {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  grid-column: 1 / -1;
+.dsl-log-row:hover { background: var(--dsl-surface-muted); }
+.dsl-log-row.dsl-selected {
+  background: color-mix(in srgb, var(--dsl-primary) 8%, var(--dsl-surface));
+  box-shadow: inset 2px 0 0 var(--dsl-primary);
 }
-.dsl-settings-unit {
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 13px;
+.dsl-log-row.dsl-source-agent { box-shadow: inset 2px 0 0 var(--dsl-ai); }
+.dsl-log-row.dsl-source-flash { box-shadow: inset 2px 0 0 var(--dsl-accent); }
+.dsl-log-row.dsl-log-line-human { border-left-color: var(--dsl-warn); }
+.dsl-log-time { color: var(--dsl-muted); padding-top: 1px; white-space: nowrap; }
+.dsl-log-dir { color: var(--dsl-muted); padding-top: 1px; font-size: 12px; white-space: nowrap; }
+.dsl-log-dir.dsl-rx { color: var(--dsl-accent-ink); }
+.dsl-log-dir.dsl-tx { color: var(--dsl-primary); }
+.dsl-log-dir.dsl-sys { color: var(--dsl-muted); }
+.dsl-log-level {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 18px;
+  width: 18px;
+  margin-top: 1px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--dsl-surface-muted);
+  color: var(--dsl-muted);
+  font: 600 12px/18px var(--dsl-font-ui);
 }
-.dsl-settings-validation {
-  margin: 0;
-  color: var(--dsw-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 14px;
+.dsl-lv-i { color: var(--dsl-primary); background: color-mix(in srgb, var(--dsl-primary) 10%, transparent); }
+.dsl-lv-w { color: var(--dsl-warn); background: var(--dsl-warn-soft); }
+.dsl-lv-e { color: var(--dsl-danger); background: var(--dsl-danger-soft); }
+.dsl-lv-d { color: var(--dsl-muted); background: var(--dsl-surface-muted); }
+.dsl-lv-v { color: var(--dsl-ai-ink); background: var(--dsl-ai-soft); }
+.dsl-log-msg {
+  min-width: 0;
+  color: var(--dsl-text);
+  padding-top: 1px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
-.dsl-settings-actions {
+.dsl-log-msg .dsl-tag {
+  height: 18px;
+  padding: 0 4px;
+  margin-right: 5px;
+  vertical-align: 1px;
+  font: 600 12px/18px var(--dsl-font-mono);
+  background: var(--dsl-surface-muted);
+  color: var(--dsl-text);
+}
+.dsl-log-msg .dsl-tag-ai { background: var(--dsl-ai-soft); color: var(--dsl-ai-ink); }
+.dsl-log-msg .dsl-tag-flash { background: var(--dsl-accent-soft); color: var(--dsl-accent-ink); }
+.dsl-log-msg .dsl-tag-human { background: var(--dsl-warn-soft); color: var(--dsl-warn); }
+.dsl-log-msg .dsl-num { color: var(--dsl-accent); }
+.dsl-log-msg .dsl-muted { color: var(--dsl-faint); }
+.dsl-log-msg .dsl-err { color: var(--dsl-danger); }
+.dsl-hit { background: color-mix(in srgb, var(--dsl-warn) 24%, transparent); color: var(--dsl-text); border-radius: 2px; }
+.dsl-ansi-30, .dsl-ansi-90 { color: var(--dsl-faint); }
+.dsl-ansi-31, .dsl-ansi-91, .dsl-ansi-37, .dsl-ansi-97 { color: var(--dsl-danger); }
+.dsl-ansi-32, .dsl-ansi-92 { color: var(--dsl-success); }
+.dsl-ansi-33, .dsl-ansi-93 { color: var(--dsl-warn); }
+.dsl-ansi-34, .dsl-ansi-94, .dsl-ansi-35, .dsl-ansi-95, .dsl-ansi-36, .dsl-ansi-96 { color: var(--dsl-primary); }
+.dsl-term-composer {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 6px;
+  border-top: 1px solid var(--dsl-line);
+  background: var(--dsl-surface);
+  position: static;
+  flex: none;
 }
-.dsl-settings-status {
-  margin: 0;
+.dsl-term-composer .dsl-tc-input {
+  flex: 1 1 90px;
+  min-width: 60px;
+  height: 28px;
+  padding: 0 7px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 5px;
+  background: var(--dsl-surface-muted);
+  color: var(--dsl-text);
+  font: 12px/1.2 var(--dsl-font-mono);
+}
+.dsl-term-composer .dsl-tc-input::placeholder { color: var(--dsl-faint); }
+.dsl-term-composer .dsl-tc-input:focus { outline: 1px solid var(--dsl-primary); outline-offset: -1px; }
+.dsl-tc-seg {
+  display: inline-flex;
+  gap: 1px;
+  padding: 1px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 5px;
+  background: var(--dsl-surface-muted);
+  flex: none;
+}
+.dsl-tc-seg button {
+  height: 24px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--dsl-muted);
   font-size: 12px;
-  line-height: 15px;
 }
-.dsl-settings-saved {
-  color: var(--dsw-alias-state-success-primary);
+.dsl-tc-seg button.dsl-on { background: var(--dsl-surface); color: var(--dsl-text); box-shadow: var(--dsl-shadow); }
+.dsl-tc-select {
+  width: 62px;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 5px;
+  background: var(--dsl-surface-muted);
+  color: var(--dsl-text);
+  font-size: 12px;
+  flex: none;
 }
-.dsl-settings-error {
-  color: var(--dsw-alias-state-error-primary);
+.dsl-tc-send {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--dsl-primary);
+  border-radius: 5px;
+  background: var(--dsl-primary);
+  color: var(--dsl-on-primary);
+  font-size: 12px;
+  flex: none;
 }
-.dsl-settings-warning {
-  color: var(--dsw-alias-state-warn-primary);
+.dsl-tc-send:hover { background: var(--dsl-primary-hover); }
+.dsl-tc-send:disabled { opacity: .55; cursor: default; }
+.dsl-term-input-line {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 8px 3px 4px;
+  border-top: 1px solid var(--dsl-surface-muted);
+  background: var(--dsl-surface);
+  font: 12px/1.4 var(--dsl-font-mono);
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  z-index: 1;
 }
+.dsl-send-cli .dsl-term-input-line { display: flex; }
+.dsl-send-cli .dsl-term-composer { display: none; }
+.dsl-term-prompt { color: var(--dsl-primary); font-weight: 600; flex: none; }
+.dsl-term-entry {
+  flex: 1 1 auto;
+  min-width: 1px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--dsl-text);
+  font: 12px/1.4 var(--dsl-font-mono);
+  caret-color: var(--dsl-primary);
+}
+.dsl-term-entry::placeholder { color: var(--dsl-faint); }
+.dsl-term-entry:focus { outline: 0; }
+.dsl-pane-send-status {
+  padding: 0 8px;
+  color: var(--dsl-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dsl-pane-send-status.dsl-send-error { color: var(--dsl-danger); }
 .dsl-approval {
   display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 10px 12px;
-  border: 1px solid var(--dsw-alias-state-warn-secondary);
-  border-left: 3px solid var(--dsw-alias-state-warn-primary);
-  border-radius: var(--dsl-radius-card);
-  background: var(--dsw-alias-state-warn-tertiary);
-  color: var(--dsw-alias-state-warn-label);
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border-bottom: 1px solid color-mix(in srgb, var(--dsl-warn) 35%, var(--dsl-line));
+  background: var(--dsl-warn-soft);
+  color: var(--dsl-warn);
+  flex: none;
 }
-.dsl-approval-head {
+.dsl-approval svg { width: 15px; height: 15px; margin-top: 1px; flex: none; }
+.dsl-approval-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.dsl-approval-main b { font-size: 12px; color: var(--dsl-text); }
+.dsl-approval-main span { font-size: 12px; color: var(--dsl-muted); overflow-wrap: anywhere; }
+.dsl-approval-actions { display: flex; align-items: center; gap: 5px; flex: none; }
+.dsl-approval-actions .dsl-btn { width: auto; height: 26px; padding: 0 8px; font-size: 11px; }
+.dsl-pane-error {
+  padding: 6px 9px;
+  border-bottom: 1px solid color-mix(in srgb, var(--dsl-danger) 30%, var(--dsl-line));
+  background: var(--dsl-danger-soft);
+  color: var(--dsl-danger);
+  font-size: 12px;
+  line-height: 1.45;
+  flex: none;
+}
+.dsl-pane-error b { display: block; font-size: 12px; }
+.dsl-pane-error code { font-family: var(--dsl-font-mono); color: var(--dsl-muted); font-size: 11px; overflow-wrap: anywhere; }
+.dsl-empty {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-.dsl-approval-title {
-  margin: 0;
-  color: var(--dsw-alias-state-warn-primary);
-  font-size: 13px;
-  font-weight: 650;
-  line-height: 18px;
-}
-.dsl-approval-subtitle,
-.dsl-approval-reason,
-.dsl-approval-expiry,
-.dsl-approval-status {
-  margin: 0;
-  font-size: 12px;
-  line-height: 15px;
-}
-.dsl-approval-reason {
-  color: var(--dsw-alias-label-primary);
-}
-.dsl-approval-expiry {
-  color: var(--dsw-alias-label-secondary);
-}
-.dsl-approval-expired,
-.dsl-approval-error {
-  color: var(--dsw-alias-state-error-primary);
-}
-.dsl-approval-error {
-  margin: 0;
-  font-size: 12px;
-  line-height: 15px;
-}
-.dsl-approval-actions {
-  display: flex;
   align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 30px 18px;
+  text-align: center;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
 }
-.dsl-sr-only {
+.dsl-empty-art { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--dsl-accent-soft); color: var(--dsl-accent); }
+.dsl-empty-title { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
+.dsl-empty-body { margin: 0; color: var(--dsl-muted); font-size: 12px; max-width: 52ch; }
+.dsl-empty-steps { margin: 1px 0 0; padding-left: 18px; text-align: left; color: var(--dsl-muted); font-size: 12px; line-height: 1.8; max-width: 58ch; }
+.dsl-empty-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.dsl-empty-actions .dsl-btn { width: auto; }
+.dsl-scrim {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border-width: 0;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 28px 16px;
+  overflow: auto;
+  background: color-mix(in srgb, var(--dsl-bg) 72%, transparent);
+  backdrop-filter: blur(2px);
 }
-@media (max-width: 520px) {
-  .dsl-page {
-    padding-left: 8px;
-    padding-right: 8px;
-  }
-  .dsl-appbar {
-    padding: 8px 10px;
-  }
-  .dsl-desc,
-  .dsl-status.dsl-scope {
-    display: none;
-  }
-  .dsl-appbar-meta {
-    justify-content: flex-end;
-    width: auto;
-    margin-left: auto;
-  }
-  .dsl-note {
-    padding: 6px 8px;
-  }
-  .dsl-ports,
-  .dsl-connection {
-    padding: 9px 10px;
-  }
-  .dsl-settings-grid {
+.dsl-sheet {
+  width: min(560px, 100%);
+  border: 1px solid var(--dsl-line);
+  border-radius: 12px;
+  background: var(--dsl-surface);
+  box-shadow: 0 18px 50px color-mix(in srgb, var(--dsl-text) 18%, transparent);
+  padding: 14px;
+  color: var(--dsl-text);
+  margin: auto;
+}
+.dsl-sheet.dsl-sheet-wide { width: min(640px, 100%); }
+.dsl-sheet-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.dsl-sheet-title { font-size: 13.5px; font-weight: 600; }
+.dsl-sheet-subtitle { color: var(--dsl-muted); font-size: 12px; }
+.dsl-sheet-head .dsl-spacer { flex: 1; }
+.dsl-sheet-body { display: flex; flex-direction: column; gap: 6px; }
+.dsl-sheet .dsl-field { grid-template-columns: 156px minmax(0, 1fr); }
+.dsl-sheet-hint { color: var(--dsl-muted); font-size: 12px; line-height: 1.6; }
+.dsl-sheet-status { color: var(--dsl-success); font-size: 12px; }
+.dsl-sheet-status.dsl-sheet-error { color: var(--dsl-danger); }
+.dsl-sheet-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.dsl-sheet-actions .dsl-spacer { flex: 1; }
+.dsl-sheet-actions .dsl-btn { width: auto; }
+.dsl-level-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.dsl-level-check { display: inline-flex; align-items: center; gap: 5px; color: var(--dsl-muted); font-size: 12px; }
+.dsl-level-check input { accent-color: var(--dsl-primary); }
+.dsl-source-agent { color: var(--dsw-alias-json-tree-keyword); }
+.dsl-source-human { color: var(--dsw-alias-state-warn-primary); }
+@container dsl (max-width: 720px) {
+  .dsl-app { min-height: 0; padding: 8px; gap: 8px; }
+  .dsl-workspace {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    overflow: auto;
+    gap: 8px;
   }
-  .dsl-statusbar-session {
-    max-width: 100%;
-    margin-left: 0;
-  }
-  .dsl-log-viewport {
-    height: 260px;
-    min-height: 220px;
-  }
+  .dsl-rail { max-height: 42vh; padding-right: 0; }
+  .dsl-terminal-card { min-height: 430px; }
+  .dsl-brand-name { font-size: 14px; }
+  .dsl-status-pill { max-width: 44%; padding: 0 8px; }
+  .dsl-sidebar-collapsed .dsl-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .dsl-sidebar-collapsed .dsl-terminal-card { min-height: 0; }
+}
+@container dsl (max-width: 560px) {
+  .dsl-appbar { gap: 8px; }
+  .dsl-brand { gap: 6px; }
+  .dsl-brand-mark { width: 26px; height: 26px; }
+  .dsl-brand-name { font-size: 13px; }
+  .dsl-status-pill { max-width: 46%; }
+  .dsl-rail-title, .dsl-rail-count { font-size: 12px; }
+  .dsl-scrim { padding: 12px 8px; }
+}
+@container dsl-terminal (max-width: 560px) {
+  .dsl-terminal-tabs { flex-wrap: wrap; min-height: 0; row-gap: 5px; }
+  .dsl-tab-scroll { flex-basis: 100%; order: 1; }
+  .dsl-send-mode { order: 2; }
+  .dsl-layout-switch { order: 3; margin-left: auto; }
+  .dsl-terminal-subbar { flex-wrap: wrap; padding: 6px 8px; row-gap: 5px; }
+  .dsl-search { max-width: none; flex-basis: 100%; }
+  .dsl-line-count { display: none; }
+  .dsl-log-row { grid-template-columns: 90px 30px 30px minmax(0, 1fr); padding: 3px 6px; }
+  .dsl-pane-actions { gap: 1px; padding: 0 4px; }
+  .dsl-pane-actions .dsl-icon-btn { width: 24px; height: 24px; }
+  .dsl-pane-metric.dsl-pane-metric-rate { display: none; }
+  .dsl-term-composer { gap: 4px; padding: 4px; }
+  .dsl-tc-select { width: 58px; }
+  .dsl-tc-seg button { padding: 0 4px; }
+}
+@container dsl-pane (max-width: 320px) {
+  .dsl-pane-actions .dsl-pane-metric-rate { display: none; }
+  .dsl-pane-actions .dsl-filter-summary { padding: 0 4px; }
+  .dsl-pane-actions .dsl-spacer { min-width: 0; }
+  .dsl-term-composer { flex-wrap: wrap; gap: 3px; padding: 3px; }
+  .dsl-term-composer .dsl-tc-input { flex: 1 1 100%; min-width: 0; }
+  .dsl-tc-select { width: 48px; }
+  .dsl-tc-seg button { padding: 0 3px; }
+  .dsl-tc-send { padding: 0 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .dsl-spinner {
-    animation: none;
-  }
-  .dsl-button,
-  .dsl-icon-button {
-    transition: none;
+  .dsl-panel *,
+  .dsl-panel *::before,
+  .dsl-panel *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
   }
 }
 `;
+const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ current: null });
+    const useEffectSafe = typeof React.useEffect === 'function' ? React.useEffect : () => {};
 
     function SerialLogIcon({ size = 16, active = false } = {}) {
       return h('svg', {
@@ -3965,7 +4698,7 @@ window.__ModuleLoader__.load({
       );
     }
 
-    function ToolGlyph({ size = 15, children, viewBox = '0 0 24 24' } = {}) {
+    function ToolGlyph({ size = 15, children, viewBox = '0 0 24 24' } = {}, fallbackChildren) {
       return h('svg', {
         viewBox,
         width: size,
@@ -3978,7 +4711,7 @@ window.__ModuleLoader__.load({
         'aria-hidden': true,
         focusable: false,
         style: { display: 'block', flex: '0 0 auto' },
-      }, children);
+      }, children ?? fallbackChildren);
     }
 
     function SearchGlyph({ size = 15 } = {}) {
@@ -4050,42 +4783,128 @@ window.__ModuleLoader__.load({
       ]);
     }
 
-    function renderEmptyState(t) {
-      return h('div', { className: 'dsl-empty' },
-        h('span', { className: 'dsl-empty-art', 'aria-hidden': true }, h(SerialLogIcon, { size: 34 })),
-        h('h2', { className: 'dsl-empty-title' }, t('emptyTitle')),
-        h('p', { className: 'dsl-empty-body' }, t('emptyBody')),
-        h('ol', { className: 'dsl-steps' },
-          [t('step1'), t('step2'), t('step3')].map((step, index) => h('li', { className: 'dsl-step', key: `step-${index + 1}` },
-            h('span', { className: 'dsl-step-index', 'aria-hidden': true }, String(index + 1)),
-            h('span', { className: 'dsl-step-text' }, step),
-          )),
-        ),
-      );
+    function PlusGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [h('path', { d: 'M12 5v14M5 12h14', key: 'plus' })]);
     }
 
-    function connectionErrorInfo(t, code) {
-      const info = CONNECTION_ERROR_INFO[code] ?? DEFAULT_CONNECTION_ERROR;
-      return {
-        title: t(info.title),
-        body: t(info.body),
-        action: info.action,
-        actionLabel: info.action === 'refresh' ? t('refreshPorts') : t('retry'),
-      };
+    function CloseGlyph({ size = 12 } = {}) {
+      return ToolGlyph({ size }, [h('path', { d: 'm6 6 12 12M18 6 6 18', key: 'close' })]);
     }
 
-    function retryConnection(logModel) {
-      if (logModel.getSnapshot().session !== null) {
-        return Promise.resolve(logModel.disconnect()).then(() => logModel.connect());
+    function ChevronGlyph({ size = 14 } = {}) {
+      return ToolGlyph({ size }, [h('path', { d: 'm6 9 6 6 6-6', key: 'chevron' })]);
+    }
+
+    function PanelChevronGlyph({ size = 17 } = {}) {
+      return ToolGlyph({ size }, [
+        h('path', { d: 'M14 6 8 12l6 6', key: 'arrow' }),
+        h('path', { d: 'M20 4v16', key: 'edge' }),
+      ]);
+    }
+
+    function SparkleGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [
+        h('path', { d: 'M12 3 13.4 8.6 19 10l-5.6 1.4L12 17l-1.4-5.6L5 10l5.6-1.4L12 3Z', key: 'big' }),
+        h('path', { d: 'M5 16l.7 2.3L8 19l-2.3.7L5 22l-.7-2.3L2 19l2.3-.7L5 16Z', key: 'small' }),
+      ]);
+    }
+
+    function SendGlyph({ size = 14 } = {}) {
+      return ToolGlyph({ size }, [
+        h('path', { d: 'M10 14 21 3', key: 'top' }),
+        h('path', { d: 'M21 3 14 21l-4-7-7-4 18-7Z', key: 'plane' }),
+      ]);
+    }
+
+    function LayoutGlyph({ mode = 'single', size = 15 } = {}) {
+      if (mode === 'split-v') {
+        return ToolGlyph({ size }, [
+          h('rect', { x: 4, y: 4, width: 7, height: 16, rx: 1.5, key: 'left' }),
+          h('rect', { x: 13, y: 4, width: 7, height: 16, rx: 1.5, key: 'right' }),
+        ]);
       }
-      return logModel.connect();
+      if (mode === 'split-h') {
+        return ToolGlyph({ size }, [
+          h('rect', { x: 4, y: 4, width: 16, height: 7, rx: 1.5, key: 'top' }),
+          h('rect', { x: 4, y: 13, width: 16, height: 7, rx: 1.5, key: 'bottom' }),
+        ]);
+      }
+      return ToolGlyph({ size }, [
+        h('rect', { x: 4, y: 4, width: 16, height: 16, rx: 1.5, key: 'single' }),
+      ]);
     }
 
-    function formatMetric(value) {
+    function leafText(node) {
+      if (node === null || node === undefined || node === false || node === true) return '';
+      if (typeof node === 'string' || typeof node === 'number') return String(node);
+      if (Array.isArray(node)) return node.map(leafText).join(' ');
+      if (typeof node === 'object') {
+        if (node.type === 'style') return '';
+        return leafText(node.props?.children ?? []);
+      }
+      return '';
+    }
+
+    function sanitizeId(value) {
+      return String(value ?? '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'session';
+    }
+
+    function kindLabel(t, kind) {
+      return t(KIND_LABEL_KEY[kind] ?? 'kindUnknown');
+    }
+
+    function tagClassForState(state) {
+      switch (state) {
+        case 'connected':
+          return 'dsl-tag dsl-tag-green';
+        case 'connecting':
+        case 'reconnecting':
+          return 'dsl-tag dsl-tag-blue';
+        case 'flashing':
+        case 'resuming':
+        case 'disconnecting':
+          return 'dsl-tag dsl-tag-orange';
+        case 'error':
+          return 'dsl-tag dsl-tag-red';
+        case 'disconnected':
+          return 'dsl-tag dsl-tag-gray';
+        default:
+          return 'dsl-tag dsl-tag-gray';
+      }
+    }
+
+    function dotClassForState(state) {
+      switch (state) {
+        case 'connected':
+          return 'dsl-dot';
+        case 'connecting':
+        case 'reconnecting':
+        case 'flashing':
+        case 'resuming':
+        case 'disconnecting':
+          return 'dsl-dot dsl-dot-blue';
+        case 'error':
+          return 'dsl-dot dsl-dot-red';
+        case 'disconnected':
+          return 'dsl-dot dsl-dot-gray';
+        default:
+          return 'dsl-dot dsl-dot-amber';
+      }
+    }
+
+    function formatRate(value) {
+      const number = Number(value);
+      if (!Number.isFinite(number) || number <= 0) return '0 B/s';
+      if (number >= 1024 * 1024) return `${(number / (1024 * 1024)).toFixed(1)} MB/s`;
+      if (number >= 1024) return `${(number / 1024).toFixed(1)} KB/s`;
+      return `${Math.round(number)} B/s`;
+    }
+
+    function formatCount(value) {
       const number = Number(value);
       if (!Number.isFinite(number)) return '0';
-      const bounded = Math.max(0, number);
-      return Number.isInteger(bounded) ? String(bounded) : bounded.toFixed(1);
+      const rounded = Math.max(0, Math.round(number));
+      return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     }
 
     function downloadLogText(text, filename) {
@@ -4121,822 +4940,6 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function selectedPortFrom(snapshot) {
-      if (snapshot.selectedStableId === null || !Array.isArray(snapshot.ports)) return null;
-      return snapshot.ports.find(port => port.stableId === snapshot.selectedStableId) || null;
-    }
-
-    function renderPortRow(t, port, selectedStableId, model, locked) {
-      const selected = port.stableId === selectedStableId;
-      const meta = [];
-      if (port.manufacturer) meta.push(port.manufacturer);
-      if (port.vendorId || port.productId) {
-        meta.push(t('vidPid', {
-          vid: port.vendorId || t('notAvailable'),
-          pid: port.productId || t('notAvailable'),
-        }));
-      }
-      const identity = port.serialNumber || port.pnpId || t('notAvailable');
-      const kind = port.kind in KIND_LABEL_KEY ? port.kind : 'unknown';
-      const className = ['dsl-row', selected ? 'dsl-row-selected' : null, locked ? 'dsl-row-locked' : null]
-        .filter(Boolean)
-        .join(' ');
-      return h('tr', {
-        key: port.stableId,
-        className,
-        'data-stable-id': port.stableId,
-        'aria-selected': selected,
-        'aria-disabled': locked ? true : undefined,
-        tabIndex: locked ? -1 : 0,
-        onClick: locked ? undefined : () => model.select(port.stableId),
-        onKeyDown: locked ? undefined : (event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            model.select(port.stableId);
-          }
-        },
-      },
-        h('td', { className: 'dsl-cell' }, h('span', { className: 'dsl-path' }, port.path)),
-        h('td', { className: 'dsl-cell' },
-          h('span', { className: 'dsl-device' },
-            h('span', { className: 'dsl-device-name' }, port.name),
-            meta.map((line, index) => h('span', { className: 'dsl-device-meta', key: `meta-${index}` }, line)),
-          ),
-        ),
-        h('td', { className: 'dsl-cell' },
-          h('span', { className: `dsl-badge ${KIND_CLASS[kind]}` }, t(KIND_LABEL_KEY[kind])),
-        ),
-        h('td', { className: 'dsl-cell' },
-          h('span', { className: 'dsl-chip' }, port.chip || t('notAvailable')),
-        ),
-        h('td', { className: 'dsl-cell' },
-          h('span', { className: 'dsl-identity' }, identity),
-        ),
-      );
-    }
-
-    function renderPortTable(t, ports, selectedStableId, model, locked) {
-      return h('div', { className: 'dsl-table-wrap' },
-        h('table', { className: 'dsl-table' },
-          h('thead', null,
-            h('tr', null,
-              h('th', { className: 'dsl-th', scope: 'col' }, t('tablePort')),
-              h('th', { className: 'dsl-th', scope: 'col' }, t('tableDevice')),
-              h('th', { className: 'dsl-th', scope: 'col' }, t('tableKind')),
-              h('th', { className: 'dsl-th', scope: 'col' }, t('tableChip')),
-              h('th', { className: 'dsl-th', scope: 'col' }, t('tableIdentity')),
-            ),
-          ),
-          h('tbody', null,
-            ports.map(port => renderPortRow(t, port, selectedStableId, model, locked)),
-          ),
-        ),
-      );
-    }
-
-    function renderPortSection(t, snapshot, model, locked) {
-      const ports = Array.isArray(snapshot.ports) ? snapshot.ports : [];
-      const status = snapshot.status;
-      const hasPorts = ports.length > 0;
-      const busy = status === 'loading';
-      const statusText = status === 'error'
-        ? t('loadFailed')
-        : status === 'ready'
-          ? (ports.length === 0 ? t('noPorts') : t('portsFound', { count: ports.length }))
-          : t('refreshing');
-
-      return h('section', {
-        className: 'dsl-ports',
-        'aria-label': t('portsHeading'),
-        'data-dsl-ports-locked': locked ? 'true' : 'false',
-      },
-        h('div', { className: 'dsl-toolbar' },
-          h('div', { className: 'dsl-toolbar-copy' },
-            h('h2', { className: 'dsl-ports-title' }, t('portsHeading')),
-            h('p', { className: 'dsl-list-status', role: 'status', 'aria-live': 'polite' }, statusText),
-          ),
-          h('button', {
-            type: 'button',
-            className: 'dsl-button',
-            disabled: busy,
-            'aria-busy': busy ? 'true' : undefined,
-            onClick: () => model.refresh(),
-          }, busy ? t('refreshing') : t('refreshPorts')),
-        ),
-        status === 'error' ? h('div', { className: 'dsl-error', role: 'alert' },
-          h('div', { className: 'dsl-error-copy' },
-            h('p', { className: 'dsl-error-title' }, t('loadFailed')),
-            h('p', { className: 'dsl-error-body' },
-              snapshot.error && snapshot.error.message ? snapshot.error.message : t('errorNoPorts')),
-            snapshot.error && snapshot.error.code
-              ? h('p', { className: 'dsl-error-code' }, snapshot.error.code)
-              : null,
-          ),
-          h('button', { type: 'button', className: 'dsl-button', onClick: () => model.refresh() }, t('retry')),
-        ) : null,
-        (status === 'idle' || status === 'loading') && !hasPorts ? h('div', { className: 'dsl-loading' },
-          h('span', { className: 'dsl-spinner', 'aria-hidden': true }),
-          h('span', null, t('loadingHint')),
-        ) : null,
-        hasPorts ? renderPortTable(t, ports, snapshot.selectedStableId, model, locked) : null,
-        !hasPorts && (status === 'ready' || status === 'error') ? renderEmptyState(t) : null,
-        hasPorts ? h('p', { className: 'dsl-select-hint' }, locked ? t('disconnectToSwitch') : t('selectHint')) : null,
-      );
-    }
-
-    function renderHighlightedText(text, search) {
-      return splitSearchText(text, search).map((part, index) => part.hit
-        ? h('mark', { key: `hit-${index}`, className: 'dsl-search-hit' }, part.text)
-        : part.text);
-    }
-
-    function renderAnsiText(text, search) {
-      return parseAnsiSegments(text).map((segment, index) => h('span', {
-        key: `ansi-${index}`,
-        className: segment.color === null ? 'dsl-ansi' : `dsl-ansi dsl-ansi-${segment.color}`,
-      }, renderHighlightedText(segment.text, search)));
-    }
-
-    function renderLogLine(t, line, index, options) {
-      const parsedMode = options.parsedMode;
-      const search = options.search;
-      const selected = options.selected;
-      const parsed = parsedMode ? parseEspLogLine(line.text) : null;
-      const source = normalizeSource(line.source);
-      const sourceMarker = source === null
-        ? null
-        : h('span', {
-          className: source === 'flash'
-            ? 'dsl-source-marker dsl-source-flash dsl-flash-source'
-            : (source === 'agent'
-              ? 'dsl-source-marker dsl-source-agent dsl-agent-source'
-              : 'dsl-source-marker dsl-source-human dsl-human-source'),
-          'data-source': source,
-        }, t(source === 'flash' ? 'flashSource' : (source === 'agent' ? 'agentSource' : 'humanSource')));
-      const lineClass = [
-        selected ? 'dsl-log-line-selected' : null,
-        source === 'flash' ? 'dsl-log-line-flash' : null,
-        source === 'agent' ? 'dsl-log-line-agent' : null,
-        source === 'human' ? 'dsl-log-line-human' : null,
-      ].filter(Boolean).join(' ');
-      const content = parsed !== null && parsed.parsed
-        ? h('span', { className: 'dsl-log-text dsl-log-parsed' },
-          h('span', {
-            className: `dsl-level dsl-level-${parsed.level}`,
-            'aria-label': t(ESP_LEVEL_LABEL_KEY[parsed.level]),
-          }, parsed.level),
-          h('span', { className: 'dsl-device-time' }, `(${parsed.deviceTime})`),
-          h('span', { className: 'dsl-tag' }, renderHighlightedText(`${parsed.tag}:`, search)),
-          h('span', { className: 'dsl-message' }, renderAnsiText(parsed.message, search)),
-        )
-        : h('span', { className: 'dsl-log-text' }, renderAnsiText(line.text, search));
-      return h('div', {
-        className: lineClass ? `dsl-log-line ${lineClass}` : 'dsl-log-line',
-        key: line.id ?? `log-${index}`,
-        role: 'option',
-        'data-line-id': line.id,
-        'data-source': source ?? undefined,
-        'aria-selected': selected,
-        tabIndex: 0,
-        onClick: () => options.onToggle(line),
-        onKeyDown: (event) => {
-          if (event.ctrlKey === true || event.metaKey === true || event.altKey === true) return;
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            options.onToggle(line);
-          }
-        },
-      },
-        sourceMarker,
-        h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))),
-        content,
-      );
-    }
-
-    function buildConnectionView(t, portSnapshot, logSnapshot) {
-      const selectedPort = logSnapshot.selectedPort ?? selectedPortFrom(portSnapshot);
-      const session = logSnapshot.session;
-      const displayPort = session === null
-        ? selectedPort
-        : {
-          path: session.path || selectedPort?.path || session.id,
-          name: selectedPort?.name || session.path || session.id,
-          kind: session.kind || selectedPort?.kind,
-        };
-      if (displayPort === null) return null;
-      const status = logSnapshot.status;
-      const native = displayPort.kind === 'native';
-      const active = status === 'connecting'
-        || status === 'connected'
-        || status === 'reconnecting'
-        || status === 'flashing'
-        || status === 'resuming'
-        || status === 'disconnecting';
-      const hasSession = session !== null;
-      const canDisconnect = active || (status === 'error' && hasSession);
-      const buttonDisabled = status === 'disconnecting';
-      const buttonLabel = canDisconnect
-        ? (status === 'disconnecting' ? t('disconnecting') : t('disconnect'))
-        : t('connect');
-      const baudRate = native ? DEFAULT_BAUD_RATE : logSnapshot.baudRate;
-      const baudOptions = BAUD_RATES.includes(baudRate)
-        ? BAUD_RATES
-        : Object.freeze([...BAUD_RATES, baudRate].sort((left, right) => left - right));
-      const statusKey = CONNECTION_STATUS_KEY[status] ?? 'connectionIdle';
-      const lines = Array.isArray(logSnapshot.lines) ? logSnapshot.lines : [];
-      const visibleLines = Array.isArray(logSnapshot.visibleLines) ? logSnapshot.visibleLines : lines;
-      const paused = logSnapshot.paused === true;
-      const autoScroll = logSnapshot.autoScroll !== false;
-      const rawMode = logSnapshot.rawMode === true;
-      const levelFilter = Array.isArray(logSnapshot.levelFilter) ? logSnapshot.levelFilter : [];
-      const tagFilter = typeof logSnapshot.tagFilter === 'string' ? logSnapshot.tagFilter : '';
-      const tagMode = logSnapshot.tagMode === 'exact' ? 'exact' : 'prefix';
-      const includeFilter = typeof logSnapshot.includeFilter === 'string' ? logSnapshot.includeFilter : '';
-      const excludeFilter = typeof logSnapshot.excludeFilter === 'string' ? logSnapshot.excludeFilter : '';
-      const search = typeof logSnapshot.search === 'string' ? logSnapshot.search : '';
-      const selectedLineIds = new Set(Array.isArray(logSnapshot.selectedLineIds) ? logSnapshot.selectedLineIds : []);
-      const selectedCount = Number.isFinite(logSnapshot.selectedCount)
-        ? logSnapshot.selectedCount
-        : selectedLineIds.size;
-      const copyStatus = typeof logSnapshot.copyStatus === 'string' ? logSnapshot.copyStatus : '';
-      const lineCount = Number.isFinite(logSnapshot.lineCount)
-        ? logSnapshot.lineCount
-        : lines.length + (Number.isFinite(logSnapshot.pendingLines) ? logSnapshot.pendingLines : 0);
-      const pendingLines = Number.isFinite(logSnapshot.pendingLines) ? logSnapshot.pendingLines : 0;
-      const droppedLines = Number.isFinite(logSnapshot.droppedLines) ? logSnapshot.droppedLines : 0;
-      const bytesPerSecond = Number.isFinite(logSnapshot.bytesPerSecond) ? logSnapshot.bytesPerSecond : 0;
-      const linesPerSecond = Number.isFinite(logSnapshot.linesPerSecond) ? logSnapshot.linesPerSecond : 0;
-      const errorInfo = logSnapshot.error ? connectionErrorInfo(t, logSnapshot.error.code) : null;
-      const rawErrorMessage = logSnapshot.error && logSnapshot.error.message
-        ? logSnapshot.error.message
-        : '';
-      const emptyLogText = paused
-        ? (pendingLines > 0 ? t('pausedPending', { count: pendingLines }) : t('paused'))
-        : (visibleLines.length === 0 && lineCount > 0
-          ? t('noFilteredLines')
-          : (status === 'connecting' || status === 'connected' || status === 'reconnecting'
-            ? t('logWaiting')
-            : t('logEmpty')));
-      const levelChecked = level => levelFilter.length === 0 || levelFilter.includes(level);
-      return {
-        selectedPort,
-        session,
-        displayPort,
-        status,
-        native,
-        active,
-        hasSession,
-        canDisconnect,
-        buttonDisabled,
-        buttonLabel,
-        baudRate,
-        baudOptions,
-        statusKey,
-        lines,
-        visibleLines,
-        paused,
-        autoScroll,
-        rawMode,
-        levelFilter,
-        tagFilter,
-        tagMode,
-        includeFilter,
-        excludeFilter,
-        search,
-        selectedLineIds,
-        selectedCount,
-        copyStatus,
-        lineCount,
-        pendingLines,
-        droppedLines,
-        bytesPerSecond,
-        linesPerSecond,
-        errorInfo,
-        rawErrorMessage,
-        errorCode: logSnapshot.error && logSnapshot.error.code ? logSnapshot.error.code : '',
-        externalSessionAttached: logSnapshot.externalSessionAttached === true,
-        statusMessage: typeof logSnapshot.statusMessage === 'string' ? logSnapshot.statusMessage : '',
-        emptyLogText,
-        levelChecked,
-      };
-    }
-
-    function renderConnectionError(t, view, logModel, portModel) {
-      if (!view.errorInfo) return null;
-      return h('div', { className: 'dsl-error', role: 'alert' },
-        h('div', { className: 'dsl-error-copy' },
-          h('p', { className: 'dsl-error-title' }, view.errorInfo.title),
-          h('p', { className: 'dsl-error-body' }, view.errorInfo.body),
-          view.errorCode ? h('p', { className: 'dsl-error-code' }, view.errorCode) : null,
-          view.rawErrorMessage ? h('p', { className: 'dsl-error-raw' }, view.rawErrorMessage) : null,
-        ),
-        h('button', {
-          type: 'button',
-          className: 'dsl-button',
-          onClick: () => view.errorInfo.action === 'refresh'
-            ? portModel.refresh()
-            : retryConnection(logModel),
-        }, view.errorInfo.actionLabel),
-      );
-    }
-
-    function renderConnectionCard(t, view, logModel, portModel) {
-      return h('section', {
-        className: 'dsl-connection',
-        'aria-label': t('connectionHeading'),
-        'data-dsl-connection-card': 'true',
-      },
-        h('div', { className: 'dsl-conn-head' },
-          h('div', { className: 'dsl-conn-copy' },
-            h('p', { className: 'dsl-card-eyebrow' }, t('connectionHeading')),
-            h('h2', { className: 'dsl-conn-title' }, view.displayPort.path || view.displayPort.name || ''),
-            view.displayPort.name && view.displayPort.name !== view.displayPort.path
-              ? h('p', { className: 'dsl-conn-name' }, view.displayPort.name)
-              : null,
-          ),
-          h('span', {
-            className: `dsl-conn-badge dsl-conn-${view.status}`,
-            role: 'status',
-            'aria-live': 'polite',
-          }, t(view.statusKey)),
-        ),
-        view.session !== null
-          ? h('p', {
-            className: 'dsl-observe',
-            role: 'status',
-            'data-session-id': view.session.id,
-          }, t('humanObservationActive', { session: view.session.id }))
-          : null,
-        h('div', { className: 'dsl-conn-controls' },
-          h('label', { className: 'dsl-field dsl-conn-baud' },
-            h('span', { className: 'dsl-field-label' }, t('baudRate')),
-            h('select', {
-              className: 'dsl-select',
-              value: String(view.baudRate),
-              disabled: view.native || view.active || view.hasSession,
-              onChange: event => logModel.setBaudRate(Number(event.target.value)),
-            }, view.baudOptions.map(rate => h('option', { key: rate, value: String(rate) }, String(rate)))),
-          ),
-          h('button', {
-            type: 'button',
-            className: view.canDisconnect ? 'dsl-button dsl-conn-action' : 'dsl-button dsl-button-primary dsl-conn-action',
-            disabled: view.buttonDisabled,
-            title: view.canDisconnect ? t('shortcutDisconnect') : t('shortcutConnect'),
-            'aria-label': view.buttonLabel,
-            'aria-keyshortcuts': 'Control+Enter Meta+Enter',
-            onClick: () => view.canDisconnect ? logModel.disconnect() : logModel.connect(),
-          }, view.buttonLabel),
-          view.native ? h('p', { className: 'dsl-conn-hint' }, t('baudIgnored')) : null,
-        ),
-        view.session !== null && view.displayPort.kind
-          ? h('span', { className: 'dsl-conn-kind' }, view.displayPort.kind)
-          : null,
-        logSnapshotExternalNote(t, view),
-        view.status === 'flashing' ? h('p', { className: 'dsl-flash-note', role: 'status' },
-          `${view.statusMessage ? `${view.statusMessage} · ` : ''}${t('flashHint')}`) : null,
-        view.status === 'resuming' ? h('p', { className: 'dsl-flash-note', role: 'status' },
-          `${view.statusMessage ? `${view.statusMessage} · ` : ''}${t('resumeFlashHint')}`) : null,
-        view.status === 'reconnecting' ? h('p', { className: 'dsl-reconnect' },
-          view.statusMessage || t('reconnectHint')) : null,
-        renderConnectionError(t, view, logModel, portModel),
-      );
-    }
-
-    function logSnapshotExternalNote(t, view) {
-      return view.externalSessionAttached
-        ? h('p', { className: 'dsl-external-session', role: 'status' },
-          `${t('externalSessionAttached')} ${t('externalSessionHint')}`)
-        : null;
-    }
-
-    function renderTerminalSection(t, view, logModel) {
-      const modeButton = (label, pressed, onClick, extra = {}) => h('button', {
-        type: 'button',
-        className: 'dsl-mode-button',
-        'aria-pressed': pressed ? 'true' : 'false',
-        'aria-label': label,
-        onClick,
-        ...extra,
-      }, label);
-      const actionButton = (label, props = {}, icon = null) => h('button', {
-        type: 'button',
-        className: props.primary ? 'dsl-button dsl-button-primary' : 'dsl-button',
-        ...props,
-      }, icon, h('span', { className: 'dsl-button-label' }, label));
-      const stats = h('div', { className: 'dsl-stats', role: 'status', 'aria-label': t('logHeading') },
-        h('span', { className: 'dsl-stat dsl-stat-rx' },
-          h('span', { className: 'dsl-stat-label' }, t('statsBytes', { value: formatMetric(view.bytesPerSecond) }))),
-        h('span', { className: 'dsl-stat dsl-stat-lines' },
-          h('span', { className: 'dsl-stat-label' }, t('statsLines', { value: formatMetric(view.linesPerSecond) }))),
-        view.droppedLines > 0
-          ? h('span', { className: 'dsl-stat dsl-dropped' }, t('droppedLines', { count: view.droppedLines }))
-          : null,
-      );
-      return h('section', {
-        className: 'dsl-terminal',
-        'aria-label': t('logHeading'),
-        'data-dsl-terminal-card': 'true',
-      },
-        h('div', { className: 'dsl-terminal-head' },
-          h('div', { className: 'dsl-log-head' },
-            h('div', { className: 'dsl-terminal-title' },
-              TerminalGlyph({ size: 16 }),
-              h('h2', { className: 'dsl-log-title' }, t('logHeading')),
-              h('span', { className: 'dsl-log-count' }, t('linesCount', { count: view.lineCount })),
-            ),
-          ),
-          stats,
-        ),
-        h('div', { className: 'dsl-terminal-toolbar' },
-          h('div', { className: 'dsl-mode-switch', 'aria-label': t('logHeading') },
-            modeButton(t('rawMode'), view.rawMode, () => logModel.setRawMode(true), { title: t('rawMode') }),
-            modeButton(t('parsedMode'), !view.rawMode, () => logModel.setParsedMode(true), { title: t('parsedMode') }),
-          ),
-          h('button', {
-            type: 'button',
-            className: 'dsl-icon-button dsl-toolbar-search',
-            title: t('search'),
-            'aria-label': t('search'),
-            'aria-keyshortcuts': 'Control+K Meta+K',
-            onClick: () => {
-              if (activeSearchInput && typeof activeSearchInput.focus === 'function') {
-                activeSearchInput.focus();
-                if (typeof activeSearchInput.select === 'function') activeSearchInput.select();
-              }
-            },
-          }, SearchGlyph({ size: 16 })),
-          h('div', { className: 'dsl-log-actions' },
-            actionButton(view.paused ? t('resume') : t('pause'), {
-              'aria-label': view.paused ? t('resume') : t('pause'),
-              'aria-pressed': view.paused ? 'true' : 'false',
-              'aria-keyshortcuts': 'Control+Shift+P Meta+Shift+P',
-              title: view.paused ? t('shortcutResume') : t('shortcutPause'),
-              onClick: () => view.paused ? logModel.resume() : logModel.pause(),
-            }, view.paused ? PlayGlyph({ size: 14 }) : PauseGlyph({ size: 14 })),
-            actionButton(t('clear'), {
-              disabled: view.lineCount === 0,
-              'aria-label': t('clear'),
-              'aria-keyshortcuts': 'Control+Shift+L Meta+Shift+L',
-              title: t('shortcutClear'),
-              onClick: () => logModel.clear(),
-            }, ClearGlyph({ size: 14 })),
-            actionButton(t('save'), {
-              disabled: view.lineCount === 0,
-              'aria-label': t('save'),
-              'aria-keyshortcuts': 'Control+S Meta+S',
-              title: t('shortcutSave'),
-              onClick: () => downloadLogText(logModel.exportText(), 'serial-log.txt'),
-            }, SaveGlyph({ size: 14 })),
-            actionButton(t('copy'), {
-              disabled: view.selectedCount === 0 && view.visibleLines.length === 0,
-              'aria-label': t('copy'),
-              onClick: () => {
-                const copied = copyLogText(logModel.copyText());
-                logModel.setCopyStatus(copied ? 'copied' : 'failed');
-              },
-            }, CopyGlyph({ size: 14 })),
-            actionButton(t('copyAiSummary'), {
-              'aria-label': t('copyAiSummary'),
-              onClick: () => {
-                const copied = copyLogText(logModel.getAiSummary());
-                logModel.setCopyStatus(copied ? 'ai-copied' : 'failed');
-              },
-            }, CopyGlyph({ size: 14 })),
-            view.copyStatus === 'ai-copied'
-              ? h('span', { className: 'dsl-copy-status dsl-copy-status-success', role: 'status' }, t('copyAiSummaryCopied'))
-              : (view.copyStatus === 'copied'
-                ? h('span', { className: 'dsl-copy-status dsl-copy-status-success', role: 'status' }, t('copySucceeded'))
-                : (view.copyStatus === 'failed'
-                  ? h('span', { className: 'dsl-copy-status dsl-copy-status-error', role: 'alert' }, t('copyFailed'))
-                  : null)),
-            h('span', { className: 'dsl-selected-count' }, t('selectedCount', { count: view.selectedCount })),
-            h('label', { className: 'dsl-toggle' },
-              h('input', {
-                type: 'checkbox',
-                checked: view.autoScroll,
-                onChange: event => logModel.setAutoScroll(event.target.checked),
-              }),
-              h('span', null, t('autoScroll')),
-            ),
-          ),
-        ),
-        h('p', { className: 'dsl-shortcuts' }, t('shortcutsHint')),
-        view.paused ? h('p', { className: 'dsl-paused-note', role: 'status' },
-          view.pendingLines > 0 ? t('pausedPending', { count: view.pendingLines }) : t('paused'),
-        ) : null,
-        h('section', { className: 'dsl-filters', 'aria-label': t('filtersHeading') },
-          h('div', { className: 'dsl-search-row' },
-            h('span', { className: 'dsl-search-icon', 'aria-hidden': true }, SearchGlyph({ size: 16 })),
-            h('label', { className: 'dsl-field dsl-field-grow dsl-search-field' },
-              h('input', {
-                className: 'dsl-input',
-                type: 'search',
-                name: 'search',
-                'data-dsl-search': 'true',
-                'aria-label': t('search'),
-                'aria-keyshortcuts': 'Control+K Meta+K',
-                value: view.search,
-                placeholder: t('searchPlaceholder'),
-                ref: node => { activeSearchInput = node; },
-                onChange: event => logModel.setSearch(event.target.value),
-              }),
-            ),
-            h('button', {
-              type: 'button',
-              className: 'dsl-button dsl-button-ghost dsl-clear-search',
-              onClick: () => logModel.clearSearch(),
-            }, ClearGlyph({ size: 14 }), h('span', null, t('clearSearch'))),
-          ),
-          h('details', { className: 'dsl-filter-details' },
-            h('summary', { className: 'dsl-filter-summary' },
-              FilterGlyph({ size: 14 }),
-              h('span', null, t('filtersHeading')),
-            ),
-            h('div', { className: 'dsl-filter-body' },
-              h('div', { className: 'dsl-filter-row' },
-                h('span', { className: 'dsl-filter-label' }, t('levelFilter')),
-                ESP_LEVELS.map(level => h('label', { className: 'dsl-checkbox', key: `level-${level}` },
-                  h('input', {
-                    type: 'checkbox',
-                    value: level,
-                    checked: view.levelChecked(level),
-                    onChange: () => logModel.toggleLevel(level),
-                  }),
-                  h('span', null, t(ESP_LEVEL_LABEL_KEY[level])),
-                )),
-              ),
-              h('div', { className: 'dsl-filter-row' },
-                h('label', { className: 'dsl-field dsl-field-grow' },
-                  h('span', { className: 'dsl-field-label' }, t('tagFilter')),
-                  h('input', {
-                    className: 'dsl-input',
-                    type: 'text',
-                    value: view.tagFilter,
-                    placeholder: t('tagPlaceholder'),
-                    onChange: event => logModel.setTagFilter(event.target.value),
-                  }),
-                ),
-                h('label', { className: 'dsl-field' },
-                  h('span', { className: 'dsl-field-label' }, t('tagMode')),
-                  h('select', {
-                    className: 'dsl-select',
-                    value: view.tagMode,
-                    onChange: event => logModel.setTagMode(event.target.value),
-                  },
-                    h('option', { value: 'prefix' }, t('tagPrefix')),
-                    h('option', { value: 'exact' }, t('tagExact')),
-                  ),
-                ),
-              ),
-              h('p', { className: 'dsl-filter-hint' }, t('tagFilterHint')),
-              h('div', { className: 'dsl-filter-row' },
-                h('label', { className: 'dsl-field dsl-field-grow' },
-                  h('span', { className: 'dsl-field-label' }, t('includeFilter')),
-                  h('input', {
-                    className: 'dsl-input',
-                    type: 'text',
-                    value: view.includeFilter,
-                    placeholder: t('includePlaceholder'),
-                    onChange: event => logModel.setIncludeFilter(event.target.value),
-                  }),
-                ),
-                h('label', { className: 'dsl-field dsl-field-grow' },
-                  h('span', { className: 'dsl-field-label' }, t('excludeFilter')),
-                  h('input', {
-                    className: 'dsl-input',
-                    type: 'text',
-                    value: view.excludeFilter,
-                    placeholder: t('excludePlaceholder'),
-                    onChange: event => logModel.setExcludeFilter(event.target.value),
-                  }),
-                ),
-              ),
-            ),
-          ),
-        ),
-        h('div', { className: 'dsl-log' },
-          h('div', {
-            className: 'dsl-log-viewport',
-            role: view.visibleLines.length > 0 ? 'listbox' : undefined,
-            'aria-multiselectable': view.visibleLines.length > 0 ? 'true' : undefined,
-            'aria-label': t('logHeading'),
-            ref: view.autoScroll && !view.paused ? (node) => {
-              if (node && typeof node.scrollTop === 'number' && typeof node.scrollHeight === 'number') {
-                node.scrollTop = node.scrollHeight;
-              }
-            } : undefined,
-          },
-            view.visibleLines.length > 0
-              ? view.visibleLines.map((line, index) => renderLogLine(t, line, index, {
-                parsedMode: !view.rawMode,
-                search: view.search,
-                selected: view.selectedLineIds.has(line.id),
-                onToggle: target => logModel.toggleLine(target),
-              }))
-              : h('p', { className: 'dsl-log-empty' }, view.emptyLogText),
-          ),
-        ),
-        h('footer', { className: 'dsl-statusbar', role: 'status', 'aria-live': 'polite' },
-          h('span', { className: 'dsl-statusbar-item' }, t('linesCount', { count: view.lineCount })),
-          h('span', { className: 'dsl-statusbar-item' }, t('statsBytes', { value: formatMetric(view.bytesPerSecond) })),
-          h('span', { className: 'dsl-statusbar-item' }, t('statsLines', { value: formatMetric(view.linesPerSecond) })),
-          view.droppedLines > 0
-            ? h('span', { className: 'dsl-statusbar-item dsl-dropped' }, t('droppedLines', { count: view.droppedLines }))
-            : null,
-          h('span', { className: 'dsl-statusbar-session', title: view.session ? view.session.id : '' },
-            view.session ? t('sessionId', { id: view.session.id }) : t('connectionIdle')),
-        ),
-      );
-    }
-
-    function renderPanelAppbar(t, portSnapshot, logSnapshot, model) {
-      const ports = Array.isArray(portSnapshot.ports) ? portSnapshot.ports : [];
-      const statusKey = CONNECTION_STATUS_KEY[logSnapshot.status] ?? 'connectionIdle';
-      return h('header', { className: 'dsl-head dsl-appbar', role: 'banner' },
-        h('div', { className: 'dsl-appbar-brand' },
-          h('span', { className: 'dsl-mark', 'aria-hidden': true }, SerialLogIcon({ size: 22, active: true })),
-          h('div', { className: 'dsl-heading' },
-            h('h1', { className: 'dsl-title' }, t('title')),
-            h('p', { className: 'dsl-desc' }, t('description')),
-          ),
-        ),
-        h('div', { className: 'dsl-appbar-meta' },
-          h('span', { className: 'dsl-status dsl-scope' }, t('status')),
-          h('span', {
-            className: `dsl-status-pill dsl-status-pill-${statusKey}`,
-            role: 'status',
-            'aria-live': 'polite',
-          },
-            h('span', { className: 'dsl-status-dot', 'aria-hidden': true }),
-            h('span', null, t(statusKey)),
-          ),
-          ports.length > 0
-            ? h('button', {
-              type: 'button',
-              className: 'dsl-icon-button dsl-topbar-action',
-              title: t('refreshPorts'),
-              'aria-label': t('refreshPorts'),
-              onClick: () => model.refresh(),
-            }, RefreshGlyph({ size: 16 }))
-            : null,
-        ),
-      );
-    }
-
-function renderApprovalBanner(t, logSnapshot, logModel) {
-      const approval = logSnapshot.pendingApproval;
-      if (approval === null || typeof approval !== 'object') return null;
-      const expired = logSnapshot.approvalExpired === true;
-      const seconds = Number.isFinite(logSnapshot.approvalSecondsRemaining)
-        ? logSnapshot.approvalSecondsRemaining
-        : null;
-      return h('section', {
-        className: 'dsl-approval',
-        role: 'alert',
-        'aria-live': 'assertive',
-        'data-approval-token': approval.token,
-      },
-        h('div', { className: 'dsl-approval-head' },
-          h('h2', { className: 'dsl-approval-title' }, t('approvalHeading')),
-          h('p', { className: 'dsl-approval-subtitle' }, t('approvalAction', {
-            action: approval.action || t('notAvailable'),
-          })),
-        ),
-        h('p', { className: 'dsl-approval-reason' }, t('approvalReason', {
-          reason: approval.reason || t('notAvailable'),
-        })),
-        h('p', { className: `dsl-approval-expiry${expired ? ' dsl-approval-expired' : ''}`, role: 'status' },
-          expired
-            ? t('approvalExpired')
-            : (seconds === null ? '' : t('approvalExpiresIn', { seconds }))),
-        logSnapshot.approvalError
-          ? h('p', { className: 'dsl-approval-error', role: 'alert' },
-            `${t('approvalFailed')}${logSnapshot.approvalError}`)
-          : null,
-        logSnapshot.approvalResolving
-          ? h('p', { className: 'dsl-approval-status', role: 'status' }, t('approvalResolving'))
-          : null,
-        h('div', { className: 'dsl-approval-actions' },
-          h('button', {
-            type: 'button',
-            className: 'dsl-button dsl-button-primary',
-            disabled: logSnapshot.approvalResolving === true || expired,
-            onClick: () => logModel.resolveApproval('allow-once'),
-          }, t('approvalApproveOnce')),
-          h('button', {
-            type: 'button',
-            className: 'dsl-button',
-            disabled: logSnapshot.approvalResolving === true,
-            onClick: () => logModel.resolveApproval('reject'),
-          }, t('approvalReject')),
-        ),
-      );
-    }
-
-    function renderSettingsSection(t, logSnapshot, logModel) {
-      const settings = logSnapshot.settingsDraft && typeof logSnapshot.settingsDraft === 'object'
-        ? logSnapshot.settingsDraft
-        : (logSnapshot.settings && typeof logSnapshot.settings === 'object' ? logSnapshot.settings : SETTINGS_DEFAULTS);
-      const status = logSnapshot.settingsStatus && typeof logSnapshot.settingsStatus === 'object'
-        ? logSnapshot.settingsStatus
-        : { type: 'idle', message: '' };
-      const loadErrors = Array.isArray(logSnapshot.settingsLoadErrors) ? logSnapshot.settingsLoadErrors : [];
-      const update = patch => logModel.updateSettingsDraft(patch);
-      return h('details', { className: 'dsl-settings', 'aria-label': t('settingsHeading') },
-        h('summary', { className: 'dsl-settings-summary' },
-          h('span', { className: 'dsl-settings-summary-title' },
-            SettingsGlyph({ size: 15 }),
-            h('h2', { className: 'dsl-settings-title' }, t('settingsHeading')),
-          ),
-          h('span', { className: 'dsl-settings-hint' }, t('settingsHint')),
-        ),
-        h('div', { className: 'dsl-settings-body' },
-          h('div', { className: 'dsl-settings-grid' },
-            h('label', { className: 'dsl-field' },
-              h('span', { className: 'dsl-field-label' }, t('settingsDefaultBaud')),
-              h('input', {
-                className: 'dsl-input',
-                type: 'number',
-                name: 'defaultBaudRate',
-                min: '1',
-                step: '1',
-                value: settings.defaultBaudRate ?? '',
-                onChange: event => update({ defaultBaudRate: event.target.value }),
-              }),
-            ),
-            h('label', { className: 'dsl-field' },
-              h('span', { className: 'dsl-field-label' }, t('settingsMaxLines')),
-              h('input', {
-                className: 'dsl-input',
-                type: 'number',
-                name: 'maxLines',
-                min: '1000',
-                max: '1000000',
-                step: '1',
-                value: settings.maxLines ?? '',
-                onChange: event => update({ maxLines: event.target.value }),
-              }),
-              h('span', { className: 'dsl-settings-unit' }, t('settingsLinesHint')),
-            ),
-            h('label', { className: 'dsl-field' },
-              h('span', { className: 'dsl-field-label' }, t('settingsMaxBytes')),
-              h('input', {
-                className: 'dsl-input',
-                type: 'number',
-                name: 'maxBytes',
-                min: '1048576',
-                max: '268435456',
-                step: '1',
-                value: settings.maxBytes ?? '',
-                onChange: event => update({ maxBytes: event.target.value }),
-              }),
-              h('span', { className: 'dsl-settings-unit' }, t('settingsBytesHint')),
-            ),
-            h('div', { className: 'dsl-settings-checks' },
-              h('label', { className: 'dsl-checkbox' },
-                h('input', {
-                  type: 'checkbox',
-                  name: 'autoReconnect',
-                  checked: settings.autoReconnect === true,
-                  onChange: event => update({ autoReconnect: event.target.checked }),
-                }),
-                h('span', null, t('settingsAutoReconnect')),
-              ),
-              h('label', { className: 'dsl-checkbox' },
-                h('input', {
-                  type: 'checkbox',
-                  name: 'defaultRawMode',
-                  checked: settings.defaultRawMode === true,
-                  onChange: event => update({ defaultRawMode: event.target.checked }),
-                }),
-                h('span', null, t('settingsDefaultRawMode')),
-              ),
-            ),
-          ),
-          h('p', { className: 'dsl-settings-validation' }, t('settingsValidationHint')),
-          h('div', { className: 'dsl-settings-actions' },
-            h('button', {
-              type: 'button',
-              className: 'dsl-button dsl-button-primary',
-              'aria-label': t('settingsSave'),
-              onClick: () => logModel.saveSettings(),
-            }, t('settingsSave')),
-          ),
-          status.type === 'saved'
-            ? h('p', { className: 'dsl-settings-status dsl-settings-saved', role: 'status' }, t('settingsSaved'))
-            : null,
-          status.type === 'error'
-            ? h('p', { className: 'dsl-settings-status dsl-settings-error', role: 'alert' },
-              `${t('settingsSaveFailed')} ${status.message || logSnapshot.settingsError || ''}`)
-            : null,
-          loadErrors.length > 0
-            ? h('p', { className: 'dsl-settings-status dsl-settings-warning', role: 'status' },
-              t('settingsLoadWarning', { count: loadErrors.length }))
-            : null,
-        ),
-      );
-    }
-
     function shortcutTargetIsEditable(target) {
       if (target === null || typeof target !== 'object') return false;
       const tagName = typeof target.tagName === 'string' ? target.tagName.toLowerCase() : '';
@@ -4945,21 +4948,1299 @@ function renderApprovalBanner(t, logSnapshot, logModel) {
       return typeof target.getAttribute === 'function' && target.getAttribute('contenteditable') === 'true';
     }
 
+    function sendErrorLabel(t, session) {
+      const value = session.sendError ?? '';
+      if (value === '') return '';
+      if (value === 'serialLog/invalid-hex') return t('invalidHex');
+      if (value === 'serialLog/non-ascii') return t('nonAsciiPayload');
+      if (value === 'serialLog/empty-payload') return t('emptyPayload');
+      if (value === 'serialLog/write-unavailable') return t('sessionWriteUnavailable');
+      if (value === 'serialLog/write-failed' || value === 'serialLog/invalid-encoding'
+        || value === 'serialLog/write-cancelled') {
+        return t('sessionWriteFailed');
+      }
+      if (value.startsWith('serialLog/')) return t('sessionWriteFailed');
+      return value;
+    }
+
+    function copyStatusLabel(t, session) {
+      if (session.copyStatus === 'copied') return t('copySucceeded');
+      if (session.copyStatus === 'ai-copied') return t('copyAiSummaryCopied');
+      if (session.copyStatus === 'saved') return t('savedSession');
+      if (session.copyStatus === 'failed') return t('copyFailed');
+      return '';
+    }
+
+    function connectionErrorInfo(t, code) {
+      const info = CONNECTION_ERROR_INFO[code] ?? DEFAULT_CONNECTION_ERROR;
+      return {
+        title: t(info.title),
+        body: t(info.body),
+        action: info.action,
+      };
+    }
+
+    function renderHighlightedText(text, search, keyPrefix = 'h') {
+      return splitSearchText(text, search).map((part, index) => (part.hit
+        ? h('mark', { className: 'dsl-hit', key: `${keyPrefix}-hit-${index}` }, part.text)
+        : part.text));
+    }
+
+    function renderAnsiText(text, search, keyPrefix = 'ansi') {
+      const segments = parseAnsiSegments(text);
+      if (segments.length === 0) return [text];
+      return segments.map((segment, index) => {
+        const content = renderHighlightedText(segment.text, search, `${keyPrefix}-${index}`);
+        if (segment.color === null) return h('span', { key: `${keyPrefix}-${index}` }, content);
+        return h('span', { className: `dsl-ansi-${segment.color}`, key: `${keyPrefix}-${index}` }, content);
+      });
+    }
+
+    function renderLogLine(t, logModel, session, line, index) {
+      const parsed = session.rawMode ? null : parseEspLogLine(line.text);
+      const isTx = line.direction === 'tx' || line.kind === 'tx';
+      const source = normalizeSource(line.source) || (isTx ? 'human' : null);
+      const direction = isTx ? 'tx' : (source === 'agent' || source === 'flash' ? 'sys' : 'rx');
+      const level = parsed !== null && parsed.parsed
+        ? parsed.level
+        : (source === 'agent' || source === 'flash' ? 'V' : (source === 'human' ? 'W' : ''));
+      const selected = session.selectedLineIds.includes(line.id);
+      const classes = ['dsl-log-row'];
+      if (selected) classes.push('dsl-selected');
+      if (source === 'agent') classes.push('dsl-source-agent');
+      if (source === 'flash') classes.push('dsl-source-flash');
+      if (source === 'human') classes.push('dsl-source-human', 'dsl-log-line-human');
+      const pieces = [];
+      if (source === 'agent') pieces.push(h('span', { className: 'dsl-tag dsl-tag-ai', key: 'source' }, t('agentSource')));
+      else if (source === 'flash') pieces.push(h('span', { className: 'dsl-tag dsl-tag-flash', key: 'source' }, t('flashSource')));
+      else if (source === 'human') pieces.push(h('span', { className: 'dsl-tag dsl-tag-human', key: 'source' }, t('humanSource')));
+      if (parsed !== null && parsed.parsed) {
+        pieces.push(h('span', { className: 'dsl-tag', key: 'time-tag' }, `(${parsed.deviceTime})`));
+        pieces.push(h('span', { className: 'dsl-log-tag-name', key: 'tag-name' },
+          ...renderHighlightedText(`${parsed.tag}: `, session.search, 'tag')));
+        pieces.push(...renderAnsiText(parsed.message, session.search, 'msg'));
+      } else {
+        pieces.push(...renderAnsiText(line.text, session.search, session.rawMode ? 'raw' : 'text'));
+      }
+      const lineKey = Number.isInteger(line.id) ? line.id : index;
+      return h('div', {
+        className: classes.join(' '),
+        key: lineKey,
+        'data-dsl-line': lineKey,
+        'data-dsl-direction': direction,
+        'data-dsl-source': source ?? 'device',
+        title: line.text,
+        onClick: () => logModel.toggleLine(line, session.id),
+      },
+        h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))),
+        h('span', { className: `dsl-log-dir dsl-${direction}` }, direction.toUpperCase()),
+        h('span', { className: `dsl-log-level${level ? ` dsl-lv-${level.toLowerCase()}` : ''}` }, level || '·'),
+        h('span', { className: 'dsl-log-msg' }, pieces),
+      );
+    }
+
+function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs }) {
+      const lineCount = session.visibleLines.length;
+      const attachLog = element => {
+        if (!(logRefs instanceof Map)) return;
+        if (element) logRefs.set(session.id, element);
+        else logRefs.delete(session.id);
+      };
+      return h('div', {
+        className: 'dsl-log',
+        role: 'log',
+        'aria-label': `${session.path} ${t('logHeading')}`,
+        'data-dsl-log-session': session.id,
+        ref: attachLog,
+      },
+        lineCount === 0
+          ? emptyNode
+          : session.visibleLines.map((line, index) => renderLogLine(t, logModel, session, line, index)),
+        children,
+      );
+    }
+
+    function renderTerminalPane({
+      t,
+      logModel,
+      session,
+      active,
+      secondary,
+      sendMode,
+      focusSearch,
+      logRefs,
+      cliRefs,
+      composerRefs,
+    }) {
+      const activate = () => {
+        if (!active) logModel.activateSession(session.id);
+      };
+      const sendError = sendErrorLabel(t, session);
+      const focusCli = () => {
+        const element = cliRefs instanceof Map ? cliRefs.get(session.id) : null;
+        if (element && typeof element.focus === 'function') element.focus();
+      };
+      const onPointerDown = (event) => {
+        const target = event !== null && typeof event === 'object' ? event.target : null;
+        const closest = typeof target?.closest === 'function' ? target.closest('button') : null;
+        if (closest !== null) return;
+        activate();
+        if (sendMode === 'cli') setTimeout(focusCli, 0);
+      };
+      const submitSend = () => {
+        void logModel.writeSession(session.id);
+      };
+      const onSendKeyDown = (event) => {
+        if (event && event.key === 'Enter' && event.shiftKey !== true) {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          submitSend();
+        }
+      };
+      const actionButton = (action, label, icon, options = {}) => h('button', {
+        type: 'button',
+        className: 'dsl-icon-btn',
+        title: label,
+        'aria-label': label,
+        'aria-pressed': options.pressed === undefined ? undefined : options.pressed,
+        disabled: options.disabled === true,
+        'data-dsl-action': action,
+        'data-dsl-session-id': session.id,
+        onClick: options.onClick,
+      }, icon);
+      let emptyText = t('logEmpty');
+      if (session.paused && session.pendingLines > 0) {
+        emptyText = t('pausedPending', { count: session.pendingLines });
+      } else if (session.lineCount > 0 && session.visibleLines.length === 0) {
+        emptyText = t('noFilteredLines');
+      } else if (session.state === 'connected') {
+        emptyText = t('logWaiting');
+      }
+      const emptyNode = h('div', { className: 'dsl-log-empty' }, emptyText);
+      const approval = session.pendingApproval;
+      const approvalNode = approval === null ? null : h('div', { className: 'dsl-approval', role: 'alert' },
+        h(WarningGlyph, null),
+        h('div', { className: 'dsl-approval-main' },
+          h('b', null, t('approvalHeading')),
+          h('span', null, t('approvalAction', { action: approval.action || t('flashSource') })),
+          approval.reason === '' ? null : h('span', null, t('approvalReason', { reason: approval.reason })),
+          h('span', null, session.approvalExpired
+            ? t('approvalExpired')
+            : (session.approvalSecondsRemaining === null
+              ? ''
+              : t('approvalExpiresIn', { seconds: session.approvalSecondsRemaining }))),
+          session.approvalError === '' ? null : h('span', null, `${t('approvalFailed')}${session.approvalError}`),
+        ),
+        h('div', { className: 'dsl-approval-actions' },
+          h('button', {
+            type: 'button',
+            className: 'dsl-btn dsl-primary',
+            disabled: session.approvalResolving || session.approvalExpired,
+            'data-dsl-action': 'approval-allow',
+            'data-dsl-session-id': session.id,
+            onClick: () => { void logModel.resolveApproval('allow-once', session.id); },
+          }, session.approvalResolving ? t('approvalResolving') : t('approvalApproveOnce')),
+          h('button', {
+            type: 'button',
+            className: 'dsl-btn',
+            disabled: session.approvalResolving,
+            'data-dsl-action': 'approval-reject',
+            'data-dsl-session-id': session.id,
+            onClick: () => { void logModel.resolveApproval('reject', session.id); },
+          }, t('approvalReject')),
+        ),
+      );
+      const errorInfo = session.error === null ? null : connectionErrorInfo(t, session.error.code);
+      const errorNode = errorInfo === null ? null : h('div', { className: 'dsl-pane-error', role: 'alert' },
+        h('b', null, errorInfo.title),
+        h('span', null, ` ${errorInfo.body}`),
+        h('code', null, ` ${session.error.code}${session.error.message ? ` · ${session.error.message}` : ''}`),
+        h('button', {
+          type: 'button',
+          className: 'dsl-btn dsl-small',
+          'data-dsl-action': 'retry',
+          'data-dsl-session-id': session.id,
+          onClick: () => { void logModel.retrySession(session.id); },
+        }, t('retry')),
+      );
+      const attachComposer = element => {
+        if (!(composerRefs instanceof Map)) return;
+        if (element) composerRefs.set(session.id, element);
+        else composerRefs.delete(session.id);
+      };
+      const attachCli = element => {
+        if (!(cliRefs instanceof Map)) return;
+        if (element) cliRefs.set(session.id, element);
+        else cliRefs.delete(session.id);
+      };
+      const composerNode = sendMode === 'composer' ? h('div', {
+        className: 'dsl-term-composer',
+        'data-dsl-session-id': session.id,
+      },
+        h('input', {
+          className: 'dsl-tc-input',
+          type: 'text',
+          ref: attachComposer,
+          value: session.sendDraft.text,
+          placeholder: t('sendPlaceholder'),
+          'aria-label': `${session.path} ${t('sendPlaceholder')}`,
+          spellCheck: false,
+          onKeyDown: onSendKeyDown,
+          onChange: event => logModel.updateSendDraft(session.id, { text: event.target.value }),
+        }),
+        h('span', { className: 'dsl-tc-seg', role: 'group', 'aria-label': t('send') },
+          h('button', {
+            type: 'button',
+            className: session.sendDraft.mode === 'text' ? 'dsl-on' : '',
+            'data-dsl-send-format': 'text',
+            onClick: () => logModel.updateSendDraft(session.id, { mode: 'text' }),
+          }, t('textMode')),
+          h('button', {
+            type: 'button',
+            className: session.sendDraft.mode === 'hex' ? 'dsl-on' : '',
+            'data-dsl-send-format': 'hex',
+            onClick: () => logModel.updateSendDraft(session.id, { mode: 'hex' }),
+          }, t('hexMode')),
+        ),
+        h('select', {
+          className: 'dsl-tc-select',
+          'aria-label': t('lineEnding'),
+          title: t('lineEnding'),
+          value: session.sendDraft.lineEnding,
+          disabled: session.sendDraft.mode === 'hex',
+          onChange: event => logModel.updateSendDraft(session.id, { lineEnding: event.target.value }),
+        },
+          h('option', { value: 'CRLF' }, t('crlf')),
+          h('option', { value: 'LF' }, t('lf')),
+          h('option', { value: 'CR' }, t('cr')),
+          h('option', { value: 'none' }, t('noLineEnding')),
+        ),
+        h('select', {
+          className: 'dsl-tc-select',
+          'aria-label': t('encoding'),
+          title: t('encoding'),
+          value: session.sendDraft.encoding,
+          disabled: session.sendDraft.mode === 'hex',
+          onChange: event => logModel.updateSendDraft(session.id, { encoding: event.target.value }),
+        },
+          h('option', { value: 'UTF-8' }, t('encodingUtf8')),
+          h('option', { value: 'ASCII' }, t('encodingAscii')),
+        ),
+        h('button', {
+          type: 'button',
+          className: 'dsl-tc-send',
+          disabled: session.sendStatus === 'sending',
+          title: sendError === '' ? t('send') : sendError,
+          'data-dsl-action': 'send',
+          'data-dsl-session-id': session.id,
+          onClick: submitSend,
+        }, t('send')),
+      ) : null;
+      const cliNode = sendMode === 'cli' ? h('div', { className: 'dsl-term-input-line' },
+        h('span', { className: 'dsl-term-prompt', 'aria-hidden': true }, '❯'),
+        h('input', {
+          className: 'dsl-term-entry',
+          type: 'text',
+          ref: attachCli,
+          value: session.sendDraft.text,
+          placeholder: t('cliPlaceholder'),
+          'aria-label': `${session.path} ${t('cliPlaceholder')}`,
+          spellCheck: false,
+          'data-dsl-cli-input': session.id,
+          onKeyDown: onSendKeyDown,
+          onChange: event => logModel.updateSendDraft(session.id, { text: event.target.value }),
+        }),
+      ) : null;
+      const classes = ['dsl-pane'];
+      if (active) classes.push('dsl-pane-active');
+      if (secondary) classes.push('dsl-pane-secondary-split');
+      return h('div', {
+        className: classes.join(' '),
+        key: session.id,
+        'data-dsl-pane': session.id,
+        'data-dsl-active': active ? 'true' : 'false',
+        onPointerDown,
+      },
+        approvalNode,
+        errorNode,
+        renderLogViewport({ t, logModel, session, emptyNode, children: cliNode, logRefs }),
+        h('div', {
+          className: 'dsl-pane-actions',
+          'data-dsl-pane-actions': session.id,
+        },
+          h('span', { className: 'dsl-pane-metric dsl-pane-metric-rate' },
+            'RX ', h('b', null, formatRate(session.bytesPerSecond))),
+          h('span', { className: 'dsl-pane-metric' },
+            h('b', null, formatCount(session.lineCount)), ' ', t('rowsUnit')),
+          copyStatusLabel(t, session) === ''
+            ? null
+            : h('span', { className: 'dsl-copy-status', 'aria-live': 'polite' }, copyStatusLabel(t, session)),
+          sendError === ''
+            ? null
+            : h('span', {
+              className: 'dsl-copy-status dsl-send-error',
+              title: session.sendError,
+              'aria-live': 'polite',
+              'data-dsl-send-error': session.id,
+            }, sendError),
+          h('span', { className: 'dsl-spacer' }),
+          actionButton('search', `${t('search')} ${session.path}`, h(SearchGlyph, { size: 14 }), {
+            onClick: () => {
+              logModel.activateSession(session.id);
+              if (typeof focusSearch === 'function') focusSearch();
+            },
+          }),
+          h('button', {
+            type: 'button',
+            className: 'dsl-filter-summary',
+            title: t('filterOpen', { path: session.path }),
+            'aria-label': t('filterOpen', { path: session.path }),
+            'data-dsl-action': 'filter',
+            'data-dsl-session-id': session.id,
+            onClick: () => logModel.toggleFilters(session.id),
+          }, h(FilterGlyph, { size: 12 }), t('filterButton'), ' ',
+            h('b', null, session.filterCount)),
+          actionButton(
+            'pause',
+            `${session.paused ? t('resume') : t('pause')} ${session.path}`,
+            session.paused ? h(PlayGlyph, { size: 14 }) : h(PauseGlyph, { size: 14 }),
+            { onClick: () => logModel.togglePause(session.id), pressed: session.paused },
+          ),
+          actionButton('clear', `${t('clear')} ${session.path}`, h(ClearGlyph, { size: 14 }), {
+            onClick: () => logModel.clear(session.id),
+          }),
+          actionButton('save', t('saveSession', { path: session.path }), h(SaveGlyph, { size: 14 }), {
+            onClick: () => {
+              const saved = downloadLogText(logModel.exportText(session.id), `serial-log-${session.path || 'session'}.txt`);
+              if (saved) logModel.markSaved(session.id);
+            },
+          }),
+          actionButton('ai-summary', `${t('aiSummary')} ${session.path}`, h(SparkleGlyph, { size: 14 }), {
+            onClick: () => {
+              const copied = copyLogText(logModel.getAiSummary({ limit: 200 }, session.id));
+              logModel.setCopyStatus(copied ? 'ai-copied' : 'failed', session.id);
+            },
+          }),
+        ),
+        composerNode,
+      );
+    }
+
+    function renderSettingsSheet(t, snapshot, logModel) {
+      if (snapshot.settingsOpen !== true) return null;
+      const draft = snapshot.settingsDraft ?? SETTINGS_DEFAULTS;
+      const status = snapshot.settingsStatus ?? { type: 'idle', message: '' };
+      const loadErrors = Array.isArray(snapshot.settingsLoadErrors) ? snapshot.settingsLoadErrors : [];
+      const close = () => logModel.setSettingsOpen(false);
+      const update = patch => logModel.updateSettingsDraft(patch);
+      return h('div', {
+        className: 'dsl-scrim',
+        onClick: close,
+        'data-dsl-settings-scrim': 'true',
+      },
+        h('div', {
+          className: 'dsl-sheet',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': t('settingsHeading'),
+          'data-dsl-settings': 'true',
+          onClick: event => event.stopPropagation(),
+        },
+          h('div', { className: 'dsl-sheet-head' },
+            h(SettingsGlyph, { size: 16 }),
+            h('span', { className: 'dsl-sheet-title' }, t('settingsHeading')),
+            h('span', { className: 'dsl-spacer' }),
+            h('button', {
+              type: 'button',
+              className: 'dsl-icon-btn',
+              title: t('closeSettings'),
+              'aria-label': t('closeSettings'),
+              onClick: close,
+            }, h(CloseGlyph, { size: 13 })),
+          ),
+          h('div', { className: 'dsl-sheet-body' },
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-baud' }, t('settingsDefaultBaud')),
+              h('input', {
+                id: 'dsl-settings-baud',
+                className: 'dsl-input',
+                type: 'number',
+                min: 1,
+                value: draft.defaultBaudRate,
+                onChange: event => update({ defaultBaudRate: event.target.value }),
+              }),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-lines' }, t('settingsMaxLines')),
+              h('input', {
+                id: 'dsl-settings-lines',
+                className: 'dsl-input',
+                type: 'number',
+                min: 1000,
+                max: 1000000,
+                value: draft.maxLines,
+                onChange: event => update({ maxLines: event.target.value }),
+              }),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-bytes' }, t('settingsMaxBytes')),
+              h('input', {
+                id: 'dsl-settings-bytes',
+                className: 'dsl-input',
+                type: 'number',
+                min: 1048576,
+                max: 268435456,
+                value: draft.maxBytes,
+                onChange: event => update({ maxBytes: event.target.value }),
+              }),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-autoreconnect' }, t('settingsAutoReconnect')),
+              h('input', {
+                id: 'dsl-settings-autoreconnect',
+                type: 'checkbox',
+                checked: draft.autoReconnect === true,
+                onChange: event => update({ autoReconnect: event.target.checked }),
+              }),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-raw' }, t('settingsDefaultRawMode')),
+              h('input', {
+                id: 'dsl-settings-raw',
+                type: 'checkbox',
+                checked: draft.defaultRawMode === true,
+                onChange: event => update({ defaultRawMode: event.target.checked }),
+              }),
+            ),
+            h('p', { className: 'dsl-sheet-hint' }, t('settingsHint')),
+            h('p', { className: 'dsl-sheet-hint' }, `${t('settingsLinesHint')} · ${t('settingsBytesHint')}`),
+            h('p', { className: 'dsl-sheet-hint' }, t('settingsValidationHint')),
+            loadErrors.length === 0 ? null : h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, t('settingsLoadWarning', { count: loadErrors.length })),
+            status.type === 'error'
+              ? h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, `${t('settingsSaveFailed')} ${status.message ?? ''}`)
+              : null,
+            status.type === 'saved'
+              ? h('p', { className: 'dsl-sheet-status' }, t('settingsSaved'))
+              : null,
+          ),
+          h('div', { className: 'dsl-sheet-actions' },
+            h('span', { className: 'dsl-spacer' }),
+            h('button', { type: 'button', className: 'dsl-btn', onClick: close }, t('closeSettings')),
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn dsl-primary',
+              'data-dsl-action': 'settings-save',
+              onClick: () => logModel.saveSettings(),
+            }, t('settingsSave')),
+          ),
+        ),
+      );
+    }
+
+    function renderFilterSheet(t, snapshot, logModel) {
+      const session = snapshot.filterSession;
+      if (snapshot.filtersOpen !== true || session === null) return null;
+      const close = () => logModel.closeFilters();
+      const levels = [
+        ['I', 'levelInfo'],
+        ['W', 'levelWarn'],
+        ['E', 'levelError'],
+        ['D', 'levelDebug'],
+        ['V', 'levelVerbose'],
+      ];
+      const levelChecked = level => session.levelFilter.length === 0 || session.levelFilter.includes(level);
+      return h('div', { className: 'dsl-scrim', onClick: close, 'data-dsl-filters-scrim': 'true' },
+        h('div', {
+          className: 'dsl-sheet dsl-sheet-wide',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': t('filtersHeading'),
+          'data-dsl-filters': session.id,
+          onClick: event => event.stopPropagation(),
+        },
+          h('div', { className: 'dsl-sheet-head' },
+            h(FilterGlyph, { size: 16 }),
+            h('span', { className: 'dsl-sheet-title' }, t('filtersHeading')),
+            h('span', { className: 'dsl-sheet-subtitle' }, session.path),
+            h('span', { className: 'dsl-spacer' }),
+            h('button', {
+              type: 'button',
+              className: 'dsl-icon-btn',
+              title: t('filterClose'),
+              'aria-label': t('filterClose'),
+              onClick: close,
+            }, h(CloseGlyph, { size: 13 })),
+          ),
+          h('div', { className: 'dsl-sheet-body' },
+            h('div', { className: 'dsl-field' },
+              h('label', null, t('levelFilter')),
+              h('div', { className: 'dsl-level-row' },
+                levels.map(([level, key]) => h('label', { className: 'dsl-level-check', key: level },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: levelChecked(level),
+                    'data-dsl-level': level,
+                    onChange: () => logModel.toggleLevel(level, session.id),
+                  }),
+                  t(key),
+                )),
+              ),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-filter-tag' }, t('tagFilter')),
+              h('input', {
+                id: 'dsl-filter-tag',
+                className: 'dsl-input',
+                type: 'text',
+                value: session.tagFilter,
+                placeholder: t('tagPlaceholder'),
+                onChange: event => logModel.setTagFilter(event.target.value, undefined, session.id),
+              }),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-filter-tag-mode' }, t('tagMode')),
+              h('select', {
+                id: 'dsl-filter-tag-mode',
+                className: 'dsl-select',
+                value: session.tagMode,
+                onChange: event => logModel.setTagMode(event.target.value, session.id),
+              },
+                h('option', { value: 'prefix' }, t('tagPrefix')),
+                h('option', { value: 'exact' }, t('tagExact')),
+              ),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-filter-include' }, t('includeFilter')),
+              h('input', {
+                id: 'dsl-filter-include',
+                className: 'dsl-input',
+                type: 'text',
+                value: session.includeFilter,
+                placeholder: t('includePlaceholder'),
+                onChange: event => logModel.setIncludeFilter(event.target.value, session.id),
+              }),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-filter-exclude' }, t('excludeFilter')),
+              h('input', {
+                id: 'dsl-filter-exclude',
+                className: 'dsl-input',
+                type: 'text',
+                value: session.excludeFilter,
+                placeholder: t('excludePlaceholder'),
+                onChange: event => logModel.setExcludeFilter(event.target.value, session.id),
+              }),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-filter-search' }, t('search')),
+              h('input', {
+                id: 'dsl-filter-search',
+                className: 'dsl-input',
+                type: 'search',
+                value: session.search,
+                placeholder: t('searchPlaceholder'),
+                onChange: event => logModel.setSearch(event.target.value, session.id),
+              }),
+            ),
+            h('p', { className: 'dsl-sheet-hint' }, t('tagFilterHint')),
+          ),
+          h('div', { className: 'dsl-sheet-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn',
+              'data-dsl-action': 'filters-reset',
+              onClick: () => logModel.clearFilters(session.id),
+            }, t('filterReset')),
+            h('span', { className: 'dsl-spacer' }),
+            h('button', { type: 'button', className: 'dsl-btn', onClick: close }, t('filterClose')),
+          ),
+        ),
+      );
+    }
+const NO_WORKBENCH_SNAPSHOT = Object.freeze({
+      ...EMPTY_SERIAL_SNAPSHOT,
+      sessions: EMPTY_LINES,
+      sessionCards: EMPTY_LINES,
+      activeSessionId: null,
+      activeCardId: null,
+      tabs: EMPTY_LINES,
+      panes: EMPTY_LINES,
+      layout: 'single',
+      splitSessionId: null,
+      sendMode: 'composer',
+      railCollapsed: false,
+      settingsOpen: false,
+      filterSessionId: null,
+      filtersOpen: false,
+      filterSession: null,
+      ports: EMPTY_LINES,
+      portsStatus: 'idle',
+      portsError: null,
+      sessionListAvailable: null,
+    });
+
+    const NO_WORKBENCH_MODEL = Object.freeze({
+      subscribe: () => () => {},
+      getSnapshot: () => NO_WORKBENCH_SNAPSHOT,
+      refreshPorts: () => Promise.resolve(),
+      refreshSessions: () => Promise.resolve(null),
+      pollCurrentSession: () => Promise.resolve(null),
+      connect: () => Promise.resolve(),
+      connectCard: () => Promise.resolve(null),
+      openDraft: () => Promise.resolve(null),
+      openPort: () => Promise.resolve(null),
+      closeSession: () => Promise.resolve(null),
+      disconnect: () => Promise.resolve(),
+      toggleSessionConnection: () => Promise.resolve(null),
+      retrySession: () => Promise.resolve(null),
+      writeSession: () => Promise.resolve({ ok: false, error: { code: 'serialLog/no-model', message: 'model unavailable' } }),
+      send: () => Promise.resolve({ ok: false, error: { code: 'serialLog/no-model', message: 'model unavailable' } }),
+      toggleSession: () => {},
+      setActiveCard: () => {},
+      activateSession: () => false,
+      openTab: () => false,
+      closeTab: () => false,
+      newTerminal: () => null,
+      newSession: () => null,
+      setRailCollapsed: () => {},
+      toggleRail: () => {},
+      setLayout: () => {},
+      setSendMode: () => {},
+      toggleSendMode: () => {},
+      setSettingsOpen: () => {},
+      toggleSettings: () => {},
+      toggleFilters: () => {},
+      openFilters: () => {},
+      closeFilters: () => {},
+      updateSessionDraft: () => {},
+      setBaudRate: () => {},
+      selectPort: () => {},
+      pause: () => {},
+      resume: () => {},
+      togglePause: () => {},
+      clear: () => {},
+      setAutoScroll: () => {},
+      exportText: () => '',
+      exportVisibleText: () => '',
+      setRawMode: () => {},
+      setParsedMode: () => {},
+      setLevels: () => {},
+      setLevelFilter: () => {},
+      toggleLevel: () => {},
+      setTagFilter: () => {},
+      setTagMode: () => {},
+      setIncludeFilter: () => {},
+      setExcludeFilter: () => {},
+      setInclude: () => {},
+      setExclude: () => {},
+      setSearch: () => {},
+      clearSearch: () => {},
+      clearFilters: () => {},
+      toggleLine: () => {},
+      selectLine: () => {},
+      clearSelection: () => {},
+      selectedText: () => '',
+      copySelectedText: () => '',
+      copyText: () => '',
+      getAiSummary: () => [
+        'Serial Log AI Summary',
+        'status: no-session',
+        'noActiveSession: true',
+      ].join('\n'),
+      setCopyStatus: () => {},
+      markSaved: () => {},
+      resolveApproval: () => ({
+        ok: false,
+        error: { code: 'serialLog/no-model', message: 'approval model unavailable' },
+      }),
+      setPendingApproval: () => {},
+      updateSendDraft: () => {},
+      setSessionDraft: () => {},
+      getSettings: () => SETTINGS_DEFAULTS,
+      getSettingsDraft: () => SETTINGS_DEFAULTS,
+      updateSettingsDraft: () => {},
+      saveSettings: () => ({ ok: false, error: { code: 'serialLog/no-model', message: 'settings unavailable' } }),
+      attachSession: () => false,
+      getCurrentSession: () => Promise.resolve(null),
+      dispose: () => {},
+    });
+
     let activeSearchInput = null;
 
-    function handlePanelKeyDown(event, t, logModel) {
+    function renderAppbar(t, snapshot, logModel) {
+      const activeSession = snapshot.sessions.find(item => item.id === snapshot.activeSessionId) ?? null;
+      const activeCard = snapshot.sessionCards.find(item => item.cardId === snapshot.activeCardId) ?? null;
+      const state = activeSession?.state ?? activeCard?.state ?? 'idle';
+      const path = activeSession?.path ?? activeCard?.path ?? '';
+      let statusText = t('connectionIdle');
+      if (activeSession !== null) {
+        const tag = t(tagKeyForState(activeSession.state));
+        statusText = activeSession.state === 'connected'
+          ? `${tag} · ${path} · ${activeSession.baudRate}`
+          : `${tag} · ${path}`;
+      } else if (activeCard !== null) {
+        statusText = `${t('connectionIdle')} · ${path}`;
+      }
+      const collapsed = snapshot.railCollapsed === true;
+      return h('header', { className: 'dsl-appbar' },
+        h('button', {
+          type: 'button',
+          className: 'dsl-icon-btn dsl-sidebar-toggle',
+          title: collapsed ? t('expandRail') : t('collapseRail'),
+          'aria-label': collapsed ? t('expandRail') : t('collapseRail'),
+          'aria-expanded': collapsed ? 'false' : 'true',
+          'data-dsl-action': 'toggle-rail',
+          onClick: () => logModel.toggleRail(),
+        }, PanelChevronGlyph()),
+        h('div', { className: 'dsl-brand' },
+          h('span', { className: 'dsl-brand-mark', 'aria-hidden': true }, SerialLogIcon({ size: 18, active: true })),
+          h('span', { className: 'dsl-brand-name' }, t('title')),
+        ),
+        h('span', { className: 'dsl-status-pill', role: 'status', 'data-dsl-status': state },
+          h('span', { className: `dsl-dot ${dotClassForState(state)}` }),
+          h('span', null, statusText),
+        ),
+        h('span', { className: 'dsl-appbar-spacer' }),
+        h('button', {
+          type: 'button',
+          className: 'dsl-icon-btn dsl-settings-button',
+          title: snapshot.settingsOpen ? t('closeSettings') : t('settingsOpen'),
+          'aria-label': snapshot.settingsOpen ? t('closeSettings') : t('settingsOpen'),
+          'aria-expanded': snapshot.settingsOpen ? 'true' : 'false',
+          'data-dsl-action': 'toggle-settings',
+          onClick: () => logModel.toggleSettings(),
+        }, SettingsGlyph({ size: 17 })),
+      );
+    }
+
+    function renderSessionCard(t, snapshot, portSnapshot, logModel, card) {
+      const idBase = `dsl-${sanitizeId(card.cardId)}`;
+      const sessionCard = card.sessionId !== null;
+      const disabled = sessionCard;
+      const connecting = card.state === 'connecting';
+      const disconnecting = card.state === 'disconnecting';
+      const active = card.active;
+      const stateLabel = t(tagKeyForState(card.state));
+      const kind = kindLabel(t, card.kind);
+      const baseName = card.name && card.name !== card.path ? card.name : kind;
+      const subtitle = card.external === true
+        ? `${baseName} · ${t('stateExternal')}`
+        : baseName;
+      const classes = ['dsl-session'];
+      if (card.expanded) classes.push('dsl-expanded');
+      if (active) classes.push('dsl-active-session');
+      if (card.error !== null) classes.push('dsl-session-error');
+      const ports = Array.isArray(portSnapshot.ports) ? portSnapshot.ports : [];
+      const portOptions = [];
+      for (const port of ports) {
+        portOptions.push({ path: port.path, label: `${port.path} · ${port.name || port.path}` });
+      }
+      if (card.path !== '' && !portOptions.some(option => option.path === card.path)) {
+        portOptions.push({ path: card.path, label: card.path });
+      }
+      const baudRates = BAUD_RATES.includes(card.baudRate)
+        ? BAUD_RATES
+        : [card.baudRate, ...BAUD_RATES];
+      const update = patch => logModel.updateSessionDraft(card.cardId, patch);
+      const errorInfo = card.error === null ? null : connectionErrorInfo(t, card.error.code);
+      let connectLabel = t('connect');
+      let connectClass = 'dsl-btn';
+      if (sessionCard) {
+        if (connecting) connectLabel = t('connecting');
+        else if (disconnecting) connectLabel = t('disconnecting');
+        else if (card.state === 'disconnected') connectLabel = t('connect');
+        else connectLabel = t('disconnect');
+        if (card.state === 'connected' || connecting || disconnecting) connectClass = 'dsl-btn dsl-primary';
+      } else if (connecting) {
+        connectLabel = t('connecting');
+      }
+      const connectDisabled = connecting || disconnecting;
+      return h('div', {
+        className: classes.join(' '),
+        key: card.cardId,
+        'data-dsl-card': card.cardId,
+        'data-dsl-port': card.path,
+        'data-dsl-connected': sessionCard ? 'true' : 'false',
+      },
+        h('button', {
+          type: 'button',
+          className: 'dsl-session-summary',
+          'aria-expanded': card.expanded ? 'true' : 'false',
+          'aria-controls': `${idBase}-body`,
+          'data-dsl-action': 'toggle-session',
+          'data-dsl-session-card': card.cardId,
+          onClick: () => logModel.toggleSession(card.cardId),
+        },
+          h('span', { className: `dsl-dot ${dotClassForState(card.state)}` }),
+          h('span', { className: 'dsl-session-main' },
+            h('b', null, card.path || t('sessionNameFallback')),
+            h('span', null, subtitle),
+          ),
+          h('span', { className: 'dsl-session-aside' },
+            h('span', { className: 'dsl-session-rate' }, String(card.baudRate)),
+            h('span', { className: tagClassForState(card.state) }, stateLabel),
+            ChevronGlyph(),
+          ),
+        ),
+        card.expanded ? h('div', {
+          className: 'dsl-session-body',
+          id: `${idBase}-body`,
+        },
+          h('div', { className: 'dsl-field' },
+            h('label', { htmlFor: `${idBase}-port` }, t('portLabel')),
+            h('div', { className: 'dsl-port-row' },
+              h('select', {
+                id: `${idBase}-port`,
+                className: 'dsl-select',
+                value: card.path,
+                disabled,
+                'aria-label': t('portLabel'),
+                onChange: event => update({ path: event.target.value }),
+              }, portOptions.map(option =>
+                h('option', { value: option.path, key: option.path }, option.label))),
+              h('button', {
+                type: 'button',
+                className: 'dsl-icon-btn',
+                title: t('refreshShort', { name: card.path }),
+                'aria-label': t('refreshPorts'),
+                onClick: () => { void logModel.refreshPorts(); },
+              }, RefreshGlyph({ size: 14 })),
+            ),
+          ),
+          h('div', { className: 'dsl-field' },
+            h('label', { htmlFor: `${idBase}-baud` }, t('baudRate')),
+            h('select', {
+              id: `${idBase}-baud`,
+              className: 'dsl-select',
+              value: card.baudRate,
+              disabled,
+              onChange: event => update({ baudRate: Number(event.target.value) }),
+            }, baudRates.map(rate =>
+              h('option', { value: rate, key: rate }, String(rate)))),
+          ),
+          h('div', { className: 'dsl-field' },
+            h('label', { htmlFor: `${idBase}-data` }, t('dataBits')),
+            h('select', {
+              id: `${idBase}-data`,
+              className: 'dsl-select',
+              value: card.dataBits,
+              disabled,
+              onChange: event => update({ dataBits: Number(event.target.value) }),
+            }, [8, 7, 6, 5].map(bits =>
+              h('option', { value: bits, key: bits }, String(bits)))),
+          ),
+          h('div', { className: 'dsl-field' },
+            h('label', { htmlFor: `${idBase}-parity` }, t('parity')),
+            h('select', {
+              id: `${idBase}-parity`,
+              className: 'dsl-select',
+              value: card.parity,
+              disabled,
+              onChange: event => update({ parity: event.target.value }),
+            },
+              h('option', { value: 'none' }, t('parityNone')),
+              h('option', { value: 'even' }, t('parityEven')),
+              h('option', { value: 'odd' }, t('parityOdd')),
+            ),
+          ),
+          h('div', { className: 'dsl-field' },
+            h('label', { htmlFor: `${idBase}-stop` }, t('stopBits')),
+            h('select', {
+              id: `${idBase}-stop`,
+              className: 'dsl-select',
+              value: card.stopBits,
+              disabled,
+              onChange: event => update({ stopBits: Number(event.target.value) }),
+            },
+              h('option', { value: 1 }, t('stopOne')),
+              h('option', { value: 2 }, t('stopTwo')),
+            ),
+          ),
+          h('div', { className: 'dsl-field' },
+            h('label', { htmlFor: `${idBase}-flow` }, t('flowControl')),
+            h('select', {
+              id: `${idBase}-flow`,
+              className: 'dsl-select',
+              value: card.flow,
+              disabled,
+              onChange: event => update({ flow: event.target.value }),
+            },
+              h('option', { value: 'none' }, t('flowNone')),
+              h('option', { value: 'rtscts' }, t('flowRtsCts')),
+            ),
+          ),
+          h('div', { className: 'dsl-checks' },
+            h('label', { className: 'dsl-check' },
+              h('input', {
+                type: 'checkbox',
+                checked: card.rts === true,
+                disabled,
+                onChange: event => update({ rts: event.target.checked }),
+              }),
+              t('rts')),
+            h('label', { className: 'dsl-check' },
+              h('input', {
+                type: 'checkbox',
+                checked: card.dtr === true,
+                disabled,
+                onChange: event => update({ dtr: event.target.checked }),
+              }),
+              t('dtr')),
+            h('label', { className: 'dsl-check' },
+              h('input', {
+                type: 'checkbox',
+                checked: card.autoReconnect === true,
+                disabled,
+                onChange: event => update({ autoReconnect: event.target.checked }),
+              }),
+              t('autoReconnect')),
+          ),
+          errorInfo === null ? null : h('div', { className: 'dsl-error', role: 'alert' },
+            h('b', null, errorInfo.title),
+            h('span', null, ` ${errorInfo.body}`),
+            h('code', null, ` ${card.error.code}${card.error.message ? ` · ${card.error.message}` : ''}`),
+          ),
+          h('button', {
+            type: 'button',
+            className: connectClass,
+            disabled: connectDisabled,
+            'data-dsl-action': 'session-connect',
+            'data-dsl-session-card': card.cardId,
+            onClick: () => { void logModel.toggleSessionConnection(card.cardId); },
+          },
+            SendGlyph({ size: 14 }),
+            ' ',
+            connectLabel,
+          ),
+        ) : null,
+      );
+    }
+
+    function renderRail(t, snapshot, portSnapshot, logModel) {
+      const cards = snapshot.sessionCards;
+      const portsStatus = portSnapshot.status;
+      return h('aside', { className: 'dsl-rail', 'aria-label': t('sessionsHeading') },
+        h('div', { className: 'dsl-rail-head' },
+          h('span', { className: 'dsl-rail-title' }, t('sessionsHeading')),
+          h('span', { className: 'dsl-rail-count' }, String(cards.length)),
+          h('span', { className: 'dsl-spacer' }),
+          h('span', { className: 'dsl-tag dsl-tag-ai', title: t('hostSharedReadonly') }, t('hostSharedReadonly')),
+          h('button', {
+            type: 'button',
+            className: 'dsl-tab-new',
+            title: t('newSession'),
+            'aria-label': t('newSession'),
+            'data-dsl-action': 'new-session',
+            onClick: () => logModel.newSession(),
+          }, PlusGlyph()),
+        ),
+        cards.length > 0 && portSnapshot.error !== null
+          ? h('div', { className: 'dsl-error', role: 'status' },
+            h('b', null, t('loadFailed')),
+            h('span', null, ` ${portSnapshot.error.message || portSnapshot.error.code}`),
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn dsl-small',
+              'data-dsl-action': 'refresh-ports',
+              onClick: () => { void logModel.refreshPorts(); },
+            }, t('retry')),
+          )
+          : null,
+        h('div', { className: 'dsl-session-list' },
+          cards.length === 0
+            ? h('div', { className: portsStatus === 'error' || portSnapshot.error !== null ? 'dsl-error' : 'dsl-session-empty' },
+              h('b', null, portsStatus === 'loading' ? t('loadingHint') : t('noSessions')),
+              h('span', null, portsStatus === 'loading'
+                ? ''
+                : (portSnapshot.error !== null
+                  ? `${t('loadFailed')} · ${portSnapshot.error.message || portSnapshot.error.code}`
+                  : t('noSessionsBody'))),
+              portsStatus === 'error'
+                ? h('button', {
+                  type: 'button',
+                  className: 'dsl-btn dsl-small',
+                  'data-dsl-action': 'refresh-ports',
+                  onClick: () => { void logModel.refreshPorts(); },
+                }, t('retry'))
+                : null,
+            )
+            : cards.map(card => renderSessionCard(t, snapshot, portSnapshot, logModel, card)),
+        ),
+      );
+    }
+
+    function renderTabs(t, snapshot, logModel) {
+      const sessions = snapshot.sessions;
+      const tabs = snapshot.tabs
+        .map(id => sessions.find(session => session.id === id) ?? null)
+        .filter(session => session !== null);
+      const activeId = snapshot.activeSessionId;
+      const splitId = snapshot.layout === 'single' ? null : snapshot.splitSessionId;
+      return h('div', { className: 'dsl-terminal-tabs', role: 'tablist', 'aria-label': t('title') },
+        h('div', { className: 'dsl-tab-scroll' },
+          tabs.map(session => {
+            const active = session.id === activeId;
+            const split = session.id === splitId;
+            const classes = ['dsl-term-tab'];
+            if (active) classes.push('dsl-term-tab-active');
+            if (split) classes.push('dsl-term-tab-split');
+            const name = session.name || kindLabel(t, session.kind);
+            return h('div', {
+              className: classes.join(' '),
+              key: session.id,
+              role: 'tab',
+              tabIndex: active ? 0 : -1,
+              'aria-selected': active ? 'true' : 'false',
+              'data-dsl-tab': session.id,
+              onClick: () => logModel.activateSession(session.id),
+              onKeyDown: event => {
+                if (event.target !== event.currentTarget) return;
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  logModel.activateSession(session.id);
+                }
+              },
+            },
+              h('span', { className: `dsl-dot ${dotClassForState(session.state)}` }),
+              h('span', { className: 'dsl-tab-port' }, session.path),
+              h('span', { className: 'dsl-tab-name' }, name),
+              h('button', {
+                type: 'button',
+                className: 'dsl-tab-close',
+                title: session.error === null
+                  ? t('closeTab', { path: session.path })
+                  : `${t('closeTab', { path: session.path })} · ${connectionErrorInfo(t, session.error.code).title}`,
+                'aria-label': t('closeTab', { path: session.path }),
+                disabled: session.state === 'disconnecting',
+                'data-dsl-action': 'close-tab',
+                'data-dsl-session-id': session.id,
+                onClick: event => {
+                  event.stopPropagation();
+                  void logModel.closeTab(session.id);
+                },
+              }, CloseGlyph({ size: 11 })),
+            );
+          }),
+          h('button', {
+            type: 'button',
+            className: 'dsl-tab-new',
+            title: t('newTerminal'),
+            'aria-label': t('newTerminal'),
+            'data-dsl-action': 'new-terminal',
+            onClick: () => logModel.newTerminal(),
+          }, PlusGlyph()),
+        ),
+        h('span', { className: 'dsl-send-mode', role: 'group', 'aria-label': t('sendModeLabel') },
+          h('button', {
+            type: 'button',
+            className: snapshot.sendMode === 'composer' ? 'dsl-on' : '',
+            'aria-pressed': snapshot.sendMode === 'composer' ? 'true' : 'false',
+            'data-dsl-send-mode': 'composer',
+            onClick: () => logModel.setSendMode('composer'),
+          }, t('sendComposer')),
+          h('button', {
+            type: 'button',
+            className: snapshot.sendMode === 'cli' ? 'dsl-on' : '',
+            'aria-pressed': snapshot.sendMode === 'cli' ? 'true' : 'false',
+            'data-dsl-send-mode': 'cli',
+            onClick: () => logModel.setSendMode('cli'),
+          }, t('sendCli')),
+        ),
+        h('span', { className: 'dsl-layout-switch', role: 'group', 'aria-label': t('layoutLabel') },
+          ['single', 'split-v', 'split-h'].map(layout => h('button', {
+            type: 'button',
+            className: `dsl-icon-btn${snapshot.layout === layout ? ' dsl-on' : ''}`,
+            title: t(layout === 'single' ? 'layoutSingle' : (layout === 'split-v' ? 'layoutSplitV' : 'layoutSplitH')),
+            'aria-label': t(layout === 'single' ? 'layoutSingle' : (layout === 'split-v' ? 'layoutSplitV' : 'layoutSplitH')),
+            'aria-pressed': snapshot.layout === layout ? 'true' : 'false',
+            'data-dsl-layout': layout,
+            onClick: () => logModel.setLayout(layout),
+          }, LayoutGlyph({ mode: layout, size: 15 }))),
+        ),
+      );
+    }
+
+    function renderSubbar(t, snapshot, logModel) {
+      const session = snapshot.sessions.find(item => item.id === snapshot.activeSessionId) ?? null;
+      if (session === null) return null;
+      return h('div', { className: 'dsl-terminal-subbar' },
+        h('div', { className: 'dsl-search' },
+          SearchGlyph({ size: 14 }),
+          h('input', {
+            type: 'search',
+            ref: element => { if (element) activeSearchInput = element; },
+            value: session.search,
+            placeholder: t('searchPlaceholder'),
+            'aria-label': t('search'),
+            'data-dsl-search': 'true',
+            onChange: event => logModel.setSearch(event.target.value, session.id),
+          }),
+          h('kbd', null, 'Ctrl K'),
+        ),
+        h('button', {
+          type: 'button',
+          className: 'dsl-filter-summary',
+          title: t('filterOpen', { path: session.path }),
+          'aria-label': t('filterOpen', { path: session.path }),
+          'data-dsl-action': 'filter',
+          'data-dsl-session-id': session.id,
+          onClick: () => logModel.toggleFilters(session.id),
+        }, FilterGlyph({ size: 13 }), t('filterButton'), ' ', h('b', null, session.filterCount)),
+        h('button', {
+          type: 'button',
+          className: 'dsl-mini-btn',
+          title: session.rawMode ? t('parsedMode') : t('rawMode'),
+          'aria-label': session.rawMode ? t('parsedMode') : t('rawMode'),
+          'aria-pressed': session.rawMode ? 'true' : 'false',
+          'data-dsl-action': 'toggle-raw',
+          'data-dsl-session-id': session.id,
+          onClick: () => logModel.setRawMode(!session.rawMode, session.id),
+        }, session.rawMode ? t('rawMode') : t('parsedMode')),
+        h('button', {
+          type: 'button',
+          className: 'dsl-mini-btn',
+          title: t('autoScroll'),
+          'aria-label': t('autoScroll'),
+          'aria-pressed': session.autoScroll ? 'true' : 'false',
+          'data-dsl-action': 'toggle-autoscroll',
+          'data-dsl-session-id': session.id,
+          onClick: () => logModel.setAutoScroll(!session.autoScroll, session.id),
+        }, session.autoScroll ? '●' : '○', ' ', t('autoScroll')),
+        h('span', { className: 'dsl-subbar-spacer' }),
+        session.selectedCount > 0
+          ? h('span', { className: 'dsl-line-count' }, t('selectedCount', { count: session.selectedCount }))
+          : null,
+        h('button', {
+          type: 'button',
+          className: 'dsl-mini-btn',
+          title: t('copyVisible'),
+          'aria-label': t('copyVisible'),
+          'data-dsl-action': 'copy-visible',
+          'data-dsl-session-id': session.id,
+          onClick: () => {
+            const copied = copyLogText(logModel.copyText(session.id));
+            logModel.setCopyStatus(copied ? 'copied' : 'failed', session.id);
+          },
+        }, CopyGlyph({ size: 13 }), t('copyVisible')),
+      );
+    }
+
+    function renderTerminalEmpty(t, snapshot, portSnapshot, logModel) {
+      const cards = snapshot.sessionCards;
+      if (cards.length > 0) {
+        return h('div', { className: 'dsl-empty' },
+          h('span', { className: 'dsl-empty-art', 'aria-hidden': true }, TerminalGlyph({ size: 26 })),
+          h('h3', { className: 'dsl-empty-title' }, t('emptyTerminalTitle')),
+          h('p', { className: 'dsl-empty-body' }, t('selectSessionHint')),
+          h('div', { className: 'dsl-empty-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn dsl-primary',
+              'data-dsl-action': 'new-terminal',
+              onClick: () => logModel.newTerminal(),
+            }, PlusGlyph({ size: 14 }), ' ', t('newTerminal')),
+          ),
+        );
+      }
+      if (portSnapshot.status === 'loading') {
+        return h('div', { className: 'dsl-empty' },
+          h('span', { className: 'dsl-empty-art', 'aria-hidden': true }, SerialLogIcon({ size: 30 })),
+          h('h3', { className: 'dsl-empty-title' }, t('emptyTitle')),
+          h('p', { className: 'dsl-empty-body' }, t('loadingHint')),
+          h('div', { className: 'dsl-empty-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn',
+              disabled: true,
+              'data-dsl-action': 'refresh-ports',
+            }, RefreshGlyph({ size: 14 }), ' ', t('refreshing')),
+          ),
+        );
+      }
+      return h('div', { className: 'dsl-empty' },
+        h('span', { className: 'dsl-empty-art', 'aria-hidden': true }, SerialLogIcon({ size: 34 })),
+        h('h3', { className: 'dsl-empty-title' }, t('emptyTitle')),
+        h('p', { className: 'dsl-empty-body' }, t('emptyBody')),
+        h('ol', { className: 'dsl-empty-steps' },
+          h('li', null, t('step1')),
+          h('li', null, t('step2')),
+          h('li', null, t('step3')),
+        ),
+        portSnapshot.error === null ? null : h('p', { className: 'dsl-empty-body' },
+          `${t('loadFailed')} · ${portSnapshot.error.message || portSnapshot.error.code}`),
+        h('div', { className: 'dsl-empty-actions' },
+          h('button', {
+            type: 'button',
+            className: 'dsl-btn dsl-primary',
+            disabled: portSnapshot.status === 'loading',
+            'data-dsl-action': 'refresh-ports',
+            onClick: () => { void logModel.refreshPorts(); },
+          }, RefreshGlyph({ size: 14 }), ' ', t('refreshPorts')),
+        ),
+      );
+    }
+
+    function renderTerminal(t, snapshot, portSnapshot, logModel, focusSearch, refs) {
+      const sessions = snapshot.panes
+        .map(id => snapshot.sessions.find(session => session.id === id) ?? null)
+        .filter(session => session !== null);
+      return h('main', { className: 'dsl-terminal-card' },
+        renderTabs(t, snapshot, logModel),
+        renderSubbar(t, snapshot, logModel),
+        sessions.length === 0
+          ? renderTerminalEmpty(t, snapshot, portSnapshot, logModel)
+          : h('div', {
+            className: 'dsl-split-area',
+            'data-layout': snapshot.layout,
+            'aria-label': t('title'),
+          },
+            sessions.map(session => renderTerminalPane({
+              t,
+              logModel,
+              session,
+              active: session.id === snapshot.activeSessionId,
+              secondary: snapshot.layout !== 'single' && session.id === snapshot.splitSessionId,
+              sendMode: snapshot.sendMode,
+              focusSearch,
+              logRefs: refs.logRefs,
+              cliRefs: refs.cliRefs,
+              composerRefs: refs.composerRefs,
+            })),
+          ),
+      );
+    }
+
+    function handlePanelKeyDown(event, t, logModel, snapshot) {
       if (!event || typeof event.key !== 'string') return false;
       if (event.isComposing === true || event.repeat === true) return false;
+      if (event.key === 'Escape') {
+        if (snapshot.settingsOpen === true) {
+          logModel.setSettingsOpen(false);
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          return true;
+        }
+        if (snapshot.filtersOpen === true) {
+          logModel.closeFilters();
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          return true;
+        }
+        return false;
+      }
       if (!(event.ctrlKey === true || event.metaKey === true)) return false;
       const key = event.key.toLowerCase();
       const prevent = () => {
         if (typeof event.preventDefault === 'function') event.preventDefault();
       };
+      const activeId = snapshot.activeSessionId;
 
-      // Ctrl/Cmd+S is intentionally global inside the panel, including inputs.
       if (key === 's') {
         prevent();
-        downloadLogText(logModel.exportText(), 'serial-log.txt');
+        if (activeId !== null) {
+          const session = snapshot.sessions.find(item => item.id === activeId);
+          if (session !== undefined
+            && downloadLogText(logModel.exportText(activeId), `serial-log-${session.path || 'session'}.txt`)) {
+            logModel.markSaved(activeId);
+          }
+        }
         return true;
       }
       if (shortcutTargetIsEditable(event.target)) return false;
@@ -4975,35 +6256,35 @@ function renderApprovalBanner(t, logSnapshot, logModel) {
         return true;
       }
 
-      if (key === 'p' && event.shiftKey === true) {
+      if (key === 'p' && event.shiftKey === true && activeId !== null) {
         prevent();
-        const snapshot = logModel.getSnapshot();
-        if (snapshot.paused) logModel.resume();
-        else logModel.pause();
+        logModel.togglePause(activeId);
         return true;
       }
 
-      if (key === 'l' && event.shiftKey === true) {
+      if (key === 'l' && event.shiftKey === true && activeId !== null) {
         prevent();
-        logModel.clear();
+        logModel.clear(activeId);
+        return true;
+      }
+
+      if (key === 'c' && event.shiftKey === true && activeId !== null) {
+        prevent();
+        const copied = copyLogText(logModel.copyText(activeId));
+        logModel.setCopyStatus(copied ? 'copied' : 'failed', activeId);
+        return true;
+      }
+
+      if (key === 'f' && activeId !== null) {
+        prevent();
+        logModel.openFilters(activeId);
         return true;
       }
 
       if (key === 'enter') {
         prevent();
-        const snapshot = logModel.getSnapshot();
-        const status = snapshot.status;
-        const active = status === 'connecting'
-          || status === 'connected'
-          || status === 'reconnecting'
-          || status === 'flashing'
-          || status === 'resuming'
-          || status === 'disconnecting';
-        if (active || (status === 'error' && snapshot.session !== null)) {
-          void logModel.disconnect();
-        } else {
-          void logModel.connect();
-        }
+        const cardId = snapshot.activeSessionId ?? snapshot.activeCardId;
+        if (cardId !== null) void logModel.toggleSessionConnection(cardId);
         return true;
       }
 
@@ -5012,7 +6293,7 @@ function renderApprovalBanner(t, logSnapshot, logModel) {
 
     function SerialLogPanel(props) {
       const t = props && typeof props.t === 'function' ? props.t : FALLBACK_TRANSLATE;
-      const model = props && props.model
+      const portModel = props && props.model
         && typeof props.model.subscribe === 'function'
         && typeof props.model.getSnapshot === 'function'
         ? props.model
@@ -5020,76 +6301,96 @@ function renderApprovalBanner(t, logSnapshot, logModel) {
       const logModel = props && props.logModel
         && typeof props.logModel.subscribe === 'function'
         && typeof props.logModel.getSnapshot === 'function'
-        && typeof props.logModel.connect === 'function'
-        && typeof props.logModel.disconnect === 'function'
-        && typeof props.logModel.setBaudRate === 'function'
-        && typeof props.logModel.pause === 'function'
-        && typeof props.logModel.resume === 'function'
-        && typeof props.logModel.clear === 'function'
-        && typeof props.logModel.setAutoScroll === 'function'
-        && typeof props.logModel.exportText === 'function'
-        && typeof props.logModel.setRawMode === 'function'
-        && typeof props.logModel.setParsedMode === 'function'
-        && typeof props.logModel.setLevels === 'function'
-        && typeof props.logModel.toggleLevel === 'function'
-        && typeof props.logModel.setTagFilter === 'function'
-        && typeof props.logModel.setTagMode === 'function'
-        && typeof props.logModel.setIncludeFilter === 'function'
-        && typeof props.logModel.setExcludeFilter === 'function'
-        && typeof props.logModel.setSearch === 'function'
-        && typeof props.logModel.clearSearch === 'function'
-        && typeof props.logModel.toggleLine === 'function'
-        && typeof props.logModel.copyText === 'function'
+        && typeof props.logModel.toggleSession === 'function'
         ? props.logModel
-        : NO_LOG_MODEL;
-      const portSnapshot = React.useSyncExternalStore(model.subscribe, model.getSnapshot);
-      const logSnapshot = React.useSyncExternalStore(logModel.subscribe, logModel.getSnapshot);
-      const portLocked = logModel !== NO_LOG_MODEL && (
-        logSnapshot.status === 'connecting'
-        || logSnapshot.status === 'connected'
-        || logSnapshot.status === 'reconnecting'
-        || logSnapshot.status === 'flashing'
-        || logSnapshot.status === 'resuming'
-        || logSnapshot.status === 'disconnecting'
-        || logSnapshot.session !== null
-      );
-
-      const connectionView = logModel !== NO_LOG_MODEL
-        ? buildConnectionView(t, portSnapshot, logSnapshot)
+        : NO_WORKBENCH_MODEL;
+      const useSync = typeof React.useSyncExternalStore === 'function'
+        ? React.useSyncExternalStore
         : null;
-
+      const portSnapshot = useSync !== null ? useSync(portModel.subscribe, portModel.getSnapshot) : portModel.getSnapshot();
+      const logSnapshot = useSync !== null ? useSync(logModel.subscribe, logModel.getSnapshot) : logModel.getSnapshot();
+      const logRefs = useRefSafe(null);
+      const cliRefs = useRefSafe(null);
+      const composerRefs = useRefSafe(null);
+      if (!(logRefs.current instanceof Map)) logRefs.current = new Map();
+      if (!(cliRefs.current instanceof Map)) cliRefs.current = new Map();
+      if (!(composerRefs.current instanceof Map)) composerRefs.current = new Map();
+      useEffectSafe(() => {
+        for (const session of logSnapshot.sessions) {
+          if (!session.autoScroll || session.paused) continue;
+          const element = logRefs.current.get(session.id);
+          if (element) element.scrollTop = element.scrollHeight;
+        }
+        return undefined;
+      }, [logSnapshot.sessions, logSnapshot.panes, logSnapshot.activeSessionId]);
+      useEffectSafe(() => {
+        const id = logSnapshot.activeSessionId;
+        if (id === null) return undefined;
+        const map = logSnapshot.sendMode === 'cli' ? cliRefs.current : composerRefs.current;
+        const timer = setTimeout(() => {
+          const element = map.get(id);
+          if (element && typeof element.focus === 'function') element.focus();
+        }, 0);
+        return () => clearTimeout(timer);
+      }, [logSnapshot.sendMode, logSnapshot.activeSessionId]);
+      const focusSearch = () => {
+        setTimeout(() => {
+          const element = activeSearchInput;
+          if (element && typeof element.focus === 'function') {
+            element.focus();
+            if (typeof element.select === 'function') element.select();
+          }
+        }, 0);
+      };
+      const appClasses = ['dsl-app'];
+      if (logSnapshot.railCollapsed === true) appClasses.push('dsl-sidebar-collapsed');
+      if (logSnapshot.sendMode === 'cli') appClasses.push('dsl-send-cli');
       return h('section', {
         className: 'dsl-panel',
         'aria-label': t('title'),
-        onKeyDown: event => handlePanelKeyDown(event, t, logModel),
+        'data-dsl-send-mode': logSnapshot.sendMode,
+        onKeyDown: event => handlePanelKeyDown(event, t, logModel, logSnapshot),
       },
         h('style', null, PANEL_CSS),
-        h('div', { className: 'dsl-page' },
-          renderPanelAppbar(t, portSnapshot, logSnapshot, model),
-          h('div', { className: 'dsl-note', role: 'note' },
-            h(WarningGlyph, null),
-            h('p', { className: 'dsl-note-text' }, t('limitation')),
-          ),
-          logModel !== NO_LOG_MODEL ? renderApprovalBanner(t, logSnapshot, logModel) : null,
+        h('div', { className: appClasses.join(' ') },
+          renderAppbar(t, logSnapshot, logModel),
           h('div', { className: 'dsl-workspace' },
-            h('div', { className: 'dsl-sidebar-column' },
-              renderPortSection(t, portSnapshot, model, portLocked),
-              connectionView !== null
-                ? renderConnectionCard(t, connectionView, logModel, model)
-                : null,
-            ),
-            connectionView !== null
-              ? renderTerminalSection(t, connectionView, logModel)
-              : null,
+            renderRail(t, logSnapshot, portSnapshot, logModel),
+            renderTerminal(t, logSnapshot, portSnapshot, logModel, focusSearch, {
+              logRefs: logRefs.current,
+              cliRefs: cliRefs.current,
+              composerRefs: composerRefs.current,
+            }),
           ),
-          logModel !== NO_LOG_MODEL
-            && typeof logModel.updateSettingsDraft === 'function'
-            && typeof logModel.saveSettings === 'function'
-            ? renderSettingsSection(t, logSnapshot, logModel)
-            : null,
+          renderSettingsSheet(t, logSnapshot, logModel),
+          renderFilterSheet(t, logSnapshot, logModel),
         ),
       );
     }
+
+    const HEADER_CSS = `
+.dsl-header-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+}
+.dsl-header-button:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+.dsl-header-button:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 2px;
+}
+`;
 
     return {
       inject: ['slots', 'locale', 'connection', 'sidebarRight', 'sidebarRightTabs'],
@@ -5106,10 +6407,12 @@ function renderApprovalBanner(t, logSnapshot, logModel) {
         const logModel = new SerialLogModel({
           portModel,
           settingsStore,
+          listSessions: signal => ctx.connection.rpc.call('/api', 'serialLog/session/list', {}, signal),
           getCurrentSession: signal => ctx.connection.rpc.call('/api', 'serialLog/session/current', {}, signal),
           resolveApproval: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/flash/approval', request, signal),
           openSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/open', request, signal),
           closeSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/close', request, signal),
+          writeSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/write', request, signal),
           openWebSocket: path => ctx.connection.openWebSocket(path),
         });
         ctx.effect(() => () => {

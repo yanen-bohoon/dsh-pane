@@ -3,8 +3,15 @@ const OPEN_FAILED = 'session/open-failed';
 const CLOSE_FAILED = 'session/close-failed';
 const VALIDATION_FAILED = 'session/validation-failed';
 const NOT_FOUND = 'session/not-found';
+const WRITE_FAILED = 'session/write-failed';
+const LIST_SESSIONS_FAILED = 'session/list-failed';
 const UNKNOWN_ENDPOINT = 'serialLog/unknown-endpoint';
 const INVALID_REQUEST_RPC_ID = 'invalid-request';
+const MAX_WRITE_BYTES = 1024 * 1024;
+const WRITE_ENCODINGS = ['utf8', 'hex', 'base64'];
+const DATA_BITS_VALUES = [5, 6, 7, 8];
+const PARITY_VALUES = ['none', 'even', 'odd'];
+const FLOW_VALUES = ['none', 'rtscts'];
 
 export const SERIAL_LOG_ROUTE_PATH = '/api/serialLog/ports/list';
 export const SERIAL_LOG_METHOD = 'serialLog/ports/list';
@@ -29,6 +36,16 @@ export const SERIAL_LOG_ROUTES = Object.freeze([
     path: '/api/serialLog/session/current',
     method: 'serialLog/session/current',
     endpoint: 'session/current',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/session/list',
+    method: 'serialLog/session/list',
+    endpoint: 'session/list',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/session/write',
+    method: 'serialLog/session/write',
+    endpoint: 'session/write',
   }),
   Object.freeze({
     path: '/api/serialLog/flash/approval',
@@ -99,6 +116,30 @@ function validateOpenPayload(payload) {
     return { ok: false, message: 'session/open maxBytes must be a positive integer' };
   }
 
+  if (payload.dataBits !== undefined && !DATA_BITS_VALUES.includes(payload.dataBits)) {
+    return { ok: false, message: 'session/open dataBits must be 5, 6, 7, or 8' };
+  }
+
+  if (payload.parity !== undefined && !PARITY_VALUES.includes(payload.parity)) {
+    return { ok: false, message: 'session/open parity must be none, even, or odd' };
+  }
+
+  if (payload.stopBits !== undefined && payload.stopBits !== 1 && payload.stopBits !== 2) {
+    return { ok: false, message: 'session/open stopBits must be 1 or 2' };
+  }
+
+  if (payload.flow !== undefined && !FLOW_VALUES.includes(payload.flow)) {
+    return { ok: false, message: 'session/open flow must be none or rtscts' };
+  }
+
+  if (payload.rts !== undefined && typeof payload.rts !== 'boolean') {
+    return { ok: false, message: 'session/open rts must be a boolean' };
+  }
+
+  if (payload.dtr !== undefined && typeof payload.dtr !== 'boolean') {
+    return { ok: false, message: 'session/open dtr must be a boolean' };
+  }
+
   return {
     ok: true,
     value: {
@@ -109,6 +150,12 @@ function validateOpenPayload(payload) {
       ...payload.autoReconnect === undefined ? {} : { autoReconnect: payload.autoReconnect },
       ...payload.maxLines === undefined ? {} : { maxLines: payload.maxLines },
       ...payload.maxBytes === undefined ? {} : { maxBytes: payload.maxBytes },
+      ...payload.dataBits === undefined ? {} : { dataBits: payload.dataBits },
+      ...payload.parity === undefined ? {} : { parity: payload.parity },
+      ...payload.stopBits === undefined ? {} : { stopBits: payload.stopBits },
+      ...payload.flow === undefined ? {} : { flow: payload.flow },
+      ...payload.rts === undefined ? {} : { rts: payload.rts },
+      ...payload.dtr === undefined ? {} : { dtr: payload.dtr },
     },
   };
 }
@@ -121,6 +168,64 @@ function validateClosePayload(payload) {
     return { ok: false, message: 'session/close requires a non-empty sessionId' };
   }
   return { ok: true, value: payload.sessionId };
+}
+
+function validateWritePayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, message: 'session/write payload must be an object' };
+  }
+
+  const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId.trim() : '';
+  if (sessionId.length === 0) {
+    return { ok: false, message: 'session/write requires a non-empty sessionId' };
+  }
+
+  const encoding = payload.encoding ?? 'utf8';
+  if (!WRITE_ENCODINGS.includes(encoding)) {
+    return { ok: false, message: 'session/write encoding must be utf8, hex, or base64' };
+  }
+
+  const data = payload.data;
+  let buffer;
+  if (typeof data === 'string') {
+    if (data.length === 0) {
+      return { ok: false, message: 'session/write requires non-empty data' };
+    }
+    if (encoding === 'hex') {
+      if (data.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(data)) {
+        return { ok: false, message: 'session/write hex data must be an even-length hexadecimal string' };
+      }
+      buffer = Buffer.from(data, 'hex');
+    } else if (encoding === 'base64') {
+      if (data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+        return { ok: false, message: 'session/write base64 data is invalid' };
+      }
+      buffer = Buffer.from(data, 'base64');
+    } else {
+      buffer = Buffer.from(data, 'utf8');
+    }
+  } else if (Array.isArray(data)) {
+    if (data.length === 0) {
+      return { ok: false, message: 'session/write requires non-empty data' };
+    }
+    for (const byte of data) {
+      if (!Number.isInteger(byte) || byte < 0 || byte > 255) {
+        return { ok: false, message: 'session/write byte values must be integers from 0 to 255' };
+      }
+    }
+    buffer = Buffer.from(data);
+  } else {
+    return { ok: false, message: 'session/write data must be a string or an array of byte values' };
+  }
+
+  if (buffer.length === 0) {
+    return { ok: false, message: 'session/write requires non-empty data' };
+  }
+  if (buffer.length > MAX_WRITE_BYTES) {
+    return { ok: false, message: `session/write data exceeds ${MAX_WRITE_BYTES} bytes` };
+  }
+
+  return { ok: true, value: { sessionId, data: buffer } };
 }
 
 function validateApprovalPayload(payload) {
@@ -151,12 +256,12 @@ function sessionInfo(session) {
 
 /**
  * Create the Host-side RPC dispatcher for all Serial Log endpoints.
- * `ports/list` is read-only; `session/open` and `session/close` delegate to
- * the single-session service.
+ * `ports/list` is read-only; session endpoints delegate to the multi-session
+ * service.
  *
  * @param {{
  *   catalog?: { list: (options?: { signal?: AbortSignal, peer?: unknown }) => Promise<Array<object>> },
- *   service?: { open: Function, close: Function },
+ *   service?: { open: Function, close: Function, listSessions?: Function, write?: Function },
  * }} options
  * @returns {(endpoint: string, payload: unknown, signal: AbortSignal | undefined, peer: unknown) => Promise<object>}
  */
@@ -230,6 +335,42 @@ export function createSerialLogRpcHandler({ catalog, service } = {}) {
         }
         const active = service.getActiveSession();
         return { ok: true, value: { session: active === null || active === undefined ? null : sessionInfo(active) } };
+      }
+
+      case 'session/list': {
+        if (service === undefined || typeof service.listSessions !== 'function') {
+          return { ok: true, value: { sessions: [] } };
+        }
+        try {
+          const sessions = service.listSessions();
+          return { ok: true, value: { sessions: Array.isArray(sessions) ? sessions : [] } };
+        } catch (error) {
+          return failure(LIST_SESSIONS_FAILED, errorMessage(error));
+        }
+      }
+
+      case 'session/write': {
+        const validation = validateWritePayload(payload);
+        if (!validation.ok) return failure(VALIDATION_FAILED, validation.message);
+        if (service === undefined || typeof service.write !== 'function') {
+          return failure(WRITE_FAILED, 'No serial session service is available');
+        }
+        try {
+          const result = await service.write(validation.value.sessionId, validation.value.data);
+          if (result === false) {
+            return failure(NOT_FOUND, `No active session ${validation.value.sessionId}`);
+          }
+          const bytesWritten = result !== null && typeof result === 'object' && Number.isInteger(result.bytesWritten)
+            ? result.bytesWritten
+            : validation.value.data.length;
+          return { ok: true, value: { bytesWritten } };
+        } catch (error) {
+          const code = typeof error?.code === 'string'
+            && (error.code.startsWith('session/') || error.code.startsWith('port/'))
+            ? error.code
+            : WRITE_FAILED;
+          return failure(code, errorMessage(error));
+        }
       }
 
       case 'flash/approval': {

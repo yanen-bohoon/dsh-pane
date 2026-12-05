@@ -12,11 +12,19 @@ class FakeTransport {
     this.dataListener = null;
     this.errorListener = null;
     this.closeListener = null;
+    this.writes = [];
+    this.writeError = null;
   }
 
   async open() {
     if (this.openError !== null) throw this.openError;
     this.opened = true;
+  }
+
+  async write(data) {
+    this.writes.push(data);
+    if (this.writeError !== null) throw this.writeError;
+    return { bytesWritten: data.length };
   }
 
   async close() {
@@ -114,6 +122,12 @@ test('SerialSession: suspendForFlash keeps the session and subscribers while rel
     id: 'flash-session',
     path: 'COM20',
     baudRate: 115200,
+    dataBits: 8,
+    parity: 'none',
+    stopBits: 1,
+    flow: 'none',
+    rts: false,
+    dtr: false,
   });
   assert.equal(frames.at(-1).state, 'flashing');
   assert.equal(frames.some((frame) => frame.state === 'reconnecting'), false);
@@ -173,6 +187,12 @@ test('SerialSession: open publishes connecting then connected and disables DTR/R
     id: 's1',
     path: 'COM3',
     baudRate: 115200,
+    dataBits: 8,
+    parity: 'none',
+    stopBits: 1,
+    flow: 'none',
+    rts: false,
+    dtr: false,
   });
   assert.deepEqual(session.getSnapshot(), {
     type: 'snapshot',
@@ -218,6 +238,133 @@ test('SerialSession: data frames carry assembled lines and subscriber snapshots 
   const stop = session.subscribe((frame) => snapshot.push(frame));
   stop();
   assert.deepEqual(snapshot[0].lines.map((line) => line.text), ['hello', 'world']);
+});
+
+test('SerialSession: write sends one Buffer and records TX lines in a normal data frame', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({ id: 'tx-1', path: 'COM30', baudRate: 115200, transport });
+  await session.open();
+
+  const frames = [];
+  session.subscribe((frame) => frames.push(frame));
+
+  const result = await session.write('AT\r\nhello');
+
+  assert.deepEqual(result, { bytesWritten: 9 });
+  assert.equal(transport.writes.length, 1, 'transport.write must be called exactly once');
+  assert.ok(Buffer.isBuffer(transport.writes[0]));
+  assert.equal(transport.writes[0].toString('utf8'), 'AT\r\nhello');
+
+  const frame = frames.at(-1);
+  assert.equal(frame.type, 'data');
+  assert.deepEqual(frame.lines.map((line) => line.text), ['AT', 'hello']);
+  for (const line of frame.lines) {
+    assert.equal(line.source, 'human');
+    assert.equal(line.kind, 'tx');
+    assert.equal(line.direction, 'tx');
+    assert.equal(typeof line.hostTime, 'number');
+  }
+
+  const snapshot = session.getSnapshot();
+  assert.deepEqual(
+    snapshot.lines.map((line) => ({ text: line.text, source: line.source, kind: line.kind, direction: line.direction })),
+    [
+      { text: 'AT', source: 'human', kind: 'tx', direction: 'tx' },
+      { text: 'hello', source: 'human', kind: 'tx', direction: 'tx' },
+    ],
+  );
+});
+
+test('SerialSession: write accepts Buffer and Uint8Array and honors a custom source', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({ id: 'tx-2', path: 'COM31', baudRate: 115200, transport });
+  await session.open();
+
+  assert.deepEqual(await session.write(Buffer.from('one\n'), { source: 'agent' }), { bytesWritten: 4 });
+  assert.deepEqual(await session.write(new Uint8Array(Buffer.from('two')), { source: 'panel' }), { bytesWritten: 3 });
+
+  assert.equal(transport.writes[0].toString(), 'one\n');
+  assert.equal(transport.writes[1].toString(), 'two');
+  assert.deepEqual(session.getSnapshot().lines.map((line) => [line.text, line.source, line.kind]), [
+    ['one', 'agent', 'tx'],
+    ['two', 'panel', 'tx'],
+  ]);
+});
+
+test('SerialSession: write while disconnected rejects with session/not-connected and sends nothing', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({ id: 'tx-3', path: 'COM32', baudRate: 115200, transport });
+
+  await assert.rejects(session.write('AT'), (error) => {
+    assert.equal(error.name, 'SerialSessionError');
+    assert.equal(error.code, 'session/not-connected');
+    return true;
+  });
+  assert.equal(transport.writes.length, 0);
+
+  await session.open();
+  await session.close();
+  assert.equal(session.getState(), 'disconnected');
+  await assert.rejects(session.write('AT'), (error) => {
+    assert.equal(error.code, 'session/not-connected');
+    return true;
+  });
+  assert.equal(transport.writes.length, 0);
+});
+
+test('SerialSession: write requires a transport write method', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({ id: 'tx-4', path: 'COM33', baudRate: 115200, transport });
+  await session.open();
+  transport.write = undefined;
+
+  await assert.rejects(session.write('AT'), (error) => {
+    assert.equal(error.name, 'SerialSessionError');
+    assert.equal(error.code, 'session/write-unavailable');
+    return true;
+  });
+});
+
+test('SerialSession: a transport write failure rejects and does not add a TX line', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({ id: 'tx-5', path: 'COM34', baudRate: 115200, transport });
+  await session.open();
+
+  transport.writeError = new Error('write failed');
+  await assert.rejects(session.write('AT'), (error) => {
+    assert.equal(error.name, 'SerialSessionError');
+    assert.equal(error.code, 'session/write-failed');
+    assert.equal(error.message, 'write failed');
+    return true;
+  });
+  assert.deepEqual(session.getSnapshot().lines, []);
+
+  transport.writeError = Object.assign(new Error('port vanished'), { code: 'port/not-open' });
+  await assert.rejects(session.write('AT'), (error) => {
+    assert.equal(error.code, 'port/not-open');
+    return true;
+  });
+  assert.deepEqual(session.getSnapshot().lines, []);
+});
+
+test('SerialSession: RX data after a write is appended separately and never duplicated', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({ id: 'tx-6', path: 'COM35', baudRate: 115200, transport });
+  await session.open();
+
+  await session.write('ping\n');
+  transport.emitData(Buffer.from('pong\n'));
+
+  assert.deepEqual(session.getSnapshot().lines.map((line) => ({
+    text: line.text,
+    source: line.source,
+    kind: line.kind,
+    direction: line.direction,
+  })), [
+    { text: 'ping', source: 'human', kind: 'tx', direction: 'tx' },
+    { text: 'pong', source: undefined, kind: undefined, direction: undefined },
+  ]);
+  assert.equal(transport.writes.length, 1);
 });
 
 test('SerialSession: transport errors surface as an error state frame', async () => {
@@ -315,7 +462,84 @@ test('SerialSession: transportFactory receives session options when no transport
     path: 'COM8',
     baudRate: 57600,
     kind: 'bridge',
+    dataBits: 8,
+    parity: 'none',
+    stopBits: 1,
+    flow: 'none',
+    rts: false,
+    dtr: false,
   });
+});
+
+test('SerialSession: framing options are stored, exposed, and applied to transport and signals', async () => {
+  let factoryOptions = null;
+  const transport = new FakeTransport();
+  const session = new SerialSession({
+    id: 'framing-1',
+    path: 'COM36',
+    baudRate: 921600,
+    dataBits: 7,
+    parity: 'even',
+    stopBits: 2,
+    flow: 'rtscts',
+    rts: true,
+    dtr: true,
+    transportFactory: (options) => {
+      factoryOptions = options;
+      return transport;
+    },
+  });
+
+  await session.open();
+
+  assert.deepEqual(factoryOptions, {
+    id: 'framing-1',
+    path: 'COM36',
+    baudRate: 921600,
+    kind: 'unknown',
+    dataBits: 7,
+    parity: 'even',
+    stopBits: 2,
+    flow: 'rtscts',
+    rts: true,
+    dtr: true,
+  });
+  assert.deepEqual(session.getInfo(), {
+    id: 'framing-1',
+    path: 'COM36',
+    baudRate: 921600,
+    dataBits: 7,
+    parity: 'even',
+    stopBits: 2,
+    flow: 'rtscts',
+    rts: true,
+    dtr: true,
+  });
+  assert.deepEqual(transport.signals, [{ dtr: true, rts: true }]);
+
+  await session.suspendForFlash();
+  await session.resumeAfterFlash();
+  assert.deepEqual(transport.signals.at(-1), { dtr: true, rts: true });
+  assert.equal(session.getState(), 'connected');
+});
+
+test('SerialSession: framing options fall back to serialport-safe defaults', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({ id: 'framing-2', path: 'COM37', baudRate: 115200, transport });
+  await session.open();
+
+  assert.deepEqual(session.getInfo(), {
+    id: 'framing-2',
+    path: 'COM37',
+    baudRate: 115200,
+    dataBits: 8,
+    parity: 'none',
+    stopBits: 1,
+    flow: 'none',
+    rts: false,
+    dtr: false,
+  });
+  assert.deepEqual(transport.signals, [{ dtr: false, rts: false }]);
 });
 
 class FakeSerialPort {
@@ -327,6 +551,8 @@ class FakeSerialPort {
     this.handlers = new Map();
     this.setCalls = [];
     this.closed = false;
+    this.written = [];
+    this.writeError = null;
     FakeSerialPort.instances.push(this);
   }
 
@@ -349,6 +575,16 @@ class FakeSerialPort {
   set(options, callback) {
     this.setCalls.push(options);
     callback(null);
+  }
+
+  write(data, callback) {
+    this.written.push(data);
+    if (this.writeError !== null) {
+      queueMicrotask(() => callback(this.writeError));
+      return false;
+    }
+    queueMicrotask(() => callback(null));
+    return true;
   }
 
   close(callback) {
@@ -385,6 +621,99 @@ test('SerialPortTransport: opens with autoOpen false, disables DTR/RTS, and forw
   await transport.close();
   assert.equal(port.closed, true);
   assert.equal(transport.isOpen, false);
+});
+
+test('SerialPortTransport: framing options reach serialport open and RTS/DTR are applied', async () => {
+  FakeSerialPort.instances.length = 0;
+  const transport = new SerialPortTransport({
+    path: 'COM9',
+    baudRate: 921600,
+    dataBits: 7,
+    parity: 'even',
+    stopBits: 2,
+    flow: 'rtscts',
+    rts: true,
+    dtr: true,
+    SerialPortClass: FakeSerialPort,
+  });
+
+  await transport.open();
+  const port = FakeSerialPort.instances[0];
+  assert.deepEqual(port.options, {
+    path: 'COM9',
+    baudRate: 921600,
+    autoOpen: false,
+    dataBits: 7,
+    parity: 'even',
+    stopBits: 2,
+    rtscts: true,
+  });
+  assert.deepEqual(port.setCalls, [{ dtr: true, rts: true }]);
+  await transport.close();
+});
+
+test('SerialPortTransport: explicit flow none is passed as rtscts false', async () => {
+  FakeSerialPort.instances.length = 0;
+  const transport = new SerialPortTransport({
+    path: 'COM9',
+    baudRate: 115200,
+    dataBits: 8,
+    parity: 'none',
+    stopBits: 1,
+    flow: 'none',
+    SerialPortClass: FakeSerialPort,
+  });
+
+  await transport.open();
+  const port = FakeSerialPort.instances[0];
+  assert.equal(port.options.dataBits, 8);
+  assert.equal(port.options.parity, 'none');
+  assert.equal(port.options.stopBits, 1);
+  assert.equal(port.options.rtscts, false);
+  await transport.close();
+});
+
+test('SerialPortTransport: write sends a Buffer through the callback API and rejects when closed', async () => {
+  FakeSerialPort.instances.length = 0;
+  const transport = new SerialPortTransport({
+    path: 'COM9',
+    baudRate: 115200,
+    SerialPortClass: FakeSerialPort,
+  });
+
+  await assert.rejects(transport.write('AT'), (error) => {
+    assert.equal(error.code, 'port/not-open');
+    return true;
+  });
+
+  await transport.open();
+  const port = FakeSerialPort.instances[0];
+  const result = await transport.write('AT\r\n');
+
+  assert.deepEqual(result, { bytesWritten: 4 });
+  assert.equal(port.written.length, 1);
+  assert.ok(Buffer.isBuffer(port.written[0]));
+  assert.equal(port.written[0].toString(), 'AT\r\n');
+
+  await transport.close();
+  await assert.rejects(transport.write(Buffer.from('x')), (error) => {
+    assert.equal(error.code, 'port/not-open');
+    return true;
+  });
+});
+
+test('SerialPortTransport: write rejects with the callback error', async () => {
+  FakeSerialPort.instances.length = 0;
+  const transport = new SerialPortTransport({
+    path: 'COM9',
+    baudRate: 115200,
+    SerialPortClass: FakeSerialPort,
+  });
+  await transport.open();
+  FakeSerialPort.instances[0].writeError = new Error('write failed');
+
+  await assert.rejects(transport.write(Buffer.from('x')), /write failed/);
+  await transport.close();
 });
 
 class HangingCloseSerialPort extends FakeSerialPort {

@@ -18,7 +18,7 @@ test('package.json declares the required bundle, client, exports, and files cont
   const pkg = readJson('package.json');
 
   assert.equal(pkg.name, '@local/dsh-serial-log');
-  assert.equal(pkg.version, '0.1.0');
+  assert.equal(pkg.version, '0.2.0');
   assert.equal(pkg.type, 'module');
 
   assert.deepEqual(pkg.exports, {

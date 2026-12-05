@@ -2,10 +2,11 @@ import { SerialSession, SerialSessionError } from './serial-session.js';
 import { ChildProcessSerialTransport } from './serial-transport.js';
 
 /**
- * Owns the single active serial session for the Host plugin.
+ * Owns every open serial session for the Host plugin. Sessions are kept in
+ * open order; `getActiveSession()` returns the most recently opened one.
  */
 export class SerialLogService {
-  #session = null;
+  #sessions = new Map();
   #nextId = 0;
   #nextApprovalToken = 0;
   #pendingApprovals = new Map();
@@ -39,27 +40,110 @@ export class SerialLogService {
     this.#now = typeof now === 'function' ? now : Date.now;
   }
 
+  /** The most recently opened session, or null when none is open. */
   getActiveSession() {
-    return this.#session;
+    let active = null;
+    for (const session of this.#sessions.values()) active = session;
+    return active;
   }
 
   /**
-   * Open the single active session. Any existing session is closed first.
+   * Describe every open session in open order.
    *
-   * @param {{ path: string, baudRate: number, kind?: string, stableId?: string, autoReconnect?: boolean, maxLines?: number, maxBytes?: number }} options
+   * @returns {{
+   *   id: string,
+   *   path: string,
+   *   baudRate: number,
+   *   kind: string,
+   *   state?: string | null,
+   *   dataBits: number,
+   *   parity: string,
+   *   stopBits: number,
+   *   flow: string,
+   *   rts: boolean,
+   *   dtr: boolean,
+   *   stableId?: string,
+   * }[]}
+   */
+  listSessions() {
+    const sessions = [];
+    for (const session of this.#sessions.values()) {
+      const info = typeof session?.getInfo === 'function' ? session.getInfo() : {};
+      const kind = info.kind ?? session?.kind ?? 'unknown';
+      const state = typeof session?.getState === 'function' ? session.getState() : null;
+      sessions.push({
+        id: info.id,
+        path: info.path,
+        baudRate: info.baudRate,
+        kind,
+        state,
+        dataBits: [5, 6, 7, 8].includes(info.dataBits) ? info.dataBits : 8,
+        parity: info.parity === 'even' || info.parity === 'odd' ? info.parity : 'none',
+        stopBits: info.stopBits === 2 ? 2 : 1,
+        flow: info.flow === 'rtscts' ? 'rtscts' : 'none',
+        rts: info.rts === true,
+        dtr: info.dtr === true,
+        ...typeof info.stableId === 'string' && info.stableId.length > 0 ? { stableId: info.stableId } : {},
+      });
+    }
+    return sessions;
+  }
+
+  /**
+   * @param {string} sessionId
+   * @returns {SerialSession | null}
+   */
+  getSession(sessionId) {
+    return this.#sessions.get(sessionId) ?? null;
+  }
+
+  #uniqueSessionId() {
+    let id = String(this.idFactory());
+    while (this.#sessions.has(id)) {
+      id = `${id}-${++this.#nextId}`;
+    }
+    return id;
+  }
+
+  /**
+   * Open a new session while keeping every existing session open. Session ids
+   * are unique; the new session becomes the active one.
+   *
+   * @param {{
+   *   path: string,
+   *   baudRate: number,
+   *   kind?: string,
+   *   stableId?: string,
+   *   autoReconnect?: boolean,
+   *   maxLines?: number,
+   *   maxBytes?: number,
+   *   dataBits?: 5 | 6 | 7 | 8,
+   *   parity?: 'none' | 'even' | 'odd',
+   *   stopBits?: 1 | 2,
+   *   flow?: 'none' | 'rtscts',
+   *   rts?: boolean,
+   *   dtr?: boolean,
+   * }} options
    * @returns {Promise<SerialSession>}
    */
-  async open({ path, baudRate, kind, stableId, autoReconnect, maxLines, maxBytes } = {}) {
-    const previous = this.#session;
-    if (previous !== null) {
-      await this.close(previous.getInfo().id);
-      if (this.#session !== null) {
-        throw new SerialSessionError('session/already-active', 'Another serial session opened while closing the previous session');
-      }
-    }
-
+  async open({
+    path,
+    baudRate,
+    kind,
+    stableId,
+    autoReconnect,
+    maxLines,
+    maxBytes,
+    dataBits,
+    parity,
+    stopBits,
+    flow,
+    rts,
+    dtr,
+  } = {}) {
+    const sessionId = this.#uniqueSessionId();
     const sessionOptions = {
-      id: String(this.idFactory()),
+      id: sessionId,
       path,
       baudRate,
       kind,
@@ -80,49 +164,72 @@ export class SerialLogService {
     if (autoReconnect !== undefined) sessionOptions.autoReconnect = autoReconnect === true;
     if (maxLines !== undefined) sessionOptions.maxLines = maxLines;
     if (maxBytes !== undefined) sessionOptions.maxBytes = maxBytes;
+    if (dataBits !== undefined) sessionOptions.dataBits = dataBits;
+    if (parity !== undefined) sessionOptions.parity = parity;
+    if (stopBits !== undefined) sessionOptions.stopBits = stopBits;
+    if (flow !== undefined) sessionOptions.flow = flow;
+    if (rts !== undefined) sessionOptions.rts = rts === true;
+    if (dtr !== undefined) sessionOptions.dtr = dtr === true;
 
     const session = this.createSession(sessionOptions);
-    this.#session = session;
+    this.#sessions.set(sessionId, session);
 
     try {
       await session.open();
       return session;
     } catch (error) {
-      if (this.#session === session) this.#session = null;
+      if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
       throw error;
     }
   }
 
   /**
-   * Close the session with `sessionId`. Returns false when it is not active.
+   * Close the session with `sessionId`. Other sessions stay open. Returns
+   * false when the id is unknown.
    *
    * @param {string} sessionId
    * @returns {Promise<boolean>}
    */
   async close(sessionId) {
-    const session = this.#session;
-    if (session === null || session.getInfo().id !== sessionId) return false;
+    const session = this.#sessions.get(sessionId);
+    if (session === undefined) return false;
 
     this.#cancelPendingApprovals(sessionId, 'cancelled');
     await session.close();
-    if (this.#session === session) this.#session = null;
+    if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
     return true;
   }
 
   /**
-   * Subscribe to the active session. The session emits its snapshot before
-   * any subsequent data/state frames.
+   * Subscribe to one open session. The session emits its snapshot before any
+   * subsequent data/state frames.
    *
    * @param {string} sessionId
    * @param {(frame: object) => void} listener
    * @returns {() => void}
    */
   subscribe(sessionId, listener) {
-    const session = this.#session;
-    if (session === null || session.getInfo().id !== sessionId) {
+    const session = this.#sessions.get(sessionId);
+    if (session === undefined) {
       throw new SerialSessionError('session/not-found', `No active session ${sessionId}`);
     }
     return session.subscribe(listener);
+  }
+
+  /**
+   * Write bytes to one open session.
+   *
+   * @param {string} sessionId
+   * @param {string | Buffer | Uint8Array} data
+   * @param {{source?: string}} [options]
+   * @returns {Promise<{bytesWritten: number}>}
+   */
+  async write(sessionId, data, { source = 'human' } = {}) {
+    const session = this.#sessions.get(sessionId);
+    if (session === undefined) {
+      throw new SerialSessionError('session/not-found', `No active session ${sessionId}`);
+    }
+    return session.write(data, { source });
   }
 
   /**
@@ -134,8 +241,8 @@ export class SerialLogService {
    * @returns {Promise<'allowed-once'|'rejected'|'cancelled'|'timeout'|'unavailable'>}
    */
   async requestApproval({ sessionId, action = 'flash', reason = '', timeoutMs = 60000, signal } = {}) {
-    const session = this.#session;
-    if (session === null || (sessionId !== undefined && session.getInfo().id !== sessionId)) {
+    const session = sessionId === undefined ? this.getActiveSession() : this.getSession(sessionId);
+    if (session === null || typeof session.getInfo !== 'function') {
       return 'unavailable';
     }
     if (this.#pendingApprovals.size > 0 || typeof session.setPendingApproval !== 'function') {
@@ -236,37 +343,41 @@ export class SerialLogService {
 
   /** Suspend the active serial session for a controlled flash operation. */
   async suspendForFlash() {
-    if (this.#session === null) return null;
-    return this.#session.suspendForFlash();
+    const session = this.getActiveSession();
+    if (session === null) return null;
+    return session.suspendForFlash();
   }
 
   /** Append bounded esptool output to the active session's shared buffer. */
   appendFlashOutput(text) {
-    if (this.#session === null) return;
-    this.#session.appendFlashOutput(text);
+    const session = this.getActiveSession();
+    if (session === null) return;
+    session.appendFlashOutput(text);
   }
 
   /** Append an AI workflow event to the active session's shared buffer. */
   appendWorkflowEvent(text, kind) {
-    if (this.#session === null) return;
-    this.#session.appendWorkflowEvent(text, kind);
+    const session = this.getActiveSession();
+    if (session === null) return;
+    session.appendWorkflowEvent(text, kind);
   }
 
   /** Resume the active serial session after a flash operation. */
   async resumeAfterFlash() {
-    if (this.#session === null) return null;
-    return this.#session.resumeAfterFlash();
+    const session = this.getActiveSession();
+    if (session === null) return null;
+    return session.resumeAfterFlash();
   }
 
-  /** Close any active session during plugin unload. */
+  /** Close every open session during plugin unload. */
   async dispose() {
-    const session = this.#session;
     for (const pending of [...this.#pendingApprovals.values()]) {
       pending.finish('cancelled');
     }
     this.#pendingApprovals.clear();
-    this.#session = null;
-    if (session !== null) {
+    const sessions = [...this.#sessions.values()];
+    this.#sessions.clear();
+    for (const session of sessions) {
       try {
         await session.close();
       } catch {

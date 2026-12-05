@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-serial-log",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "View USB-UART bridge and ESP32 native USB serial logs inside DSH.",
   "type": "module",

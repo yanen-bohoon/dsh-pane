@@ -171,6 +171,76 @@ test('session/open forwards stableId and autoReconnect and keeps the stable id i
   });
 });
 
+test('session/open forwards serial framing, flow, and signal options', async () => {
+  let openedOptions;
+  const handler = createSerialLogRpcHandler({
+    catalog: { list: async () => PORTS },
+    service: {
+      async open(options) {
+        openedOptions = options;
+        return {
+          getInfo: () => ({
+            id: 'session-framing',
+            path: options.path,
+            baudRate: options.baudRate,
+            kind: options.kind,
+            dataBits: options.dataBits,
+            parity: options.parity,
+            stopBits: options.stopBits,
+            flow: options.flow,
+            rts: options.rts,
+            dtr: options.dtr,
+          }),
+        };
+      },
+      async close() {
+        return true;
+      },
+    },
+  });
+
+  const result = await handler('session/open', {
+    path: 'COM3',
+    baudRate: 921600,
+    kind: 'native',
+    dataBits: 7,
+    parity: 'even',
+    stopBits: 2,
+    flow: 'rtscts',
+    rts: true,
+    dtr: true,
+  }, undefined, {});
+
+  assert.deepEqual(openedOptions, {
+    path: 'COM3',
+    baudRate: 921600,
+    kind: 'native',
+    dataBits: 7,
+    parity: 'even',
+    stopBits: 2,
+    flow: 'rtscts',
+    rts: true,
+    dtr: true,
+  });
+  assert.deepEqual(result, {
+    ok: true,
+    value: {
+      session: {
+        id: 'session-framing',
+        path: 'COM3',
+        baudRate: 921600,
+        kind: 'native',
+        dataBits: 7,
+        parity: 'even',
+        stopBits: 2,
+        flow: 'rtscts',
+        rts: true,
+        dtr: true,
+      },
+    },
+  });
+});
+
 test('session/open rejects invalid payloads with session/validation-failed', async () => {
   const handler = createSerialLogRpcHandler({
     catalog: { list: async () => PORTS },
@@ -195,6 +265,17 @@ test('session/open rejects invalid payloads with session/validation-failed', asy
     { path: 'COM3', baudRate: 115200, autoReconnect: 'yes' },
     { path: 'COM3', baudRate: 115200, maxLines: 0 },
     { path: 'COM3', baudRate: 115200, maxBytes: '1024' },
+    { path: 'COM3', baudRate: 115200, dataBits: 4 },
+    { path: 'COM3', baudRate: 115200, dataBits: 9 },
+    { path: 'COM3', baudRate: 115200, dataBits: '8' },
+    { path: 'COM3', baudRate: 115200, parity: 'mark' },
+    { path: 'COM3', baudRate: 115200, parity: 0 },
+    { path: 'COM3', baudRate: 115200, stopBits: 1.5 },
+    { path: 'COM3', baudRate: 115200, stopBits: 3 },
+    { path: 'COM3', baudRate: 115200, stopBits: '1' },
+    { path: 'COM3', baudRate: 115200, flow: 'hardware' },
+    { path: 'COM3', baudRate: 115200, rts: 'yes' },
+    { path: 'COM3', baudRate: 115200, dtr: 1 },
   ];
 
   for (const payload of invalidPayloads) {
@@ -269,6 +350,174 @@ test('session/close closes the matching session and reports missing sessions', a
   const invalid = await handler('session/close', {}, undefined, {});
   assert.equal(invalid.ok, false);
   assert.equal(invalid.error.code, 'session/validation-failed');
+});
+
+test('session/list returns every open session and reports an empty list without a service', async () => {
+  const sessions = [
+    { id: 's1', path: 'COM3', baudRate: 115200, kind: 'bridge', state: 'connected' },
+    { id: 's2', path: 'COM7', baudRate: 921600, kind: 'native', state: 'connected', stableId: 'usb-1' },
+  ];
+  let calls = 0;
+  const handler = createSerialLogRpcHandler({
+    service: {
+      listSessions() {
+        calls += 1;
+        return sessions;
+      },
+    },
+  });
+
+  assert.deepEqual(await handler('session/list', {}, undefined, {}), {
+    ok: true,
+    value: { sessions },
+  });
+  assert.equal(calls, 1);
+
+  const noService = createSerialLogRpcHandler({ catalog: { list: async () => PORTS } });
+  assert.deepEqual(await noService('session/list', {}, undefined, {}), {
+    ok: true,
+    value: { sessions: [] },
+  });
+});
+
+test('session/list converts service failures into session/list-failed', async () => {
+  const handler = createSerialLogRpcHandler({
+    service: {
+      listSessions() {
+        throw new Error('session map unavailable');
+      },
+    },
+  });
+
+  const result = await handler('session/list', {}, undefined, {});
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'session/list-failed');
+  assert.match(result.error.message, /session map unavailable/);
+});
+
+test('session/write decodes utf8, hex, base64, and byte arrays before delegating', async () => {
+  const writes = [];
+  const handler = createSerialLogRpcHandler({
+    service: {
+      async write(sessionId, data) {
+        writes.push({ sessionId, data });
+        return { bytesWritten: data.length };
+      },
+    },
+  });
+
+  assert.deepEqual(
+    await handler('session/write', { sessionId: ' s1 ', data: 'AT\r\n' }, undefined, {}),
+    { ok: true, value: { bytesWritten: 4 } },
+  );
+  await handler('session/write', { sessionId: 's1', data: '410a', encoding: 'hex' }, undefined, {});
+  await handler('session/write', { sessionId: 's1', data: 'QVQ=', encoding: 'base64' }, undefined, {});
+  await handler('session/write', { sessionId: 's1', data: [0x41, 0x42, 0x43] }, undefined, {});
+  await handler('session/write', { sessionId: 's1', data: '欢迎' }, undefined, {});
+
+  assert.deepEqual(writes.map((entry) => entry.sessionId), ['s1', 's1', 's1', 's1', 's1']);
+  assert.deepEqual(writes.map((entry) => entry.data.toString('hex')), [
+    Buffer.from('AT\r\n').toString('hex'),
+    '410a',
+    Buffer.from('QVQ=', 'base64').toString('hex'),
+    '414243',
+    Buffer.from('欢迎').toString('hex'),
+  ]);
+  for (const entry of writes) assert.ok(Buffer.isBuffer(entry.data));
+});
+
+test('session/write rejects malformed payloads, invalid bytes, and oversized data', async () => {
+  let called = false;
+  const handler = createSerialLogRpcHandler({
+    service: {
+      async write() {
+        called = true;
+        return { bytesWritten: 0 };
+      },
+    },
+  });
+
+  const invalidPayloads = [
+    null,
+    {},
+    { sessionId: '   ', data: 'AT' },
+    { sessionId: 42, data: 'AT' },
+    { data: 'AT' },
+    { sessionId: 's1' },
+    { sessionId: 's1', data: '' },
+    { sessionId: 's1', data: [] },
+    { sessionId: 's1', data: 'abc', encoding: 'hex' },
+    { sessionId: 's1', data: 'zz', encoding: 'hex' },
+    { sessionId: 's1', data: 'abc', encoding: 'base64' },
+    { sessionId: 's1', data: 'AT', encoding: 'utf16' },
+    { sessionId: 's1', data: [0x41, 256] },
+    { sessionId: 's1', data: [-1] },
+    { sessionId: 's1', data: [1.5] },
+    { sessionId: 's1', data: 42 },
+    { sessionId: 's1', data: 'a'.repeat(1024 * 1024 + 1) },
+  ];
+
+  for (const payload of invalidPayloads) {
+    const result = await handler('session/write', payload, undefined, {});
+    assert.equal(result.ok, false, JSON.stringify(payload)?.slice(0, 120));
+    assert.equal(result.error.code, 'session/validation-failed', JSON.stringify(payload)?.slice(0, 120));
+  }
+  assert.equal(called, false);
+});
+
+test('session/write reports unknown sessions and service write failures', async () => {
+  const handler = createSerialLogRpcHandler({
+    service: {
+      async write(sessionId) {
+        throw Object.assign(new Error(`No active session ${sessionId}`), { code: 'session/not-found' });
+      },
+    },
+  });
+
+  const missing = await handler('session/write', { sessionId: 'missing', data: 'AT' }, undefined, {});
+  assert.equal(missing.ok, false);
+  assert.equal(missing.error.code, 'session/not-found');
+
+  const unavailable = createSerialLogRpcHandler({ service: {} });
+  const noService = await unavailable('session/write', { sessionId: 's1', data: 'AT' }, undefined, {});
+  assert.equal(noService.ok, false);
+  assert.equal(noService.error.code, 'session/write-failed');
+});
+
+test('session/write Fetch route dispatches the short session/write endpoint', async () => {
+  const handler = createSerialLogRpcHandler({
+    service: {
+      async write(sessionId, data) {
+        return { bytesWritten: data.length, sessionId };
+      },
+    },
+  });
+  const fetchRoute = createSerialLogFetchHandler({
+    handler,
+    method: 'serialLog/session/write',
+    endpoint: 'session/write',
+  });
+
+  const response = await fetchRoute(new Request('http://localhost/api/serialLog/session/write', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      type: 'client-request',
+      rpcId: 'rpc-write',
+      method: 'serialLog/session/write',
+      payload: { sessionId: 's1', data: '510d0a', encoding: 'hex' },
+    }),
+  }));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), {
+    type: 'server-response',
+    rpcId: 'rpc-write',
+    result: {
+      ok: true,
+      value: { bytesWritten: 3 },
+    },
+  });
 });
 
 test('session/open Fetch route dispatches the short session/open endpoint', async () => {
@@ -421,7 +670,7 @@ test('flash/approval validates decisions and resolves one-time tokens', async ()
   assert.equal(invalid.error.code, 'session/validation-failed');
 });
 
-test('the Host plugin registers all five exact Fetch routes and the stream upgrade', async () => {
+test('the Host plugin registers all seven exact Fetch routes and the stream upgrade', async () => {
   const mod = await import('../index.js');
   const effects = [];
   const fetchRoutes = [];
@@ -464,7 +713,9 @@ test('the Host plugin registers all five exact Fetch routes and the stream upgra
       '/api/serialLog/ports/list',
       '/api/serialLog/session/close',
       '/api/serialLog/session/current',
+      '/api/serialLog/session/list',
       '/api/serialLog/session/open',
+      '/api/serialLog/session/write',
     ],
   );
   for (const route of fetchRoutes) {

@@ -1,5 +1,6 @@
 import { SerialPort } from 'serialport';
 import { closeNativeSerialHandle } from './serial-native-close.js';
+import { createSerialOpenOptions } from './serial-open-options.js';
 
 let port = null;
 let opened = false;
@@ -20,6 +21,20 @@ function send(message) {
   } catch {
     // The parent may already have gone away.
   }
+}
+
+function decodeWriteData(message) {
+  if (typeof message.data === 'string') {
+    const encoding = message.encoding === 'base64' ? 'base64' : 'utf8';
+    return Buffer.from(message.data, encoding);
+  }
+  if (Array.isArray(message.data)) {
+    return Buffer.from(message.data);
+  }
+  if (message.data !== null && typeof message.data === 'object' && message.data.type === 'Buffer' && Array.isArray(message.data.data)) {
+    return Buffer.from(message.data.data);
+  }
+  throw new TypeError('serial worker write requires data');
 }
 
 function sendAndExit(message, code = 1) {
@@ -67,13 +82,14 @@ async function closePort() {
   }
 }
 
-function openPort({ path, baudRate = 115200 }) {
+function openPort({ path, baudRate = 115200, dataBits, parity, stopBits, rtscts }) {
   if (port !== null) {
     send({ type: 'open' });
     return;
   }
+  const options = createSerialOpenOptions({ path, baudRate, dataBits, parity, stopBits, rtscts });
   try {
-    port = new SerialPort({ path, baudRate, autoOpen: false });
+    port = new SerialPort(options);
   } catch (error) {
     sendAndExit({ type: 'open-error', error: errorPayload(error) }, 1);
     return;
@@ -125,6 +141,32 @@ process.on('message', (message) => {
       });
     } catch (error) {
       send({ type: 'signal-result', id, error: errorPayload(error) });
+    }
+    return;
+  }
+  if (message.type === 'write') {
+    const id = message.id;
+    if (!opened || port === null) {
+      send({ type: 'write-result', id, error: { message: 'Serial port is not open', code: 'port/not-open' } });
+      return;
+    }
+    let buffer;
+    try {
+      buffer = decodeWriteData(message);
+    } catch (error) {
+      send({ type: 'write-result', id, error: errorPayload(error) });
+      return;
+    }
+    try {
+      port.write(buffer, (error) => {
+        send({
+          type: 'write-result',
+          id,
+          ...error ? { error: errorPayload(error) } : { bytesWritten: buffer.length },
+        });
+      });
+    } catch (error) {
+      send({ type: 'write-result', id, error: errorPayload(error) });
     }
     return;
   }

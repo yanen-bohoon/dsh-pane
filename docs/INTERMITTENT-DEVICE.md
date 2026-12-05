@@ -208,3 +208,27 @@ waitForDeviceMs: open/flash 用
 接收机：`strict` + autoReconnect 可关闭。  
 发送机：`intermittent` + stableId + 无限等待 + 退避重连。  
 AI 测试发送机时使用 `wait-online`，不要反复 `open` 轮询。
+
+## 12. 实时验证 2026-12-05
+
+已通过：
+
+- `npm test`：**323/323 passed**
+- `serial_session open COM18`（`intermittent` + stableId）：**PASS**
+  - state=`connected`
+  - stableId 保留
+  - lastSeen 更新
+- 离线 pending session（不存在的 COM21 + fake stableId）：**PASS**
+  - `state=waiting-device`
+  - `tail/search` 不返回 not-found，返回旧缓冲和 `state`
+  - `waitForDevice` 正常超时
+  - `serial_flash` 立即返回 `device/offline`
+- AI 自主连接、`serial_log tail/search/wait`：**PASS**
+
+未完成：
+
+- 真实设备拔出/重新枚举后的自动恢复；
+- COM 路径迁移（如 COM18 → COM21）；
+- 多个相同 stableId 设备进入 `ambiguous`。
+
+停止原因：当前接收机连接正常但无法进行物理拔出/重新上电；发送机未接入 USB。以上三项需要现场拔插/第二台同型号设备才能验证。

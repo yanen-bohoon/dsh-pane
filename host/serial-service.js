@@ -239,6 +239,21 @@ export class SerialLogService {
       }
     }
 
+    if (hasPath) {
+      const normalizedPath = path.trim().toUpperCase();
+      for (const existing of this.#sessions.values()) {
+        if (this.#isSshSession(existing)) continue;
+        const info = typeof existing.getInfo === 'function' ? existing.getInfo() : null;
+        if (info === null || typeof info.path !== 'string' || info.path.length === 0) continue;
+        if (info.path.trim().toUpperCase() !== normalizedPath) continue;
+        throw new SerialSessionError(
+          'session/already-active',
+          `Serial port ${path} is already open in session ${info.id}; close it before opening it again`,
+          { sessionId: info.id, path: info.path },
+        );
+      }
+    }
+
     const sessionId = this.#uniqueSessionId();
     const sessionOptions = {
       id: sessionId,

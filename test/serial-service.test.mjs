@@ -110,6 +110,31 @@ test('SerialLogService: open assigns unique ids and makes the newest session act
   assert.deepEqual(events, ['open:serial-log-1', 'open:serial-log-2']);
 });
 
+test('SerialLogService: refuses a second open of the same serial path', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+
+  const first = await service.open({ path: 'COM18', baudRate: 115200, kind: 'native' });
+  await assert.rejects(
+    service.open({ path: 'com18', baudRate: 921600, kind: 'native' }),
+    (error) => {
+      assert.equal(error.code, 'session/already-active');
+      assert.equal(error.details.sessionId, 'serial-log-1');
+      assert.equal(error.details.path, 'COM18');
+      return true;
+    },
+  );
+  assert.equal(first.opened, true);
+  assert.deepEqual(service.listSessions().map((session) => session.id), ['serial-log-1']);
+
+  await service.close('serial-log-1');
+  const reopened = await service.open({ path: 'COM18', baudRate: 921600, kind: 'native' });
+  assert.equal(reopened.opened, true);
+  assert.deepEqual(service.listSessions().map((session) => session.id), ['serial-log-2']);
+});
+
 test('SerialLogService: opening a new session keeps the existing session open', async () => {
   const events = [];
   const service = new SerialLogService({

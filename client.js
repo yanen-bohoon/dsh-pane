@@ -1892,12 +1892,20 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
                 ? value.sessions
                 : (value.session === null || value.session === undefined ? [] : [value.session]);
               let adopted = false;
+              const serverIds = new Set();
               for (const raw of sessions) {
                 if (raw !== null && typeof raw === 'object' && raw.transport === 'ssh') {
                   this.#sshAvailable = true;
                 }
+                const info = normalizeSessionInfo(raw);
+                if (info !== null) serverIds.add(info.id);
                 if (this.#adopt(raw, { external: true, activateOnFirst: true }) !== null) adopted = true;
               }
+              // session/list is authoritative. Remove records that the Host no
+              // longer reports, otherwise AI-closed / externally-closed
+              // sessions and repeated opens of the same COM port accumulate in
+              // the rail and tab strip for the life of the panel.
+              this.#reconcileSessions(serverIds);
               if (adopted) this.#ensureExpanded();
               this.#publish();
               return result;
@@ -2008,6 +2016,17 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           clearInterval(this.#presenceTimer);
         }
         this.#presenceTimer = null;
+      }
+
+      #reconcileSessions(serverIds) {
+        if (!(serverIds instanceof Set)) return;
+        for (const record of [...this.#sessions.values()]) {
+          if (serverIds.has(record.id)) continue;
+          // A local open RPC can be in flight while the list poll runs; keep
+          // its transient record until the next authoritative list.
+          if (record.state === 'connecting') continue;
+          this.#removeSession(record);
+        }
       }
 
       #adopt(raw, options = {}) {

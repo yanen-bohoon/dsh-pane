@@ -685,6 +685,31 @@ test('session/list adopts every server session, one tab each, and one stream per
   assert.equal(byClass(tree, 'dsl-session').length, 2);
 });
 
+test('session/list reconciliation removes sessions the Host no longer reports', async () => {
+  let sessions = sessionList(['s1', 's2']);
+  const router = makeRouter({
+    'serialLog/session/list': () => ({ ok: true, value: { sessions } }),
+  });
+  const booted = await prepare(boot({ router }));
+  assert.deepEqual([...booted.logModel.getSnapshot().tabs], ['s1', 's2']);
+  const s1Socket = booted.sockets.find(socket => socket.path.includes('sessionId=s1'));
+
+  sessions = sessionList(['s2']);
+  const result = await booted.logModel.refreshSessions();
+  const snapshot = booted.logModel.getSnapshot();
+  assert.equal(result.ok, true);
+  assert.deepEqual([...snapshot.sessions].map(session => session.id), ['s2']);
+  assert.deepEqual([...snapshot.tabs], ['s2']);
+  assert.equal(snapshot.activeSessionId, 's2');
+  assert.equal(s1Socket.closed, true);
+
+  sessions = [];
+  await booted.logModel.refreshSessions();
+  assert.deepEqual([...booted.logModel.getSnapshot().sessions], []);
+  assert.deepEqual([...booted.logModel.getSnapshot().tabs], []);
+  assert.equal(booted.logModel.getSnapshot().activeSessionId, null);
+});
+
 test('session/current is the fallback when session/list is unavailable', async () => {
   const router = makeRouter({
     'serialLog/session/list': {

@@ -61,7 +61,7 @@ An intermittent session keeps its id, buffered lines, subscribers, and log filte
 ## Documents
 
 - [Product Requirements Document](PRD.md)
-- [Real-project acceptance requirements](docs/REAL-PROJECT-ACCEPTANCE.md)
+- [Agent SSH acceptance tests](docs/AGENT-SSH-ACCEPTANCE.md)
 - [Issue Index](issues/README.md)
 
 ## Planned Shape

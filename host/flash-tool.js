@@ -50,8 +50,32 @@ const PARAMETERS = {
       default: DEFAULT_TIMEOUT_MS,
       description: 'Maximum process runtime in milliseconds. Defaults to 60000.',
     },
+    waitForDeviceMs: {
+      type: 'integer',
+      minimum: 0,
+      default: 0,
+      description: 'Wait up to this many milliseconds for an offline intermittent device to come online before flashing. 0 fails immediately with device/offline.',
+    },
   },
 };
+
+const DEVICE_LOST_PATTERNS = [
+  /device\s+(?:has\s+)?(?:been\s+)?(?:disconnected|removed|lost|unplugged)/i,
+  /failed to connect/i,
+  /no serial data received/i,
+  /could not open (?:the )?(?:serial )?port/i,
+  /device lost/i,
+  /timed out waiting for packet header/i,
+  /invalid head of packet/i,
+  /chip stopped responding/i,
+  /serial exception/i,
+  /device is not responding/i,
+];
+
+function isDeviceLostOutput(text) {
+  if (typeof text !== 'string' || text.length === 0) return false;
+  return DEVICE_LOST_PATTERNS.some((pattern) => pattern.test(text));
+}
 
 const OUTPUT_SCHEMA = {
   type: 'object',
@@ -114,6 +138,9 @@ function parseArgs(args = {}) {
   if (args.timeoutMs !== undefined && (!Number.isInteger(args.timeoutMs) || args.timeoutMs <= 0)) {
     return { ok: false, result: invalidArguments('timeoutMs must be a positive integer') };
   }
+  if (args.waitForDeviceMs !== undefined && (!Number.isInteger(args.waitForDeviceMs) || args.waitForDeviceMs < 0)) {
+    return { ok: false, result: invalidArguments('waitForDeviceMs must be a non-negative integer') };
+  }
 
   return {
     ok: true,
@@ -126,8 +153,62 @@ function parseArgs(args = {}) {
       baudRate: args.baudRate ?? DEFAULT_BAUD_RATE,
       verify: args.verify !== false,
       timeoutMs: args.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+      waitForDeviceMs: args.waitForDeviceMs ?? 0,
     },
   };
+}
+
+function sessionState(session) {
+  return typeof session?.getState === 'function' ? session.getState() : null;
+}
+
+/**
+ * Fail fast when a serial session is offline or ambiguous. An intermittent
+ * session may be awaited for `waitForDeviceMs`; after a successful wait the
+ * returned port reflects the new COM path.
+ *
+ * @returns {Promise<{ok: boolean, result?: object}>}
+ */
+async function ensureDeviceOnline({ session, info, waitForDeviceMs, signal }) {
+  if (session === null || session === undefined) return { ok: true };
+  const state = sessionState(session) ?? (typeof info?.state === 'string' ? info.state : null);
+  if (state === null || state === 'connected') return { ok: true };
+  if (state === 'ambiguous') {
+    return {
+      ok: false,
+      result: failure('device/ambiguous', '多个串口匹配该设备，请人工选择端口后再烧录', { state }),
+    };
+  }
+  if (state !== 'waiting-device' && state !== 'connecting' && state !== 'reconnecting' && state !== 'error') {
+    return { ok: true };
+  }
+
+  const offline = failure(
+    'device/offline',
+    '设备离线，等待唤醒后才能烧录',
+    { state },
+  );
+  if (!Number.isInteger(waitForDeviceMs) || waitForDeviceMs <= 0) return { ok: false, result: offline };
+  if (typeof session.waitForOnline !== 'function') {
+    return { ok: false, result: failure('device/timeout', '当前会话不支持等待设备上线', { state }) };
+  }
+
+  let waited;
+  try {
+    waited = await session.waitForOnline({ timeoutMs: waitForDeviceMs, signal });
+  } catch (error) {
+    const code = typeof error?.code === 'string' && error.code.startsWith('device/') ? error.code : 'device/offline';
+    return { ok: false, result: failure(code, error instanceof Error ? error.message : String(error), { state: sessionState(session) }) };
+  }
+  if (waited?.online !== true) {
+    return {
+      ok: false,
+      result: failure('device/timeout', `设备在 ${waitForDeviceMs}ms 内未上线`, {
+        state: waited?.state ?? sessionState(session),
+      }),
+    };
+  }
+  return { ok: true };
 }
 
 function activePortPath(service) {
@@ -216,8 +297,15 @@ function esptoolFailureCode(result, fallback) {
   const text = `${result?.stdout ?? ''}\n${result?.stderr ?? ''}`;
   if (/access (?:is )?denied|\bbusy\b|被占用/i.test(text)) return 'flash/port-busy';
   if (/driver|驱动/i.test(text)) return 'flash/driver-missing';
+  if (isDeviceLostOutput(text)) return 'flash/device-lost';
   if (/not found|cannot find|\benoent\b/i.test(text)) return 'flash/port-not-found';
   return fallback;
+}
+
+function resultIsDeviceLost(result) {
+  if (result === null || result === undefined) return false;
+  if (result?.error?.code === 'flash/device-lost') return true;
+  return isDeviceLostOutput(`${result.stdout ?? ''}\n${result.stderr ?? ''}`);
 }
 
 async function runEsptool({ processRunner, esptool, extraArgs, signal, timeoutMs, onStdout, onStderr }) {
@@ -464,11 +552,36 @@ function appendFlashChunk(service, text) {
   }
 }
 
+/**
+ * Preserve an intermittent session after the device disappeared mid-flash.
+ * Falls back to a bounded resume when the service does not implement the
+ * device-loss hook, so the session is never left suspended.
+ */
+async function noteDeviceLostSafely(service) {
+  try {
+    if (typeof service?.noteDeviceLost === 'function') {
+      await service.noteDeviceLost('烧录期间设备离线，等待重新出现');
+      workflowEvent(service, '烧录期间设备离线，等待重新出现。', 'offline');
+      return;
+    }
+    if (typeof service?.resumeAfterFlash === 'function') {
+      await service.resumeAfterFlash();
+      workflowEvent(service, 'Serial session resumed after device loss.', 'resume');
+    }
+  } catch (error) {
+    workflowEvent(service, `Serial session device-loss handling failed: ${error instanceof Error ? error.message : String(error)}`, 'failure');
+  }
+}
+
 async function runStandaloneProbe({ args, service, processRunner, resolveEsptool, signal }) {
   const active = typeof service?.getActiveSession === 'function' ? service.getActiveSession() : null;
   if (active === null || active === undefined) {
     return failure('session/not-found', '请先在 Serial Log 面板连接设备');
   }
+
+  const online = await ensureDeviceOnline({ session: active, info: null, waitForDeviceMs: args.waitForDeviceMs, signal });
+  if (!online.ok) return online.result;
+
   const info = typeof active.getInfo === 'function' ? active.getInfo() : null;
   const port = normalizePortPath(info?.path) ?? args.portPath;
   if (port === null) {
@@ -478,6 +591,7 @@ async function runStandaloneProbe({ args, service, processRunner, resolveEsptool
   let result = null;
   let suspended = false;
   let resumeError = null;
+  let deviceLost = false;
   try {
     workflowEvent(service, `Probe plan ready: ${port}.`, 'plan');
     const suspendedSession = await service.suspendForFlash();
@@ -495,6 +609,7 @@ async function runStandaloneProbe({ args, service, processRunner, resolveEsptool
         service,
         appendOutput: true,
       });
+      deviceLost = resultIsDeviceLost(result);
       workflowEvent(
         service,
         result.ok ? `Probe succeeded: ${result.chip ?? 'unknown chip'}.` : `Probe failed: ${result.error.code}.`,
@@ -506,12 +621,16 @@ async function runStandaloneProbe({ args, service, processRunner, resolveEsptool
     workflowEvent(service, `Probe failed: ${result.error.message}`, 'failure');
   } finally {
     if (suspended) {
-      try {
-        await service.resumeAfterFlash();
-        workflowEvent(service, 'Serial session resumed after probe.', 'resume');
-      } catch (error) {
-        resumeError = error instanceof Error ? error.message : String(error);
-        workflowEvent(service, `Serial session resume failed: ${resumeError}`, 'failure');
+      if (deviceLost) {
+        await noteDeviceLostSafely(service);
+      } else {
+        try {
+          await service.resumeAfterFlash();
+          workflowEvent(service, 'Serial session resumed after probe.', 'resume');
+        } catch (error) {
+          resumeError = error instanceof Error ? error.message : String(error);
+          workflowEvent(service, `Serial session resume failed: ${resumeError}`, 'failure');
+        }
       }
     }
   }
@@ -526,6 +645,17 @@ async function runFlashOperation({ action, args, service, processRunner, fileSys
   const active = typeof service?.getActiveSession === 'function' ? service.getActiveSession() : null;
   if (active === null || active === undefined) {
     return failure('session/not-found', '请先在 Serial Log 面板连接设备');
+  }
+
+  const online = await ensureDeviceOnline({
+    session: active,
+    info: null,
+    waitForDeviceMs: args.waitForDeviceMs,
+    signal: exec?.signal,
+  });
+  if (!online.ok) {
+    workflowEvent(service, `${action} blocked: ${online.result.error.message}`, 'failure');
+    return online.result;
   }
 
   const info = typeof active.getInfo === 'function' ? active.getInfo() : null;
@@ -574,6 +704,7 @@ async function runFlashOperation({ action, args, service, processRunner, fileSys
   let operationResult = null;
   let suspended = false;
   let resumeError = null;
+  let deviceLost = false;
   try {
     const suspendedSession = await service.suspendForFlash();
     if (suspendedSession === null) {
@@ -595,6 +726,7 @@ async function runFlashOperation({ action, args, service, processRunner, fileSys
         });
         if (!probe.ok) {
           operationResult = probe;
+          if (resultIsDeviceLost(probe)) deviceLost = true;
           workflowEvent(service, `${action} failed: ${probe.error.message}`, 'failure');
           canWrite = false;
         } else if (!chipsMatch(probe.chip, args.expectedChip)) {
@@ -664,6 +796,18 @@ async function runFlashOperation({ action, args, service, processRunner, fileSys
             };
           }
 
+          if (
+            resultIsDeviceLost(operationResult)
+            || isDeviceLostOutput(`${result.stdout}\n${result.stderr}`)
+          ) {
+            deviceLost = true;
+            if (operationResult !== null && !operationResult.ok && operationResult.error.code !== 'flash/device-lost') {
+              operationResult = {
+                ...operationResult,
+                error: { ...operationResult.error, code: 'flash/device-lost' },
+              };
+            }
+          }
           workflowEvent(
             service,
             operationResult.ok
@@ -684,12 +828,18 @@ async function runFlashOperation({ action, args, service, processRunner, fileSys
     workflowEvent(service, `${action} failed: ${operationResult.error.message}`, 'failure');
   } finally {
     if (suspended) {
-      try {
-        await service.resumeAfterFlash();
-        workflowEvent(service, 'Serial session resumed after flash.', 'resume');
-      } catch (error) {
-        resumeError = error instanceof Error ? error.message : String(error);
-        workflowEvent(service, `Serial session resume failed: ${resumeError}`, 'failure');
+      if (deviceLost) {
+        // The device vanished mid-flash. Keep an intermittent session in
+        // waiting-device; never hang trying to reopen a COM that is gone.
+        await noteDeviceLostSafely(service);
+      } else {
+        try {
+          await service.resumeAfterFlash();
+          workflowEvent(service, 'Serial session resumed after flash.', 'resume');
+        } catch (error) {
+          resumeError = error instanceof Error ? error.message : String(error);
+          workflowEvent(service, `Serial session resume failed: ${resumeError}`, 'failure');
+        }
       }
     }
   }
@@ -721,6 +871,16 @@ function buildTool({ service, processRunner, fileSystem, resolveEsptool, now }) 
       const startTime = now();
 
       if (values.action === 'plan') {
+        const active = typeof service?.getActiveSession === 'function' ? service.getActiveSession() : null;
+        if (active !== null && active !== undefined) {
+          const online = await ensureDeviceOnline({
+            session: active,
+            info: null,
+            waitForDeviceMs: values.waitForDeviceMs,
+            signal: exec?.signal,
+          });
+          if (!online.ok) return online.result;
+        }
         const built = await buildPlan({ args: values, fileSystem, service });
         if (!built.ok) return built.result;
         return { ok: true, action: 'plan', ...built.value };

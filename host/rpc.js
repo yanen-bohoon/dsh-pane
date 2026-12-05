@@ -16,6 +16,11 @@ const WRITE_ENCODINGS = ['utf8', 'hex', 'base64'];
 const DATA_BITS_VALUES = [5, 6, 7, 8];
 const PARITY_VALUES = ['none', 'even', 'odd'];
 const FLOW_VALUES = ['none', 'rtscts'];
+const PRESENCE_POLICIES = ['strict', 'intermittent'];
+
+function isDeviceErrorCode(code) {
+  return typeof code === 'string' && (code.startsWith('session/') || code.startsWith('port/') || code.startsWith('device/'));
+}
 
 export const SERIAL_LOG_ROUTE_PATH = '/api/serialLog/ports/list';
 export const SERIAL_LOG_METHOD = 'serialLog/ports/list';
@@ -92,7 +97,11 @@ function validateOpenPayload(payload) {
   }
 
   const path = typeof payload.path === 'string' ? payload.path.trim() : '';
-  if (path.length === 0) {
+  if (payload.presencePolicy !== undefined && !PRESENCE_POLICIES.includes(payload.presencePolicy)) {
+    return { ok: false, message: 'session/open presencePolicy must be strict or intermittent' };
+  }
+  const presencePolicy = payload.presencePolicy;
+  if (path.length === 0 && presencePolicy !== 'intermittent') {
     return { ok: false, message: 'session/open requires a non-empty path' };
   }
 
@@ -109,12 +118,35 @@ function validateOpenPayload(payload) {
     return { ok: false, message: 'session/open kind must be native, bridge, or unknown' };
   }
 
-  if (payload.stableId !== undefined && (typeof payload.stableId !== 'string' || payload.stableId.trim().length === 0)) {
+  const stableId = payload.stableId === undefined ? '' : (typeof payload.stableId === 'string' ? payload.stableId.trim() : '');
+  if (payload.stableId !== undefined && (typeof payload.stableId !== 'string' || stableId.length === 0)) {
     return { ok: false, message: 'session/open stableId must be a non-empty string' };
+  }
+  if (presencePolicy === 'intermittent' && stableId.length === 0) {
+    return { ok: false, message: 'session/open intermittent presencePolicy requires a stableId' };
   }
 
   if (payload.autoReconnect !== undefined && typeof payload.autoReconnect !== 'boolean') {
     return { ok: false, message: 'session/open autoReconnect must be a boolean' };
+  }
+
+  if (payload.absenceTimeoutMs !== undefined && (!Number.isInteger(payload.absenceTimeoutMs) || payload.absenceTimeoutMs < 0)) {
+    return { ok: false, message: 'session/open absenceTimeoutMs must be a non-negative integer' };
+  }
+
+  if (payload.waitForDeviceMs !== undefined && (!Number.isInteger(payload.waitForDeviceMs) || payload.waitForDeviceMs < 0)) {
+    return { ok: false, message: 'session/open waitForDeviceMs must be a non-negative integer' };
+  }
+
+  if (payload.reconnectDelaysMs !== undefined) {
+    if (!Array.isArray(payload.reconnectDelaysMs) || payload.reconnectDelaysMs.length === 0) {
+      return { ok: false, message: 'session/open reconnectDelaysMs must be a non-empty array' };
+    }
+    for (const delay of payload.reconnectDelaysMs) {
+      if (typeof delay !== 'number' || !Number.isFinite(delay) || delay < 0) {
+        return { ok: false, message: 'session/open reconnectDelaysMs must contain non-negative numbers' };
+      }
+    }
   }
 
   if (payload.maxLines !== undefined && (!Number.isInteger(payload.maxLines) || payload.maxLines <= 0)) {
@@ -152,10 +184,10 @@ function validateOpenPayload(payload) {
   return {
     ok: true,
     value: {
-      path,
+      ...path.length === 0 ? {} : { path },
       baudRate: payload.baudRate,
       ...payload.kind === undefined ? {} : { kind: payload.kind },
-      ...payload.stableId === undefined ? {} : { stableId: payload.stableId.trim() },
+      ...payload.stableId === undefined ? {} : { stableId },
       ...payload.autoReconnect === undefined ? {} : { autoReconnect: payload.autoReconnect },
       ...payload.maxLines === undefined ? {} : { maxLines: payload.maxLines },
       ...payload.maxBytes === undefined ? {} : { maxBytes: payload.maxBytes },
@@ -165,6 +197,10 @@ function validateOpenPayload(payload) {
       ...payload.flow === undefined ? {} : { flow: payload.flow },
       ...payload.rts === undefined ? {} : { rts: payload.rts },
       ...payload.dtr === undefined ? {} : { dtr: payload.dtr },
+      ...presencePolicy === undefined ? {} : { presencePolicy },
+      ...payload.absenceTimeoutMs === undefined ? {} : { absenceTimeoutMs: payload.absenceTimeoutMs },
+      ...payload.waitForDeviceMs === undefined ? {} : { waitForDeviceMs: payload.waitForDeviceMs },
+      ...payload.reconnectDelaysMs === undefined ? {} : { reconnectDelaysMs: [...payload.reconnectDelaysMs] },
     },
   };
 }
@@ -339,11 +375,7 @@ export function createSerialLogRpcHandler({ catalog, service } = {}) {
           const session = await service.open(validation.value);
           return { ok: true, value: { session: sessionInfo(session) } };
         } catch (error) {
-          const code = typeof error?.code === 'string'
-            && (error.code.startsWith('session/') || error.code.startsWith('port/'))
-            ? error.code
-            : OPEN_FAILED;
-          return failure(code, errorMessage(error));
+          return failure(isDeviceErrorCode(error?.code) ? error.code : OPEN_FAILED, errorMessage(error));
         }
       }
 
@@ -378,10 +410,7 @@ export function createSerialLogRpcHandler({ catalog, service } = {}) {
           }
           return { ok: true, value: { closed: true } };
         } catch (error) {
-          const code = typeof error?.code === 'string' && error.code.startsWith('session/')
-            ? error.code
-            : CLOSE_FAILED;
-          return failure(code, errorMessage(error));
+          return failure(isDeviceErrorCode(error?.code) ? error.code : CLOSE_FAILED, errorMessage(error));
         }
       }
 
@@ -421,11 +450,7 @@ export function createSerialLogRpcHandler({ catalog, service } = {}) {
             : validation.value.data.length;
           return { ok: true, value: { bytesWritten } };
         } catch (error) {
-          const code = typeof error?.code === 'string'
-            && (error.code.startsWith('session/') || error.code.startsWith('port/'))
-            ? error.code
-            : WRITE_FAILED;
-          return failure(code, errorMessage(error));
+          return failure(isDeviceErrorCode(error?.code) ? error.code : WRITE_FAILED, errorMessage(error));
         }
       }
 

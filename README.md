@@ -28,6 +28,20 @@ SSH is a separate, explicitly remote-only terminal path: `ssh_terminal` lets AI 
 
 `serial_flash` execution needs `esptool` available to the DSH Host (`python -m esptool`); `plan` works without it. The flashing workflow never lets AI open a separate COM port; AI and human have the same flash/erase rights with no approval prompt. Production serial I/O runs in a forked worker process so a native USB COM handle is released when the session is closed or suspended for esptool.
 
+## Intermittent Serial Devices
+
+A sender that sleeps for minutes and lets native USB disappear is supported as an expected offline state instead of an error. Set `presencePolicy: "intermittent"` together with a stable identity (`stableId`); `strict` remains the default for receivers and always-online boards.
+
+| Option | Meaning |
+|---|---|
+| `presencePolicy` | `strict` (default) or `intermittent`. Intermittent requires a `stableId`. |
+| `stableId` | PnP id or serial number used to rediscover the device; the old COM path is only a hint. |
+| `absenceTimeoutMs` | `0` (default) waits forever; a positive value ends the wait with `device/timeout` while keeping the session history. |
+| `reconnectDelaysMs` | Discovery backoff, defaults to `[250,500,1000,2000,5000,10000]`. |
+| `waitForDeviceMs` | For open/flash only: `0` returns a pending session, a positive budget waits for discovery. |
+
+An intermittent session keeps its id, buffered lines, subscribers, and log filters while in `waiting-device`; `serial_log` `tail`/`search` keep reading the buffer, and `serial_session wait-online` waits for the next wake-up instead of repeatedly calling `open`. When the device reappears the session path is migrated (for example `COM18 → COM21`), a workflow event is written into the shared buffer, and the session reconnects. Multiple matching devices produce `ambiguous` rather than a guess. `serial_flash` returns `device/offline` immediately for an offline session (unless `waitForDeviceMs` is given) and `flash/device-lost` if the device disappears during a write.
+
 ## Firmware Flashing
 
 - `esptool` must be installed for the Python used by DSH; `serial_flash` reports `flash/esptool-missing` otherwise.
@@ -47,6 +61,7 @@ SSH is a separate, explicitly remote-only terminal path: `ssh_terminal` lets AI 
 ## Documents
 
 - [Product Requirements Document](PRD.md)
+- [Real-project acceptance requirements](docs/REAL-PROJECT-ACCEPTANCE.md)
 - [Issue Index](issues/README.md)
 
 ## Planned Shape

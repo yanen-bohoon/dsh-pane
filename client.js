@@ -210,13 +210,56 @@ window.__ModuleLoader__.load({
       stateIdle: '空闲',
       stateConnected: '已连接',
       stateConnecting: '连接中',
-      stateReconnecting: '重连中',
+      stateReconnecting: '正在重连',
       stateDisconnecting: '断开中',
       stateDisconnected: '已断开',
       stateError: '错误',
       stateExternal: '外部',
       stateFlashing: '烧录中',
       stateResuming: '恢复中',
+      stateWaitingDevice: '等待设备唤醒',
+      stateAmbiguous: '多设备匹配歧义',
+      stateRestored: '已恢复',
+      presencePolicy: '在线策略',
+      presenceStrict: '严格在线',
+      presenceIntermittent: '间歇设备',
+      presenceIntermittentHint: '间歇设备 · 稳定 ID',
+      presencePolicyHint: '间歇设备睡眠时离线是正常状态；会话与日志保留，设备按稳定 ID 自动恢复。',
+      presenceStableId: '稳定 ID',
+      presenceStableIdPlaceholder: '序列号或 PnP ID',
+      presenceStableIdAuto: '已从端口自动读取稳定 ID，无需手动输入。',
+      presenceStableIdRequired: '间歇设备需要稳定 ID；请选择带序列号的端口或填写稳定 ID。',
+      presenceAbsenceTimeout: '离线等待',
+      presenceAbsenceInfinite: '无限等待',
+      presenceAbsenceMinutes: '{minutes} 分钟',
+      presenceReconnectBackoff: '重连退避：250ms → 500ms → 1s → 2s → 5s → 10s',
+      presenceOfflineExpected: '设备离线（预期）',
+      deviceOfflineEvent: '设备离线，等待重新出现',
+      presenceReconnecting: '正在重连',
+      presenceLastSeen: '最后在线 {time}',
+      presenceLastSeenUnknown: '最后在线时间未知',
+      presenceOfflineFor: '已离线 {duration}',
+      presenceReconnectAttempt: '重连尝试 {count}',
+      presenceRestoredPlain: '设备已恢复连接。',
+      presenceRestoredPath: '已恢复 · {from} → {to}',
+      presenceAmbiguousHint: '检测到多个设备匹配同一稳定 ID；请刷新端口后人工选择，面板不会自动猜测。',
+      presenceOfflineBlocked: '设备离线，等待唤醒后才能发送或烧录。',
+      presenceAmbiguousBlocked: '设备匹配歧义，请刷新端口人工选择后再操作。',
+      offlineActionBlocked: '设备离线，等待唤醒后才能{action}。',
+      offlineActionSend: '发送',
+      offlineActionFlash: '烧录',
+      durationUnderSecond: '不到 1 秒',
+      durationSeconds: '{seconds} 秒',
+      durationMinutes: '{minutes} 分 {seconds} 秒',
+      durationHours: '{hours} 小时 {minutes} 分钟',
+      errorDeviceOfflineTitle: '设备离线',
+      errorDeviceOfflineBody: '设备当前不在线。请等待设备唤醒后重试，或对该端口使用间歇设备策略以保持会话。',
+      errorDeviceTimeoutTitle: '等待设备超时',
+      errorDeviceTimeoutBody: '在限定时间内没有等到设备唤醒；请检查电源或线缆，然后重试。',
+      errorAmbiguousTitle: '多设备匹配歧义',
+      errorAmbiguousBody: '多个设备匹配同一稳定 ID，面板不会自动选择；请刷新端口并人工确认。',
+      errorStableIdTitle: '间歇设备缺少稳定 ID',
+      errorStableIdBody: '间歇设备必须绑定稳定的设备标识；请选择带序列号或 PnP ID 的端口。',
       layoutSingle: '单终端',
       layoutSplitV: '左右分栏',
       layoutSplitH: '上下分栏',
@@ -484,6 +527,49 @@ window.__ModuleLoader__.load({
       stateExternal: 'External',
       stateFlashing: 'Flashing',
       stateResuming: 'Resuming',
+      stateWaitingDevice: 'Waiting for device',
+      stateAmbiguous: 'Ambiguous device',
+      stateRestored: 'Restored',
+      presencePolicy: 'Presence policy',
+      presenceStrict: 'Strict',
+      presenceIntermittent: 'Intermittent',
+      presenceIntermittentHint: 'Intermittent device · stable ID',
+      presencePolicyHint: 'Going offline while asleep is normal for intermittent devices. Logs and filters stay; the device is matched by stable ID and the session recovers.',
+      presenceStableId: 'Stable ID',
+      presenceStableIdPlaceholder: 'Serial number or PnP ID',
+      presenceStableIdAuto: 'Stable ID was read from the port; manual entry is not required.',
+      presenceStableIdRequired: 'Intermittent mode requires a stable ID; choose a port with a serial number or enter one.',
+      presenceAbsenceTimeout: 'Offline wait',
+      presenceAbsenceInfinite: 'Wait forever',
+      presenceAbsenceMinutes: '{minutes} min',
+      presenceReconnectBackoff: 'Reconnect backoff: 250ms → 500ms → 1s → 2s → 5s → 10s',
+      presenceOfflineExpected: 'Device offline (expected)',
+      deviceOfflineEvent: 'Device offline; waiting for it to reappear',
+      presenceReconnecting: 'Reconnecting',
+      presenceLastSeen: 'Last seen {time}',
+      presenceLastSeenUnknown: 'Last seen time unknown',
+      presenceOfflineFor: 'Offline for {duration}',
+      presenceReconnectAttempt: 'Reconnect attempt {count}',
+      presenceRestoredPlain: 'Device connection restored.',
+      presenceRestoredPath: 'Restored · {from} → {to}',
+      presenceAmbiguousHint: 'Several devices match the same stable ID. Refresh ports and choose manually; the panel never guesses.',
+      presenceOfflineBlocked: 'Device offline; wait for it to wake before sending or flashing.',
+      presenceAmbiguousBlocked: 'The device match is ambiguous. Refresh ports and choose one before sending.',
+      offlineActionBlocked: 'Device offline; wait for it to wake before {action}.',
+      offlineActionSend: 'sending',
+      offlineActionFlash: 'flashing',
+      durationUnderSecond: 'less than 1s',
+      durationSeconds: '{seconds}s',
+      durationMinutes: '{minutes}m {seconds}s',
+      durationHours: '{hours}h {minutes}m',
+      errorDeviceOfflineTitle: 'Device offline',
+      errorDeviceOfflineBody: 'The device is not online right now. Wait for it to wake and retry, or use the intermittent policy for this port to keep the session.',
+      errorDeviceTimeoutTitle: 'Waiting for device timed out',
+      errorDeviceTimeoutBody: 'The device did not wake within the allowed time. Check power and cabling, then retry.',
+      errorAmbiguousTitle: 'Ambiguous device',
+      errorAmbiguousBody: 'Several devices match the same stable ID. The panel will not pick one; refresh ports and confirm manually.',
+      errorStableIdTitle: 'Intermittent mode needs a stable ID',
+      errorStableIdBody: 'Intermittent sessions must bind to a stable device identity; choose a port with a serial number or PnP ID.',
       layoutSingle: 'Single',
       layoutSplitV: 'Side by side',
       layoutSplitH: 'Stacked',
@@ -607,6 +693,10 @@ window.__ModuleLoader__.load({
       'session/closed': { title: 'errorSessionClosedTitle', body: 'errorSessionClosedBody', action: 'retry' },
       'stream/overflow': { title: 'errorOverflowTitle', body: 'errorOverflowBody', action: 'retry' },
       'reconnect/timeout': { title: 'errorReconnectTimeoutTitle', body: 'errorReconnectTimeoutBody', action: 'retry' },
+      'device/offline': { title: 'errorDeviceOfflineTitle', body: 'errorDeviceOfflineBody', action: 'retry' },
+      'device/timeout': { title: 'errorDeviceTimeoutTitle', body: 'errorDeviceTimeoutBody', action: 'retry' },
+      'device/ambiguous': { title: 'errorAmbiguousTitle', body: 'errorAmbiguousBody', action: 'refresh' },
+      'device/stable-id-required': { title: 'errorStableIdTitle', body: 'errorStableIdBody', action: 'refresh' },
       'ssh/validation-failed': { title: 'sshInvalidTitle', body: 'sshInvalidBody', action: 'retry' },
       'serialLog/ssh-invalid': { title: 'sshInvalidTitle', body: 'sshInvalidBody', action: 'retry' },
       'ssh/open-failed': { title: 'sshOpenFailedTitle', body: 'sshOpenFailedBody', action: 'retry' },
@@ -681,6 +771,17 @@ window.__ModuleLoader__.load({
       maxBytes: 33554432,
       error: null,
       statusMessage: '',
+      presencePolicy: 'strict',
+      stableId: '',
+      lastSeen: null,
+      offlineSince: null,
+      reconnectAttempt: null,
+      offlineDurationMs: 0,
+      restoredAt: null,
+      restoredFromPath: '',
+      offlineExpected: false,
+      sendDisabled: false,
+      flashDisabled: false,
       transport: 'serial',
       host: '',
       user: '',
@@ -885,6 +986,9 @@ window.__ModuleLoader__.load({
           configurable: false,
           writable: false,
         });
+      }
+      for (const key of ['event', 'fromPath', 'toPath']) {
+        if (typeof value[key] === 'string' && value[key] !== '') line[key] = value[key];
       }
       const source = normalizeSource(value.source)
         || normalizeSource(value.kind)
@@ -1424,6 +1528,8 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       'connecting',
       'connected',
       'reconnecting',
+      'waiting-device',
+      'ambiguous',
       'flashing',
       'resuming',
       'disconnecting',
@@ -1431,14 +1537,25 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       'error',
     ]);
     const SESSION_STATE_SET = new Set(SESSION_STATES);
+    // Offline-but-alive states are non-terminal: the Host keeps the session, so
+    // the tab, pane, logs, filters and selection must survive them.
     const ACTIVE_SESSION_STATES = new Set([
       'connecting',
       'connected',
       'reconnecting',
+      'waiting-device',
+      'ambiguous',
       'flashing',
       'resuming',
       'disconnecting',
     ]);
+    const PRESENCE_POLICIES = Object.freeze(['strict', 'intermittent']);
+    const DEFAULT_PRESENCE_POLICY = 'strict';
+    const PRESENCE_STATES = Object.freeze(['waiting-device', 'ambiguous']);
+    const PRESENCE_STATE_SET = new Set(PRESENCE_STATES);
+    const DEFAULT_RECONNECT_DELAYS_MS = Object.freeze([250, 500, 1000, 2000, 5000, 10000]);
+    const ABSENCE_TIMEOUT_CHOICES_MS = Object.freeze([0, 300000, 1800000]);
+    const PRESENCE_RESTORED_BADGE_MS = 120000;
     const DRAFT_CARD_PREFIX = 'port:';
     const SSH_DRAFT_CARD_ID = 'ssh-draft';
     const DEFAULT_CHARSET = 'UTF-8';
@@ -1452,6 +1569,32 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       if (state === 'closed') return 'disconnected';
       if (state === 'failed') return 'error';
       return SESSION_STATE_SET.has(state) ? state : null;
+    }
+
+    function normalizePresencePolicy(value) {
+      if (value === 'intermittent') return 'intermittent';
+      if (value === 'strict') return 'strict';
+      return null;
+    }
+
+    function presenceTimestamp(value) {
+      const date = hostTimeDate(value);
+      return date === null ? null : date.getTime();
+    }
+
+    function presenceAttempt(value) {
+      if (value === null || value === undefined || value === '') return null;
+      const number = Number(value);
+      if (!Number.isFinite(number) || number < 0) return null;
+      return Math.floor(number);
+    }
+
+    function isPresenceState(state) {
+      return PRESENCE_STATE_SET.has(state);
+    }
+
+    function isWriteBlockedState(state) {
+      return isPresenceState(state) || state === 'reconnecting';
     }
 
     function normalizeSessionInfo(value) {
@@ -1486,6 +1629,10 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         baudRate,
         kind: value.kind === 'native' || value.kind === 'bridge' ? value.kind : 'unknown',
         stableId: textValue(value.stableId),
+        presencePolicy: normalizePresencePolicy(value.presencePolicy),
+        lastSeen: presenceTimestamp(value.lastSeen),
+        offlineSince: presenceTimestamp(value.offlineSince),
+        reconnectAttempt: presenceAttempt(value.reconnectAttempt),
         state: normalizeSessionState(value.state),
         external: value.external === true,
       });
@@ -1511,6 +1658,10 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         baudRate: record.baudRate,
         kind: record.kind,
         stableId: record.stableId,
+        presencePolicy: record.presencePolicy ?? DEFAULT_PRESENCE_POLICY,
+        lastSeen: record.lastSeen ?? null,
+        offlineSince: record.offlineSince ?? null,
+        reconnectAttempt: record.reconnectAttempt ?? null,
         state: record.state,
       });
     }
@@ -1553,6 +1704,10 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           return 'stateConnecting';
         case 'reconnecting':
           return 'stateReconnecting';
+        case 'waiting-device':
+          return 'stateWaitingDevice';
+        case 'ambiguous':
+          return 'stateAmbiguous';
         case 'flashing':
           return 'stateFlashing';
         case 'resuming':
@@ -1619,6 +1774,8 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       #sshController = null;
       #lineSeq = 1_000_000;
       #pollTimer = null;
+      #presenceTimer = null;
+      #now;
 
       constructor(options = {}) {
         const portModel = options.portModel;
@@ -1643,6 +1800,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
         this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
         this.#resolveApprovalRpc = typeof options.resolveApproval === 'function' ? options.resolveApproval : null;
+        this.#now = typeof options.now === 'function' ? options.now : Date.now;
         this.#settingsStore = options.settingsStore ?? new SerialLogSettingsStore(null);
         if (!this.#settingsStore || typeof this.#settingsStore.get !== 'function') {
           throw new TypeError('SerialLogModel needs a settings store');
@@ -1682,12 +1840,14 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           if (this.#portModel.getSnapshot().status === 'idle') void this.#portModel.refresh();
           if (this.#listSessions !== null || this.#getCurrentSession !== null) void this.refreshSessions();
           this.#startSessionPolling();
+          this.#startPresenceTicker();
           this.#publish();
         }
         return () => {
           this.#listeners.delete(listener);
           if (this.#listeners.size === 0) {
             this.#stopSessionPolling();
+            this.#stopPresenceTicker();
             if (this.#portUnsubscribe !== null) {
               this.#portUnsubscribe();
               this.#portUnsubscribe = null;
@@ -1826,6 +1986,30 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         this.#pollTimer = null;
       }
 
+      #startPresenceTicker() {
+        if (this.#disposed || typeof setInterval !== 'function') return;
+        if (this.#presenceTimer !== null) return;
+        this.#presenceTimer = setInterval(() => {
+          if (this.#disposed || this.#listeners.size === 0) return;
+          let offline = false;
+          for (const record of this.#sessions.values()) {
+            if (isPresenceState(record.state) || record.state === 'reconnecting') {
+              offline = true;
+              break;
+            }
+          }
+          if (offline) this.#publish();
+        }, 1000);
+        this.#presenceTimer.unref?.();
+      }
+
+      #stopPresenceTicker() {
+        if (this.#presenceTimer !== null && typeof clearInterval === 'function') {
+          clearInterval(this.#presenceTimer);
+        }
+        this.#presenceTimer = null;
+      }
+
       #adopt(raw, options = {}) {
         const info = normalizeSessionInfo(raw);
         if (info === null) return null;
@@ -1860,6 +2044,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           ? this.#settings.maxLines
           : SETTINGS_DEFAULTS.maxLines;
         const transport = info.transport === 'ssh' ? 'ssh' : 'serial';
+        const state = info.state ?? 'connected';
         return {
           id: info.id,
           transport,
@@ -1872,7 +2057,13 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           port: transport === 'ssh' ? info.port : 0,
           label: transport === 'ssh' ? info.label : '',
           identityFile: transport === 'ssh' ? info.identityFile ?? '' : '',
-          state: info.state ?? 'connected',
+          presencePolicy: info.presencePolicy ?? DEFAULT_PRESENCE_POLICY,
+          lastSeen: info.lastSeen ?? null,
+          offlineSince: info.offlineSince ?? (isPresenceState(state) ? this.#now() : null),
+          reconnectAttempt: info.reconnectAttempt ?? null,
+          restoredAt: null,
+          restoredFromPath: '',
+          state,
           statusMessage: '',
           error: null,
           external,
@@ -1928,11 +2119,45 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           return;
         }
         if (record.transport === 'ssh') return;
+        const previousState = record.state;
+        const previousPath = record.path;
         if (info.path !== '') record.path = info.path;
         if (Number.isInteger(info.baudRate) && info.baudRate > 0) record.baudRate = info.baudRate;
         if (info.kind !== 'unknown') record.kind = info.kind;
         if (info.stableId !== '') record.stableId = info.stableId;
-        if (info.state !== null) record.state = info.state;
+        // Presence fields are only replaced when the Host actually reports them,
+        // so a sparse session/list poll never erases a reconnect attempt, the
+        // offline window or the policy chosen when the session was opened.
+        if (info.presencePolicy !== null) record.presencePolicy = info.presencePolicy;
+        if (info.lastSeen !== null) {
+          record.lastSeen = record.lastSeen === null ? info.lastSeen : Math.max(record.lastSeen, info.lastSeen);
+        }
+        if (info.offlineSince !== null) {
+          record.offlineSince = record.offlineSince === null
+            ? info.offlineSince
+            : Math.min(record.offlineSince, info.offlineSince);
+        }
+        if (info.reconnectAttempt !== null) {
+          // Live stream frames can be ahead of a poll; never roll the attempt
+          // counter back while the device is still expected to be offline.
+          record.reconnectAttempt = isPresenceState(record.state) && record.reconnectAttempt !== null
+            ? Math.max(record.reconnectAttempt, info.reconnectAttempt)
+            : info.reconnectAttempt;
+        }
+        if (info.state !== null) {
+          record.state = info.state;
+          if (isPresenceState(info.state)) {
+            if (record.offlineSince === null) record.offlineSince = this.#now();
+            if (!isPresenceState(previousState)) record.error = null;
+          } else if (info.state === 'connected') {
+            record.offlineSince = null;
+            if (isPresenceState(previousState)) {
+              record.restoredAt = this.#now();
+              record.restoredFromPath = previousPath;
+              record.reconnectAttempt = 0;
+            }
+          }
+        }
       }
 
       #openSocket(record) {
@@ -1973,14 +2198,18 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           if (this.#disposed || record.socket !== socket) return;
           record.socket = null;
           try { socket.close(); } catch { /* the carrier may already be closed */ }
-          record.state = 'error';
-          record.error = normalizeError({ code: 'serialLog/stream-error' }, 'serialLog/stream-error');
+          // An intermittent device's stream can fail while it is expected to be
+          // asleep; that is not a connection failure, so keep the offline state.
+          if (!isPresenceState(record.state)) {
+            record.state = 'error';
+            record.error = normalizeError({ code: 'serialLog/stream-error' }, 'serialLog/stream-error');
+          }
           this.#publish();
         });
         socket.addEventListener('close', () => {
           if (this.#disposed || record.socket !== socket) return;
           record.socket = null;
-          if (record.state !== 'disconnecting' && record.state !== 'error') {
+          if (record.state !== 'disconnecting' && record.state !== 'error' && !isPresenceState(record.state)) {
             record.state = 'disconnected';
             record.statusMessage = '';
             record.error = null;
@@ -2005,6 +2234,8 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
 
         if (frame.type === 'snapshot') {
           const info = normalizeSessionInfo(frame.session);
+          const previousState = record.state;
+          const previousPath = record.path;
           if (info !== null) {
             if (info.transport === 'ssh') {
               record.transport = 'ssh';
@@ -2019,11 +2250,24 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
               record.baudRate = info.baudRate;
               record.kind = info.kind === 'unknown' ? record.kind : info.kind;
               record.stableId = info.stableId === '' ? record.stableId : info.stableId;
-              record.state = info.state ?? 'connected';
+              if (info.presencePolicy !== null) record.presencePolicy = info.presencePolicy;
+              if (info.lastSeen !== null) record.lastSeen = info.lastSeen;
+              if (info.offlineSince !== null) record.offlineSince = info.offlineSince;
+              if (info.reconnectAttempt !== null) record.reconnectAttempt = info.reconnectAttempt;
+              if (info.state !== null) record.state = info.state;
+              if (isPresenceState(record.state)) {
+                if (record.offlineSince === null) record.offlineSince = this.#now();
+                record.error = null;
+              } else if (record.state === 'connected' && isPresenceState(previousState)) {
+                record.restoredAt = this.#now();
+                record.restoredFromPath = previousPath;
+                record.reconnectAttempt = 0;
+                record.offlineSince = null;
+                record.error = null;
+              }
             }
           }
-          record.lines = this.#adoptLines(record, normalizeLines(frame.lines));
-          record.selected.clear();
+          record.lines = this.#adoptLines(record, normalizeLines(frame.lines), record.selected);
           record.pendingLineCount = record.paused ? record.lines.length : 0;
           const dropped = Number(frame.droppedLines);
           if (Number.isFinite(dropped)) record.droppedLines = Math.max(0, Math.round(dropped));
@@ -2087,14 +2331,40 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         if (frame.type === 'state') {
           const state = normalizeSessionState(frame.state);
           if (state !== null) {
+            const previousState = record.state;
+            const previousPath = record.path;
             record.state = state;
             record.statusMessage = typeof frame.message === 'string' ? frame.message : '';
+            if (typeof frame.path === 'string' && frame.path.trim() !== '') {
+              record.path = frame.path.trim();
+            }
+            const policy = normalizePresencePolicy(frame.presencePolicy);
+            if (policy !== null) record.presencePolicy = policy;
+            const lastSeen = presenceTimestamp(frame.lastSeen);
+            if (lastSeen !== null) record.lastSeen = lastSeen;
+            const offlineSince = presenceTimestamp(frame.offlineSince);
+            if (offlineSince !== null) record.offlineSince = offlineSince;
+            const attempt = presenceAttempt(frame.reconnectAttempt);
+            if (attempt !== null) record.reconnectAttempt = attempt;
+            if (isPresenceState(state)) {
+              if (record.offlineSince === null) record.offlineSince = this.#now();
+              record.error = null;
+            } else if (state === 'connected' && isPresenceState(previousState)) {
+              record.restoredAt = this.#now();
+              record.restoredFromPath = previousPath;
+              record.reconnectAttempt = 0;
+              record.offlineSince = null;
+              record.error = null;
+            }
             if (state === 'connected' || state === 'connecting') record.error = null;
             if (state === 'error') {
+              const code = typeof frame.code === 'string' && frame.code !== ''
+                ? frame.code
+                : 'serialLog/stream-error';
               record.error = normalizeError({
-                code: 'serialLog/stream-error',
+                code,
                 message: typeof frame.message === 'string' ? frame.message : '',
-              }, 'serialLog/stream-error');
+              }, code);
             }
             if (state === 'disconnected') {
               record.pendingLineCount = 0;
@@ -2105,19 +2375,68 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           return;
         }
 
+        if (frame.type === 'event') {
+          const event = textValue(frame.event) || textValue(frame.code);
+          const line = normalizeLine({
+            text: typeof frame.text === 'string' ? frame.text : '',
+            hostTime: frame.hostTime === undefined ? this.#now() : frame.hostTime,
+            kind: typeof frame.kind === 'string' && frame.kind !== '' ? frame.kind : 'event',
+            source: frame.source === 'device' ? 'device' : undefined,
+            event,
+            fromPath: textValue(frame.fromPath) || textValue(frame.previousPath),
+            toPath: textValue(frame.toPath) || textValue(frame.path),
+          });
+          if (line !== null) {
+            record.lines = Object.freeze(capLines([...record.lines, ...this.#adoptLines(record, [line])]));
+            if (record.paused) record.pendingLineCount += 1;
+            this.#publish();
+          }
+          return;
+        }
+
         if (frame.type === 'error') {
           const raw = frame.error !== null && typeof frame.error === 'object'
             ? frame.error
             : { code: frame.code, message: frame.message };
-          record.error = normalizeError(raw, 'serialLog/stream-error');
-          record.state = 'error';
+          const error = normalizeError(raw, 'serialLog/stream-error');
+          if (error.code === 'device/ambiguous') {
+            record.state = 'ambiguous';
+            record.error = null;
+            record.statusMessage = error.message;
+            record.reconnectAttempt = record.reconnectAttempt ?? 0;
+            if (record.offlineSince === null) record.offlineSince = this.#now();
+          } else if (error.code === 'device/offline'
+            && (isPresenceState(record.state)
+              || (record.presencePolicy === 'intermittent' && record.state !== 'error'))) {
+            // Expected absence for an intermittent device: keep (or enter) the
+            // non-terminal waiting state and surface only the Host message,
+            // never a "connection failed" banner.
+            record.statusMessage = error.message;
+            record.error = null;
+            if (!isPresenceState(record.state)) {
+              record.state = 'waiting-device';
+              if (record.offlineSince === null) record.offlineSince = this.#now();
+            }
+          } else {
+            record.error = error;
+            record.state = 'error';
+          }
           this.#publish();
         }
       }
 
-      #adoptLines(record, lines) {
-        if (!Array.isArray(lines) || lines.length === 0) return EMPTY_LINES;
-        return Object.freeze(lines.map((line) => {
+      #adoptLines(record, lines, selected = null) {
+        if (!Array.isArray(lines) || lines.length === 0) {
+          if (selected !== null) selected.clear();
+          return EMPTY_LINES;
+        }
+        const selectedSignatures = new Set();
+        if (selected !== null && selected.size > 0) {
+          for (const line of record.lines) {
+            if (selected.has(line.id)) selectedSignatures.add(`${line.hostTime}|${line.text}`);
+          }
+        }
+        const adopted = lines.map((line) => {
           const next = { ...line };
           if (line.source === 'flash' || line.source === 'agent' || line.source === 'human' || line.source === 'device') {
             Object.defineProperty(next, 'source', {
@@ -2134,7 +2453,15 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
             writable: false,
           });
           return Object.freeze(next);
-        }));
+        });
+        if (selected !== null) {
+          // A reconnect snapshot must not drop the human's row selection.
+          selected.clear();
+          for (const line of adopted) {
+            if (selectedSignatures.has(`${line.hostTime}|${line.text}`)) selected.add(line.id);
+          }
+        }
+        return Object.freeze(adopted);
       }
 
       openDraft = (cardId) => {
@@ -2150,11 +2477,31 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         }
         const path = textValue(portRequest.path);
         if (path === '') return Promise.resolve(null);
-        const stableId = textValue(portRequest.stableId) || path;
+        const requestedStableId = textValue(portRequest.stableId);
+        const stableId = requestedStableId || path;
         let draft = this.#drafts.get(stableId) ?? null;
         if (draft === null) {
           draft = this.#makeDraftFromPort(portRequest, stableId);
           this.#drafts.set(stableId, draft);
+        }
+        const policy = normalizePresencePolicy(portRequest.presencePolicy);
+        if (policy !== null) draft.presencePolicy = policy;
+        if (policy === 'intermittent'
+          && Object.prototype.hasOwnProperty.call(portRequest, 'stableId')
+          && requestedStableId === '') {
+          // An explicit empty stable ID must fail rather than silently binding
+          // an intermittent session to a COM path.
+          draft.stableId = '';
+        }
+        const absence = Number(portRequest.absenceTimeoutMs);
+        if (Number.isInteger(absence) && absence >= 0) draft.absenceTimeoutMs = absence;
+        const waitForDevice = Number(portRequest.waitForDeviceMs);
+        if (Number.isInteger(waitForDevice) && waitForDevice >= 0) draft.waitForDeviceMs = waitForDevice;
+        if (Array.isArray(portRequest.reconnectDelaysMs)) {
+          const delays = portRequest.reconnectDelaysMs
+            .map(value => Number(value))
+            .filter(value => Number.isInteger(value) && value > 0);
+          if (delays.length > 0) draft.reconnectDelaysMs = delays;
         }
         return this.#startOpen(DRAFT_CARD_PREFIX + stableId, draft);
       };
@@ -2411,6 +2758,19 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
 
       #startOpen(cardId, draft) {
         if (this.#opening.has(cardId)) return this.#opening.get(cardId);
+        const presencePolicy = normalizePresencePolicy(draft.presencePolicy) ?? DEFAULT_PRESENCE_POLICY;
+        if (presencePolicy === 'intermittent' && textValue(draft.stableId) === '') {
+          const error = normalizeError({
+            code: 'device/stable-id-required',
+            message: 'intermittent presence requires a stableId',
+          }, 'device/stable-id-required');
+          this.#draftStates.set(cardId, { state: 'error', error });
+          this.#expandedCardId = cardId;
+          this.#expandedTouched = true;
+          this.#activeCardId = cardId;
+          this.#publish();
+          return Promise.resolve({ ok: false, error });
+        }
         const controller = new AbortController();
         this.#openControllers.set(cardId, controller);
         this.#draftStates.set(cardId, { state: 'connecting', error: null });
@@ -2418,11 +2778,28 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         this.#expandedTouched = true;
         this.#activeCardId = cardId;
         this.#publish();
+        const absenceTimeoutMs = Number.isInteger(draft.absenceTimeoutMs) && draft.absenceTimeoutMs >= 0
+          ? draft.absenceTimeoutMs
+          : 0;
+        const reconnectDelaysMs = Array.isArray(draft.reconnectDelaysMs) && draft.reconnectDelaysMs.length > 0
+          ? [...draft.reconnectDelaysMs]
+          : [...DEFAULT_RECONNECT_DELAYS_MS];
+        const waitForDeviceMs = Number.isInteger(draft.waitForDeviceMs) && draft.waitForDeviceMs >= 0
+          ? draft.waitForDeviceMs
+          : 0;
         const request = {
           path: draft.path,
           baudRate: draft.baudRate,
           kind: draft.kind,
           stableId: draft.stableId,
+          presencePolicy,
+          ...presencePolicy === 'intermittent'
+            ? {
+              absenceTimeoutMs,
+              reconnectDelaysMs,
+              waitForDeviceMs,
+            }
+            : {},
           autoReconnect: draft.autoReconnect === true,
           maxLines: this.#settings.maxLines ?? SETTINGS_DEFAULTS.maxLines,
           maxBytes: this.#settings.maxBytes ?? SETTINGS_DEFAULTS.maxBytes,
@@ -2452,12 +2829,14 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
               this.#publish();
               return { ok: false, error };
             }
+            const adoptedState = info.state ?? 'connected';
             const record = this.#adopt({
               ...info,
               path: info.path === '' ? draft.path : info.path,
               baudRate: Number.isInteger(info.baudRate) ? info.baudRate : draft.baudRate,
               stableId: info.stableId === '' ? draft.stableId : info.stableId,
-              state: 'connected',
+              presencePolicy,
+              state: adoptedState,
             }, { external: false, tab: true, activate: true });
             if (record !== null) {
               record.dataBits = draft.dataBits;
@@ -2467,7 +2846,15 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
               record.rts = draft.rts === true;
               record.dtr = draft.dtr === true;
               record.autoReconnect = draft.autoReconnect === true;
-              record.state = 'connected';
+              record.presencePolicy = presencePolicy;
+              record.absenceTimeoutMs = absenceTimeoutMs;
+              record.reconnectDelaysMs = reconnectDelaysMs;
+              record.waitForDeviceMs = waitForDeviceMs;
+              record.state = adoptedState;
+              record.lastSeen = info.lastSeen ?? record.lastSeen ?? null;
+              record.offlineSince = info.offlineSince
+                ?? (isPresenceState(adoptedState) ? this.#now() : null);
+              record.reconnectAttempt = info.reconnectAttempt ?? record.reconnectAttempt ?? null;
               record.error = null;
               this.#draftStates.delete(cardId);
               this.#expandedCardId = record.id;
@@ -2566,6 +2953,8 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           if (record.state === 'connected'
             || record.state === 'connecting'
             || record.state === 'reconnecting'
+            || record.state === 'waiting-device'
+            || record.state === 'ambiguous'
             || record.state === 'flashing'
             || record.state === 'resuming') {
             return this.closeSession(record.id);
@@ -2598,7 +2987,15 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           baudRate: record.baudRate,
           kind: record.kind,
           stableId: record.stableId,
+          presencePolicy: record.presencePolicy ?? DEFAULT_PRESENCE_POLICY,
         };
+        if (record.presencePolicy === 'intermittent') {
+          payload.absenceTimeoutMs = Number.isInteger(record.absenceTimeoutMs) ? record.absenceTimeoutMs : 0;
+          payload.reconnectDelaysMs = Array.isArray(record.reconnectDelaysMs)
+            ? [...record.reconnectDelaysMs]
+            : [...DEFAULT_RECONNECT_DELAYS_MS];
+          payload.waitForDeviceMs = Number.isInteger(record.waitForDeviceMs) ? record.waitForDeviceMs : 0;
+        }
         const closed = await this.closeSession(record.id);
         if (!closed || closed.ok !== true) return closed;
         return this.openPort(payload);
@@ -2663,7 +3060,12 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
 
       #makeDraftFromPort(port, stableId) {
         return {
+          key: stableId,
           stableId,
+          presencePolicy: normalizePresencePolicy(port.presencePolicy) ?? DEFAULT_PRESENCE_POLICY,
+          absenceTimeoutMs: 0,
+          reconnectDelaysMs: [...DEFAULT_RECONNECT_DELAYS_MS],
+          waitForDeviceMs: 0,
           path: textValue(port.path),
           name: textValue(port.name) || textValue(port.path),
           kind: port.kind === 'native' || port.kind === 'bridge' ? port.kind : 'unknown',
@@ -2799,6 +3201,13 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         };
       }
 
+      #offlineDurationMs(record) {
+        if (record === null || record === undefined) return 0;
+        if (!isPresenceState(record.state) && record.state !== 'reconnecting') return 0;
+        if (record.offlineSince === null || record.offlineSince === undefined) return 0;
+        return Math.max(0, this.#now() - record.offlineSince);
+      }
+
       #cardForSession(record) {
         if (record.transport === 'ssh') {
           return {
@@ -2830,6 +3239,18 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           name: port?.name || record.path,
           baudRate: record.baudRate,
           kind: record.kind,
+          stableId: record.stableId,
+          presencePolicy: record.presencePolicy ?? DEFAULT_PRESENCE_POLICY,
+          absenceTimeoutMs: Number.isInteger(record.absenceTimeoutMs) ? record.absenceTimeoutMs : 0,
+          reconnectDelaysMs: Array.isArray(record.reconnectDelaysMs)
+            ? Object.freeze([...record.reconnectDelaysMs])
+            : DEFAULT_RECONNECT_DELAYS_MS,
+          lastSeen: record.lastSeen ?? null,
+          offlineSince: record.offlineSince ?? null,
+          reconnectAttempt: record.reconnectAttempt ?? null,
+          offlineDurationMs: this.#offlineDurationMs(record),
+          restoredAt: record.restoredAt ?? null,
+          restoredFromPath: record.restoredFromPath ?? '',
           state: record.state,
           external: record.external,
           expanded: this.#expandedCardId === record.id,
@@ -2846,7 +3267,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       }
 
       #cardForDraft(draft) {
-        const cardId = DRAFT_CARD_PREFIX + draft.stableId;
+        const cardId = DRAFT_CARD_PREFIX + (draft.key ?? draft.stableId);
         const status = this.#draftStates.get(cardId) ?? null;
         const state = status?.state ?? 'idle';
         return {
@@ -2857,6 +3278,14 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           name: draft.name || draft.path,
           baudRate: draft.baudRate,
           kind: draft.kind,
+          stableId: draft.stableId,
+          presencePolicy: draft.presencePolicy ?? DEFAULT_PRESENCE_POLICY,
+          absenceTimeoutMs: draft.absenceTimeoutMs ?? 0,
+          reconnectDelaysMs: draft.reconnectDelaysMs ?? DEFAULT_RECONNECT_DELAYS_MS,
+          lastSeen: null,
+          offlineSince: null,
+          reconnectAttempt: null,
+          offlineDurationMs: 0,
           state,
           external: false,
           expanded: this.#expandedCardId === cardId,
@@ -3188,6 +3617,29 @@ toggleSession = (cardId) => {
         for (const key of ['rts', 'dtr', 'autoReconnect']) {
           if (Object.prototype.hasOwnProperty.call(patch, key)) draft[key] = patch[key] === true;
         }
+        if (Object.prototype.hasOwnProperty.call(patch, 'presencePolicy')) {
+          const policy = normalizePresencePolicy(patch.presencePolicy);
+          if (policy !== null) draft.presencePolicy = policy;
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, 'stableId')) {
+          // The card identity stays keyed to the original port identity
+          // (draft.key), so the stable ID can be edited or cleared freely.
+          draft.stableId = textValue(patch.stableId);
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, 'absenceTimeoutMs')) {
+          const absence = Number(patch.absenceTimeoutMs);
+          if (Number.isInteger(absence) && absence >= 0) draft.absenceTimeoutMs = absence;
+        }
+        if (Array.isArray(patch.reconnectDelaysMs)) {
+          const delays = patch.reconnectDelaysMs
+            .map(value => Number(value))
+            .filter(value => Number.isInteger(value) && value > 0);
+          if (delays.length > 0) draft.reconnectDelaysMs = delays;
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, 'waitForDeviceMs')) {
+          const wait = Number(patch.waitForDeviceMs);
+          if (Number.isInteger(wait) && wait >= 0) draft.waitForDeviceMs = wait;
+        }
         this.#publish();
       };
 
@@ -3460,6 +3912,23 @@ toggleSession = (cardId) => {
         const limit = Number.isFinite(requested) && requested > 0
           ? Math.min(500, Math.max(1, Math.floor(requested)))
           : 100;
+        const isSshSession = record !== null && record.transport === 'ssh';
+        const isoOrNone = value => {
+          const date = hostTimeDate(value);
+          return date === null ? 'none' : date.toISOString();
+        };
+        const presencePolicyLabel = record === null
+          ? 'none'
+          : (isSshSession ? 'n/a' : record.presencePolicy ?? DEFAULT_PRESENCE_POLICY);
+        const presenceStableId = record === null
+          ? 'none'
+          : (isSshSession ? 'n/a' : (record.stableId || 'none'));
+        const presenceState = record === null ? 'none' : (record.state || 'unknown');
+        const presenceLastSeen = record === null || isSshSession ? null : record.lastSeen ?? null;
+        const presenceOfflineSince = record === null || isSshSession ? null : record.offlineSince ?? null;
+        const presenceReconnectAttempt = record === null || isSshSession
+          ? null
+          : record.reconnectAttempt ?? null;
         const header = [
           'IO Workbench AI Summary',
           `status: ${record === null ? 'no-session' : record.state || 'unknown'}`,
@@ -3483,6 +3952,15 @@ toggleSession = (cardId) => {
           'omittedLines: 0',
           'timeRange: none - none',
           'ansi: preserved',
+          `presencePolicy: ${presencePolicyLabel}`,
+          `stableId: ${presenceStableId}`,
+          `state: ${presenceState}`,
+          `lastSeen: ${presenceLastSeen === null ? 'none' : presenceLastSeen}`,
+          `lastSeenAt: ${isoOrNone(presenceLastSeen)}`,
+          `offlineSince: ${presenceOfflineSince === null ? 'none' : presenceOfflineSince}`,
+          `offlineSinceAt: ${isoOrNone(presenceOfflineSince)}`,
+          `reconnectAttempt: ${presenceReconnectAttempt === null ? 'none' : presenceReconnectAttempt}`,
+          `offlineForMs: ${record === null || isSshSession ? 0 : this.#offlineDurationMs(record)}`,
         ];
         if (record === null) {
           header.push('noActiveSession: true');
@@ -3564,6 +4042,15 @@ toggleSession = (cardId) => {
         const record = this.#target(sessionId);
         if (record === null) {
           return { ok: false, error: { code: 'serialLog/no-session', message: 'no active session' } };
+        }
+        if (isWriteBlockedState(record.state)) {
+          return {
+            ok: false,
+            error: {
+              code: record.state === 'ambiguous' ? 'device/ambiguous' : 'device/offline',
+              message: 'device is offline; wait for it to wake before flashing',
+            },
+          };
         }
         const pending = record.pendingApproval;
         if (pending === null) {
@@ -3647,6 +4134,7 @@ toggleSession = (cardId) => {
           if (this.#disposed || record.pendingApproval === null) return;
           this.#publish();
         }, 1000);
+        record.approvalTimer.unref?.();
       }
 
       #stopApprovalTimer(record) {
@@ -3693,6 +4181,21 @@ toggleSession = (cardId) => {
         const record = this.#target(sessionId);
         if (record === null) {
           return { ok: false, error: { code: 'serialLog/no-session', message: 'no active session' } };
+        }
+        if (isWriteBlockedState(record.state)) {
+          const code = record.state === 'ambiguous' ? 'device/ambiguous' : 'device/offline';
+          record.sendStatus = 'error';
+          record.sendError = code;
+          this.#publish();
+          return {
+            ok: false,
+            error: {
+              code,
+              message: record.state === 'ambiguous'
+                ? 'multiple devices match; choose one before writing'
+                : 'device is offline; waiting for it to wake',
+            },
+          };
         }
         if (this.#writeSession === null) {
           record.sendStatus = 'error';
@@ -3883,6 +4386,7 @@ toggleSession = (cardId) => {
         if (this.#disposed) return;
         this.#disposed = true;
         this.#stopSessionPolling();
+        this.#stopPresenceTicker();
         this.#listController?.abort();
         this.#listController = null;
         this.#listRequest = null;
@@ -3974,6 +4478,20 @@ toggleSession = (cardId) => {
           baudRate: isSsh ? 0 : record.baudRate,
           kind: isSsh ? 'ssh' : record.kind,
           stableId: record.stableId,
+          presencePolicy: record.presencePolicy ?? DEFAULT_PRESENCE_POLICY,
+          absenceTimeoutMs: Number.isInteger(record.absenceTimeoutMs) ? record.absenceTimeoutMs : 0,
+          reconnectDelaysMs: Array.isArray(record.reconnectDelaysMs)
+            ? Object.freeze([...record.reconnectDelaysMs])
+            : DEFAULT_RECONNECT_DELAYS_MS,
+          lastSeen: record.lastSeen ?? null,
+          offlineSince: record.offlineSince ?? null,
+          reconnectAttempt: record.reconnectAttempt ?? null,
+          offlineDurationMs: isSsh ? 0 : this.#offlineDurationMs(record),
+          restoredAt: record.restoredAt ?? null,
+          restoredFromPath: record.restoredFromPath ?? '',
+          offlineExpected: isSsh ? false : isPresenceState(record.state),
+          sendDisabled: isSsh ? false : isWriteBlockedState(record.state),
+          flashDisabled: isSsh ? false : isWriteBlockedState(record.state),
           host: isSsh ? record.host : '',
           user: isSsh ? record.user : '',
           port: isSsh ? record.port : 0,
@@ -4100,6 +4618,17 @@ toggleSession = (cardId) => {
             approvalExpired: activeView?.approvalExpired,
             statusMessage: activeView?.statusMessage,
             error: activeView?.error,
+            presencePolicy: activeView?.presencePolicy ?? DEFAULT_PRESENCE_POLICY,
+            stableId: activeView?.stableId ?? '',
+            lastSeen: activeView?.lastSeen ?? null,
+            offlineSince: activeView?.offlineSince ?? null,
+            reconnectAttempt: activeView?.reconnectAttempt ?? null,
+            offlineDurationMs: activeView?.offlineDurationMs ?? 0,
+            restoredAt: activeView?.restoredAt ?? null,
+            restoredFromPath: activeView?.restoredFromPath ?? '',
+            offlineExpected: activeView?.offlineExpected ?? false,
+            sendDisabled: activeView?.sendDisabled ?? false,
+            flashDisabled: activeView?.flashDisabled ?? false,
           };
         return {
           ...EMPTY_SERIAL_SNAPSHOT,
@@ -4397,6 +4926,52 @@ const PANEL_CSS = `.dsl-panel {
   border-top: 1px solid var(--dsl-line);
   background: var(--dsl-surface);
 }
+.dsl-presence-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0 0 6px;
+  padding: 6px 8px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  background: var(--dsl-surface-muted);
+  color: var(--dsl-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.dsl-presence-summary b { color: var(--dsl-text); font-size: 12px; }
+.dsl-presence-summary.dsl-presence-offline {
+  border-color: color-mix(in srgb, var(--dsl-warn) 35%, var(--dsl-line));
+  background: var(--dsl-warn-soft);
+}
+.dsl-presence-summary.dsl-presence-offline b { color: var(--dsl-warn); }
+.dsl-presence-summary.dsl-presence-ambiguous {
+  border-color: color-mix(in srgb, var(--dsl-danger) 35%, var(--dsl-line));
+  background: var(--dsl-danger-soft);
+}
+.dsl-presence-summary.dsl-presence-ambiguous b { color: var(--dsl-danger); }
+.dsl-presence-summary.dsl-presence-reconnecting {
+  border-color: color-mix(in srgb, var(--dsl-primary) 30%, var(--dsl-line));
+  background: color-mix(in srgb, var(--dsl-primary) 8%, var(--dsl-surface));
+}
+.dsl-presence-summary.dsl-presence-reconnecting b { color: var(--dsl-primary); }
+.dsl-presence-summary.dsl-presence-restored {
+  border-color: color-mix(in srgb, var(--dsl-success) 35%, var(--dsl-line));
+  background: var(--dsl-success-soft);
+}
+.dsl-presence-summary.dsl-presence-restored b { color: var(--dsl-success-ink); }
+.dsl-presence-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin: 2px 0 6px;
+  color: var(--dsl-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.dsl-presence-hint-text { flex: 1 1 100%; }
+.dsl-presence-error { flex: 1 1 100%; color: var(--dsl-danger); }
 .dsl-field {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);
@@ -4799,6 +5374,11 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-log-row.dsl-source-agent { box-shadow: inset 2px 0 0 var(--dsl-ai); }
 .dsl-log-row.dsl-source-flash { box-shadow: inset 2px 0 0 var(--dsl-accent); }
 .dsl-log-row.dsl-log-line-human { border-left-color: var(--dsl-warn); }
+.dsl-log-row.dsl-log-event {
+  background: var(--dsl-success-soft);
+  box-shadow: inset 2px 0 0 var(--dsl-success);
+}
+.dsl-log-row.dsl-log-event .dsl-log-msg { color: var(--dsl-success-ink); }
 .dsl-log-time { color: var(--dsl-muted); padding-top: 1px; white-space: nowrap; }
 .dsl-log-dir { color: var(--dsl-muted); padding-top: 1px; font-size: 12px; white-space: nowrap; }
 .dsl-log-dir.dsl-rx { color: var(--dsl-accent-ink); }
@@ -4973,6 +5553,47 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-approval-main span { font-size: 12px; color: var(--dsl-muted); overflow-wrap: anywhere; }
 .dsl-approval-actions { display: flex; align-items: center; gap: 5px; flex: none; }
 .dsl-approval-actions .dsl-btn { width: auto; height: 26px; padding: 0 8px; font-size: 11px; }
+.dsl-presence {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 6px 9px;
+  border-bottom: 1px solid var(--dsl-line);
+  background: var(--dsl-surface-muted);
+  color: var(--dsl-text);
+  font-size: 12px;
+  line-height: 1.45;
+  flex: none;
+}
+.dsl-presence .dsl-dot { margin-top: 5px; }
+.dsl-presence-main { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.dsl-presence-main b { font-size: 12px; }
+.dsl-presence-sub { color: var(--dsl-muted); }
+.dsl-presence-bit { color: var(--dsl-muted); font-variant-numeric: tabular-nums; }
+.dsl-presence-offline {
+  border-bottom-color: color-mix(in srgb, var(--dsl-warn) 35%, var(--dsl-line));
+  background: var(--dsl-warn-soft);
+}
+.dsl-presence-offline b { color: var(--dsl-warn); }
+.dsl-presence-ambiguous {
+  border-bottom-color: color-mix(in srgb, var(--dsl-danger) 35%, var(--dsl-line));
+  background: var(--dsl-danger-soft);
+}
+.dsl-presence-ambiguous b { color: var(--dsl-danger); }
+.dsl-presence-reconnecting {
+  border-bottom-color: color-mix(in srgb, var(--dsl-primary) 30%, var(--dsl-line));
+  background: color-mix(in srgb, var(--dsl-primary) 8%, var(--dsl-surface));
+}
+.dsl-presence-reconnecting b { color: var(--dsl-primary); }
+.dsl-presence-restored {
+  border-bottom-color: color-mix(in srgb, var(--dsl-success) 35%, var(--dsl-line));
+  background: var(--dsl-success-soft);
+}
+.dsl-presence-restored b { color: var(--dsl-success-ink); }
+.dsl-presence .dsl-btn { width: auto; flex: none; align-self: center; }
+.dsl-term-composer.dsl-offline .dsl-tc-input,
+.dsl-term-input-line.dsl-offline .dsl-term-entry { opacity: .7; }
+.dsl-term-composer.dsl-offline .dsl-tc-input:disabled { cursor: not-allowed; }
 .dsl-pane-error {
   padding: 6px 9px;
   border-bottom: 1px solid color-mix(in srgb, var(--dsl-danger) 30%, var(--dsl-line));
@@ -5372,6 +5993,10 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
         case 'connecting':
         case 'reconnecting':
           return 'dsl-tag dsl-tag-blue';
+        case 'waiting-device':
+          return 'dsl-tag dsl-tag-orange';
+        case 'ambiguous':
+          return 'dsl-tag dsl-tag-red';
         case 'flashing':
         case 'resuming':
         case 'disconnecting':
@@ -5395,6 +6020,8 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
         case 'resuming':
         case 'disconnecting':
           return 'dsl-dot dsl-dot-blue';
+        case 'ambiguous':
+          return 'dsl-dot dsl-dot-red';
         case 'error':
           return 'dsl-dot dsl-dot-red';
         case 'disconnected':
@@ -5417,6 +6044,144 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
       if (!Number.isFinite(number)) return '0';
       const rounded = Math.max(0, Math.round(number));
       return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+
+    function formatPresenceClock(value, fallback) {
+      const date = hostTimeDate(value);
+      if (date === null || Number.isNaN(date.getTime())) return fallback;
+      const pad = (number, length = 2) => String(number).padStart(length, '0');
+      return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    }
+
+    function formatPresenceDuration(value, t) {
+      const number = Number(value);
+      const totalSeconds = Number.isFinite(number) && number > 0 ? Math.floor(number / 1000) : 0;
+      if (totalSeconds < 1) return t('durationUnderSecond');
+      if (totalSeconds < 60) return t('durationSeconds', { seconds: totalSeconds });
+      const minutes = Math.floor(totalSeconds / 60);
+      const seconds = totalSeconds % 60;
+      if (minutes < 60) return t('durationMinutes', { minutes, seconds });
+      const hours = Math.floor(minutes / 60);
+      return t('durationHours', { hours, minutes: minutes % 60 });
+    }
+
+    function presenceStatusBits(t, source) {
+      const bits = [];
+      if (source === null || source === undefined) return bits;
+      if (source.lastSeen === null || source.lastSeen === undefined) {
+        bits.push(t('presenceLastSeenUnknown'));
+      } else {
+        bits.push(t('presenceLastSeen', {
+          time: formatPresenceClock(source.lastSeen, t('notAvailable')),
+        }));
+      }
+      if (source.offlineSince !== null && source.offlineSince !== undefined) {
+        bits.push(t('presenceOfflineFor', {
+          duration: formatPresenceDuration(source.offlineDurationMs, t),
+        }));
+      }
+      if (Number.isInteger(source.reconnectAttempt) && source.reconnectAttempt > 0) {
+        bits.push(t('presenceReconnectAttempt', { count: source.reconnectAttempt }));
+      }
+      return bits;
+    }
+
+    function isPresenceEventLine(line) {
+      if (line === null || typeof line !== 'object') return false;
+      if (line.direction === 'tx') return false;
+      const kind = typeof line.kind === 'string' ? line.kind : '';
+      // The Host writes presence/offline workflow events with source 'agent';
+      // they still belong to the device transcript, not to the AI output.
+      if (kind === 'presence' || kind === 'offline' || kind === 'workflow') return true;
+      if (typeof line.event === 'string' && line.event !== '') return true;
+      if (kind !== 'event') return false;
+      const source = normalizeSource(line.source);
+      return source !== 'agent' && source !== 'flash' && source !== 'human';
+    }
+
+    function presenceEventInfo(t, line) {
+      if (!isPresenceEventLine(line)) return null;
+      const code = typeof line.event === 'string' ? line.event : '';
+      const normalized = code.toLowerCase();
+      const kind = typeof line.kind === 'string' ? line.kind : '';
+      const raw = typeof line.text === 'string' ? line.text : '';
+      let from = typeof line.fromPath === 'string' ? line.fromPath : '';
+      let to = typeof line.toPath === 'string' ? line.toPath : '';
+      if (from === '' && to === '') {
+        const parsed = /(?:路径|path)[^0-9A-Za-z]*([^\s→]+)\s*→\s*([^\s]+)/i.exec(raw);
+        if (parsed !== null) {
+          from = parsed[1];
+          to = parsed[2];
+        }
+      }
+      const restoredRaw = /重新上线|已恢复|恢复连接|restored|reconnected|device (?:is )?online|reappear/i.test(raw);
+      const offlineRaw = /设备离线|等待重新出现|offline|waiting for .*device/i.test(raw);
+      if (/ambiguous/.test(normalized)
+        || /歧义|多个串口匹配|多个设备匹配|multiple devices? match/i.test(raw)) {
+        return { tag: t('stateAmbiguous'), text: t('presenceAmbiguousHint'), event: 'ambiguous' };
+      }
+      if (kind === 'offline') {
+        return {
+          tag: t('presenceOfflineExpected'),
+          text: t('deviceOfflineEvent'),
+          event: 'offline',
+        };
+      }
+      if (/offline|lost|absent|sleep/.test(normalized) || offlineRaw) {
+        return {
+          tag: t('presenceOfflineExpected'),
+          text: raw === '' || offlineRaw ? t('deviceOfflineEvent') : raw,
+          event: code || 'offline',
+        };
+      }
+      if (kind === 'presence' || restoredRaw || /restor|reconnect|online|ready|wake/.test(normalized)) {
+        const text = from !== '' && to !== '' && from !== to
+          ? t('presenceRestoredPath', { from, to })
+          : (raw !== '' ? raw : t('presenceRestoredPlain'));
+        return { tag: t('stateRestored'), text, event: code || 'restored' };
+      }
+      if (kind === 'workflow') {
+        return { tag: null, text: raw, event: code || kind };
+      }
+      if (/waiting/.test(normalized)) {
+        return { tag: t('stateWaitingDevice'), text: raw, event: code || 'waiting' };
+      }
+      if (/ambiguous/.test(normalized)) {
+        return { tag: t('stateAmbiguous'), text: raw, event: code || 'ambiguous' };
+      }
+      return { tag: null, text: raw, event: code };
+    }
+
+    function presenceEventClass(event) {
+      if (/restor|reconnect|online|ready|wake/.test(event)) return 'dsl-tag dsl-tag-green';
+      if (/ambiguous/.test(event)) return 'dsl-tag dsl-tag-red';
+      return 'dsl-tag dsl-tag-orange';
+    }
+
+    function renderPresenceEventLine(t, session, line, index) {
+      const info = presenceEventInfo(t, line);
+      if (info === null) return null;
+      const lineKey = Number.isInteger(line.id) ? line.id : index;
+      const pieces = [];
+      if (info.tag !== null) {
+        pieces.push(h('span', { className: presenceEventClass(info.event), key: 'event-tag' }, info.tag));
+      }
+      if (info.text !== '') pieces.push(info.text);
+      return h('div', {
+        className: 'dsl-log-row dsl-log-event',
+        key: lineKey,
+        'data-dsl-line': lineKey,
+        'data-dsl-direction': 'sys',
+        'data-dsl-source': 'device',
+        'data-dsl-event': info.event,
+        title: line.text,
+        onClick: () => {},
+      },
+        h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))),
+        h('span', { className: 'dsl-log-dir dsl-sys' }, 'SYS'),
+        h('span', { className: 'dsl-log-level' }, '·'),
+        h('span', { className: 'dsl-log-msg' }, pieces),
+      );
     }
 
     function downloadLogText(text, filename) {
@@ -5463,6 +6228,8 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
     function sendErrorLabel(t, session) {
       const value = session.sendError ?? '';
       if (value === '') return '';
+      if (value === 'device/offline') return t('presenceOfflineBlocked');
+      if (value === 'device/ambiguous') return t('presenceAmbiguousBlocked');
       if (value === 'serialLog/invalid-hex') return t('invalidHex');
       if (value === 'serialLog/non-ascii') return t('nonAsciiPayload');
       if (value === 'serialLog/empty-payload') return t('emptyPayload');
@@ -5509,6 +6276,9 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
     }
 
     function renderLogLine(t, logModel, session, line, index) {
+      if (isPresenceEventLine(line)) {
+        return renderPresenceEventLine(t, session, line, index);
+      }
       const parsed = session.rawMode ? null : parseEspLogLine(line.text);
       const isTx = line.direction === 'tx' || line.kind === 'tx';
       const source = normalizeSource(line.source) || (isTx ? 'human' : null);
@@ -5590,6 +6360,13 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
       const isSsh = session.transport === 'ssh';
       const paneSendMode = isSsh ? 'cli' : sendMode;
       const sendError = sendErrorLabel(t, session);
+      const sendBlocked = session.sendDisabled === true;
+      const flashBlocked = session.flashDisabled === true;
+      const blockedTitle = action => (session.state === 'ambiguous'
+        ? t('presenceAmbiguousBlocked')
+        : t('offlineActionBlocked', { action }));
+      const sendBlockedTitle = sendBlocked ? blockedTitle(t('offlineActionSend')) : '';
+      const flashBlockedTitle = flashBlocked ? blockedTitle(t('offlineActionFlash')) : '';
       const focusCli = () => {
         const element = cliRefs instanceof Map ? cliRefs.get(session.id) : null;
         if (element && typeof element.focus === 'function') element.focus();
@@ -5626,6 +6403,10 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
         emptyText = t('pausedPending', { count: session.pendingLines });
       } else if (session.lineCount > 0 && session.visibleLines.length === 0) {
         emptyText = t('noFilteredLines');
+      } else if (session.state === 'waiting-device') {
+        emptyText = t('stateWaitingDevice');
+      } else if (session.state === 'ambiguous') {
+        emptyText = t('stateAmbiguous');
       } else if (session.state === 'connected') {
         emptyText = t('logWaiting');
       }
@@ -5648,7 +6429,8 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
           h('button', {
             type: 'button',
             className: 'dsl-btn dsl-primary',
-            disabled: session.approvalResolving || session.approvalExpired,
+            disabled: session.approvalResolving || session.approvalExpired || flashBlocked,
+            title: flashBlocked ? flashBlockedTitle : undefined,
             'data-dsl-action': 'approval-allow',
             'data-dsl-session-id': session.id,
             onClick: () => { void logModel.resolveApproval('allow-once', session.id); },
@@ -5656,7 +6438,8 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
           h('button', {
             type: 'button',
             className: 'dsl-btn',
-            disabled: session.approvalResolving,
+            disabled: session.approvalResolving || flashBlocked,
+            title: flashBlocked ? flashBlockedTitle : undefined,
             'data-dsl-action': 'approval-reject',
             'data-dsl-session-id': session.id,
             onClick: () => { void logModel.resolveApproval('reject', session.id); },
@@ -5676,6 +6459,79 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
           onClick: () => { void logModel.retrySession(session.id); },
         }, t('retry')),
       );
+      const presenceBits = presenceStatusBits(t, session);
+      const presenceNode = (() => {
+        if (isSsh) return null;
+        if (session.state === 'waiting-device') {
+          return h('div', {
+            className: 'dsl-presence dsl-presence-offline',
+            role: 'status',
+            'data-dsl-presence': 'waiting-device',
+            'data-dsl-session-id': session.id,
+          },
+            h('span', { className: 'dsl-dot dsl-dot-amber' }),
+            h('div', { className: 'dsl-presence-main' },
+              h('b', null, t('stateWaitingDevice')),
+              h('span', { className: 'dsl-presence-sub' }, t('presenceOfflineExpected')),
+              presenceBits.map((bit, index) => h('span', { className: 'dsl-presence-bit', key: index }, bit)),
+            ),
+          );
+        }
+        if (session.state === 'ambiguous') {
+          return h('div', {
+            className: 'dsl-presence dsl-presence-ambiguous',
+            role: 'alert',
+            'data-dsl-presence': 'ambiguous',
+            'data-dsl-session-id': session.id,
+          },
+            h('span', { className: 'dsl-dot dsl-dot-red' }),
+            h('div', { className: 'dsl-presence-main' },
+              h('b', null, t('stateAmbiguous')),
+              h('span', { className: 'dsl-presence-sub' }, t('presenceAmbiguousHint')),
+              presenceBits.map((bit, index) => h('span', { className: 'dsl-presence-bit', key: index }, bit)),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn dsl-small',
+              'data-dsl-action': 'refresh-ports',
+              'data-dsl-session-id': session.id,
+              onClick: () => { void logModel.refreshPorts(); },
+            }, RefreshGlyph({ size: 13 }), ' ', t('refreshPorts')),
+          );
+        }
+        if (session.state === 'reconnecting') {
+          return h('div', {
+            className: 'dsl-presence dsl-presence-reconnecting',
+            role: 'status',
+            'data-dsl-presence': 'reconnecting',
+            'data-dsl-session-id': session.id,
+          },
+            h('span', { className: 'dsl-dot dsl-dot-blue' }),
+            h('div', { className: 'dsl-presence-main' },
+              h('b', null, t('presenceReconnecting')),
+              presenceBits.map((bit, index) => h('span', { className: 'dsl-presence-bit', key: index }, bit)),
+            ),
+          );
+        }
+        if (session.state === 'connected' && session.restoredAt !== null && session.restoredAt !== undefined) {
+          const restoredText = session.restoredFromPath !== '' && session.restoredFromPath !== session.path
+            ? t('presenceRestoredPath', { from: session.restoredFromPath, to: session.path })
+            : t('presenceRestoredPlain');
+          return h('div', {
+            className: 'dsl-presence dsl-presence-restored',
+            role: 'status',
+            'data-dsl-presence': 'restored',
+            'data-dsl-session-id': session.id,
+          },
+            h('span', { className: 'dsl-dot' }),
+            h('div', { className: 'dsl-presence-main' },
+              h('b', null, t('stateRestored')),
+              h('span', { className: 'dsl-presence-sub' }, restoredText),
+            ),
+          );
+        }
+        return null;
+      })();
       const attachComposer = element => {
         if (!(composerRefs instanceof Map)) return;
         if (element) composerRefs.set(session.id, element);
@@ -5687,7 +6543,7 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
         else cliRefs.delete(session.id);
       };
       const composerNode = paneSendMode === 'composer' ? h('div', {
-        className: 'dsl-term-composer',
+        className: `dsl-term-composer${sendBlocked ? ' dsl-offline' : ''}`,
         'data-dsl-session-id': session.id,
       },
         h('input', {
@@ -5697,6 +6553,8 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
           value: session.sendDraft.text,
           placeholder: t('sendPlaceholder'),
           'aria-label': `${session.path} ${t('sendPlaceholder')}`,
+          title: sendBlocked ? sendBlockedTitle : undefined,
+          disabled: sendBlocked,
           spellCheck: false,
           onKeyDown: onSendKeyDown,
           onChange: event => logModel.updateSendDraft(session.id, { text: event.target.value }),
@@ -5706,12 +6564,16 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
             type: 'button',
             className: session.sendDraft.mode === 'text' ? 'dsl-on' : '',
             'data-dsl-send-format': 'text',
+            disabled: sendBlocked,
+            title: sendBlocked ? sendBlockedTitle : undefined,
             onClick: () => logModel.updateSendDraft(session.id, { mode: 'text' }),
           }, t('textMode')),
           h('button', {
             type: 'button',
             className: session.sendDraft.mode === 'hex' ? 'dsl-on' : '',
             'data-dsl-send-format': 'hex',
+            disabled: sendBlocked,
+            title: sendBlocked ? sendBlockedTitle : undefined,
             onClick: () => logModel.updateSendDraft(session.id, { mode: 'hex' }),
           }, t('hexMode')),
         ),
@@ -5720,7 +6582,8 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
           'aria-label': t('lineEnding'),
           title: t('lineEnding'),
           value: session.sendDraft.lineEnding,
-          disabled: session.sendDraft.mode === 'hex',
+          disabled: session.sendDraft.mode === 'hex' || sendBlocked,
+          title: sendBlocked ? sendBlockedTitle : undefined,
           onChange: event => logModel.updateSendDraft(session.id, { lineEnding: event.target.value }),
         },
           h('option', { value: 'CRLF' }, t('crlf')),
@@ -5733,7 +6596,8 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
           'aria-label': t('encoding'),
           title: t('encoding'),
           value: session.sendDraft.encoding,
-          disabled: session.sendDraft.mode === 'hex',
+          disabled: session.sendDraft.mode === 'hex' || sendBlocked,
+          title: sendBlocked ? sendBlockedTitle : undefined,
           onChange: event => logModel.updateSendDraft(session.id, { encoding: event.target.value }),
         },
           h('option', { value: 'UTF-8' }, t('encodingUtf8')),
@@ -5742,15 +6606,17 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
         h('button', {
           type: 'button',
           className: 'dsl-tc-send',
-          disabled: session.sendStatus === 'sending',
-          title: sendError === '' ? t('send') : sendError,
+          disabled: session.sendStatus === 'sending' || sendBlocked,
+          title: sendBlocked ? sendBlockedTitle : (sendError === '' ? t('send') : sendError),
           'data-dsl-action': 'send',
           'data-dsl-session-id': session.id,
           onClick: submitSend,
         }, t('send')),
       ) : null;
       const cliPlaceholder = isSsh ? t('sshCliPlaceholder') : t('cliPlaceholder');
-      const cliNode = paneSendMode === 'cli' ? h('div', { className: 'dsl-term-input-line' },
+      const cliNode = paneSendMode === 'cli' ? h('div', {
+        className: `dsl-term-input-line${sendBlocked ? ' dsl-offline' : ''}`,
+      },
         h('span', { className: 'dsl-term-prompt', 'aria-hidden': true }, '❯'),
         h('input', {
           className: 'dsl-term-entry',
@@ -5759,6 +6625,8 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
           value: session.sendDraft.text,
           placeholder: cliPlaceholder,
           'aria-label': `${session.path} ${cliPlaceholder}`,
+          title: sendBlocked ? sendBlockedTitle : undefined,
+          disabled: sendBlocked,
           spellCheck: false,
           'data-dsl-cli-input': session.id,
           onKeyDown: onSendKeyDown,
@@ -5774,8 +6642,10 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
         'data-dsl-pane': session.id,
         'data-dsl-transport': isSsh ? 'ssh' : 'serial',
         'data-dsl-active': active ? 'true' : 'false',
+        'data-dsl-presence': session.offlineExpected ? session.state : (session.restoredAt !== null ? 'restored' : 'online'),
         onPointerDown,
       },
+        presenceNode,
         approvalNode,
         errorNode,
         renderLogViewport({ t, logModel, session, emptyNode, children: cliNode, logRefs }),
@@ -6406,9 +7276,18 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       const stateLabel = t(tagKeyForState(card.state));
       const kind = kindLabel(t, card.kind);
       const baseName = card.name && card.name !== card.path ? card.name : kind;
-      const subtitle = card.external === true
-        ? `${baseName} · ${t('stateExternal')}`
-        : baseName;
+      const presencePolicy = normalizePresencePolicy(card.presencePolicy) ?? DEFAULT_PRESENCE_POLICY;
+      const intermittent = presencePolicy === 'intermittent';
+      const offlineState = card.state === 'waiting-device' || card.state === 'ambiguous';
+      const statusBits = presenceStatusBits(t, card);
+      const subtitleParts = [baseName];
+      if (card.external === true) subtitleParts.push(t('stateExternal'));
+      if (offlineState && card.offlineSince !== null && card.offlineSince !== undefined) {
+        subtitleParts.push(t('presenceOfflineFor', {
+          duration: formatPresenceDuration(card.offlineDurationMs, t),
+        }));
+      }
+      const subtitle = subtitleParts.join(' · ');
       const classes = ['dsl-session'];
       if (card.expanded) classes.push('dsl-expanded');
       if (active) classes.push('dsl-active-session');
@@ -6433,17 +7312,136 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         else if (disconnecting) connectLabel = t('disconnecting');
         else if (card.state === 'disconnected') connectLabel = t('connect');
         else connectLabel = t('disconnect');
-        if (card.state === 'connected' || connecting || disconnecting) connectClass = 'dsl-btn dsl-primary';
+        if (card.state === 'connected' || connecting || disconnecting
+          || card.state === 'waiting-device' || card.state === 'ambiguous') {
+          connectClass = 'dsl-btn dsl-primary';
+        }
       } else if (connecting) {
         connectLabel = t('connecting');
       }
       const connectDisabled = connecting || disconnecting;
+      const stableIdText = typeof card.stableId === 'string' ? card.stableId : '';
+      const presencePolicyNode = h('div', { className: 'dsl-field' },
+        h('label', { htmlFor: `${idBase}-presence` }, t('presencePolicy')),
+        sessionCard
+          ? h('code', { id: `${idBase}-presence`, 'data-dsl-presence-policy': card.cardId }, t(
+            intermittent ? 'presenceIntermittent' : 'presenceStrict',
+          ))
+          : h('select', {
+            id: `${idBase}-presence`,
+            className: 'dsl-select',
+            value: presencePolicy,
+            disabled: connecting,
+            'data-dsl-presence-policy': card.cardId,
+            onChange: event => update({ presencePolicy: event.target.value }),
+          },
+            h('option', { value: 'strict' }, t('presenceStrict')),
+            h('option', { value: 'intermittent' }, t('presenceIntermittent')),
+          ),
+      );
+      const presenceStableIdNode = !intermittent ? null : h('div', { className: 'dsl-field' },
+        h('label', { htmlFor: `${idBase}-stable-id` }, t('presenceStableId')),
+        stableIdText !== ''
+          ? h('code', {
+            id: `${idBase}-stable-id`,
+            'data-dsl-stable-id': card.cardId,
+            title: stableIdText,
+          }, stableIdText)
+          : sessionCard
+            ? h('code', { id: `${idBase}-stable-id`, 'data-dsl-stable-id': card.cardId }, t('notAvailable'))
+            : h('input', {
+              id: `${idBase}-stable-id`,
+              className: 'dsl-input',
+              type: 'text',
+              value: stableIdText,
+              placeholder: t('presenceStableIdPlaceholder'),
+              disabled: connecting,
+              'data-dsl-stable-id-input': card.cardId,
+              autoComplete: 'off',
+              spellCheck: false,
+              onChange: event => update({ stableId: event.target.value }),
+            }),
+      );
+      const presenceAbsenceNode = !intermittent || sessionCard ? null : h('div', { className: 'dsl-field' },
+        h('label', { htmlFor: `${idBase}-absence` }, t('presenceAbsenceTimeout')),
+        h('select', {
+          id: `${idBase}-absence`,
+          className: 'dsl-select',
+          value: Number.isInteger(card.absenceTimeoutMs) ? card.absenceTimeoutMs : 0,
+          disabled: connecting,
+          'data-dsl-absence-timeout': card.cardId,
+          onChange: event => update({ absenceTimeoutMs: Number(event.target.value) }),
+        }, ABSENCE_TIMEOUT_CHOICES_MS.map(ms => h('option', { value: ms, key: ms },
+          ms === 0 ? t('presenceAbsenceInfinite') : t('presenceAbsenceMinutes', { minutes: ms / 60000 })))),
+      );
+      const presenceHintNode = !intermittent ? null : h('div', { className: 'dsl-presence-hint' },
+        h('span', { className: 'dsl-tag dsl-tag-blue' }, t('presenceIntermittentHint')),
+        stableIdText !== '' && !sessionCard
+          ? h('span', { className: 'dsl-presence-hint-text' }, t('presenceStableIdAuto'))
+          : null,
+        stableIdText === ''
+          ? h('span', { className: 'dsl-presence-error' }, t('presenceStableIdRequired'))
+          : null,
+        h('span', { className: 'dsl-presence-hint-text' }, t('presencePolicyHint')),
+        h('span', { className: 'dsl-presence-hint-text' }, t('presenceReconnectBackoff')),
+      );
+      const presenceStatusNode = !sessionCard ? null : (() => {
+        if (offlineState) {
+          return h('div', {
+            className: `dsl-presence-summary${card.state === 'ambiguous' ? ' dsl-presence-ambiguous' : ' dsl-presence-offline'}`,
+            role: 'status',
+            'data-dsl-presence-status': card.cardId,
+          },
+            h('b', null, card.state === 'ambiguous' ? t('stateAmbiguous') : t('stateWaitingDevice')),
+            h('span', { className: 'dsl-presence-sub' }, card.state === 'ambiguous'
+              ? t('presenceAmbiguousHint')
+              : t('presenceOfflineExpected')),
+            statusBits.map((bit, index) => h('span', { className: 'dsl-presence-bit', key: index }, bit)),
+            card.state === 'ambiguous'
+              ? h('button', {
+                type: 'button',
+                className: 'dsl-btn dsl-small',
+                'data-dsl-action': 'refresh-ports',
+                'data-dsl-session-card': card.cardId,
+                onClick: () => { void logModel.refreshPorts(); },
+              }, RefreshGlyph({ size: 13 }), ' ', t('refreshPorts'))
+              : null,
+          );
+        }
+        if (card.state === 'reconnecting') {
+          return h('div', {
+            className: 'dsl-presence-summary dsl-presence-reconnecting',
+            role: 'status',
+            'data-dsl-presence-status': card.cardId,
+          },
+            h('b', null, t('presenceReconnecting')),
+            statusBits.map((bit, index) => h('span', { className: 'dsl-presence-bit', key: index }, bit)),
+          );
+        }
+        if (card.state === 'connected' && card.restoredAt !== null && card.restoredAt !== undefined) {
+          const restoredText = card.restoredFromPath !== '' && card.restoredFromPath !== card.path
+            ? t('presenceRestoredPath', { from: card.restoredFromPath, to: card.path })
+            : t('presenceRestoredPlain');
+          return h('div', {
+            className: 'dsl-presence-summary dsl-presence-restored',
+            role: 'status',
+            'data-dsl-presence-status': card.cardId,
+          },
+            h('b', null, t('stateRestored')),
+            h('span', { className: 'dsl-presence-sub' }, restoredText),
+          );
+        }
+        return null;
+      })();
       return h('div', {
         className: classes.join(' '),
         key: card.cardId,
         'data-dsl-card': card.cardId,
         'data-dsl-port': card.path,
         'data-dsl-connected': sessionCard ? 'true' : 'false',
+        'data-dsl-presence': card.state === 'waiting-device' || card.state === 'ambiguous'
+          ? card.state
+          : (card.restoredAt !== null && card.restoredAt !== undefined ? 'restored' : undefined),
       },
         h('button', {
           type: 'button',
@@ -6490,6 +7488,11 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               }, RefreshGlyph({ size: 14 })),
             ),
           ),
+          presenceStatusNode,
+          presencePolicyNode,
+          presenceStableIdNode,
+          presenceAbsenceNode,
+          presenceHintNode,
           h('div', { className: 'dsl-field' },
             h('label', { htmlFor: `${idBase}-baud` }, t('baudRate')),
             h('select', {
@@ -6582,6 +7585,15 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             h('b', null, errorInfo.title),
             h('span', null, ` ${errorInfo.body}`),
             h('code', null, ` ${card.error.code}${card.error.message ? ` · ${card.error.message}` : ''}`),
+            errorInfo.action === 'refresh'
+              ? h('button', {
+                type: 'button',
+                className: 'dsl-btn dsl-small',
+                'data-dsl-action': 'refresh-ports',
+                'data-dsl-session-card': card.cardId,
+                onClick: () => { void logModel.refreshPorts(); },
+              }, RefreshGlyph({ size: 13 }), ' ', t('refreshPorts'))
+              : null,
           ),
           h('button', {
             type: 'button',

@@ -31,6 +31,18 @@ This release provides port discovery, multiple concurrent serial sessions, seria
 
 Port discovery is **read-only**. The plugin enumerates ports and does not write during discovery. For each connected session it opens only the selected port, reads its byte stream, and writes only when the human explicitly submits a composer/CLI payload or a flash operation runs. Manual **Disconnect** stops automatic reconnect and releases the port. Binary recording and panic address decoding are **not enabled** in this version.
 
+## Intermittent devices
+
+Deep-sleep senders that disappear from USB are supported as an expected state, not an error. Set `presencePolicy: "intermittent"` together with a stable identity (`stableId`); `strict` remains the default for receivers and always-online boards. Intermittent sessions require a stable id and bind to it instead of a COM path.
+
+- Transport loss moves the session to `waiting-device`, preserving its id, bounded logs, subscribers, filters, selected lines, and active UI view.
+- Discovery uses `stableId` with unref'd backoff delays (`250ms → 500ms → 1s → 2s → 5s → 10s`), updates `session.path` when the device reappears on a different COM, and writes human-visible workflow lines for offline/recovery.
+- `absenceTimeoutMs: 0` waits indefinitely; a positive value ends the wait with `device/timeout` while keeping the transcript.
+- Multiple stable-id matches enter `ambiguous` and are never auto-picked.
+- Offline open returns a pending `waiting-device` session with `waitForDeviceMs=0`, or waits for the device with a positive value.
+- The UI disables send/flash while offline with a reason and re-enables on recovery; `serial_log` keeps reading the retained buffer, `serial_session wait-online` waits for the next wake-up, and `serial_flash` returns `device/offline` immediately unless `waitForDeviceMs` is supplied.
+- During flashing, a disappearing device maps to `flash/device-lost`; an intermittent session remains in `waiting-device` instead of hanging.
+
 ## Usage
 
 Install and enable the bundle in DSH, then click the IO Workbench header button beside the right-sidebar controls (or open the **IO Workbench** tab in the right sidebar). Use **Refresh ports** after connecting or removing a device, or **SSH 登录** to add a remote session in the same rail. Select a port, choose the baud rate for a UART bridge, and click **Connect**. SSH is key/agent authentication only. Use the filter bar, raw/parsed toggle, search, copy/save, pause, clear, and settings controls as needed. Keyboard shortcuts include `Ctrl/Cmd+K` (search), `Ctrl/Cmd+Shift+P` (pause/resume), `Ctrl/Cmd+Shift+L` (clear), `Ctrl/Cmd+S` (save), and `Ctrl/Cmd+Enter` (connect/disconnect).
@@ -93,6 +105,18 @@ IO 工作台是一个 DSH bundle：它在右侧栏添加「IO 工作台」标签
 - 面板「复制 AI 摘要」。
 
 端口发现是**只读**的：枚举阶段不会向端口写入数据。每个连接会话只打开所选端口、读取字节流；仅在人类明确提交发送栏/命令行内容或执行烧录时写入。手动「断开」会停止自动重连并释放端口。二进制录制和 panic 地址还原在当前版本**尚未启用**。
+
+## 间歇在线设备
+
+深睡发送机从 USB 消失属于预期状态，不是故障。使用 `presencePolicy: "intermittent"` 加稳定身份 `stableId`；接收机和常在线板默认 `strict`。间歇会话必须绑定 stableId，不能绑定 COM 路径。
+
+- transport 丢失后进入 `waiting-device`，保留 session id、有界日志、订阅者、过滤器、选中行和当前 UI 视图。
+- 发现循环按 `stableId` 匹配，使用不 busy-loop 的退避（`250ms → 500ms → 1s → 2s → 5s → 10s`）；设备在另一个 COM 出现时更新 `session.path`，并写入人类可见的离线/恢复事件。
+- `absenceTimeoutMs: 0` 无限等待；正值超时后转 `device/timeout` 并保留转录。
+- 多个 stableId 匹配时进入 `ambiguous`，绝不自动挑选。
+- 离线时 open 且 `waitForDeviceMs=0` 返回 pending `waiting-device` 会话；正值则等待设备出现。
+- UI 离线时禁用发送/烧录并显示原因，恢复后重新启用；`serial_log` 继续读取缓冲，`serial_session wait-online` 等待下一次唤醒，`serial_flash` 离线立即返回 `device/offline`（除非传 `waitForDeviceMs`）。
+- 烧录期间设备消失映射为 `flash/device-lost`；间歇会话保留在 `waiting-device`，不会挂死。
 
 ## 使用方式
 

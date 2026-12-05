@@ -132,6 +132,16 @@ export class SerialLogService {
         rts: info.rts === true,
         dtr: info.dtr === true,
         ...typeof info.stableId === 'string' && info.stableId.length > 0 ? { stableId: info.stableId } : {},
+        ...info.presencePolicy === 'intermittent' || info.presencePolicy === 'strict'
+          ? { presencePolicy: info.presencePolicy }
+          : {},
+        ...info.presencePolicy === 'intermittent'
+          ? {
+              lastSeen: Number.isFinite(info.lastSeen) ? info.lastSeen : null,
+              offlineSince: Number.isFinite(info.offlineSince) ? info.offlineSince : null,
+              reconnectAttempt: Number.isInteger(info.reconnectAttempt) ? info.reconnectAttempt : 0,
+            }
+          : {},
       });
     }
     return sessions;
@@ -201,25 +211,66 @@ export class SerialLogService {
     flow,
     rts,
     dtr,
+    presencePolicy,
+    absenceTimeoutMs,
+    reconnectDelaysMs,
+    waitForDeviceMs,
   } = {}) {
+    if (presencePolicy !== undefined && presencePolicy !== 'strict' && presencePolicy !== 'intermittent') {
+      throw new SerialSessionError('session/validation-failed', "presencePolicy must be 'strict' or 'intermittent'");
+    }
+    const stableIdValue = typeof stableId === 'string' && stableId.trim().length > 0 ? stableId.trim() : null;
+    if (presencePolicy === 'intermittent' && stableIdValue === null) {
+      throw new SerialSessionError('session/validation-failed', 'intermittent presencePolicy requires a stableId');
+    }
+    const hasPath = typeof path === 'string' && path.length > 0;
+    if (!hasPath && presencePolicy !== 'intermittent') {
+      throw new SerialSessionError('session/validation-failed', 'session/open requires a non-empty path');
+    }
+    for (const [name, value] of [['absenceTimeoutMs', absenceTimeoutMs], ['waitForDeviceMs', waitForDeviceMs]]) {
+      if (value !== undefined && (!Number.isInteger(value) || value < 0)) {
+        throw new SerialSessionError('session/validation-failed', `${name} must be a non-negative integer`);
+      }
+    }
+    if (reconnectDelaysMs !== undefined) {
+      if (!Array.isArray(reconnectDelaysMs) || reconnectDelaysMs.length === 0
+        || reconnectDelaysMs.some((delay) => typeof delay !== 'number' || !Number.isFinite(delay) || delay < 0)) {
+        throw new SerialSessionError('session/validation-failed', 'reconnectDelaysMs must be a non-empty array of non-negative numbers');
+      }
+    }
+
     const sessionId = this.#uniqueSessionId();
     const sessionOptions = {
       id: sessionId,
-      path,
+      path: hasPath ? path : '',
       baudRate,
       kind,
     };
 
-    if (typeof stableId === 'string' && stableId.length > 0) {
-      sessionOptions.stableId = stableId;
+    if (stableIdValue !== null) {
+      sessionOptions.stableId = stableIdValue;
+      // Discovery is keyed by the stable id, never by the old COM path. More
+      // than one match is reported as ambiguous so the session never guesses.
       sessionOptions.resolvePort = async () => {
         if (this.catalog === null) return null;
         const ports = await this.catalog.list();
         if (!Array.isArray(ports)) return null;
-        const match = ports.find((port) => port !== null && typeof port === 'object' && port.stableId === stableId);
-        return match !== undefined && typeof match.path === 'string' && match.path.length > 0
-          ? { path: match.path }
-          : null;
+        const matches = ports.filter((port) => port !== null
+          && typeof port === 'object'
+          && port.stableId === stableIdValue
+          && typeof port.path === 'string'
+          && port.path.length > 0);
+        if (matches.length === 0) return null;
+        if (matches.length > 1) {
+          return {
+            ambiguous: true,
+            matches: matches.map((port) => ({
+              path: port.path,
+              ...typeof port.stableId === 'string' ? { stableId: port.stableId } : {},
+            })),
+          };
+        }
+        return { path: matches[0].path };
       };
     }
     if (autoReconnect !== undefined) sessionOptions.autoReconnect = autoReconnect === true;
@@ -231,6 +282,10 @@ export class SerialLogService {
     if (flow !== undefined) sessionOptions.flow = flow;
     if (rts !== undefined) sessionOptions.rts = rts === true;
     if (dtr !== undefined) sessionOptions.dtr = dtr === true;
+    if (presencePolicy !== undefined) sessionOptions.presencePolicy = presencePolicy;
+    if (absenceTimeoutMs !== undefined) sessionOptions.absenceTimeoutMs = absenceTimeoutMs;
+    if (reconnectDelaysMs !== undefined) sessionOptions.reconnectDelaysMs = [...reconnectDelaysMs];
+    if (waitForDeviceMs !== undefined) sessionOptions.waitForDeviceMs = waitForDeviceMs;
 
     const session = this.createSession(sessionOptions);
     this.#sessions.set(sessionId, session);
@@ -242,6 +297,37 @@ export class SerialLogService {
       if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
       throw error;
     }
+  }
+
+  /**
+   * Find a serial session by id, stable id, or fall back to the active one.
+   * Used by `serial_session wait-online` to prefer an existing session.
+   */
+  findSerialSession({ sessionId, stableId } = {}) {
+    if (typeof sessionId === 'string' && sessionId.length > 0) {
+      const session = this.#sessions.get(sessionId);
+      return session !== undefined && !this.#isSshSession(session) ? session : null;
+    }
+    if (typeof stableId === 'string' && stableId.length > 0) {
+      for (const session of this.#sessions.values()) {
+        if (this.#isSshSession(session)) continue;
+        const info = typeof session.getInfo === 'function' ? session.getInfo() : null;
+        if (info?.stableId === stableId) return session;
+      }
+      return null;
+    }
+    return this.getActiveSession();
+  }
+
+  /**
+   * Report a device loss that happened during a flash operation so an
+   * intermittent session can move to waiting-device instead of tearing down.
+   */
+  async noteDeviceLost(reason) {
+    const session = this.getActiveSession();
+    if (session === null) return null;
+    if (typeof session.noteDeviceLost === 'function') await session.noteDeviceLost(reason);
+    return session;
   }
 
   /**

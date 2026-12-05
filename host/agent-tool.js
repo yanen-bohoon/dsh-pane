@@ -49,6 +49,10 @@ const PARAMETERS = {
       default: DEFAULT_TIMEOUT_MS,
       description: 'Wait timeout in milliseconds, from 1000 to 60000. Defaults to 10000.',
     },
+    waitForDevice: {
+      type: 'boolean',
+      description: 'For wait: first wait for an intermittent device to come online, then match the query in the lines that follow. Defaults to false.',
+    },
   },
 };
 
@@ -138,6 +142,10 @@ function parseArgs(args = {}) {
     return { ok: false, result: invalidArguments('portStableId must be a string') };
   }
 
+  if (args.waitForDevice !== undefined && typeof args.waitForDevice !== 'boolean') {
+    return { ok: false, result: invalidArguments('waitForDevice must be a boolean') };
+  }
+
   let level = null;
   if (args.level !== undefined && args.level !== '') {
     if (typeof args.level !== 'string') return { ok: false, result: invalidArguments('level must be a string') };
@@ -160,6 +168,7 @@ function parseArgs(args = {}) {
       level,
       tag,
       query,
+      waitForDevice: args.waitForDevice === true,
     },
   };
 }
@@ -190,9 +199,16 @@ function matchedLine(line, index) {
   };
 }
 
+function sessionState(session) {
+  return typeof session?.getState === 'function' ? session.getState() : null;
+}
+
 function resultBase(session, snapshot) {
+  const state = sessionState(session);
   return {
     session: sessionInfo(session),
+    state,
+    online: state === null ? true : state === 'connected',
     droppedLines: typeof snapshot?.droppedLines === 'number' ? snapshot.droppedLines : 0,
     stats: sessionStats(session),
   };
@@ -280,9 +296,16 @@ function buildTool({ catalog, service }) {
           return invalidArguments('wait requires at least one of query, level, or tag');
         }
 
-        const initial = lines
-          .map((line, index) => ({ line, index }))
-          .filter(({ line }) => lineMatches(line, filters));
+        const stateNow = sessionState(active);
+        if (stateNow === 'ambiguous') {
+          return failure('device/ambiguous', '多个串口匹配该设备，请人工选择端口后再等待');
+        }
+        const waitForOnlineFirst = filters.waitForDevice && stateNow !== null && stateNow !== 'connected';
+        const initial = waitForOnlineFirst
+          ? []
+          : lines
+            .map((line, index) => ({ line, index }))
+            .filter(({ line }) => lineMatches(line, filters));
         if (initial.length > 0) {
           const port = await resolvePort(active, catalog, info);
           return {
@@ -309,6 +332,7 @@ function buildTool({ catalog, service }) {
           timeoutMs: filters.timeoutMs,
           signal: exec?.signal,
           baseIndex: lines.length,
+          waitForDevice: filters.waitForDevice,
         });
       }
 
@@ -351,11 +375,21 @@ async function resolvePort(session, catalog, info) {
   return fallbackPort(info);
 }
 
-function waitForMatch({ session, portPromise, filters, limit, timeoutMs, signal, baseIndex }) {
+function waitForMatch({
+  session,
+  portPromise,
+  filters,
+  limit,
+  timeoutMs,
+  signal,
+  baseIndex,
+  waitForDevice = false,
+}) {
   return new Promise((resolve) => {
     let settled = false;
     let unsubscribe = null;
     let timer = null;
+    let online = !waitForDevice || sessionState(session) === null || sessionState(session) === 'connected';
 
     const cleanup = () => {
       if (timer !== null) {
@@ -389,11 +423,26 @@ function waitForMatch({ session, portPromise, filters, limit, timeoutMs, signal,
 
     const onFrame = (frame) => {
       if (settled || frame === null || typeof frame !== 'object') return;
-      if (frame.type === 'state' && frame.state === 'disconnected') {
-        finish(failure('session/closed', '串口会话已关闭'));
+      if (frame.type === 'state') {
+        if (frame.state === 'disconnected') {
+          finish(failure('session/closed', '串口会话已关闭'));
+          return;
+        }
+        if (frame.state === 'ambiguous') {
+          finish(failure('device/ambiguous', frame.message ?? '多个设备匹配，需人工选择端口'));
+          return;
+        }
+        if (frame.state === 'error' && frame.code === 'device/timeout') {
+          finish(failure('device/timeout', frame.message ?? '设备离线超时'));
+          return;
+        }
+        if (waitForDevice && frame.state === 'connected') {
+          online = true;
+        }
         return;
       }
       if (frame.type !== 'data' || !Array.isArray(frame.lines)) return;
+      if (!online) return;
 
       const matches = normalizeLines(frame.lines)
         .map((line, index) => ({ line, index: baseIndex + index }))

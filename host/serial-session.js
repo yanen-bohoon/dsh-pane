@@ -5,7 +5,15 @@ const OPEN_FAILED = 'port/open-failed';
 const CLOSE_FAILED = 'session/close-failed';
 const STREAM_FAILED = 'session/stream-failed';
 const WRITE_FAILED = 'session/write-failed';
-const DEFAULT_RECONNECT_DELAYS = [500, 1000, 2000];
+const DEVICE_OFFLINE = 'device/offline';
+const DEVICE_TIMEOUT = 'device/timeout';
+const DEVICE_AMBIGUOUS = 'device/ambiguous';
+const DEFAULT_RECONNECT_DELAYS = [250, 500, 1000, 2000, 5000, 10000];
+const PRESENCE_POLICIES = ['strict', 'intermittent'];
+const OPEN_STATES = ['connecting', 'connected', 'reconnecting', 'flashing', 'resuming', 'waiting-device', 'ambiguous'];
+const TRANSIENT_OPEN_CODES = ['port/not-found', 'port/open-failed', 'device/offline'];
+const DEVICE_REAPPEAR_EVENT_KIND = 'presence';
+const DEVICE_OFFLINE_EVENT = '设备离线，等待重新出现';
 const DEFAULT_STATS_INTERVAL_MS = 1000;
 const DEFAULT_DATA_BITS = 8;
 const DEFAULT_PARITY = 'none';
@@ -145,6 +153,18 @@ export class SerialSession {
   #closing = false;
   #suspendedForFlash = false;
   #pendingApproval = null;
+  #presencePolicy = 'strict';
+  #presencePolicyExplicit = false;
+  #absenceTimeoutMs = 0;
+  #absenceTimer = null;
+  #waitForDeviceMs = 0;
+  #lastSeen = null;
+  #offlineSince = null;
+  #reconnectAttempt = 0;
+  #lossAnnounced = false;
+  #onlineAnnounced = false;
+  #lastErrorCode = null;
+  #onlineWaiters = new Set();
 
   constructor({
     id,
@@ -163,6 +183,9 @@ export class SerialSession {
     stableId,
     resolvePort,
     reconnectDelaysMs = DEFAULT_RECONNECT_DELAYS,
+    presencePolicy,
+    absenceTimeoutMs = 0,
+    waitForDeviceMs = 0,
     maxLines = 100000,
     maxBytes = 32 * 1024 * 1024,
     statsIntervalMs = DEFAULT_STATS_INTERVAL_MS,
@@ -170,12 +193,26 @@ export class SerialSession {
     if (typeof id !== 'string' || id.length === 0) {
       throw new TypeError('SerialSession requires a non-empty id');
     }
-    if (typeof path !== 'string' || path.length === 0) {
+    if (presencePolicy !== undefined && !PRESENCE_POLICIES.includes(presencePolicy)) {
+      throw new SerialSessionError('session/validation-failed', `presencePolicy must be one of ${PRESENCE_POLICIES.join(', ')}`);
+    }
+
+    const hasPath = typeof path === 'string' && path.length > 0;
+    this.#presencePolicy = presencePolicy === 'intermittent' ? 'intermittent' : 'strict';
+    this.#presencePolicyExplicit = presencePolicy !== undefined;
+    if (!hasPath && this.#presencePolicy !== 'intermittent') {
       throw new TypeError('SerialSession requires a non-empty path');
+    }
+    this.#stableId = typeof stableId === 'string' && stableId.length > 0 ? stableId : null;
+    if (this.#presencePolicy === 'intermittent' && this.#stableId === null) {
+      throw new SerialSessionError(
+        'session/validation-failed',
+        'intermittent presencePolicy requires a stableId',
+      );
     }
 
     this.id = id;
-    this.path = path;
+    this.path = hasPath ? path : '';
     this.baudRate = baudRate;
     this.kind = kind;
     this.dataBits = normalizeDataBits(dataBits);
@@ -190,10 +227,15 @@ export class SerialSession {
       : DEFAULT_STATS_INTERVAL_MS;
     this.#fixedTransport = transport ?? null;
     this.#transportFactory = transportFactory ?? null;
-    this.#autoReconnect = autoReconnect === true;
-    this.#stableId = typeof stableId === 'string' && stableId.length > 0 ? stableId : null;
+    this.#autoReconnect = autoReconnect === true || this.#presencePolicy === 'intermittent';
     this.#resolvePort = typeof resolvePort === 'function' ? resolvePort : null;
     this.#reconnectDelaysMs = normalizeReconnectDelays(reconnectDelaysMs);
+    this.#absenceTimeoutMs = Number.isFinite(absenceTimeoutMs) && absenceTimeoutMs > 0
+      ? Math.floor(absenceTimeoutMs)
+      : 0;
+    this.#waitForDeviceMs = Number.isFinite(waitForDeviceMs) && waitForDeviceMs > 0
+      ? Math.floor(waitForDeviceMs)
+      : 0;
   }
 
   getInfo() {
@@ -209,7 +251,21 @@ export class SerialSession {
       dtr: this.dtr,
     };
     if (this.#stableId !== null) info.stableId = this.#stableId;
+    if (this.#presencePolicy === 'intermittent' || this.#presencePolicyExplicit) {
+      info.presencePolicy = this.#presencePolicy;
+    }
+    if (this.#presencePolicy === 'intermittent') {
+      info.state = this.#state;
+      info.lastSeen = this.#lastSeen;
+      info.offlineSince = this.#offlineSince;
+      info.reconnectAttempt = this.#reconnectAttempt;
+      info.absenceTimeoutMs = this.#absenceTimeoutMs;
+    }
     return info;
+  }
+
+  getPresencePolicy() {
+    return this.#presencePolicy;
   }
 
   getState() {
@@ -277,6 +333,12 @@ export class SerialSession {
    * WebSocket. The session id and subscriber set stay intact.
    */
   async suspendForFlash() {
+    if (this.#state === 'waiting-device') {
+      throw new SerialSessionError(DEVICE_OFFLINE, `Session ${this.id} is waiting for the device; flashing is unavailable`);
+    }
+    if (this.#state === 'ambiguous') {
+      throw new SerialSessionError(DEVICE_AMBIGUOUS, `Session ${this.id} matches multiple devices; choose one explicitly`);
+    }
     if (this.#suspendedForFlash) return this;
 
     this.#suspendedForFlash = true;
@@ -338,6 +400,10 @@ export class SerialSession {
     const transport = this.#createTransport();
     if (transport === null || typeof transport.open !== 'function') {
       const error = new SerialSessionError(OPEN_FAILED, 'No serial transport is available');
+      if (this.#presencePolicy === 'intermittent') {
+        this.#enterWaitingDevice(error.message);
+        throw new SerialSessionError(DEVICE_OFFLINE, error.message);
+      }
       this.#setState('error', error.message);
       throw error;
     }
@@ -350,6 +416,9 @@ export class SerialSession {
       if (typeof transport.setSignals === 'function') {
         await transport.setSignals({ dtr: this.dtr, rts: this.rts });
       }
+      this.#markSeen();
+      this.#offlineSince = null;
+      this.#cancelAbsenceTimer();
       this.#setState('connected');
       this.#startStats();
       return this;
@@ -362,6 +431,10 @@ export class SerialSession {
         // Preserve the original resume failure.
       }
       const normalized = normalizeOpenError(error);
+      if (this.#presencePolicy === 'intermittent') {
+        this.#enterWaitingDevice(normalized.message);
+        throw new SerialSessionError(DEVICE_OFFLINE, normalized.message);
+      }
       this.#setState('error', normalized.message);
       throw normalized;
     }
@@ -386,6 +459,12 @@ export class SerialSession {
    * @returns {Promise<{bytesWritten: number}>}
    */
   async write(data, { source = 'human' } = {}) {
+    if (this.#state === 'waiting-device') {
+      throw new SerialSessionError(DEVICE_OFFLINE, `Session ${this.id} is waiting for the device to come back`);
+    }
+    if (this.#state === 'ambiguous') {
+      throw new SerialSessionError(DEVICE_AMBIGUOUS, `Session ${this.id} matches multiple devices; choose one explicitly`);
+    }
     if (this.#state !== 'connected') {
       throw new SerialSessionError('session/not-connected', `Session ${this.id} is not connected`);
     }
@@ -415,7 +494,7 @@ export class SerialSession {
   }
 
   async open() {
-    if (this.#state === 'connecting' || this.#state === 'connected' || this.#state === 'reconnecting' || this.#state === 'flashing' || this.#state === 'resuming') {
+    if (OPEN_STATES.includes(this.#state)) {
       throw new SerialSessionError('session/already-open', `Session ${this.id} is already open`);
     }
 
@@ -423,9 +502,21 @@ export class SerialSession {
     this.#closing = false;
     this.#suspendedForFlash = false;
     this.#cancelReconnect();
+    this.#cancelAbsenceTimer();
     this.#reconnectGeneration += 1;
+    this.#reconnectAttempt = 0;
+    this.#lossAnnounced = false;
+    this.#onlineAnnounced = false;
+    this.#lastErrorCode = null;
     this.#setState('connecting');
 
+    if (this.#presencePolicy === 'intermittent') {
+      return this.#openIntermittent();
+    }
+    return this.#openStrict();
+  }
+
+  async #openStrict() {
     const transport = this.#createTransport();
     if (transport === null || typeof transport.open !== 'function') {
       const error = new SerialSessionError(OPEN_FAILED, 'No serial transport is available');
@@ -458,6 +549,110 @@ export class SerialSession {
     }
   }
 
+  /**
+   * Intermittent open. With `waitForDeviceMs` = 0 the request returns a
+   * pending `waiting-device` session even when the device is asleep; with a
+   * positive budget it waits for the stable id to appear or rejects with
+   * `device/timeout`. Multiple matches are never guessed.
+   */
+  async #openIntermittent() {
+    const waitMs = this.#waitForDeviceMs;
+    const deadline = waitMs > 0 ? Date.now() + waitMs : 0;
+    let attempt = 0;
+    let lastError = null;
+
+    for (;;) {
+      if (this.#manualClose || this.#closing) {
+        throw new SerialSessionError('session/closed', `Session ${this.id} was closed while opening`);
+      }
+
+      let resolved = null;
+      if (this.#resolvePort !== null) {
+        try {
+          resolved = await this.#resolvePort();
+        } catch {
+          resolved = null;
+        }
+      } else if (this.path.length > 0) {
+        resolved = { path: this.path };
+      }
+
+      if (this.#manualClose || this.#closing) {
+        throw new SerialSessionError('session/closed', `Session ${this.id} was closed while opening`);
+      }
+      if (resolved !== null && resolved !== undefined && resolved.ambiguous === true) {
+        this.#enterAmbiguous(resolved);
+        throw new SerialSessionError(DEVICE_AMBIGUOUS, this.#ambiguousMessage(resolved));
+      }
+
+      const targetPath = resolved !== null && resolved !== undefined && typeof resolved.path === 'string' && resolved.path.length > 0
+        ? resolved.path
+        : (this.#resolvePort === null && this.path.length > 0 ? this.path : null);
+
+      if (targetPath !== null) {
+        this.path = targetPath;
+        const transport = this.#createTransport();
+        if (transport === null || typeof transport.open !== 'function') {
+          lastError = new SerialSessionError(OPEN_FAILED, 'No serial transport is available');
+        } else {
+          this.#transport = transport;
+          this.#attachTransport(transport);
+          try {
+            await transport.open();
+            if (typeof transport.setSignals === 'function') {
+              await transport.setSignals({ dtr: this.dtr, rts: this.rts });
+            }
+            this.#markSeen();
+            this.#offlineSince = null;
+            this.#reconnectAttempt = 0;
+            this.#setState('connected');
+            this.#startStats();
+            return this;
+          } catch (error) {
+            await this.#discardTransport(transport);
+            lastError = normalizeOpenError(error);
+          }
+        }
+      }
+
+      if (waitMs === 0) {
+        if (lastError !== null && !TRANSIENT_OPEN_CODES.includes(lastError.code)) {
+          this.#lastErrorCode = lastError.code;
+          this.#setState('error', lastError.message);
+          throw lastError;
+        }
+        this.#beginPending(lastError === null ? undefined : lastError.message);
+        return this;
+      }
+
+      if (Date.now() >= deadline) break;
+      const delay = this.#reconnectDelaysMs[Math.min(attempt, this.#reconnectDelaysMs.length - 1)];
+      attempt += 1;
+      await delayOf(delay);
+    }
+
+    const error = new SerialSessionError(
+      DEVICE_TIMEOUT,
+      `No device matched stableId ${this.#stableId ?? ''} within ${waitMs}ms`,
+    );
+    this.#lastErrorCode = DEVICE_TIMEOUT;
+    this.#setState('error', error.message, DEVICE_TIMEOUT);
+    throw error;
+  }
+
+  /** Enter the pending `waiting-device` state for an initially absent device. */
+  #beginPending(message) {
+    this.#reconnectGeneration += 1;
+    const generation = this.#reconnectGeneration;
+    this.#reconnectAttempt = 0;
+    this.#offlineSince = Date.now();
+    this.#lossAnnounced = true;
+    this.#onlineAnnounced = false;
+    this.#setState('waiting-device', message ?? DEVICE_OFFLINE_EVENT, DEVICE_OFFLINE);
+    this.#armAbsenceTimeout(generation);
+    this.#schedulePresenceAttempt(generation, 0);
+  }
+
   async close() {
     this.clearPendingApproval(undefined, 'cancelled');
     this.#manualClose = true;
@@ -465,6 +660,7 @@ export class SerialSession {
     this.#suspendedForFlash = false;
     this.#reconnectGeneration += 1;
     this.#cancelReconnect();
+    this.#cancelAbsenceTimer();
     this.#stopStats();
 
     if (this.#state === 'disconnected' && this.#transport === null) {
@@ -485,6 +681,119 @@ export class SerialSession {
 
     this.#closing = false;
     this.#setState('disconnected');
+  }
+
+  /**
+   * Report that the physical device disappeared during a flash or probe
+   * operation. An intermittent session becomes a preserved `waiting-device`
+   * session; a strict session reports an error.
+   *
+   * @param {string} [reason]
+   * @returns {Promise<string>} the resulting session state
+   */
+  async noteDeviceLost(reason = '烧录期间设备离线') {
+    const message = typeof reason === 'string' && reason.length > 0 ? reason : '烧录期间设备离线';
+    if (this.#presencePolicy === 'intermittent') {
+      if (this.#suspendedForFlash) {
+        this.#suspendedForFlash = false;
+        this.#flushFlashOutput();
+        this.#flush();
+        this.#reconnectAttempt = 0;
+        this.#lossAnnounced = false;
+        this.#onlineAnnounced = false;
+        this.#enterWaitingDevice(message);
+        return this.#state;
+      }
+      if (this.#state === 'connected' || this.#state === 'connecting') {
+        this.#handleTransportLoss(message, true);
+        return this.#state;
+      }
+      return this.#state;
+    }
+
+    if (this.#suspendedForFlash) {
+      this.#suspendedForFlash = false;
+      this.#flushFlashOutput();
+      this.#flush();
+      this.#lastErrorCode = DEVICE_OFFLINE;
+      this.#setState('error', message, DEVICE_OFFLINE);
+      return this.#state;
+    }
+    if (this.#state === 'connected') {
+      this.#lastErrorCode = DEVICE_OFFLINE;
+      this.#setState('error', message, DEVICE_OFFLINE);
+    }
+    return this.#state;
+  }
+
+  /**
+   * Resolve once the session reaches `connected`, or with `online:false` and
+   * `timeout:true` when the bounded wait expires. Ambiguous matches reject
+   * with `device/ambiguous`; a closed or timed-out session rejects with
+   * `session/closed` / `device/timeout`.
+   *
+   * @param {{timeoutMs?: number, signal?: AbortSignal}} [options]
+   * @returns {Promise<{online: boolean, state: string, timeout?: boolean, lastSeen?: number | null}>}
+   */
+  async waitForOnline({ timeoutMs = 60000, signal } = {}) {
+    if (this.#state === 'connected') {
+      return { online: true, state: 'connected', lastSeen: this.#lastSeen };
+    }
+    if (this.#state === 'ambiguous') {
+      throw new SerialSessionError(DEVICE_AMBIGUOUS, `Session ${this.id} matches multiple devices; choose one explicitly`);
+    }
+    if (this.#state === 'disconnected') {
+      throw new SerialSessionError('session/closed', `Session ${this.id} is not open`);
+    }
+    if (this.#state === 'error') {
+      const code = this.#lastErrorCode === DEVICE_TIMEOUT ? DEVICE_TIMEOUT : DEVICE_OFFLINE;
+      throw new SerialSessionError(code, `Session ${this.id} is offline`);
+    }
+    if (signal?.aborted === true) {
+      throw new SerialSessionError('session/aborted', 'The device wait was aborted');
+    }
+
+    const duration = typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? Math.floor(timeoutMs)
+      : 0;
+
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      let timer = null;
+      const waiter = {};
+
+      const settle = (handler, value) => {
+        if (settled) return;
+        settled = true;
+        if (timer !== null) {
+          clearTimeout(timer);
+          timer = null;
+        }
+        this.#onlineWaiters.delete(waiter);
+        signal?.removeEventListener?.('abort', onAbort);
+        handler(value);
+      };
+      const onAbort = () => settle(reject, new SerialSessionError('session/aborted', 'The device wait was aborted'));
+      waiter.resolve = (value) => settle(resolve, value);
+      waiter.reject = (error) => settle(reject, error);
+
+      this.#onlineWaiters.add(waiter);
+
+      if (signal?.aborted === true) {
+        settle(reject, new SerialSessionError('session/aborted', 'The device wait was aborted'));
+        return;
+      }
+      if (typeof signal?.addEventListener === 'function') {
+        signal.addEventListener('abort', onAbort, { once: true });
+      }
+
+      if (duration > 0) {
+        timer = setTimeout(() => {
+          settle(resolve, { online: false, timeout: true, state: this.#state, lastSeen: this.#lastSeen });
+        }, duration);
+        timer.unref?.();
+      }
+    });
   }
 
   async #releaseTransport() {
@@ -545,6 +854,7 @@ export class SerialSession {
   }
 
   #handleData(chunk) {
+    this.#markSeen();
     const lines = this.#assembler.push(chunk, Date.now());
     if (lines.length > 0) this.#appendLines(lines);
   }
@@ -553,6 +863,16 @@ export class SerialSession {
     if (this.#suspendedForFlash || this.#state === 'reconnecting' || this.#manualClose || this.#closing) return;
 
     const normalized = normalizeError(error, STREAM_FAILED);
+    if (this.#presencePolicy === 'intermittent') {
+      if (this.#state === 'connected' || this.#state === 'connecting') {
+        this.#handleTransportLoss(normalized.message, true);
+        return;
+      }
+      if (this.#state === 'waiting-device' || this.#state === 'ambiguous') return;
+      this.#lastErrorCode = normalized.message;
+      this.#setState('error', normalized.message);
+      return;
+    }
     if (this.#autoReconnect && this.#state === 'connected') {
       this.#beginReconnect(normalized.message, true);
       return;
@@ -563,6 +883,19 @@ export class SerialSession {
   #handleClose() {
     if (this.#suspendedForFlash || this.#state === 'reconnecting' || this.#manualClose || this.#closing) return;
 
+    if (this.#presencePolicy === 'intermittent') {
+      if (this.#state === 'connected' || this.#state === 'connecting') {
+        this.#handleTransportLoss(DEVICE_OFFLINE_EVENT);
+        return;
+      }
+      if (this.#state === 'waiting-device' || this.#state === 'ambiguous') return;
+      if (this.#state === 'disconnected' || this.#state === 'error') return;
+      this.#flush();
+      this.#stopStats();
+      this.#setState('disconnected');
+      return;
+    }
+
     if (this.#autoReconnect && (this.#state === 'connecting' || this.#state === 'connected')) {
       this.#beginReconnect();
       return;
@@ -571,6 +904,240 @@ export class SerialSession {
     this.#flush();
     this.#stopStats();
     this.#setState('disconnected');
+  }
+
+  #markSeen() {
+    if (this.#presencePolicy !== 'intermittent') return;
+    this.#lastSeen = Date.now();
+  }
+
+  /**
+   * Handle the loss of an intermittent transport: keep the session, its
+   * subscribers and its buffer; enter `waiting-device`; and start a bounded
+   * backoff discovery loop keyed by the stable id.
+   */
+  #handleTransportLoss(message, releaseTransport = false) {
+    if (this.#presencePolicy !== 'intermittent' || this.#manualClose || this.#closing || this.#suspendedForFlash) return;
+
+    this.#reconnectGeneration += 1;
+    const generation = this.#reconnectGeneration;
+    this.#cancelReconnect();
+    this.#cancelAbsenceTimer();
+    this.#stopStats();
+    this.#flush();
+
+    const transport = this.#transport;
+    this.#transport = null;
+    this.#detachTransport();
+    if (releaseTransport && transport !== null && typeof transport.close === 'function') {
+      try {
+        const closing = transport.close();
+        if (closing !== null && closing !== undefined && typeof closing.then === 'function') {
+          closing.catch(() => {});
+        }
+      } catch {
+        // Releasing the failed transport is best effort.
+      }
+    }
+
+    this.#reconnectAttempt = 0;
+    this.#lossAnnounced = false;
+    this.#onlineAnnounced = false;
+    this.#offlineSince = this.#offlineSince ?? Date.now();
+    this.#lastErrorCode = DEVICE_OFFLINE;
+    this.#enterWaitingDevice(message, { generation, announceLoss: true });
+  }
+
+  #enterWaitingDevice(message, { generation = null, announceLoss = true } = {}) {
+    if (this.#presencePolicy !== 'intermittent') return;
+    let current = generation;
+    if (current === null) {
+      this.#reconnectGeneration += 1;
+      this.#cancelReconnect();
+      this.#cancelAbsenceTimer();
+      this.#stopStats();
+      this.#flush();
+      this.#offlineSince = this.#offlineSince ?? Date.now();
+      this.#lastErrorCode = DEVICE_OFFLINE;
+      current = this.#reconnectGeneration;
+    }
+    if (announceLoss && !this.#lossAnnounced) {
+      this.#lossAnnounced = true;
+      this.appendWorkflowEvent(DEVICE_OFFLINE_EVENT, 'offline');
+    }
+    this.#setState('waiting-device', message ?? DEVICE_OFFLINE_EVENT, DEVICE_OFFLINE);
+    this.#armAbsenceTimeout(current);
+    this.#schedulePresenceAttempt(current, 0);
+  }
+
+  #armAbsenceTimeout(generation) {
+    this.#cancelAbsenceTimer();
+    if (this.#absenceTimeoutMs <= 0) return;
+    const timer = setTimeout(() => {
+      this.#absenceTimer = null;
+      if (generation !== this.#reconnectGeneration || this.#manualClose || this.#closing || this.#suspendedForFlash) return;
+      this.#cancelReconnect();
+      this.#lastErrorCode = DEVICE_TIMEOUT;
+      this.#setState(
+        'error',
+        `设备离线超时（${this.#absenceTimeoutMs}ms），会话与日志仍保留`,
+        DEVICE_TIMEOUT,
+      );
+    }, this.#absenceTimeoutMs);
+    timer.unref?.();
+    this.#absenceTimer = timer;
+  }
+
+  #cancelAbsenceTimer() {
+    if (this.#absenceTimer !== null) {
+      clearTimeout(this.#absenceTimer);
+      this.#absenceTimer = null;
+    }
+  }
+
+  #isPresenceCurrent(generation) {
+    return this.#presencePolicy === 'intermittent'
+      && generation === this.#reconnectGeneration
+      && !this.#manualClose
+      && !this.#closing
+      && !this.#suspendedForFlash
+      && (this.#state === 'waiting-device' || this.#state === 'connecting');
+  }
+
+  #schedulePresenceAttempt(generation, attempt) {
+    if (!this.#isPresenceCurrent(generation)) return;
+    const delays = this.#reconnectDelaysMs;
+    const delay = attempt < delays.length ? delays[attempt] : delays[delays.length - 1];
+    this.#reconnectTimer = setTimeout(() => {
+      this.#reconnectTimer = null;
+      void this.#attemptPresence(generation, attempt);
+    }, delay);
+    this.#reconnectTimer.unref?.();
+  }
+
+  async #attemptPresence(generation, attempt) {
+    if (!this.#isPresenceCurrent(generation)) return;
+    this.#reconnectAttempt = attempt + 1;
+
+    let resolved = null;
+    try {
+      resolved = this.#resolvePort !== null
+        ? await this.#resolvePort()
+        : (this.path.length > 0 ? { path: this.path } : null);
+    } catch {
+      resolved = null;
+    }
+    if (!this.#isPresenceCurrent(generation)) return;
+
+    if (resolved !== null && resolved !== undefined && resolved.ambiguous === true) {
+      this.#enterAmbiguous(resolved, generation);
+      return;
+    }
+    if (resolved === null || resolved === undefined || typeof resolved.path !== 'string' || resolved.path.length === 0) {
+      this.#schedulePresenceAttempt(generation, attempt + 1);
+      return;
+    }
+
+    const previousPath = this.path;
+    this.path = resolved.path;
+    if (Number.isInteger(resolved.baudRate) && resolved.baudRate > 0) {
+      this.baudRate = resolved.baudRate;
+    }
+    if (!this.#onlineAnnounced) {
+      this.#onlineAnnounced = true;
+      this.appendWorkflowEvent(
+        `设备重新上线，路径 ${previousPath.length > 0 ? previousPath : '（未知）'} → ${resolved.path}`,
+        DEVICE_REAPPEAR_EVENT_KIND,
+      );
+    }
+
+    const transport = this.#createTransport();
+    if (transport === null || typeof transport.open !== 'function') {
+      this.#schedulePresenceAttempt(generation, attempt + 1);
+      return;
+    }
+
+    this.#transport = transport;
+    this.#attachTransport(transport);
+    try {
+      await transport.open();
+      if (!this.#isPresenceCurrent(generation)) {
+        await this.#discardTransport(transport);
+        return;
+      }
+      if (typeof transport.setSignals === 'function') {
+        await transport.setSignals({ dtr: this.dtr, rts: this.rts });
+      }
+      if (!this.#isPresenceCurrent(generation)) {
+        await this.#discardTransport(transport);
+        return;
+      }
+      this.#markSeen();
+      this.#offlineSince = null;
+      this.#lossAnnounced = false;
+      this.#lastErrorCode = null;
+      this.#cancelAbsenceTimer();
+      this.#setState('connected');
+      this.#startStats();
+    } catch (error) {
+      if (!this.#isPresenceCurrent(generation)) {
+        await this.#discardTransport(transport);
+        return;
+      }
+      await this.#discardTransport(transport);
+      this.#lastErrorCode = normalizeOpenError(error).code;
+      this.#schedulePresenceAttempt(generation, attempt + 1);
+    }
+  }
+
+  #ambiguousMessage(resolved) {
+    const paths = Array.isArray(resolved?.matches)
+      ? resolved.matches
+        .map((match) => match?.path)
+        .filter((path) => typeof path === 'string' && path.length > 0)
+      : [];
+    const suffix = paths.length > 0 ? `：${paths.join(', ')}` : '';
+    return `多个串口匹配稳定标识 ${this.#stableId ?? ''}${suffix}，请人工选择端口`;
+  }
+
+  #enterAmbiguous(resolved, generation = null) {
+    if (generation !== null && !this.#isPresenceCurrent(generation)) return;
+    this.#reconnectGeneration += 1;
+    this.#cancelReconnect();
+    this.#cancelAbsenceTimer();
+    this.#stopStats();
+    this.#lastErrorCode = DEVICE_AMBIGUOUS;
+    const message = this.#ambiguousMessage(resolved);
+    this.#setState('ambiguous', message, DEVICE_AMBIGUOUS);
+    this.appendWorkflowEvent(message, DEVICE_REAPPEAR_EVENT_KIND);
+  }
+
+  #settleOnlineWaiters() {
+    if (this.#onlineWaiters.size === 0) return;
+    if (this.#state === 'connected') {
+      for (const waiter of [...this.#onlineWaiters]) {
+        waiter.resolve({ online: true, state: 'connected', lastSeen: this.#lastSeen });
+      }
+      return;
+    }
+    if (this.#state === 'ambiguous') {
+      for (const waiter of [...this.#onlineWaiters]) {
+        waiter.reject(new SerialSessionError(DEVICE_AMBIGUOUS, `Session ${this.id} matches multiple devices`));
+      }
+      return;
+    }
+    if (this.#state === 'disconnected') {
+      for (const waiter of [...this.#onlineWaiters]) {
+        waiter.reject(new SerialSessionError('session/closed', `Session ${this.id} is not open`));
+      }
+      return;
+    }
+    if (this.#state === 'error') {
+      const code = this.#lastErrorCode === DEVICE_TIMEOUT ? DEVICE_TIMEOUT : DEVICE_OFFLINE;
+      for (const waiter of [...this.#onlineWaiters]) {
+        waiter.reject(new SerialSessionError(code, `Session ${this.id} is offline`));
+      }
+    }
   }
 
   #beginReconnect(message, releaseTransport = false) {
@@ -630,6 +1197,14 @@ export class SerialSession {
       resolved = null;
     }
     if (!this.#isReconnectCurrent(generation)) return;
+
+    if (resolved !== null && resolved !== undefined && resolved.ambiguous === true) {
+      const message = this.#ambiguousMessage(resolved);
+      this.#reconnectGeneration += 1;
+      this.#cancelReconnect();
+      this.#setState('ambiguous', message, DEVICE_AMBIGUOUS);
+      return;
+    }
 
     if (
       resolved === null
@@ -790,12 +1365,25 @@ export class SerialSession {
     });
   }
 
-  #setState(state, message) {
-    if (this.#state === state && message === undefined) return;
+  #setState(state, message, code) {
+    if (this.#state === state && message === undefined) {
+      this.#settleOnlineWaiters();
+      return;
+    }
     this.#state = state;
     const frame = { type: 'state', state };
     if (message !== undefined) frame.message = message;
+    if (code !== undefined) frame.code = code;
+    if (this.#presencePolicy === 'intermittent') {
+      // Additive presence metadata so the panel can show the migrated path,
+      // offline duration, and reconnect attempts without another RPC.
+      frame.path = this.path;
+      frame.lastSeen = this.#lastSeen;
+      frame.offlineSince = this.#offlineSince;
+      frame.reconnectAttempt = this.#reconnectAttempt;
+    }
     this.#emit(frame);
+    this.#settleOnlineWaiters();
   }
 
   #emit(frame) {
@@ -807,4 +1395,10 @@ export class SerialSession {
       }
     }
   }
+}
+
+function delayOf(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
 }

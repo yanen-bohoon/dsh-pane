@@ -94,7 +94,7 @@ test('the panel renders the no-port shell with the three connection steps and a 
   const dict = booted.locales.dictionaries.get('serialLog').en;
 
   assert.match(text, new RegExp(dict.emptyTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.match(text, /No serial sessions yet/);
+  assert.match(text, new RegExp(dict.noSessions.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
   assert.match(text, /USB cable/);
   assert.match(text, /Device Manager/);
   assert.match(text, /Select that port/);

@@ -1,5 +1,9 @@
+import { normalizeSshOptions } from './ssh-session.js';
+
 const LIST_FAILED = 'port/list-failed';
 const OPEN_FAILED = 'session/open-failed';
+const SSH_OPEN_FAILED = 'ssh/open-failed';
+const SSH_VALIDATION_FAILED = 'ssh/validation-failed';
 const CLOSE_FAILED = 'session/close-failed';
 const VALIDATION_FAILED = 'session/validation-failed';
 const NOT_FOUND = 'session/not-found';
@@ -26,6 +30,11 @@ export const SERIAL_LOG_ROUTES = Object.freeze([
     path: '/api/serialLog/session/open',
     method: 'serialLog/session/open',
     endpoint: 'session/open',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/open',
+    method: 'serialLog/ssh/open',
+    endpoint: 'ssh/open',
   }),
   Object.freeze({
     path: '/api/serialLog/session/close',
@@ -160,6 +169,35 @@ function validateOpenPayload(payload) {
   };
 }
 
+function validateSshOpenPayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, code: SSH_VALIDATION_FAILED, message: 'ssh/open payload must be an object' };
+  }
+
+  let value;
+  try {
+    value = normalizeSshOptions(payload);
+  } catch (error) {
+    return { ok: false, code: SSH_VALIDATION_FAILED, message: errorMessage(error) };
+  }
+
+  for (const name of ['maxLines', 'maxBytes']) {
+    const field = payload[name];
+    if (field !== undefined && (!Number.isInteger(field) || field <= 0)) {
+      return { ok: false, code: SSH_VALIDATION_FAILED, message: `${name} must be a positive integer` };
+    }
+  }
+
+  return {
+    ok: true,
+    value: {
+      ...value,
+      ...payload.maxLines === undefined ? {} : { maxLines: payload.maxLines },
+      ...payload.maxBytes === undefined ? {} : { maxBytes: payload.maxBytes },
+    },
+  };
+}
+
 function validateClosePayload(payload) {
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
     return { ok: false, message: 'session/close payload must be an object' };
@@ -261,7 +299,7 @@ function sessionInfo(session) {
  *
  * @param {{
  *   catalog?: { list: (options?: { signal?: AbortSignal, peer?: unknown }) => Promise<Array<object>> },
- *   service?: { open: Function, close: Function, listSessions?: Function, write?: Function },
+ *   service?: { open: Function, openSsh?: Function, close: Function, listSessions?: Function, write?: Function },
  * }} options
  * @returns {(endpoint: string, payload: unknown, signal: AbortSignal | undefined, peer: unknown) => Promise<object>}
  */
@@ -305,6 +343,24 @@ export function createSerialLogRpcHandler({ catalog, service } = {}) {
             && (error.code.startsWith('session/') || error.code.startsWith('port/'))
             ? error.code
             : OPEN_FAILED;
+          return failure(code, errorMessage(error));
+        }
+      }
+
+      case 'ssh/open': {
+        const validation = validateSshOpenPayload(payload);
+        if (!validation.ok) return failure(validation.code ?? SSH_VALIDATION_FAILED, validation.message);
+        if (service === undefined || typeof service.openSsh !== 'function') {
+          return failure(SSH_OPEN_FAILED, 'No SSH session service is available');
+        }
+        try {
+          const session = await service.openSsh(validation.value);
+          return { ok: true, value: { session: sessionInfo(session) } };
+        } catch (error) {
+          const code = typeof error?.code === 'string'
+            && (error.code.startsWith('ssh/') || error.code.startsWith('session/'))
+            ? error.code
+            : SSH_OPEN_FAILED;
           return failure(code, errorMessage(error));
         }
       }

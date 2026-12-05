@@ -8,13 +8,14 @@ import { registerSerialLogStream } from './host/stream.js';
 import { registerSerialLogTool } from './host/agent-tool.js';
 import { registerSerialSessionTool } from './host/session-tool.js';
 import { registerSerialFlashTool } from './host/flash-tool.js';
+import { registerSshTerminalTool } from './host/ssh-tool.js';
 import {
   createSerialLogFetchHandler,
   createSerialLogRpcHandler,
   SERIAL_LOG_ROUTES,
 } from './host/rpc.js';
 
-/** Host half of the Serial Log bundle; the Client module owns the sidebar entry and panel UI. */
+/** Host half of the IO Workbench bundle; the Client module owns the sidebar entry and panel UI. */
 export const inject = ['connection', 'webServer'];
 
 export function apply(ctx) {
@@ -57,4 +58,5 @@ export function apply(ctx) {
   registerSerialLogTool(ctx, { catalog, service });
   registerSerialSessionTool(ctx, { service });
   registerSerialFlashTool(ctx, { service });
+  registerSshTerminalTool(ctx, { service });
 }

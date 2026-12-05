@@ -625,3 +625,196 @@ test('SerialLogService: stableId resolves the current path through the catalog',
   ports = [];
   assert.equal(await session.options.resolvePort(), null);
 });
+
+class FakeSshSession {
+  constructor(options, events = []) {
+    this.options = options;
+    this.events = events;
+    this.transport = 'ssh';
+    this.state = 'disconnected';
+    this.closed = false;
+    this.opened = false;
+    this.writes = [];
+    this.listeners = new Set();
+  }
+
+  getInfo() {
+    return {
+      id: this.options.id,
+      transport: 'ssh',
+      host: this.options.host,
+      user: this.options.user,
+      port: this.options.port,
+      label: `${this.options.user}@${this.options.host}`,
+      state: this.state,
+    };
+  }
+
+  getState() {
+    return this.state;
+  }
+
+  async open() {
+    this.opened = true;
+    this.state = 'connected';
+    this.events.push(`open:${this.options.id}`);
+    return this;
+  }
+
+  async close() {
+    this.closed = true;
+    this.state = 'disconnected';
+    this.events.push(`close:${this.options.id}`);
+  }
+
+  subscribe(listener) {
+    this.listeners.add(listener);
+    listener({ type: 'snapshot', session: this.getInfo(), lines: [], droppedLines: 0 });
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  async write(data, { source = 'human' } = {}) {
+    const buffer = Buffer.isBuffer(data) ? data : Buffer.from(String(data), 'utf8');
+    this.writes.push({ data, source });
+    return { bytesWritten: buffer.length };
+  }
+}
+
+test('SerialLogService: openSsh stores SSH sessions without replacing the active serial session', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+    createSshSession: (options) => new FakeSshSession(options, events),
+  });
+
+  const serial = await service.open({ path: 'COM1', baudRate: 115200 });
+  const firstSsh = await service.openSsh({ host: 'example.com', user: 'alice' });
+  const secondSsh = await service.openSsh({ host: '10.0.0.2', user: 'bob', port: 2222 });
+
+  assert.equal(firstSsh.getInfo().id, 'ssh-1');
+  assert.equal(secondSsh.getInfo().id, 'ssh-2');
+  assert.equal(service.getSshSession('ssh-1'), firstSsh);
+  assert.equal(service.getSshSession('ssh-2'), secondSsh);
+  assert.equal(service.getSshSession(serial.getInfo().id), null);
+  assert.equal(service.getSession('ssh-2'), secondSsh);
+  assert.equal(service.getActiveSshSession(), secondSsh);
+  assert.equal(service.getActiveSession(), serial, 'the latest serial session stays active for serial tools');
+  assert.equal(service.listSessions()[0].transport, undefined, 'serial entries keep their existing shape');
+  assert.deepEqual(service.listSessions()[1], {
+    id: 'ssh-1',
+    transport: 'ssh',
+    host: 'example.com',
+    user: 'alice',
+    port: 22,
+    label: 'alice@example.com',
+    state: 'connected',
+  });
+  assert.deepEqual(service.listSessions()[2], {
+    id: 'ssh-2',
+    transport: 'ssh',
+    host: '10.0.0.2',
+    user: 'bob',
+    port: 2222,
+    label: 'bob@10.0.0.2',
+    state: 'connected',
+  });
+
+  assert.equal(await service.close(secondSsh.getInfo().id), true);
+  assert.equal(secondSsh.closed, true);
+  assert.equal(service.getActiveSession(), serial);
+  assert.equal(service.getActiveSshSession(), firstSsh);
+
+  await service.dispose();
+  assert.equal(serial.closed, true);
+  assert.equal(firstSsh.closed, true);
+});
+
+test('SerialLogService: SSH subscriptions and writes reuse the per-session API', async () => {
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, []),
+    createSshSession: (options) => new FakeSshSession(options, []),
+  });
+  const ssh = await service.openSsh({ host: 'h', user: 'u' });
+  const id = ssh.getInfo().id;
+
+  const frames = [];
+  const unsubscribe = service.subscribe(id, (frame) => frames.push(frame));
+  assert.equal(frames[0].type, 'snapshot');
+  assert.equal(frames[0].session.transport, 'ssh');
+  unsubscribe();
+
+  assert.deepEqual(await service.write(id, 'ls\n', { source: 'agent' }), { bytesWritten: 3 });
+  assert.equal(ssh.writes[0].data, 'ls\n');
+  assert.equal(ssh.writes[0].source, 'agent');
+
+  await assert.rejects(service.write('missing', 'x'), (error) => error.code === 'session/not-found');
+  assert.throws(() => service.subscribe('missing', () => {}), (error) => error.code === 'session/not-found');
+  await service.dispose();
+});
+
+test('SerialLogService: openSsh applies defaults, forwards limits, and rejects invalid options', async () => {
+  let sessionOptions = null;
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, []),
+    createSshSession: (options) => {
+      sessionOptions = options;
+      return new FakeSshSession(options);
+    },
+  });
+
+  await service.openSsh({
+    host: ' h ',
+    user: ' u ',
+    identityFile: 'C:\\keys\\id',
+    maxLines: 500,
+    maxBytes: 65536,
+  });
+  assert.deepEqual(sessionOptions, {
+    id: 'ssh-1',
+    host: 'h',
+    user: 'u',
+    port: 22,
+    connectTimeoutMs: 10000,
+    cols: 120,
+    rows: 30,
+    identityFile: 'C:\\keys\\id',
+    maxLines: 500,
+    maxBytes: 65536,
+  });
+
+  await assert.rejects(service.openSsh({ host: '', user: 'u' }), (error) => {
+    assert.equal(error.code, 'ssh/validation-failed');
+    return true;
+  });
+  await assert.rejects(service.openSsh({ host: 'h', user: 'u', maxLines: 0 }), (error) => {
+    assert.equal(error.code, 'ssh/validation-failed');
+    return true;
+  });
+  await assert.rejects(service.openSsh(null), (error) => {
+    assert.equal(error.code, 'ssh/validation-failed');
+    return true;
+  });
+  assert.deepEqual(service.listSessions().map((session) => session.id), ['ssh-1']);
+});
+
+test('SerialLogService: a failed openSsh removes the session and rethrows its code', async () => {
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, []),
+    createSshSession: (options) => ({
+      ...new FakeSshSession(options),
+      async open() {
+        throw Object.assign(new Error('Permission denied (publickey)'), { code: 'ssh/auth-failed' });
+      },
+    }),
+  });
+
+  await assert.rejects(service.openSsh({ host: 'h', user: 'u' }), (error) => {
+    assert.equal(error.code, 'ssh/auth-failed');
+    return true;
+  });
+  assert.equal(service.getSession('ssh-1'), null);
+  assert.equal(service.getActiveSshSession(), null);
+  assert.deepEqual(service.listSessions(), []);
+});

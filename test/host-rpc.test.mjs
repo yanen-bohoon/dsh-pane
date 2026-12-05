@@ -670,7 +670,162 @@ test('flash/approval validates decisions and resolves one-time tokens', async ()
   assert.equal(invalid.error.code, 'session/validation-failed');
 });
 
-test('the Host plugin registers all seven exact Fetch routes and the stream upgrade', async () => {
+test('ssh/open validates and forwards normalized SSH options and returns the session', async () => {
+  let openedOptions;
+  const handler = createSerialLogRpcHandler({
+    service: {
+      async openSsh(options) {
+        openedOptions = options;
+        return {
+          getInfo: () => ({
+            id: 'ssh-1',
+            transport: 'ssh',
+            host: options.host,
+            user: options.user,
+            port: options.port,
+            label: `${options.user}@${options.host}`,
+            state: 'connected',
+          }),
+        };
+      },
+    },
+  });
+
+  const result = await handler('ssh/open', {
+    host: ' example.com ',
+    user: ' alice ',
+    port: 2222,
+    identityFile: 'C:\\keys\\id_ed25519',
+    maxLines: 500,
+  }, undefined, {});
+
+  assert.deepEqual(openedOptions, {
+    host: 'example.com',
+    user: 'alice',
+    port: 2222,
+    connectTimeoutMs: 10000,
+    cols: 120,
+    rows: 30,
+    identityFile: 'C:\\keys\\id_ed25519',
+    maxLines: 500,
+  });
+  assert.deepEqual(result, {
+    ok: true,
+    value: {
+      session: {
+        id: 'ssh-1',
+        transport: 'ssh',
+        host: 'example.com',
+        user: 'alice',
+        port: 2222,
+        label: 'alice@example.com',
+        state: 'connected',
+      },
+    },
+  });
+});
+
+test('ssh/open rejects malformed hosts, users, ports, identity files, and limits', async () => {
+  let called = false;
+  const handler = createSerialLogRpcHandler({
+    service: {
+      async openSsh() {
+        called = true;
+        throw new Error('must not be called');
+      },
+    },
+  });
+
+  const invalidPayloads = [
+    null,
+    {},
+    { host: 'h', user: '' },
+    { host: '', user: 'u' },
+    { host: '-oProxyCommand=calc', user: 'u' },
+    { host: 'h', user: 'a@b' },
+    { host: 'h', user: 'u', port: 0 },
+    { host: 'h', user: 'u', port: 65536 },
+    { host: 'h', user: 'u', port: '22' },
+    { host: 'h', user: 'u', identityFile: 42 },
+    { host: 'h', user: 'u', identityFile: 'id\nfile' },
+    { host: 'h', user: 'u', connectTimeoutMs: 0 },
+    { host: 'h', user: 'u', cols: 0 },
+    { host: 'h', user: 'u', rows: 0 },
+    { host: 'h', user: 'u', maxLines: 0 },
+    { host: 'h', user: 'u', maxBytes: 'x' },
+  ];
+
+  for (const payload of invalidPayloads) {
+    const result = await handler('ssh/open', payload, undefined, {});
+    assert.equal(result.ok, false, JSON.stringify(payload));
+    assert.equal(result.error.code, 'ssh/validation-failed', JSON.stringify(payload));
+  }
+  assert.equal(called, false);
+});
+
+test('ssh/open passes through SSH error codes and reports unavailable or unknown failures', async () => {
+  const authFailure = createSerialLogRpcHandler({
+    service: {
+      async openSsh() {
+        throw Object.assign(new Error('Permission denied (publickey)'), { code: 'ssh/auth-failed' });
+      },
+    },
+  });
+  const auth = await authFailure('ssh/open', { host: 'h', user: 'u' }, undefined, {});
+  assert.equal(auth.ok, false);
+  assert.equal(auth.error.code, 'ssh/auth-failed');
+  assert.match(auth.error.message, /Permission denied/);
+
+  const genericFailure = createSerialLogRpcHandler({
+    service: {
+      async openSsh() {
+        throw new Error('spawn failed');
+      },
+    },
+  });
+  const generic = await genericFailure('ssh/open', { host: 'h', user: 'u' }, undefined, {});
+  assert.equal(generic.error.code, 'ssh/open-failed');
+
+  const noService = createSerialLogRpcHandler({ catalog: { list: async () => PORTS } });
+  const unavailable = await noService('ssh/open', { host: 'h', user: 'u' }, undefined, {});
+  assert.equal(unavailable.error.code, 'ssh/open-failed');
+});
+
+test('ssh/open Fetch route dispatches the short ssh/open endpoint', async () => {
+  const handler = createSerialLogRpcHandler({
+    service: {
+      async openSsh(options) {
+        return { getInfo: () => ({ id: 'ssh-route', transport: 'ssh', ...options }) };
+      },
+    },
+  });
+  const fetchRoute = createSerialLogFetchHandler({
+    handler,
+    method: 'serialLog/ssh/open',
+    endpoint: 'ssh/open',
+  });
+
+  const response = await fetchRoute(new Request('http://localhost/api/serialLog/ssh/open', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      type: 'client-request',
+      rpcId: 'rpc-ssh-open',
+      method: 'serialLog/ssh/open',
+      payload: { host: 'h', user: 'u' },
+    }),
+  }));
+
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.type, 'server-response');
+  assert.equal(body.rpcId, 'rpc-ssh-open');
+  assert.equal(body.result.ok, true);
+  assert.equal(body.result.value.session.id, 'ssh-route');
+  assert.equal(body.result.value.session.transport, 'ssh');
+});
+
+test('the Host plugin registers all eight exact Fetch routes and the stream upgrade', async () => {
   const mod = await import('../index.js');
   const effects = [];
   const fetchRoutes = [];
@@ -716,6 +871,7 @@ test('the Host plugin registers all seven exact Fetch routes and the stream upgr
       '/api/serialLog/session/list',
       '/api/serialLog/session/open',
       '/api/serialLog/session/write',
+      '/api/serialLog/ssh/open',
     ],
   );
   for (const route of fetchRoutes) {
@@ -737,6 +893,7 @@ test('the Host plugin registers all seven exact Fetch routes and the stream upgr
     }));
   assert.equal(malformed.status, 400);
   assert.ok(effects.some((entry) => entry.label === 'serial-log: rpc ports/list'));
+  assert.ok(effects.some((entry) => entry.label === 'serial-log: rpc ssh/open'));
   assert.ok(effects.some((entry) => entry.label === 'serial-log: stream'));
   assert.ok(effects.some((entry) => entry.label === 'serial-log: service'));
 });

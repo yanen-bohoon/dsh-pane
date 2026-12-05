@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "Serial Log",
-    "description": "Adds a Serial Log panel with port discovery, live raw serial logs, ESP-IDF parsing, filters/search, saved settings, read-only AI log tools, AI session connect/disconnect, and AI/human-equal serial flashing with live flash output. Multi-port and binary recording are not enabled yet.",
+    "title": "IO Workbench",
+    "description": "Adds an IO Workbench panel with local serial ports and SSH remote login, live logs, ESP-IDF parsing, filters/search, saved settings, read-only AI log tools, AI session connect/disconnect, and AI/human-equal serial flashing with live flash output. SSH sessions observe the remote transcript only and never start a local shell or local PTY.",
     "detail": "docs/DETAIL.md"
   }
 }

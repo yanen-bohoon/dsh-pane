@@ -9,16 +9,16 @@ window.__ModuleLoader__.load({
     const KIND = 'serial-log';
 
     const zh = {
-      panel: '串口日志',
-      title: '串口日志',
-      description: '在 DSH 内连接串口并查看 ESP32 的实时日志。',
-      emptyTitle: '还没有可用的串口',
-      emptyBody: '用 USB 连接开发板后，点击「刷新端口」查看设备列表。',
+      panel: 'IO 工作台',
+      title: 'IO 工作台',
+      description: '在 DSH 内连接本机串口或 SSH 远程主机，实时查看日志。',
+      emptyTitle: '还没有会话',
+      emptyBody: '用 USB 连接开发板并刷新端口，或使用 SSH 登录远程主机。',
       step1: '用 USB 线连接开发板。',
       step2: '确认 Windows 设备管理器中出现了新的 COM 口。',
       step3: '在下方端口表中选择该端口，然后点击「连接」。',
-      status: '本机串口 · 多会话',
-      limitation: '串口会话由 Host 共享；面板只读观察日志，发送与烧录由 Host 执行。',
+      status: '本机串口与 SSH · 多会话',
+      limitation: '串口与 SSH 会话由 Host 共享；面板只读观察日志，发送与烧录由 Host 执行。',
       portsHeading: '可用端口',
       refreshPorts: '刷新端口',
       refreshing: '正在刷新端口…',
@@ -71,7 +71,7 @@ window.__ModuleLoader__.load({
       disconnected: '已断开',
       connectionIdle: '未连接',
       connectionError: '连接错误',
-      connectionFailed: '无法打开串口。',
+      connectionFailed: '无法打开会话。',
       errorPortBusyTitle: '串口被占用',
       errorPortBusyBody: '串口正被其他程序占用。请关闭占用该 COM 口的程序（如串口助手、烧录工具或其他 IDE），然后重试。',
       errorPortNotFoundTitle: '串口已不存在',
@@ -80,18 +80,18 @@ window.__ModuleLoader__.load({
       errorDriverMissingBody: '设备存在，但 CP210x/CH340 驱动尚未就绪。请安装对应驱动后刷新端口。',
       errorUnsupportedTitle: '不支持的串口设备',
       errorUnsupportedBody: '该设备没有提供可用的 COM/CDC 接口，无法作为串口打开；请选择其他端口。',
-      errorOpenFailedTitle: '无法打开串口',
-      errorOpenFailedBody: '串口打开失败；请查看下面的原始错误信息并重试。',
-      errorCloseFailedTitle: '无法关闭串口',
-      errorCloseFailedBody: '会话关闭失败，端口可能仍被占用；请重试或检查设备状态。',
-      errorStreamTitle: '串口流错误',
+      errorOpenFailedTitle: '无法打开会话',
+      errorOpenFailedBody: '会话打开失败；请查看下面的原始错误信息并重试。',
+      errorCloseFailedTitle: '无法关闭会话',
+      errorCloseFailedBody: '会话关闭失败，端口或远端可能仍被占用；请重试或检查状态。',
+      errorStreamTitle: '日志流错误',
       errorStreamBody: '连接中断或日志流报告错误；已有日志会保留。',
       errorSessionClosedTitle: '会话已关闭',
-      errorSessionClosedBody: '串口会话已经结束；请重新连接以继续查看日志。',
+      errorSessionClosedBody: '会话已经结束；请重新连接以继续查看日志。',
       errorOverflowTitle: '日志数据被丢弃',
       errorOverflowBody: '客户端消费过慢，部分日志数据已丢弃；已有日志会保留。',
       errorReconnectTimeoutTitle: '重连超时',
-      errorReconnectTimeoutBody: '在超时时间内未能重新连接设备；请检查连接后重试。',
+      errorReconnectTimeoutBody: '在超时时间内未能重新连接；请检查连接后重试。',
       baudIgnored: 'USB CDC，波特率忽略。',
       logHeading: '实时日志',
       logEmpty: '连接后开始查看日志。',
@@ -166,6 +166,33 @@ window.__ModuleLoader__.load({
       newTerminal: '新建终端',
       hostSharedReadonly: 'Host 共享 · 只读',
       portLabel: '端口',
+      sshLogin: 'SSH 登录',
+      sshLoginHeading: 'SSH 远程登录',
+      sshHost: '主机',
+      sshUser: '用户',
+      sshPort: '端口',
+      sshIdentityFile: '身份文件',
+      sshIdentityFileOptional: '身份文件（可选）',
+      sshIdentityPlaceholder: '例如 ~/.ssh/id_ed25519',
+      sshConnect: '登录',
+      sshConnecting: '正在登录…',
+      sshCancel: '取消',
+      sshCloseForm: '关闭 SSH 登录',
+      sshLoginHint: 'SSH 输入以普通转录行显示，不启动本地 shell。',
+      sshRequired: '请填写主机和用户。',
+      sshPortInvalid: 'SSH 端口必须是 1–65535 的整数。',
+      sshInvalidTitle: 'SSH 登录信息不完整',
+      sshInvalidBody: '请填写主机和用户；端口必须是 1–65535。',
+      sshUnavailableTitle: 'SSH 登录不可用',
+      sshUnavailableBody: 'Host 尚未提供 SSH 登录接口；请更新 Host 插件后重试。',
+      sshOpenFailedTitle: 'SSH 登录失败',
+      sshOpenFailedBody: '无法建立 SSH 会话；请检查主机、用户、端口和身份文件。',
+      sshSession: 'SSH 会话',
+      sshSessionFallback: 'SSH 远程',
+      sshNotSet: '未设置（使用 SSH 默认密钥）',
+      sshNoIdentity: '未设置',
+      sshTransport: 'SSH',
+      sshCliPlaceholder: '输入 SSH 命令，回车发送（CRLF）',
       dataBits: '数据位',
       parity: '校验位',
       stopBits: '停止位',
@@ -200,18 +227,19 @@ window.__ModuleLoader__.load({
       rxRate: 'RX {value}',
       rowsCount: '{count} 行',
       rowsUnit: '行',
-      noSessions: '还没有串口会话',
-      noSessionsBody: '连接开发板后刷新端口，再选择一个端口建立会话。',
+      noSessions: '还没有会话',
+      noSessionsBody: '连接开发板并刷新端口，或使用 SSH 登录；然后选择端口或会话。',
       selectSessionHint: '选择左侧会话，或新建终端。',
       emptyTerminalTitle: '终端还没有会话',
+      emptyTerminalHint: '也可以使用「SSH 登录」连接远程主机。',
       refreshSessions: '刷新会话',
       copyVisible: '复制日志',
       aiSummary: 'AI 摘要',
       saveSession: '保存 {path}',
       copiedSession: '日志已复制。',
       savedSession: '日志已保存。',
-      sessionOpenFailed: '无法打开串口会话',
-      sessionCloseFailed: '无法关闭串口会话',
+      sessionOpenFailed: '无法打开会话',
+      sessionCloseFailed: '无法关闭会话',
       sessionWriteFailed: '发送失败',
       sessionWriteUnavailable: '当前版本不支持发送。',
       invalidHex: 'HEX 数据无效。',
@@ -239,7 +267,7 @@ window.__ModuleLoader__.load({
       filterClose: '关闭过滤',
       filterReset: '重置',
       refreshShort: '刷新 {name}',
-      sessionNameFallback: '串口',
+      sessionNameFallback: '会话',
       closeTab: '关闭终端并断开 {path}',
       connectHint: '连接 {path}',
       disconnectHint: '断开 {path}',
@@ -247,18 +275,17 @@ window.__ModuleLoader__.load({
       expandRail: '展开左侧栏',
       noPortYet: '还没有选择串口。',
     };
-
     const en = {
-      panel: 'Serial Log',
-      title: 'Serial Log',
-      description: 'Connect a serial port and watch ESP32 logs live inside DSH.',
-      emptyTitle: 'No serial port available yet',
-      emptyBody: 'Connect a development board, then choose Refresh ports to list it.',
+      panel: 'IO Workbench',
+      title: 'IO Workbench',
+      description: 'Connect local serial ports or SSH remote hosts and watch logs live inside DSH.',
+      emptyTitle: 'No sessions yet',
+      emptyBody: 'Connect a board over USB and refresh ports, or use SSH login for a remote host.',
       step1: 'Connect the development board with a USB cable.',
       step2: 'Confirm that Windows Device Manager lists a new COM port.',
       step3: 'Select that port row below, then choose Connect.',
-      status: 'Local serial · multi-session',
-      limitation: 'Serial sessions are shared with the Host; this panel observes logs while sending and flashing run on the Host.',
+      status: 'Local serial & SSH · multi-session',
+      limitation: 'Serial and SSH sessions are shared with the Host; this panel observes logs while sending and flashing run on the Host.',
       portsHeading: 'Available ports',
       refreshPorts: 'Refresh ports',
       refreshing: 'Refreshing ports…',
@@ -311,7 +338,7 @@ window.__ModuleLoader__.load({
       disconnected: 'Disconnected',
       connectionIdle: 'Not connected',
       connectionError: 'Connection error',
-      connectionFailed: 'Could not open the serial port.',
+      connectionFailed: 'Could not open the session.',
       errorPortBusyTitle: 'Serial port is busy',
       errorPortBusyBody: 'Another program is using this COM port. Close that program (serial assistant, flashing tool, or IDE), then retry.',
       errorPortNotFoundTitle: 'Serial port is gone',
@@ -320,14 +347,14 @@ window.__ModuleLoader__.load({
       errorDriverMissingBody: 'The device exists but its CP210x/CH340 driver is not ready. Install the matching driver, then refresh the ports.',
       errorUnsupportedTitle: 'Unsupported serial device',
       errorUnsupportedBody: 'This device does not expose a usable COM/CDC interface and cannot be opened as a serial port; choose another port.',
-      errorOpenFailedTitle: 'Could not open the serial port',
-      errorOpenFailedBody: 'Opening the port failed. Check the raw error details below and retry.',
-      errorCloseFailedTitle: 'Could not close the serial port',
-      errorCloseFailedBody: 'The session did not close cleanly and the port may still be held. Retry or check the device state.',
-      errorStreamTitle: 'Serial stream error',
+      errorOpenFailedTitle: 'Could not open the session',
+      errorOpenFailedBody: 'Opening the session failed. Check the raw error details below and retry.',
+      errorCloseFailedTitle: 'Could not close the session',
+      errorCloseFailedBody: 'The session did not close cleanly and the port or remote side may still be held. Retry or check the state.',
+      errorStreamTitle: 'Log stream error',
       errorStreamBody: 'The connection or log stream reported an error; existing log lines are kept.',
       errorSessionClosedTitle: 'Session closed',
-      errorSessionClosedBody: 'The serial session has ended. Reconnect to continue viewing logs.',
+      errorSessionClosedBody: 'The session has ended. Reconnect to continue viewing logs.',
       errorOverflowTitle: 'Log data was dropped',
       errorOverflowBody: 'The client could not keep up and some log data was dropped; existing log lines are kept.',
       errorReconnectTimeoutTitle: 'Reconnect timed out',
@@ -406,6 +433,33 @@ window.__ModuleLoader__.load({
       newTerminal: 'New terminal',
       hostSharedReadonly: 'Host shared · read-only',
       portLabel: 'Port',
+      sshLogin: 'SSH login',
+      sshLoginHeading: 'SSH remote login',
+      sshHost: 'Host',
+      sshUser: 'User',
+      sshPort: 'Port',
+      sshIdentityFile: 'Identity file',
+      sshIdentityFileOptional: 'Identity file (optional)',
+      sshIdentityPlaceholder: 'e.g. ~/.ssh/id_ed25519',
+      sshConnect: 'Log in',
+      sshConnecting: 'Logging in…',
+      sshCancel: 'Cancel',
+      sshCloseForm: 'Close SSH login',
+      sshLoginHint: 'SSH input is shown as ordinary transcript lines and never starts a local shell.',
+      sshRequired: 'Host and user are required.',
+      sshPortInvalid: 'The SSH port must be an integer from 1 to 65535.',
+      sshInvalidTitle: 'Incomplete SSH login details',
+      sshInvalidBody: 'Provide a host and user; the port must be from 1 to 65535.',
+      sshUnavailableTitle: 'SSH login is unavailable',
+      sshUnavailableBody: 'The Host does not expose the SSH login endpoint yet; update the Host plugin and retry.',
+      sshOpenFailedTitle: 'SSH login failed',
+      sshOpenFailedBody: 'Could not establish the SSH session; check the host, user, port and identity file.',
+      sshSession: 'SSH session',
+      sshSessionFallback: 'SSH remote',
+      sshNotSet: 'Not set (SSH default keys)',
+      sshNoIdentity: 'Not set',
+      sshTransport: 'SSH',
+      sshCliPlaceholder: 'Type an SSH command, then press Enter (CRLF)',
       dataBits: 'Data bits',
       parity: 'Parity',
       stopBits: 'Stop bits',
@@ -440,10 +494,11 @@ window.__ModuleLoader__.load({
       rxRate: 'RX {value}',
       rowsCount: '{count} rows',
       rowsUnit: 'rows',
-      noSessions: 'No serial sessions yet',
-      noSessionsBody: 'Connect a board, refresh the ports, then pick a port to create a session.',
+      noSessions: 'No sessions yet',
+      noSessionsBody: 'Connect a board and refresh ports, or use SSH login; then pick a port or session.',
       selectSessionHint: 'Choose a session on the left or create a terminal.',
       emptyTerminalTitle: 'No terminal session yet',
+      emptyTerminalHint: 'You can also connect a remote host with "SSH login".',
       refreshSessions: 'Refresh sessions',
       copyVisible: 'Copy log',
       aiSummary: 'AI summary',
@@ -498,8 +553,18 @@ window.__ModuleLoader__.load({
     const KIND_LABEL_KEY = {
       native: 'kindNative',
       bridge: 'kindBridge',
+      ssh: 'sshSession',
       unknown: 'kindUnknown',
     };
+    const SSH_DEFAULT_PORT = 22;
+    const SSH_PORT_MIN = 1;
+    const SSH_PORT_MAX = 65535;
+    const SSH_LOGIN_DRAFT = Object.freeze({
+      host: '',
+      user: '',
+      port: String(SSH_DEFAULT_PORT),
+      identityFile: '',
+    });
     const DEFAULT_BAUD_RATE = 115200;
     const BAUD_RATES = Object.freeze([9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]);
     const MAX_LOG_LINES = 2000;
@@ -542,6 +607,11 @@ window.__ModuleLoader__.load({
       'session/closed': { title: 'errorSessionClosedTitle', body: 'errorSessionClosedBody', action: 'retry' },
       'stream/overflow': { title: 'errorOverflowTitle', body: 'errorOverflowBody', action: 'retry' },
       'reconnect/timeout': { title: 'errorReconnectTimeoutTitle', body: 'errorReconnectTimeoutBody', action: 'retry' },
+      'ssh/validation-failed': { title: 'sshInvalidTitle', body: 'sshInvalidBody', action: 'retry' },
+      'serialLog/ssh-invalid': { title: 'sshInvalidTitle', body: 'sshInvalidBody', action: 'retry' },
+      'ssh/open-failed': { title: 'sshOpenFailedTitle', body: 'sshOpenFailedBody', action: 'retry' },
+      'serialLog/ssh-open-failed': { title: 'sshOpenFailedTitle', body: 'sshOpenFailedBody', action: 'retry' },
+      'serialLog/ssh-unavailable': { title: 'sshUnavailableTitle', body: 'sshUnavailableBody', action: 'retry' },
     });
 
     const DEFAULT_CONNECTION_ERROR = Object.freeze({
@@ -611,6 +681,17 @@ window.__ModuleLoader__.load({
       maxBytes: 33554432,
       error: null,
       statusMessage: '',
+      transport: 'serial',
+      host: '',
+      user: '',
+      port: 0,
+      label: '',
+      identityFile: '',
+      sshFormOpen: false,
+      sshForm: SSH_LOGIN_DRAFT,
+      sshStatus: 'idle',
+      sshError: null,
+      sshAvailable: null,
     });
 
     const NO_LOG_MODEL = Object.freeze({
@@ -648,10 +729,10 @@ window.__ModuleLoader__.load({
       pollCurrentSession: () => Promise.resolve(null),
       resolveApproval: () => ({ ok: false, error: { code: 'serialLog/no-model', message: 'approval model unavailable' } }),
       getAiSummary: () => [
-        'Serial Log AI Summary',
+        'IO Workbench AI Summary',
         'session: none',
         'noActiveSession: true',
-        'message: No active session (无活动会话). 请先在 Serial Log 面板连接设备 / Connect a device in the Serial Log panel first.',
+        'message: No active session (无活动会话). 请先在 IO 工作台连接串口或使用 SSH 登录 / Connect a serial port or use SSH login in the IO Workbench first.',
         'visibleLines: 0',
         'storedLines: 0',
         'droppedLines: 0',
@@ -778,7 +859,7 @@ window.__ModuleLoader__.load({
     }
 
     function normalizeSource(value) {
-      if (value === 'flash' || value === 'agent' || value === 'human') return value;
+      if (value === 'flash' || value === 'agent' || value === 'human' || value === 'device') return value;
       if (value === 'user') return 'human';
       return null;
     }
@@ -1359,6 +1440,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       'disconnecting',
     ]);
     const DRAFT_CARD_PREFIX = 'port:';
+    const SSH_DRAFT_CARD_ID = 'ssh-draft';
     const DEFAULT_CHARSET = 'UTF-8';
     const LINE_ENDINGS = Object.freeze({ CRLF: '\r\n', LF: '\n', CR: '\r', none: '' });
     const COPY_TTL_MS = 2500;
@@ -1376,10 +1458,29 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       if (value === null || typeof value !== 'object') return null;
       const id = textValue(value.id);
       if (id === '') return null;
+      if (value.transport === 'ssh') {
+        const host = textValue(value.host);
+        const user = textValue(value.user);
+        if (host === '' || user === '') return null;
+        const port = Number.isInteger(value.port) && value.port >= 1 && value.port <= 65535
+          ? value.port
+          : 22;
+        return Object.freeze({
+          transport: 'ssh',
+          id,
+          host,
+          user,
+          port,
+          label: textValue(value.label) || `${user}@${host}`,
+          identityFile: textValue(value.identityFile),
+          state: normalizeSessionState(value.state),
+        });
+      }
       const baudRate = Number.isInteger(value.baudRate) && value.baudRate > 0
         ? value.baudRate
         : DEFAULT_BAUD_RATE;
       return Object.freeze({
+        transport: 'serial',
         id,
         path: textValue(value.path),
         baudRate,
@@ -1392,7 +1493,19 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
 
     function sessionInfoOf(record) {
       if (record === null || record === undefined) return null;
+      if (record.transport === 'ssh') {
+        return Object.freeze({
+          transport: 'ssh',
+          id: record.id,
+          host: record.host,
+          user: record.user,
+          port: record.port,
+          label: record.label,
+          state: record.state,
+        });
+      }
       return Object.freeze({
+        transport: 'serial',
         id: record.id,
         path: record.path,
         baudRate: record.baudRate,
@@ -1461,6 +1574,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       #openSession;
       #closeSession;
       #writeSession = null;
+      #sshOpen = null;
       #openWebSocket;
       #listSessions = null;
       #getCurrentSession = null;
@@ -1497,6 +1611,12 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       #settingsOpen = false;
       #filterSessionId = null;
       #sessionListAvailable = null;
+      #sshFormOpen = false;
+      #sshForm = SSH_LOGIN_DRAFT;
+      #sshStatus = 'idle';
+      #sshError = null;
+      #sshAvailable = null;
+      #sshController = null;
       #lineSeq = 1_000_000;
       #pollTimer = null;
 
@@ -1517,6 +1637,9 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         this.#closeSession = options.closeSession;
         this.#openWebSocket = options.openWebSocket;
         this.#writeSession = typeof options.writeSession === 'function' ? options.writeSession : null;
+        this.#sshOpen = typeof options.sshOpen === 'function'
+          ? options.sshOpen
+          : (typeof options.openSsh === 'function' ? options.openSsh : null);
         this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
         this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
         this.#resolveApprovalRpc = typeof options.resolveApproval === 'function' ? options.resolveApproval : null;
@@ -1610,6 +1733,9 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
                 : (value.session === null || value.session === undefined ? [] : [value.session]);
               let adopted = false;
               for (const raw of sessions) {
+                if (raw !== null && typeof raw === 'object' && raw.transport === 'ssh') {
+                  this.#sshAvailable = true;
+                }
                 if (this.#adopt(raw, { external: true, activateOnFirst: true }) !== null) adopted = true;
               }
               if (adopted) this.#ensureExpanded();
@@ -1733,12 +1859,19 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         const maxLines = Number.isInteger(this.#settings.maxLines)
           ? this.#settings.maxLines
           : SETTINGS_DEFAULTS.maxLines;
+        const transport = info.transport === 'ssh' ? 'ssh' : 'serial';
         return {
           id: info.id,
-          path: info.path,
+          transport,
+          path: transport === 'ssh' ? '' : info.path,
           baudRate: info.baudRate,
-          kind: info.kind,
-          stableId: info.stableId,
+          kind: transport === 'ssh' ? 'ssh' : info.kind,
+          stableId: transport === 'ssh' ? '' : info.stableId,
+          host: transport === 'ssh' ? info.host : '',
+          user: transport === 'ssh' ? info.user : '',
+          port: transport === 'ssh' ? info.port : 0,
+          label: transport === 'ssh' ? info.label : '',
+          identityFile: transport === 'ssh' ? info.identityFile ?? '' : '',
           state: info.state ?? 'connected',
           statusMessage: '',
           error: null,
@@ -1785,6 +1918,16 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       }
 
       #mergeRecordInfo(record, info) {
+        if (info.transport === 'ssh' && record.transport === 'ssh') {
+          if (info.host !== '') record.host = info.host;
+          if (info.user !== '') record.user = info.user;
+          if (Number.isInteger(info.port) && info.port > 0) record.port = info.port;
+          if (info.label !== '') record.label = info.label;
+          if (info.identityFile !== '') record.identityFile = info.identityFile;
+          if (info.state !== null) record.state = info.state;
+          return;
+        }
+        if (record.transport === 'ssh') return;
         if (info.path !== '') record.path = info.path;
         if (Number.isInteger(info.baudRate) && info.baudRate > 0) record.baudRate = info.baudRate;
         if (info.kind !== 'unknown') record.kind = info.kind;
@@ -1863,11 +2006,21 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         if (frame.type === 'snapshot') {
           const info = normalizeSessionInfo(frame.session);
           if (info !== null) {
-            record.path = info.path === '' ? record.path : info.path;
-            record.baudRate = info.baudRate;
-            record.kind = info.kind === 'unknown' ? record.kind : info.kind;
-            record.stableId = info.stableId === '' ? record.stableId : info.stableId;
-            record.state = info.state ?? 'connected';
+            if (info.transport === 'ssh') {
+              record.transport = 'ssh';
+              record.host = info.host === '' ? record.host : info.host;
+              record.user = info.user === '' ? record.user : info.user;
+              record.port = Number.isInteger(info.port) && info.port > 0 ? info.port : record.port;
+              record.label = info.label === '' ? record.label : info.label;
+              if (info.identityFile !== '') record.identityFile = info.identityFile;
+              record.state = info.state ?? record.state;
+            } else {
+              record.path = info.path === '' ? record.path : info.path;
+              record.baudRate = info.baudRate;
+              record.kind = info.kind === 'unknown' ? record.kind : info.kind;
+              record.stableId = info.stableId === '' ? record.stableId : info.stableId;
+              record.state = info.state ?? 'connected';
+            }
           }
           record.lines = this.#adoptLines(record, normalizeLines(frame.lines));
           record.selected.clear();
@@ -1966,7 +2119,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         if (!Array.isArray(lines) || lines.length === 0) return EMPTY_LINES;
         return Object.freeze(lines.map((line) => {
           const next = { ...line };
-          if (line.source === 'flash' || line.source === 'agent' || line.source === 'human') {
+          if (line.source === 'flash' || line.source === 'agent' || line.source === 'human' || line.source === 'device') {
             Object.defineProperty(next, 'source', {
               value: line.source,
               enumerable: false,
@@ -2005,6 +2158,209 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         }
         return this.#startOpen(DRAFT_CARD_PREFIX + stableId, draft);
       };
+
+      openSshLogin = () => {
+        if (this.#disposed) return null;
+        if (!this.#sshFormOpen) {
+          this.#sshStatus = 'idle';
+          this.#sshError = null;
+        }
+        this.#sshFormOpen = true;
+        this.#expandedCardId = SSH_DRAFT_CARD_ID;
+        this.#expandedTouched = true;
+        this.#publish();
+        return this.#sshForm;
+      };
+
+      closeSshLogin = () => {
+        if (this.#disposed) return;
+        if (this.#sshController !== null) {
+          this.#sshController.abort();
+          this.#sshController = null;
+        }
+        this.#sshFormOpen = false;
+        this.#sshStatus = 'idle';
+        if (this.#expandedCardId === SSH_DRAFT_CARD_ID) {
+          this.#expandedCardId = this.#activeSessionId ?? this.#firstCardId();
+          this.#expandedTouched = this.#expandedCardId !== null;
+        }
+        this.#publish();
+      };
+
+      toggleSshLogin = () => {
+        if (this.#sshFormOpen && this.#expandedCardId === SSH_DRAFT_CARD_ID) {
+          this.closeSshLogin();
+          return;
+        }
+        if (this.#sshFormOpen) {
+          this.#expandedCardId = SSH_DRAFT_CARD_ID;
+          this.#expandedTouched = true;
+          this.#publish();
+        } else {
+          this.openSshLogin();
+        }
+      };
+
+      updateSshForm = (patch) => {
+        if (this.#disposed || patch === null || typeof patch !== 'object') return;
+        const next = { ...this.#sshForm };
+        for (const key of ['host', 'user', 'port', 'identityFile']) {
+          if (Object.prototype.hasOwnProperty.call(patch, key)) {
+            next[key] = typeof patch[key] === 'string' ? patch[key] : String(patch[key] ?? '');
+          }
+        }
+        this.#sshForm = Object.freeze(next);
+        if (this.#sshStatus === 'error') {
+          this.#sshStatus = 'idle';
+          this.#sshError = null;
+        }
+        this.#publish();
+      };
+
+      submitSshLogin = () => {
+        if (this.#disposed) {
+          return Promise.resolve({ ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } });
+        }
+        const host = textValue(this.#sshForm.host);
+        const user = textValue(this.#sshForm.user);
+        const rawPort = textValue(this.#sshForm.port);
+        const port = rawPort === '' ? NaN : Number(rawPort);
+        if (host === '' || user === '') {
+          return this.#failSshValidation('host and user are required');
+        }
+        if (host.length > 255 || host.startsWith('-') || host.includes('@')
+          || !/^[A-Za-z0-9._:[\]-]+$/.test(host)) {
+          return this.#failSshValidation('invalid host');
+        }
+        if (user.length > 128 || user.startsWith('-') || !/^[A-Za-z0-9._-]+$/.test(user)) {
+          return this.#failSshValidation('invalid user');
+        }
+        if (!Number.isInteger(port) || port < SSH_PORT_MIN || port > SSH_PORT_MAX) {
+          return this.#failSshValidation(`port must be an integer between ${SSH_PORT_MIN} and ${SSH_PORT_MAX}`);
+        }
+        if (this.#sshOpen === null) {
+          const error = normalizeError({
+            code: 'serialLog/ssh-unavailable',
+            message: 'SSH login endpoint is unavailable',
+          }, 'serialLog/ssh-unavailable');
+          this.#sshAvailable = false;
+          this.#sshStatus = 'error';
+          this.#sshError = error;
+          this.#expandedCardId = SSH_DRAFT_CARD_ID;
+          this.#expandedTouched = true;
+          this.#publish();
+          return Promise.resolve({ ok: false, error });
+        }
+        const identityFile = textValue(this.#sshForm.identityFile);
+        const payload = { host, user, port };
+        if (identityFile !== '') payload.identityFile = identityFile;
+        return this.#startSshOpen(payload);
+      };
+
+      #failSshValidation(message) {
+        const error = normalizeError({ code: 'serialLog/ssh-invalid', message }, 'serialLog/ssh-invalid');
+        this.#sshStatus = 'error';
+        this.#sshError = error;
+        this.#expandedCardId = SSH_DRAFT_CARD_ID;
+        this.#expandedTouched = true;
+        this.#publish();
+        return Promise.resolve({ ok: false, error });
+      }
+
+      #normalizeSshError(error) {
+        const code = typeof error?.code === 'string' ? error.code : '';
+        const message = typeof error?.message === 'string' ? error.message : '';
+        if (/^(?:ssh\/validation-failed|serialLog\/ssh-invalid)$/.test(code)) {
+          return normalizeError({ code: 'serialLog/ssh-invalid', message }, 'serialLog/ssh-invalid');
+        }
+        if (/unknown|unsupported|not-impl|unavailable|no-route|method-not-found/i.test(code)) {
+          return normalizeError({ code: 'serialLog/ssh-unavailable', message }, 'serialLog/ssh-unavailable');
+        }
+        return normalizeError({ code: 'serialLog/ssh-open-failed', message }, 'serialLog/ssh-open-failed');
+      }
+
+      #startSshOpen(options) {
+        if (this.#sshOpen === null) {
+          const error = normalizeError({
+            code: 'serialLog/ssh-unavailable',
+            message: 'SSH login endpoint is unavailable',
+          }, 'serialLog/ssh-unavailable');
+          this.#sshAvailable = false;
+          this.#sshStatus = 'error';
+          this.#sshError = error;
+          this.#expandedCardId = SSH_DRAFT_CARD_ID;
+          this.#expandedTouched = true;
+          this.#publish();
+          return Promise.resolve({ ok: false, error });
+        }
+        const controller = new AbortController();
+        this.#sshController = controller;
+        this.#sshStatus = 'connecting';
+        this.#sshError = null;
+        this.#expandedCardId = SSH_DRAFT_CARD_ID;
+        this.#expandedTouched = true;
+        this.#publish();
+        const promise = (async () => {
+          try {
+            const result = await Promise.resolve().then(() => this.#sshOpen(options, controller.signal));
+            if (this.#disposed || controller.signal.aborted) return null;
+            if (result === null || typeof result !== 'object' || result.ok !== true) {
+              const error = this.#normalizeSshError(errorFromResult(result, 'serialLog/ssh-open-failed'));
+              this.#sshStatus = 'error';
+              this.#sshError = error;
+              if (error.code === 'serialLog/ssh-unavailable') this.#sshAvailable = false;
+              this.#publish();
+              return { ok: false, error };
+            }
+            const value = result.value ?? {};
+            const raw = value.session ?? value;
+            const info = normalizeSessionInfo(raw);
+            if (info === null || info.transport !== 'ssh') {
+              const error = normalizeError({
+                code: 'serialLog/ssh-open-failed',
+                message: 'ssh/open returned an invalid session',
+              }, 'serialLog/ssh-open-failed');
+              this.#sshStatus = 'error';
+              this.#sshError = error;
+              this.#publish();
+              return { ok: false, error };
+            }
+            const record = this.#adopt({
+              ...info,
+              identityFile: info.identityFile || options.identityFile || '',
+              state: 'connected',
+            }, { external: false, tab: true, activate: true });
+            if (record !== null) {
+              record.identityFile = info.identityFile || options.identityFile || '';
+              record.state = 'connected';
+              record.error = null;
+              this.#expandedCardId = record.id;
+              this.#expandedTouched = true;
+              this.#activeCardId = record.id;
+            }
+            this.#sshAvailable = true;
+            this.#sshStatus = 'idle';
+            this.#sshError = null;
+            this.#sshFormOpen = false;
+            this.#publish();
+            return result;
+          } catch (error) {
+            if (this.#disposed || controller.signal.aborted) return null;
+            const normalized = this.#normalizeSshError(errorFromThrow(error));
+            this.#sshStatus = 'error';
+            this.#sshError = normalized;
+            this.#publish();
+            return { ok: false, error: normalized };
+          } finally {
+            if (this.#sshController === controller) this.#sshController = null;
+            if (this.#sshStatus === 'connecting') {
+              this.#sshStatus = 'idle';
+              this.#publish();
+            }
+          }
+        })();
+        return promise;
+      }
 
       connectCard = (cardId) => {
         if (this.#disposed) return Promise.resolve(null);
@@ -2145,7 +2501,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         if (record === null) {
           return Promise.resolve({
             ok: false,
-            error: { code: 'session/not-found', message: 'No active serial session' },
+            error: { code: 'session/not-found', message: 'No active session' },
           });
         }
         if (this.#closing.has(record.id)) return this.#closing.get(record.id);
@@ -2226,6 +2582,17 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         if (this.#disposed) return null;
         const record = this.#target(sessionId);
         if (record === null) return null;
+        if (record.transport === 'ssh') {
+          const options = {
+            host: record.host,
+            user: record.user,
+            port: record.port,
+          };
+          if (record.identityFile !== '') options.identityFile = record.identityFile;
+          const closed = await this.closeSession(record.id);
+          if (!closed || closed.ok !== true) return closed;
+          return this.#startSshOpen(options);
+        }
         const payload = {
           path: record.path,
           baudRate: record.baudRate,
@@ -2347,6 +2714,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           }
         }
         for (const record of this.#sessions.values()) {
+          if (record.transport === 'ssh') continue;
           if (record.stableId !== '') continue;
           const match = ports.find(port => port.path === record.path);
           if (match !== undefined) record.stableId = textValue(match.stableId) || match.path;
@@ -2397,14 +2765,66 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           if (draft.path !== '' && matchedPaths.has(draft.path)) continue;
           cards.push(this.#cardForDraft(draft));
         }
+        if (this.#sshFormOpen) cards.push(this.#cardForSshDraft());
         return cards;
       }
 
+      #cardForSshDraft() {
+        const form = this.#sshForm;
+        const host = textValue(form.host);
+        const user = textValue(form.user);
+        const rawPort = textValue(form.port);
+        const port = Number(rawPort);
+        const state = this.#sshStatus === 'connecting'
+          ? 'connecting'
+          : (this.#sshStatus === 'error' ? 'error' : 'idle');
+        return {
+          cardId: SSH_DRAFT_CARD_ID,
+          sessionId: null,
+          transport: 'ssh',
+          draft: true,
+          host,
+          user,
+          port: Number.isInteger(port) ? port : 0,
+          label: host === '' && user === '' ? '' : `${user}@${host}`,
+          identityFile: textValue(form.identityFile),
+          path: '',
+          name: '',
+          kind: 'ssh',
+          state,
+          external: false,
+          expanded: this.#expandedCardId === SSH_DRAFT_CARD_ID,
+          active: this.#activeCardId === SSH_DRAFT_CARD_ID,
+          error: this.#sshError,
+        };
+      }
+
       #cardForSession(record) {
+        if (record.transport === 'ssh') {
+          return {
+            cardId: record.id,
+            sessionId: record.id,
+            transport: 'ssh',
+            host: record.host,
+            user: record.user,
+            port: record.port,
+            label: record.label,
+            identityFile: record.identityFile,
+            path: record.label,
+            name: record.label,
+            kind: 'ssh',
+            state: record.state,
+            external: record.external,
+            expanded: this.#expandedCardId === record.id,
+            active: this.#activeSessionId === record.id,
+            error: record.error,
+          };
+        }
         const port = this.#portFor(record);
         return {
           cardId: record.id,
           sessionId: record.id,
+          transport: 'serial',
           portId: record.stableId,
           path: record.path,
           name: port?.name || record.path,
@@ -2453,6 +2873,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       }
 
       #portFor(record) {
+        if (record === null || record.transport === 'ssh') return null;
         const portsSnapshot = this.#portModel.getSnapshot();
         const ports = Array.isArray(portsSnapshot.ports) ? portsSnapshot.ports : [];
         return ports.find(port =>
@@ -2560,7 +2981,7 @@ toggleSession = (cardId) => {
         if (id === null || !this.#sessions.has(id)) {
           return Promise.resolve({
             ok: false,
-            error: { code: 'session/not-found', message: 'No active serial session' },
+            error: { code: 'session/not-found', message: 'No active session' },
           });
         }
         // Closing a terminal closes its Host session/port. The tab stays if the RPC fails.
@@ -3040,13 +3461,13 @@ toggleSession = (cardId) => {
           ? Math.min(500, Math.max(1, Math.floor(requested)))
           : 100;
         const header = [
-          'Serial Log AI Summary',
+          'IO Workbench AI Summary',
           `status: ${record === null ? 'no-session' : record.state || 'unknown'}`,
-          `session: ${record === null ? 'none' : record.path || record.id}`,
-          `port: ${record === null ? 'none' : record.path || 'none'}`,
-          `path: ${record === null ? 'none' : record.path || 'none'}`,
-          `baudRate: ${record === null ? 'none' : record.baudRate}`,
-          `kind: ${record === null ? 'none' : record.kind}`,
+          `session: ${record === null ? 'none' : (record.transport === 'ssh' ? record.label : record.path) || record.id}`,
+          `port: ${record === null ? 'none' : (record.transport === 'ssh' ? `${record.host}:${record.port}` : record.path) || 'none'}`,
+          `path: ${record === null ? 'none' : (record.transport === 'ssh' ? record.label : record.path) || 'none'}`,
+          `baudRate: ${record === null ? 'none' : (record.transport === 'ssh' ? 'n/a' : record.baudRate)}`,
+          `kind: ${record === null ? 'none' : (record.transport === 'ssh' ? 'ssh' : record.kind)}`,
           'visibleLines: 0',
           'storedLines: 0',
           'totalMatches: 0',
@@ -3065,7 +3486,7 @@ toggleSession = (cardId) => {
         ];
         if (record === null) {
           header.push('noActiveSession: true');
-          header.push('message: No active session (无活动会话). 请先在 Serial Log 面板连接设备 / Connect a device in the Serial Log panel first.');
+          header.push('message: No active session (无活动会话). 请先在 IO 工作台连接串口或使用 SSH 登录 / Connect a serial port or use SSH login in the IO Workbench first.');
           return header.join('\n');
         }
         const lines = this.#visibleLines(record);
@@ -3283,7 +3704,14 @@ toggleSession = (cardId) => {
         const options = override !== null && typeof override === 'object' ? override : {};
         let data;
         let encoding;
-        if (typeof options.data === 'string' && typeof options.encoding === 'string') {
+        if (record.transport === 'ssh') {
+          const source = typeof options.text === 'string' ? options.text : draft.text;
+          const ending = Object.prototype.hasOwnProperty.call(LINE_ENDINGS, options.lineEnding)
+            ? options.lineEnding
+            : 'CRLF';
+          data = source + LINE_ENDINGS[ending];
+          encoding = 'utf8';
+        } else if (typeof options.data === 'string' && typeof options.encoding === 'string') {
           data = options.data;
           encoding = options.encoding;
           if (encoding !== 'utf8' && encoding !== 'hex' && encoding !== 'base64') {
@@ -3458,6 +3886,9 @@ toggleSession = (cardId) => {
         this.#listController?.abort();
         this.#listController = null;
         this.#listRequest = null;
+        this.#sshController?.abort();
+        this.#sshController = null;
+        this.#sshStatus = 'idle';
         for (const controller of this.#openControllers.values()) controller.abort();
         for (const controller of this.#closeControllers.values()) controller.abort();
         this.#openControllers.clear();
@@ -3520,6 +3951,7 @@ toggleSession = (cardId) => {
       }
 
       #buildSessionView(record) {
+        const isSsh = record.transport === 'ssh';
         const visibleLines = this.#visibleLines(record);
         const existingIds = new Set(record.lines.map(line => line.id));
         for (const id of record.selected) {
@@ -3536,11 +3968,17 @@ toggleSession = (cardId) => {
         record.approvalExpired = countdown.expired;
         return Object.freeze({
           id: record.id,
-          path: record.path,
-          name: this.#portFor(record)?.name || '',
-          baudRate: record.baudRate,
-          kind: record.kind,
+          transport: isSsh ? 'ssh' : 'serial',
+          path: isSsh ? record.label : record.path,
+          name: isSsh ? '' : (this.#portFor(record)?.name || ''),
+          baudRate: isSsh ? 0 : record.baudRate,
+          kind: isSsh ? 'ssh' : record.kind,
           stableId: record.stableId,
+          host: isSsh ? record.host : '',
+          user: isSsh ? record.user : '',
+          port: isSsh ? record.port : 0,
+          label: isSsh ? record.label : '',
+          identityFile: isSsh ? record.identityFile : '',
           state: record.state,
           status: record.state,
           statusMessage: record.statusMessage,
@@ -3626,6 +4064,12 @@ toggleSession = (cardId) => {
         const mirror = activeView === null
           ? {}
           : {
+            transport: activeView.transport,
+            host: activeView.host,
+            user: activeView.user,
+            port: activeView.port,
+            label: activeView.label,
+            identityFile: activeView.identityFile,
             lines: activeView.lines,
             visibleLines: activeView.visibleLines,
             filteredCount: activeView.filteredCount,
@@ -3645,17 +4089,17 @@ toggleSession = (cardId) => {
             includeFilter: activeView.includeFilter,
             excludeFilter: activeView.excludeFilter,
             search: activeView.search,
-            selectedLineIds: activeView.selectedLineIds,
-            selectedCount: activeView.selectedCount,
-            copyStatus: activeView.copyStatus,
-            externalSessionAttached: activeView.external,
-            pendingApproval: activeView.pendingApproval,
-            approvalError: activeView.approvalError,
-            approvalResolving: activeView.approvalResolving,
-            approvalSecondsRemaining: activeView.approvalSecondsRemaining,
-            approvalExpired: activeView.approvalExpired,
-            statusMessage: activeView.statusMessage,
-            error: activeView.error,
+            selectedLineIds: activeView?.selectedLineIds,
+            selectedCount: activeView?.selectedCount,
+            copyStatus: activeView?.copyStatus,
+            externalSessionAttached: activeView?.external,
+            pendingApproval: activeView?.pendingApproval,
+            approvalError: activeView?.approvalError,
+            approvalResolving: activeView?.approvalResolving,
+            approvalSecondsRemaining: activeView?.approvalSecondsRemaining,
+            approvalExpired: activeView?.approvalExpired,
+            statusMessage: activeView?.statusMessage,
+            error: activeView?.error,
           };
         return {
           ...EMPTY_SERIAL_SNAPSHOT,
@@ -3684,6 +4128,11 @@ toggleSession = (cardId) => {
           portsStatus: portsSnapshot.status,
           portsError: portsSnapshot.error,
           sessionListAvailable: this.#sessionListAvailable,
+          sshFormOpen: this.#sshFormOpen,
+          sshForm: this.#sshForm,
+          sshStatus: this.#sshStatus,
+          sshError: this.#sshError,
+          sshAvailable: this.#sshAvailable,
           settings: this.#settings,
           settingsDraft: this.#settingsDraft,
           settingsStatus: this.#settingsStatus,
@@ -4593,6 +5042,69 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-level-check input { accent-color: var(--dsl-primary); }
 .dsl-source-agent { color: var(--dsw-alias-json-tree-keyword); }
 .dsl-source-human { color: var(--dsw-alias-state-warn-primary); }
+.dsl-rail-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 7px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  background: var(--dsl-surface-muted);
+  color: var(--dsl-muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex: none;
+}
+.dsl-rail-action:hover { color: var(--dsl-text); border-color: var(--dsl-line-strong); }
+.dsl-rail-action.dsl-on {
+  border-color: var(--dsl-primary);
+  color: var(--dsl-primary);
+  background: color-mix(in srgb, var(--dsl-primary) 10%, transparent);
+}
+.dsl-rail-head .dsl-tag {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+}
+.dsl-ssh-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 8px;
+  background: var(--dsl-surface);
+}
+.dsl-ssh-form-head { display: flex; align-items: center; gap: 6px; }
+.dsl-ssh-form-title { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.dsl-ssh-form-head .dsl-spacer { flex: 1; }
+.dsl-ssh-form .dsl-field { grid-template-columns: 64px minmax(0, 1fr); margin-bottom: 2px; }
+.dsl-ssh-form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+.dsl-ssh-draft-body { display: flex; flex-direction: column; gap: 6px; padding: 9px 10px 10px; }
+.dsl-ssh-draft-body .dsl-field { grid-template-columns: 96px minmax(0, 1fr); margin-bottom: 2px; }
+.dsl-ssh-draft-body .dsl-ssh-form-actions { margin-top: 2px; }
+.dsl-ssh-draft-body .dsl-btn { width: auto; }
+.dsl-ssh-form-actions .dsl-btn { width: auto; }
+.dsl-ssh-note { color: var(--dsl-muted); font-size: 11px; line-height: 1.45; }
+.dsl-ssh-error { color: var(--dsl-danger); font-size: 11px; line-height: 1.45; }
+.dsl-ssh-error code { color: var(--dsl-muted); font-size: 10.5px; }
+.dsl-field code,
+.dsl-ssh-body code {
+  display: block;
+  min-width: 0;
+  padding: 3px 7px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 5px;
+  background: var(--dsl-surface-muted);
+  color: var(--dsl-text);
+  font: 11.5px/1.45 var(--dsl-font-mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 @container dsl (max-width: 720px) {
   .dsl-app { min-height: 0; padding: 8px; gap: 8px; }
   .dsl-workspace {
@@ -5075,6 +5587,8 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
       const activate = () => {
         if (!active) logModel.activateSession(session.id);
       };
+      const isSsh = session.transport === 'ssh';
+      const paneSendMode = isSsh ? 'cli' : sendMode;
       const sendError = sendErrorLabel(t, session);
       const focusCli = () => {
         const element = cliRefs instanceof Map ? cliRefs.get(session.id) : null;
@@ -5085,7 +5599,7 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
         const closest = typeof target?.closest === 'function' ? target.closest('button') : null;
         if (closest !== null) return;
         activate();
-        if (sendMode === 'cli') setTimeout(focusCli, 0);
+        if (paneSendMode === 'cli') setTimeout(focusCli, 0);
       };
       const submitSend = () => {
         void logModel.writeSession(session.id);
@@ -5172,7 +5686,7 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
         if (element) cliRefs.set(session.id, element);
         else cliRefs.delete(session.id);
       };
-      const composerNode = sendMode === 'composer' ? h('div', {
+      const composerNode = paneSendMode === 'composer' ? h('div', {
         className: 'dsl-term-composer',
         'data-dsl-session-id': session.id,
       },
@@ -5235,15 +5749,16 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
           onClick: submitSend,
         }, t('send')),
       ) : null;
-      const cliNode = sendMode === 'cli' ? h('div', { className: 'dsl-term-input-line' },
+      const cliPlaceholder = isSsh ? t('sshCliPlaceholder') : t('cliPlaceholder');
+      const cliNode = paneSendMode === 'cli' ? h('div', { className: 'dsl-term-input-line' },
         h('span', { className: 'dsl-term-prompt', 'aria-hidden': true }, '❯'),
         h('input', {
           className: 'dsl-term-entry',
           type: 'text',
           ref: attachCli,
           value: session.sendDraft.text,
-          placeholder: t('cliPlaceholder'),
-          'aria-label': `${session.path} ${t('cliPlaceholder')}`,
+          placeholder: cliPlaceholder,
+          'aria-label': `${session.path} ${cliPlaceholder}`,
           spellCheck: false,
           'data-dsl-cli-input': session.id,
           onKeyDown: onSendKeyDown,
@@ -5257,6 +5772,7 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
         className: classes.join(' '),
         key: session.id,
         'data-dsl-pane': session.id,
+        'data-dsl-transport': isSsh ? 'ssh' : 'serial',
         'data-dsl-active': active ? 'true' : 'false',
         onPointerDown,
       },
@@ -5588,6 +6104,11 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       connectCard: () => Promise.resolve(null),
       openDraft: () => Promise.resolve(null),
       openPort: () => Promise.resolve(null),
+      openSshLogin: () => null,
+      closeSshLogin: () => {},
+      toggleSshLogin: () => {},
+      updateSshForm: () => {},
+      submitSshLogin: () => Promise.resolve({ ok: false, error: { code: 'serialLog/no-model', message: 'model unavailable' } }),
       closeSession: () => Promise.resolve(null),
       disconnect: () => Promise.resolve(),
       toggleSessionConnection: () => Promise.resolve(null),
@@ -5642,7 +6163,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       copySelectedText: () => '',
       copyText: () => '',
       getAiSummary: () => [
-        'Serial Log AI Summary',
+        'IO Workbench AI Summary',
         'status: no-session',
         'noActiveSession: true',
       ].join('\n'),
@@ -5674,11 +6195,17 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       let statusText = t('connectionIdle');
       if (activeSession !== null) {
         const tag = t(tagKeyForState(activeSession.state));
-        statusText = activeSession.state === 'connected'
-          ? `${tag} · ${path} · ${activeSession.baudRate}`
-          : `${tag} · ${path}`;
+        if (activeSession.transport === 'ssh') {
+          statusText = `${tag} · ${activeSession.label || activeSession.path}:${activeSession.port} · ${t('sshTransport')}`;
+        } else {
+          statusText = activeSession.state === 'connected'
+            ? `${tag} · ${path} · ${activeSession.baudRate}`
+            : `${tag} · ${path}`;
+        }
       } else if (activeCard !== null) {
-        statusText = `${t('connectionIdle')} · ${path}`;
+        statusText = activeCard.transport === 'ssh'
+          ? t('sshLoginHeading')
+          : `${t('connectionIdle')} · ${path}`;
       }
       const collapsed = snapshot.railCollapsed === true;
       return h('header', { className: 'dsl-appbar' },
@@ -5712,7 +6239,164 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       );
     }
 
+    function renderSshSessionCard(t, logModel, card) {
+      const idBase = `dsl-${sanitizeId(card.cardId)}`;
+      const draft = card.draft === true;
+      const connecting = card.state === 'connecting';
+      const disconnecting = card.state === 'disconnecting';
+      const online = !draft && (card.state === 'connected' || connecting || disconnecting);
+      const stateLabel = t(tagKeyForState(card.state));
+      const errorInfo = card.error === null || card.error === undefined
+        ? null
+        : connectionErrorInfo(t, card.error.code);
+      const connectLabel = connecting
+        ? t('sshConnecting')
+        : (disconnecting
+          ? t('disconnecting')
+          : (online ? t('disconnect') : t('sshConnect')));
+      const connectAction = online ? 'ssh-disconnect' : 'ssh-connect';
+      const fallbackLabel = card.label || (card.user !== '' || card.host !== ''
+        ? `${card.user}@${card.host}`
+        : t('sshSessionFallback'));
+      const subtitle = draft
+        ? `${t('sshLoginHeading')} · ${t('sshTransport')}`
+        : `${card.user}@${card.host} · ${t('sshPort')} ${card.port} · ${t('sshTransport')}`;
+      const classes = ['dsl-session', 'dsl-ssh-session'];
+      if (draft) classes.push('dsl-ssh-draft');
+      if (card.expanded) classes.push('dsl-expanded');
+      if (card.active) classes.push('dsl-active-session');
+      if (card.error !== null) classes.push('dsl-session-error');
+      const submit = () => { void logModel.submitSshLogin(); };
+      const onKeyDown = (event) => {
+        if (event && event.key === 'Enter' && event.shiftKey !== true) {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          submit();
+        }
+      };
+      const draftField = (name, label, type, placeholder, options = {}) => h('div', { className: 'dsl-field' },
+        h('label', { htmlFor: `${idBase}-ssh-${name}` }, label),
+        h('input', {
+          id: `${idBase}-ssh-${name}`,
+          className: 'dsl-input',
+          type,
+          value: card[name] === undefined || card[name] === null ? '' : String(card[name]),
+          placeholder,
+          min: options.min,
+          max: options.max,
+          inputMode: options.inputMode,
+          autoComplete: 'off',
+          spellCheck: false,
+          disabled: connecting,
+          'data-dsl-ssh-field': name,
+          onKeyDown,
+          onChange: event => logModel.updateSshForm({ [name]: event.target.value }),
+        }),
+      );
+      const actualField = (name, label, value) => h('div', { className: 'dsl-field' },
+        h('label', { htmlFor: `${idBase}-ssh-${name}` }, label),
+        h('code', { id: `${idBase}-ssh-${name}`, 'data-dsl-ssh-field': name }, value),
+      );
+      const errorNode = errorInfo === null ? null : h('div', {
+        className: draft ? 'dsl-ssh-error' : 'dsl-error',
+        role: 'alert',
+        'data-dsl-ssh-error': draft ? 'true' : undefined,
+      },
+        h('b', null, errorInfo.title),
+        h('span', null, ` ${errorInfo.body}`),
+        h('code', null, ` ${card.error.code}${card.error.message ? ` · ${card.error.message}` : ''}`),
+      );
+      let body = null;
+      if (draft) {
+        body = h('div', {
+          className: 'dsl-session-body dsl-ssh-body dsl-ssh-draft-body',
+          id: `${idBase}-body`,
+          'data-dsl-ssh-form': 'true',
+        },
+          draftField('host', t('sshHost'), 'text', t('sshHost')),
+          draftField('user', t('sshUser'), 'text', t('sshUser')),
+          draftField('port', t('sshPort'), 'number', String(SSH_DEFAULT_PORT), {
+            min: SSH_PORT_MIN,
+            max: SSH_PORT_MAX,
+            inputMode: 'numeric',
+          }),
+          draftField('identityFile', t('sshIdentityFileOptional'), 'text', t('sshIdentityPlaceholder')),
+          h('p', { className: 'dsl-ssh-note' }, t('sshLoginHint')),
+          errorNode,
+          h('div', { className: 'dsl-ssh-form-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn',
+              'data-dsl-action': 'ssh-login-cancel',
+              onClick: () => logModel.closeSshLogin(),
+            }, t('sshCancel')),
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn dsl-primary',
+              disabled: connecting,
+              'data-dsl-action': 'ssh-login-submit',
+              onClick: submit,
+            }, connecting ? t('sshConnecting') : t('sshConnect')),
+          ),
+        );
+      } else if (card.expanded) {
+        body = h('div', {
+          className: 'dsl-session-body dsl-ssh-body',
+          id: `${idBase}-body`,
+        },
+          actualField('host', t('sshHost'), card.host),
+          actualField('user', t('sshUser'), card.user),
+          actualField('port', t('sshPort'), String(card.port)),
+          actualField('identityFile', t('sshIdentityFile'), card.identityFile || t('sshNoIdentity')),
+          errorNode,
+          h('button', {
+            type: 'button',
+            className: online ? 'dsl-btn dsl-primary' : 'dsl-btn',
+            disabled: connecting || disconnecting,
+            'data-dsl-action': connectAction,
+            'data-dsl-session-id': card.sessionId ?? card.cardId,
+            onClick: () => { void logModel.toggleSessionConnection(card.cardId); },
+          },
+            SendGlyph({ size: 14 }),
+            ' ',
+            connectLabel,
+          ),
+        );
+      }
+      return h('div', {
+        className: classes.join(' '),
+        key: card.cardId,
+        'data-dsl-card': card.cardId,
+        'data-dsl-transport': 'ssh',
+        'data-dsl-ssh-draft': draft ? 'true' : undefined,
+        'data-dsl-session-id': card.sessionId ?? card.cardId,
+        'data-dsl-connected': card.sessionId !== null ? 'true' : 'false',
+      },
+        h('button', {
+          type: 'button',
+          className: 'dsl-session-summary',
+          'aria-expanded': card.expanded ? 'true' : 'false',
+          'aria-controls': `${idBase}-body`,
+          'data-dsl-action': 'toggle-session',
+          'data-dsl-session-card': card.cardId,
+          onClick: () => logModel.toggleSession(card.cardId),
+        },
+          h('span', { className: `dsl-dot ${dotClassForState(card.state)}` }),
+          h('span', { className: 'dsl-session-main' },
+            h('b', null, fallbackLabel),
+            h('span', null, subtitle),
+          ),
+          h('span', { className: 'dsl-session-aside' },
+            h('span', { className: 'dsl-tag dsl-tag-blue' }, t('sshTransport')),
+            h('span', { className: tagClassForState(card.state) }, stateLabel),
+            ChevronGlyph(),
+          ),
+        ),
+        body,
+      );
+    }
+
     function renderSessionCard(t, snapshot, portSnapshot, logModel, card) {
+      if (card.transport === 'ssh') return renderSshSessionCard(t, logModel, card);
       const idBase = `dsl-${sanitizeId(card.cardId)}`;
       const sessionCard = card.sessionId !== null;
       const disabled = sessionCard;
@@ -5923,6 +6607,15 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           h('span', { className: 'dsl-rail-title' }, t('sessionsHeading')),
           h('span', { className: 'dsl-rail-count' }, String(cards.length)),
           h('span', { className: 'dsl-spacer' }),
+          h('button', {
+            type: 'button',
+            className: `dsl-rail-action${snapshot.sshFormOpen === true ? ' dsl-on' : ''}`,
+            title: t('sshLogin'),
+            'aria-label': t('sshLogin'),
+            'aria-expanded': snapshot.sshFormOpen === true ? 'true' : 'false',
+            'data-dsl-action': 'ssh-login',
+            onClick: () => logModel.openSshLogin(),
+          }, TerminalGlyph({ size: 12 }), t('sshLogin')),
           h('span', { className: 'dsl-tag dsl-tag-ai', title: t('hostSharedReadonly') }, t('hostSharedReadonly')),
           h('button', {
             type: 'button',
@@ -5991,6 +6684,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               tabIndex: active ? 0 : -1,
               'aria-selected': active ? 'true' : 'false',
               'data-dsl-tab': session.id,
+              'data-dsl-transport': session.transport,
               onClick: () => logModel.activateSession(session.id),
               onKeyDown: event => {
                 if (event.target !== event.currentTarget) return;
@@ -6131,6 +6825,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           h('span', { className: 'dsl-empty-art', 'aria-hidden': true }, TerminalGlyph({ size: 26 })),
           h('h3', { className: 'dsl-empty-title' }, t('emptyTerminalTitle')),
           h('p', { className: 'dsl-empty-body' }, t('selectSessionHint')),
+          h('p', { className: 'dsl-empty-body' }, t('emptyTerminalHint')),
           h('div', { className: 'dsl-empty-actions' },
             h('button', {
               type: 'button',
@@ -6326,7 +7021,9 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       useEffectSafe(() => {
         const id = logSnapshot.activeSessionId;
         if (id === null) return undefined;
-        const map = logSnapshot.sendMode === 'cli' ? cliRefs.current : composerRefs.current;
+        const activeSession = logSnapshot.sessions.find(item => item.id === id) ?? null;
+        const wantsCli = logSnapshot.sendMode === 'cli' || activeSession?.transport === 'ssh';
+        const map = wantsCli ? cliRefs.current : composerRefs.current;
         const timer = setTimeout(() => {
           const element = map.get(id);
           if (element && typeof element.focus === 'function') element.focus();
@@ -6411,6 +7108,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           getCurrentSession: signal => ctx.connection.rpc.call('/api', 'serialLog/session/current', {}, signal),
           resolveApproval: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/flash/approval', request, signal),
           openSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/open', request, signal),
+          openSsh: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/open', request, signal),
           closeSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/close', request, signal),
           writeSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/write', request, signal),
           openWebSocket: path => ctx.connection.openWebSocket(path),

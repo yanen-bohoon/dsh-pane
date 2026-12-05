@@ -444,7 +444,7 @@ test('stream errors keep logs and expose diagnostics that can be retried', async
   assert.equal(snapshot.sessions[0].error.code, 'serialLog/stream-error');
   assert.equal(snapshot.sessions[0].lines.length, 1);
   const text = flattenText(panel(booted));
-  assert.match(text, /串口流错误/);
+  assert.match(text, /日志流错误/);
   assert.match(text, /serialLog\/stream-error/);
 
   const retried = await booted.logModel.retrySession('s1');

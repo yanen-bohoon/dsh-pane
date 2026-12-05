@@ -1,27 +1,52 @@
 import { SerialSession, SerialSessionError } from './serial-session.js';
 import { ChildProcessSerialTransport } from './serial-transport.js';
+import { SshSession, SshSessionError, normalizeSshOptions } from './ssh-session.js';
 
 /**
- * Owns every open serial session for the Host plugin. Sessions are kept in
- * open order; `getActiveSession()` returns the most recently opened one.
+ * Owns every open serial or SSH session for the Host plugin. Sessions are kept
+ * in open order. `getActiveSession()` deliberately returns the most recently
+ * opened SERIAL session so every existing serial tool and flash workflow keeps
+ * its meaning; SSH sessions are addressed by id or through
+ * `getActiveSshSession()`.
  */
 export class SerialLogService {
   #sessions = new Map();
   #nextId = 0;
+  #nextSshId = 0;
   #nextApprovalToken = 0;
   #pendingApprovals = new Map();
   #tokenFactory;
   #now;
 
-  constructor({ createSession, sessionFactory, idFactory, transportFactory, catalog, tokenFactory, now } = {}) {
+  constructor({
+    createSession,
+    sessionFactory,
+    createSshSession,
+    sshSessionFactory,
+    idFactory,
+    sshIdFactory,
+    transportFactory,
+    catalog,
+    tokenFactory,
+    now,
+  } = {}) {
     if (createSession !== undefined && typeof createSession !== 'function') {
       throw new TypeError('createSession must be a function');
     }
     if (sessionFactory !== undefined && typeof sessionFactory !== 'function') {
       throw new TypeError('sessionFactory must be a function');
     }
+    if (createSshSession !== undefined && typeof createSshSession !== 'function') {
+      throw new TypeError('createSshSession must be a function');
+    }
+    if (sshSessionFactory !== undefined && typeof sshSessionFactory !== 'function') {
+      throw new TypeError('sshSessionFactory must be a function');
+    }
     if (idFactory !== undefined && typeof idFactory !== 'function') {
       throw new TypeError('idFactory must be a function');
+    }
+    if (sshIdFactory !== undefined && typeof sshIdFactory !== 'function') {
+      throw new TypeError('sshIdFactory must be a function');
     }
     if (tokenFactory !== undefined && typeof tokenFactory !== 'function') {
       throw new TypeError('tokenFactory must be a function');
@@ -35,42 +60,65 @@ export class SerialLogService {
       ...options,
       transportFactory: transportFactory ?? ((transportOptions) => new ChildProcessSerialTransport(transportOptions)),
     }));
+    this.createSshSession = createSshSession ?? sshSessionFactory ?? ((options) => new SshSession(options));
     this.idFactory = idFactory ?? (() => `serial-log-${++this.#nextId}`);
+    this.sshIdFactory = sshIdFactory ?? (() => `ssh-${++this.#nextSshId}`);
     this.#tokenFactory = tokenFactory ?? (() => `approval-${++this.#nextApprovalToken}`);
     this.#now = typeof now === 'function' ? now : Date.now;
   }
 
-  /** The most recently opened session, or null when none is open. */
+  #isSshSession(session) {
+    if (session === null || typeof session !== 'object') return false;
+    if (session.transport === 'ssh') return true;
+    if (typeof session.getInfo !== 'function') return false;
+    return session.getInfo()?.transport === 'ssh';
+  }
+
+  /** The most recently opened SERIAL session, or null when none is open. */
   getActiveSession() {
     let active = null;
-    for (const session of this.#sessions.values()) active = session;
+    for (const session of this.#sessions.values()) {
+      if (!this.#isSshSession(session)) active = session;
+    }
+    return active;
+  }
+
+  /** The most recently opened SSH session, or null when none is open. */
+  getActiveSshSession() {
+    let active = null;
+    for (const session of this.#sessions.values()) {
+      if (this.#isSshSession(session)) active = session;
+    }
     return active;
   }
 
   /**
-   * Describe every open session in open order.
+   * Describe every open session in open order. Serial entries keep their
+   * existing framing fields; SSH entries are tagged with `transport: 'ssh'`.
    *
-   * @returns {{
-   *   id: string,
-   *   path: string,
-   *   baudRate: number,
-   *   kind: string,
-   *   state?: string | null,
-   *   dataBits: number,
-   *   parity: string,
-   *   stopBits: number,
-   *   flow: string,
-   *   rts: boolean,
-   *   dtr: boolean,
-   *   stableId?: string,
-   * }[]}
+   * @returns {Array<object>}
    */
   listSessions() {
     const sessions = [];
     for (const session of this.#sessions.values()) {
       const info = typeof session?.getInfo === 'function' ? session.getInfo() : {};
-      const kind = info.kind ?? session?.kind ?? 'unknown';
       const state = typeof session?.getState === 'function' ? session.getState() : null;
+      if (this.#isSshSession(session)) {
+        sessions.push({
+          id: info.id,
+          transport: 'ssh',
+          host: info.host,
+          user: info.user,
+          port: info.port,
+          label: info.label ?? `${info.user}@${info.host}`,
+          state: state ?? info.state ?? null,
+          ...typeof info.identityFile === 'string' && info.identityFile.length > 0
+            ? { identityFile: info.identityFile }
+            : {},
+        });
+        continue;
+      }
+      const kind = info.kind ?? session?.kind ?? 'unknown';
       sessions.push({
         id: info.id,
         path: info.path,
@@ -91,18 +139,31 @@ export class SerialLogService {
 
   /**
    * @param {string} sessionId
-   * @returns {SerialSession | null}
+   * @returns {SerialSession | SshSession | null}
    */
   getSession(sessionId) {
     return this.#sessions.get(sessionId) ?? null;
   }
 
-  #uniqueSessionId() {
-    let id = String(this.idFactory());
+  /**
+   * @param {string} sessionId
+   * @returns {SshSession | null}
+   */
+  getSshSession(sessionId) {
+    const session = this.#sessions.get(sessionId);
+    return session !== undefined && this.#isSshSession(session) ? session : null;
+  }
+
+  #uniqueSessionIdFor(factory) {
+    let id = String(factory());
     while (this.#sessions.has(id)) {
       id = `${id}-${++this.#nextId}`;
     }
     return id;
+  }
+
+  #uniqueSessionId() {
+    return this.#uniqueSessionIdFor(this.idFactory);
   }
 
   /**
@@ -172,6 +233,53 @@ export class SerialLogService {
     if (dtr !== undefined) sessionOptions.dtr = dtr === true;
 
     const session = this.createSession(sessionOptions);
+    this.#sessions.set(sessionId, session);
+
+    try {
+      await session.open();
+      return session;
+    } catch (error) {
+      if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
+      throw error;
+    }
+  }
+
+  /**
+   * Open a new SSH remote-login session while keeping every existing session
+   * open. The session is stored in the same map as serial sessions, but it
+   * never becomes the "active serial" session.
+   *
+   * @param {{
+   *   host: string,
+   *   user: string,
+   *   port?: number,
+   *   identityFile?: string,
+   *   connectTimeoutMs?: number,
+   *   cols?: number,
+   *   rows?: number,
+   *   maxLines?: number,
+   *   maxBytes?: number,
+   * }} options
+   * @returns {Promise<SshSession>}
+   */
+  async openSsh(options = {}) {
+    if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+      throw new SshSessionError('ssh/validation-failed', 'ssh open options must be an object');
+    }
+    const normalized = normalizeSshOptions(options);
+    for (const name of ['maxLines', 'maxBytes']) {
+      const value = options[name];
+      if (value !== undefined && (!Number.isInteger(value) || value <= 0)) {
+        throw new SshSessionError('ssh/validation-failed', `${name} must be a positive integer`);
+      }
+    }
+
+    const sessionId = this.#uniqueSessionIdFor(this.sshIdFactory);
+    const sessionOptions = { id: sessionId, ...normalized };
+    if (options.maxLines !== undefined) sessionOptions.maxLines = options.maxLines;
+    if (options.maxBytes !== undefined) sessionOptions.maxBytes = options.maxBytes;
+
+    const session = this.createSshSession(sessionOptions);
     this.#sessions.set(sessionId, session);
 
     try {

@@ -1,10 +1,10 @@
-# Serial Log
+# IO Workbench
 
-Serial Log is a DSH bundle that adds a **Serial Log** tab to the right sidebar and a compact header utility button in the conversation title bar. The button sits with the right-sidebar controls and opens the tab; there is no left-sidebar "more" entry. The panel belongs to the right sidebar workspace, not a temporary dialog.
+IO Workbench is a DSH bundle that adds an **IO Workbench** tab to the right sidebar and a compact header utility button in the conversation title bar. It unifies local serial ports and SSH remote-login sessions in one session list. The button sits with the right-sidebar controls and opens the tab; there is no left-sidebar "more" entry.
 
 ## UI
 
-The right-sidebar panel is a multi-session Fluent workbench: a collapsible left rail lists serial sessions as accordions; the right side has terminal tabs, single / side-by-side / stacked pane layouts, a terminal-internal one-row composer, an inline CLI mode, and a per-pane fixed action bar. The old status bar, column header row, pane title bars, and responsive stacking were removed. All colors use DSH theme aliases, so light and dark modes follow the host theme; no external images or fonts are loaded.
+The right-sidebar panel is a multi-session IO Workbench: a collapsible left rail lists serial and SSH sessions in one mixed accordion; the right side has terminal tabs, single / side-by-side / stacked pane layouts, a terminal-internal one-row composer for serial, an inline CLI mode for all sessions, and a per-pane fixed action bar. SSH sessions are ordinary cards in the same session list, not a separate SSH list. All colors use DSH theme aliases, so light and dark modes follow the host theme; no external images or fonts are loaded.
 
 ## Current status
 
@@ -17,6 +17,9 @@ This release provides port discovery, multiple concurrent serial sessions, seria
 - 5–8 data bits, none/even/odd parity, 1–2 stop bits, none/RTS-CTS flow control, and configurable DTR/RTS; default DTR/RTS stay low so ESP32 boards are not reset;
 - a one-row terminal-internal send composer with text/HEX, CRLF/LF/CR/none, UTF-8/ASCII, send history, and a CLI mode with an inline `❯` prompt;
 - Host-side serial transmit (`session/write`) with human/agent source labels and TX lines in the same shared buffer;
+- SSH remote login in the same session list/tabs/panes, backed by one persistent `ssh.exe -tt` child and a shared line transcript;
+- AI/human-equal `ssh_terminal` Agent tool (`open|list|write|read|wait|interrupt|close`) and `serialLog/ssh/open` for the human form;
+- SSH input markers labelled human/agent, remote output labelled device, and the same per-pane search/filter/pause/clear/save/AI controls;
 - automatic reconnect for native USB ports by stable identity, retrying from 500 ms up to a 2-second interval;
 - a bounded log stream with host timestamps, preserved ANSI colors, CR/LF handling, and streaming UTF-8 decoding;
 - ESP-IDF `I/W/E/D/V (time) TAG: message` parsing, raw/parsed views, level/TAG/include/exclude filters, case-insensitive search highlighting, row selection, and copy;
@@ -30,7 +33,7 @@ Port discovery is **read-only**. The plugin enumerates ports and does not write 
 
 ## Usage
 
-Install and enable the bundle in DSH, then click the Serial Log header button beside the right-sidebar controls (or open the **Serial Log** tab in the right sidebar). Use **Refresh ports** after connecting or removing a device. Select a port, choose the baud rate for a UART bridge, and click **Connect**. Use the filter bar, raw/parsed toggle, search, copy/save, pause, clear, and settings controls as needed. Keyboard shortcuts include `Ctrl/Cmd+K` (search), `Ctrl/Cmd+Shift+P` (pause/resume), `Ctrl/Cmd+Shift+L` (clear), `Ctrl/Cmd+S` (save), and `Ctrl/Cmd+Enter` (connect/disconnect).
+Install and enable the bundle in DSH, then click the IO Workbench header button beside the right-sidebar controls (or open the **IO Workbench** tab in the right sidebar). Use **Refresh ports** after connecting or removing a device, or **SSH 登录** to add a remote session in the same rail. Select a port, choose the baud rate for a UART bridge, and click **Connect**. SSH is key/agent authentication only. Use the filter bar, raw/parsed toggle, search, copy/save, pause, clear, and settings controls as needed. Keyboard shortcuts include `Ctrl/Cmd+K` (search), `Ctrl/Cmd+Shift+P` (pause/resume), `Ctrl/Cmd+Shift+L` (clear), `Ctrl/Cmd+S` (save), and `Ctrl/Cmd+Enter` (connect/disconnect).
 
 The **Copy AI summary** button produces a bounded, human-readable excerpt for pasting into an AI conversation. The Agent `serial_log` tool exposes the same read-only semantics directly to the model.
 
@@ -44,27 +47,32 @@ The `serial_log` tool is read-only: it never opens, closes, reconnects, or write
 
 `serial_flash` can prepare a probe/plan, and `flash`/`erase` run directly with the same rights as a human; there is no approval prompt. The Host temporarily suspends the same logical session, streams esptool output into the same log buffer with a `flash` source marker, and resumes the session in a `finally` path. The human panel stays open and observes the same session throughout; AI and human read the same buffer. AI never opens a separate COM port.
 
+`ssh_terminal` follows the same no-approval, equal-rights rule for SSH only. It opens a persistent remote-login session with key/agent authentication (`BatchMode=yes`), writes with `source:'agent'`, reads/wait on the same bounded transcript, and can interrupt/close it. The human uses the same Host session through the IO Workbench rail/tabs. Input markers and remote output are both visible in the shared transcript. There is no local shell/local PTY path.
+
 ## Limitations
 
 - The panel supports multiple concurrent serial sessions, but only one esptool flash may run at a time and flash uses the most recently opened active session.
 - Automatic reconnect applies to native USB sessions; UART bridge sessions reconnect only when opened manually.
 - Binary byte-level recording and panic/backtrace address decoding are not available.
-- This release does not include a local shell, local PTY, or SSH terminal. A future human/AI shared terminal is scoped to SSH remote login only, not local terminal operations.
+- This release does not include a local shell, local PTY, or ConPTY. SSH remote login is supported; there is no local-terminal path.
+- SSH authentication is key/agent only because the Host runs system OpenSSH with `-o BatchMode=yes`. Password and keyboard-interactive prompts are not supported.
+- SSH first-use host keys use `StrictHostKeyChecking=accept-new`; provision known_hosts explicitly for stricter verification.
+- The SSH transcript is a bounded line log, not a full xterm screen. Full-screen TUIs (vim, htop, less) are not rendered faithfully; stdout/stderr share one assembler.
 - The target platform is DSH Desktop on Windows 10/11 x64.
 
 ---
 
-# 串口日志
+# IO 工作台
 
-Serial Log 是一个 DSH bundle：它在右侧栏添加「串口日志」标签，并在会话标题栏右侧栏控件旁添加一个紧凑入口按钮；不再使用左侧栏「更多」里的入口。面板属于右侧栏工作区，不是临时弹窗。
+IO 工作台是一个 DSH bundle：它在右侧栏添加「IO 工作台」标签，把本机串口与 SSH 远程登录会话整合进同一个会话列表，并在会话标题栏右侧栏控件旁添加一个紧凑入口按钮；不使用左侧栏「更多」里的入口。
 
 ## 界面
 
-面板采用多会话 Fluent 串口工作台：左侧可收起会话列表，以手风琴方式展开参数；右侧是终端标签、单终端/左右/上下分栏、终端内单行发送栏、内联命令行模式和每个 pane 固定的操作条。旧的底部状态条、列标题、pane 标题和响应式堆叠已删除。所有颜色使用 DSH theme alias，自动跟随浅色/深色主题；不加载外部图片或字体。
+面板采用多会话 IO 工作台：左侧可收起会话列表，串口与 SSH 会话手风琴式混合排列；右侧是终端标签、单终端/左右/上下分栏、串口终端内单行发送栏、所有会话可用的内联命令行模式和每个 pane 固定的操作条。SSH 不是单独列表，而是同一会话列表中的普通卡片。所有颜色使用 DSH theme alias，自动跟随浅色/深色主题；不加载外部图片或字体。
 
 ## 当前状态
 
-当前版本提供端口发现、多个并发串口会话、串口发送（文本/HEX）、有界原始日志、ESP-IDF 解析、过滤/搜索/复制、设置持久化和只读 AI 日志访问：
+当前版本提供端口发现、多个并发串口会话、SSH 远程登录会话、串口发送（文本/HEX）、有界原始日志、ESP-IDF 解析、过滤/搜索/复制、设置持久化和只读 AI 日志访问：
 
 - 可安装的 DSH bundle 及 Host/Client 两半；
 - 可刷新的 COM 口列表，含 VID、PID、序列号、PNP 设备 ID、稳定身份及原生 USB/UART 桥/未知分类；
@@ -72,6 +80,9 @@ Serial Log 是一个 DSH bundle：它在右侧栏添加「串口日志」标签�
 - 5–8 数据位、无/偶/奇校验、1–2 停止位、无/RTS-CTS 流控，以及可配置 DTR/RTS；默认保持低电平，避免 ESP32 复位；
 - 终端内单行发送栏：文本/HEX、CRLF/LF/CR/无、UTF-8/ASCII、发送历史；另有内联 `❯` 命令行模式；
 - Host 串口发送（`session/write`），TX 行带 human/agent 来源，写回同一共享缓冲区；
+- SSH 远程登录与串口共用同一会话列表、标签和分栏；Host 持有一个持久 `ssh.exe -tt` 子进程和共享行转录；
+- AI 与人类同权的 `ssh_terminal` 工具（open/list/write/read/wait/interrupt/close）及人类表单使用的 `serialLog/ssh/open`；
+- SSH 输入标记带 human/agent 来源，远端输出标 device；每个 pane 的搜索/过滤/暂停/清空/保存/AI 操作同样适用；
 - 原生 USB 按稳定身份自动重连，从 500ms 起退避到 2 秒；
 - 有界日志流，带主机时间戳、ANSI 颜色、CR/LF 处理和流式 UTF-8 解码；
 - ESP-IDF `I/W/E/D/V (time) TAG: message` 解析、原始/解析视图、级别/TAG/包含/排除过滤、大小写不敏感搜索高亮、行选中和复制；
@@ -85,7 +96,7 @@ Serial Log 是一个 DSH bundle：它在右侧栏添加「串口日志」标签�
 
 ## 使用方式
 
-在 DSH 中安装并启用该 bundle 后，在会话标题栏右侧栏控件旁点击「串口日志」按钮（或在右侧栏打开「串口日志」标签）。连接或移除设备后点击「刷新端口」。选择端口、为 UART 桥选择波特率，然后点击「连接」。可使用过滤栏、原始/解析切换、搜索、复制/保存、暂停、清空和设置。快捷键包括 `Ctrl/Cmd+K`（搜索）、`Ctrl/Cmd+Shift+P`（暂停/继续）、`Ctrl/Cmd+Shift+L`（清空）、`Ctrl/Cmd+S`（保存）和 `Ctrl/Cmd+Enter`（连接/断开）。
+在 DSH 中安装并启用该 bundle 后，在会话标题栏右侧栏控件旁点击「IO 工作台」按钮（或在右侧栏打开「IO 工作台」标签）。连接或移除设备后点击「刷新端口」；SSH 使用「SSH 登录」把远程会话加入同一栏。选择端口、为 UART 桥选择波特率，然后点击「连接」。SSH 仅支持 key/agent 认证。可使用过滤栏、原始/解析切换、搜索、复制/保存、暂停、清空和设置。快捷键包括 `Ctrl/Cmd+K`（搜索）、`Ctrl/Cmd+Shift+P`（暂停/继续）、`Ctrl/Cmd+Shift+L`（清空）、`Ctrl/Cmd+S`（保存）和 `Ctrl/Cmd+Enter`（连接/断开）。
 
 「复制 AI 摘要」会生成有界、可读的日志摘要，便于粘贴给 AI；Agent 的 `serial_log` 工具直接提供同样语义的只读访问。
 
@@ -99,10 +110,15 @@ Serial Log 是一个 DSH bundle：它在右侧栏添加「串口日志」标签�
 
 `serial_flash` 可以生成探测/烧录计划；`flash`/`erase` 与人类同权直接执行，没有审批弹窗。Host 临时挂起同一个逻辑会话，把 esptool 输出以 `flash` 来源写回同一日志缓冲区，并在 `finally` 中恢复会话；人类面板全程保持打开并观察同一会话，AI 和人类读取同一缓冲区。AI 不另开 COM 口。
 
+`ssh_terminal` 对 SSH 范围同样无审批、人机同权：它用 key/agent 认证（`BatchMode=yes`）打开持久远程会话，以 `source:'agent'` 写入，读取/等待同一有界转录，并可 interrupt/close。人类通过 IO 工作台同一会话卡和标签使用同一个 Host 会话；输入标记和远端输出都出现在共享转录中。没有本机 shell/local PTY 路径。
+
 ## 限制
 
 - 面板支持多个并发串口会话，但同一时间只允许一个 esptool 烧录，烧录使用最近打开的 active 会话。
 - 自动重连适用于原生 USB 会话；UART 桥会话仍需手动打开。
 - 不提供二进制字节级录制和 panic/backtrace 地址还原。
-- 本版本不包含本机终端、local PTY 或 SSH 终端；未来的人机同权终端范围仅限 SSH 远程登录，不做本机终端操作。
+- 本版本不包含本机终端、local PTY 或 ConPTY；只支持 SSH 远程登录，不做本机终端路径。
+- SSH 认证仅支持 key/agent，因为 Host 运行系统 OpenSSH 且带 `-o BatchMode=yes`；不支持密码和 keyboard-interactive 提示。
+- SSH 首次主机密钥使用 `StrictHostKeyChecking=accept-new`；更严格的校验请预置 known_hosts。
+- SSH 转录是有界行日志，不是完整 xterm 屏幕；vim/htop/less 等全屏 TUI 不能忠实渲染，stdout/stderr 共用一个行组装器。
 - 目标平台为 Windows 10/11 x64 上的 DSH Desktop。

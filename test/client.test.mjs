@@ -313,6 +313,24 @@ function makeRouter(overrides = {}) {
           return { ok: true, value: { closed: true } };
         case 'serialLog/session/write':
           return { ok: true, value: { bytesWritten: String(payload.data ?? '').length } };
+        case 'serialLog/ssh/open': {
+          openCounter += 1;
+          const label = `${payload.user}@${payload.host}`;
+          return {
+            ok: true,
+            value: {
+              session: {
+                id: `ssh${openCounter}`,
+                transport: 'ssh',
+                host: payload.host,
+                user: payload.user,
+                port: payload.port,
+                label,
+                state: 'connected',
+              },
+            },
+          };
+        }
         case 'serialLog/flash/approval':
           return { ok: true, value: { resolved: true } };
         default:
@@ -334,6 +352,23 @@ function sessionList(names = ['s1', 's2']) {
     stableId: name === 's1' ? 'COM18' : 'COM15',
     state: 'connected',
   }));
+}
+
+function sshSession(id = 'ssh-1', overrides = {}) {
+  return {
+    id,
+    transport: 'ssh',
+    host: 'buildbox.example',
+    user: 'dev',
+    port: 2222,
+    label: 'dev@buildbox.example',
+    state: 'connected',
+    ...overrides,
+  };
+}
+
+function mixedSessionList() {
+  return [...sessionList(['s1', 's2']), sshSession()];
 }
 
 function createHarness(options = {}) {
@@ -993,7 +1028,7 @@ test('each pane action bar owns its RX/rows/search/filter/pause/clear/save/AI ac
   snapshot = booted.logModel.getSnapshot();
   assert.equal(sessionById(snapshot, 's2').copyStatus, 'ai-copied');
   assert.equal(sessionById(snapshot, 's1').copyStatus, '');
-  assert.ok(booted.clipboard.at(-1).includes('Serial Log AI Summary'));
+  assert.ok(booted.clipboard.at(-1).includes('IO Workbench AI Summary'));
 
   actionButton(tree, 'save', 's1').props.onClick();
   snapshot = booted.logModel.getSnapshot();
@@ -1085,7 +1120,7 @@ test('the appbar has one title, one status pill, settings, and no duplicate refr
   const booted = await prepare(boot({ router }));
   const { tree } = renderPanel(booted);
   const appbar = singleton(byClass(tree, 'dsl-appbar'), () => true, 'appbar');
-  assert.match(flattenText(appbar), /串口日志/);
+  assert.match(flattenText(appbar), /IO 工作台/);
   assert.equal(byClass(appbar, 'dsl-status-pill').length, 1);
   assert.equal(byClass(appbar, 'dsl-settings-button').length, 1);
   const buttons = findAll(appbar, node => node.type === 'button');
@@ -1302,7 +1337,7 @@ test('tabs/panes carry accessible roles and the header entry still opens the rig
   return prepare(boot({ router })).then((booted) => {
     const { tree } = renderPanel(booted);
     const section = singleton(findAll(tree, node => node.type === 'section' && hasClass(node, 'dsl-panel')), () => true, 'panel');
-    assert.equal(section.props['aria-label'], '串口日志');
+    assert.equal(section.props['aria-label'], 'IO 工作台');
     const tablist = singleton(byClass(tree, 'dsl-terminal-tabs'), () => true, 'tablist');
     assert.equal(tablist.props.role, 'tablist');
     for (const tab of byClass(tree, 'dsl-term-tab')) {
@@ -1325,23 +1360,396 @@ test('tabs/panes carry accessible roles and the header entry still opens the rig
     booted.locales.setActive('en');
     const headerTree = header.component({ ...header.options.inject('session-1'), t });
     const headerButton = singleton(findAll(headerTree, node => node.type === 'button'), () => true, 'header button');
-    assert.equal(headerButton.props.title, 'Serial Log');
+    assert.equal(headerButton.props.title, 'IO Workbench');
     headerButton.props.onClick();
     assert.deepEqual(booted.openedTabs, ['serial-log']);
   });
 });
 
-test('the UI contains no local shell, PTY, virtual loopback or SSH terminal entry', () => {
+test('SSH sessions adopt into the same session list, tabs, cards and one stream map', async () => {
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: mixedSessionList() } },
+  });
+  const booted = await prepare(boot({ router }));
+  let snapshot = booted.logModel.getSnapshot();
+
+  assert.deepEqual([...snapshot.sessions].map(session => session.id), ['s1', 's2', 'ssh-1']);
+  assert.deepEqual([...snapshot.sessions].map(session => session.transport), ['serial', 'serial', 'ssh']);
+  assert.deepEqual([...snapshot.tabs], ['s1', 's2', 'ssh-1']);
+  assert.equal(snapshot.sessionCards.length, 3);
+  const sshCard = snapshot.sessionCards.find(card => card.transport === 'ssh');
+  assert.ok(sshCard);
+  assert.equal(sshCard.transport, 'ssh');
+  assert.equal(sshCard.host, 'buildbox.example');
+  assert.equal(sshCard.user, 'dev');
+  assert.equal(sshCard.port, 2222);
+  assert.equal(sshCard.label, 'dev@buildbox.example');
+  assert.equal(booted.sockets.length, 3, 'one stream per session');
+  assert.ok(booted.sockets.some(socket => socket.path.includes('sessionId=ssh-1')));
+
+  const { tree } = renderPanel(booted);
+  assert.equal(byClass(tree, 'dsl-session').length, 3, 'SSH and serial share one session list');
+  const sshNode = singleton(byClass(tree, 'dsl-ssh-session'), () => true, 'SSH rail card');
+  assert.equal(sshNode.props['data-dsl-transport'], 'ssh');
+  assert.match(flattenText(sshNode), /dev@buildbox\.example/);
+  assert.match(flattenText(sshNode), /2222/);
+  assert.match(flattenText(sshNode), /已连接/);
+  assert.equal(byClass(tree, 'dsl-session-body').length, 1, 'only one accordion is expanded');
+
+  emitData(booted, 'ssh-1', [
+    { text: 'Linux buildbox 6.8', hostTime: Date.now(), source: 'device' },
+  ]);
+  await booted.logModel.refreshSessions();
+  snapshot = booted.logModel.getSnapshot();
+  assert.deepEqual([...snapshot.tabs], ['s1', 's2', 'ssh-1'], 'poll/list sync preserves SSH tabs');
+  assert.equal(snapshot.sessions.length, 3);
+  assert.equal(sessionById(snapshot, 'ssh-1').lines.length, 1);
+  assert.equal(booted.sockets.length, 3, 'poll/list sync does not open a second stream');
+});
+
+test('the SSH login action opens a draft card in the same list and ssh/open carries host/user/port/identity', async () => {
+  const booted = await prepare(boot({
+    router: makeRouter({
+      'serialLog/session/list': { ok: true, value: { sessions: sessionList() } },
+    }),
+  }));
+  let { tree } = renderPanel(booted);
+  actionButton(tree, 'ssh-login').props.onClick();
+  let snapshot = booted.logModel.getSnapshot();
+  assert.equal(snapshot.sshFormOpen, true);
+  assert.equal(snapshot.sessionCards.length, 3, 'two serial sessions plus one SSH draft share the list');
+  const draftCard = snapshot.sessionCards.find(item => item.draft === true);
+  assert.ok(draftCard);
+  assert.equal(draftCard.transport, 'ssh');
+  assert.equal(draftCard.expanded, true);
+  assert.equal(snapshot.sessionCards.filter(item => item.draft === true).length, 1);
+  assert.equal(snapshot.sessions.length, 2, 'a draft SSH card is not an open session');
+
+  tree = renderPanel(booted).tree;
+  const draftNode = singleton(byClass(tree, 'dsl-ssh-session'), () => true, 'draft SSH card');
+  assert.equal(byClass(draftNode, 'dsl-ssh-draft-body').length, 1);
+  assert.equal(byClass(tree, 'dsl-ssh-form').length, 0, 'no separate SSH form outside the session list');
+  const fields = findAll(draftNode, node => node.type === 'input' && node.props?.['data-dsl-ssh-field']);
+  assert.deepEqual(
+    fields.map(field => field.props['data-dsl-ssh-field']),
+    ['host', 'user', 'port', 'identityFile'],
+  );
+
+  booted.logModel.updateSshForm({
+    host: 'buildbox.example',
+    user: 'dev',
+    port: '2222',
+    identityFile: '~/.ssh/id_ed25519',
+  });
+  tree = renderPanel(booted).tree;
+  actionButton(tree, 'ssh-login-submit').props.onClick();
+  await new Promise(resolve => setTimeout(resolve, 10));
+
+  const openCall = booted.calls.filter(call => call.endpoint === 'serialLog/ssh/open').at(-1);
+  assert.equal(openCall.channel, '/api');
+  assert.deepEqual({ ...openCall.payload }, {
+    host: 'buildbox.example',
+    user: 'dev',
+    port: 2222,
+    identityFile: '~/.ssh/id_ed25519',
+  });
+
+  snapshot = booted.logModel.getSnapshot();
+  assert.equal(snapshot.sshFormOpen, false);
+  assert.deepEqual([...snapshot.sessions].map(session => session.id), ['s1', 's2', 'ssh1']);
+  assert.deepEqual([...snapshot.tabs], ['s1', 's2', 'ssh1']);
+  assert.equal(sessionById(snapshot, 'ssh1').transport, 'ssh');
+  assert.equal(snapshot.sessionCards.length, 3);
+  assert.equal(snapshot.sessionCards.some(card => card.draft === true), false);
+  const openedCard = snapshot.sessionCards.find(card => card.sessionId === 'ssh1');
+  assert.ok(openedCard);
+  assert.equal(openedCard.transport, 'ssh');
+  assert.ok(booted.sockets.some(socket => socket.path.includes('sessionId=ssh1')));
+
+  tree = renderPanel(booted).tree;
+  const connected = singleton(byClass(tree, 'dsl-ssh-session'), () => true, 'connected SSH card');
+  assert.equal(connected.props['data-dsl-transport'], 'ssh');
+  assert.equal(byClass(connected, 'dsl-ssh-body').length, 1);
+  for (const field of ['host', 'user', 'port', 'identityFile']) {
+    assert.equal(
+      findAll(connected, node => node.props?.['data-dsl-ssh-field'] === field).length,
+      1,
+      `expanded SSH card shows ${field}`,
+    );
+  }
+  assert.equal(actionButton(tree, 'ssh-disconnect', 'ssh1').props.type, 'button');
+});
+
+test('SSH login validates host/user/port and feature-detects an unavailable route', async () => {
+  let sshCalls = 0;
+  const router = makeRouter({
+    'serialLog/ssh/open': () => {
+      sshCalls += 1;
+      return {
+        ok: false,
+        error: { code: 'serialLog/unknown-endpoint', message: 'unknown serialLog/ssh/open' },
+      };
+    },
+  });
+  const booted = prepare(boot({ router }));
+  const ready = await booted;
+  ready.logModel.openSshLogin();
+
+  let result = await ready.logModel.submitSshLogin();
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'serialLog/ssh-invalid');
+  assert.equal(sshCalls, 0, 'invalid host/user never reaches the RPC');
+
+  ready.logModel.updateSshForm({ host: 'buildbox.example', user: 'dev', port: '70000' });
+  result = await ready.logModel.submitSshLogin();
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'serialLog/ssh-invalid');
+  assert.equal(sshCalls, 0, 'an out-of-range SSH port never reaches the RPC');
+
+  let snapshot = ready.logModel.getSnapshot();
+  assert.equal(snapshot.sshError.code, 'serialLog/ssh-invalid');
+  let { tree } = renderPanel(ready);
+  assert.match(flattenText(tree), /SSH 登录信息不完整/);
+  assert.match(flattenText(tree), /端口必须是 1–65535/);
+
+  ready.logModel.updateSshForm({ host: 'buildbox.example', user: 'dev', port: '22' });
+  result = await ready.logModel.submitSshLogin();
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'serialLog/ssh-unavailable');
+  assert.equal(sshCalls, 1);
+  snapshot = ready.logModel.getSnapshot();
+  assert.equal(snapshot.sshAvailable, false);
+  assert.equal(snapshot.sessionCards.filter(card => card.draft === true).length, 1, 'the failed draft stays in the shared list');
+  tree = renderPanel(ready).tree;
+  assert.match(flattenText(tree), /SSH 登录不可用/);
+  assert.match(flattenText(tree), /SSH 登录接口/);
+});
+
+test('serial and SSH sessions share tabs and both split panes', async () => {
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: mixedSessionList() } },
+  });
+  const booted = await prepare(boot({ router }));
+  booted.logModel.setLayout('split-v');
+  booted.logModel.setSplitSession('ssh-1');
+  let snapshot = booted.logModel.getSnapshot();
+  assert.deepEqual([...snapshot.panes], ['s1', 'ssh-1']);
+
+  let { tree } = renderPanel(booted);
+  assert.equal(byClass(tree, 'dsl-pane').length, 2);
+  const sshPane = singleton(byClass(tree, 'dsl-pane'), node => node.props['data-dsl-transport'] === 'ssh', 'SSH pane');
+  assert.equal(sshPane.props['data-dsl-pane'], 'ssh-1');
+  const splitTab = byClass(tree, 'dsl-term-tab').find(tab => tab.props['data-dsl-tab'] === 'ssh-1');
+  assert.ok(hasClass(splitTab, 'dsl-term-tab-split'));
+
+  sshPane.props.onPointerDown({ target: { closest: () => null } });
+  snapshot = booted.logModel.getSnapshot();
+  assert.equal(snapshot.activeSessionId, 'ssh-1');
+  assert.equal(snapshot.splitSessionId, 's1');
+  ({ tree } = renderPanel(booted));
+  assert.equal(byClass(tree, 'dsl-pane-active')[0].props['data-dsl-pane'], 'ssh-1');
+  assert.ok(hasClass(
+    byClass(tree, 'dsl-term-tab').find(tab => tab.props['data-dsl-tab'] === 's1'),
+    'dsl-term-tab-split',
+  ));
+});
+
+test('an SSH card reconnects a disconnected session through ssh/open', async () => {
+  const router = makeRouter({
+    'serialLog/session/list': {
+      ok: true,
+      value: { sessions: [sshSession('ssh-1', { state: 'disconnected' })] },
+    },
+    'serialLog/ssh/open': payload => ({
+      ok: true,
+      value: {
+        session: {
+          id: 'ssh-re',
+          transport: 'ssh',
+          host: payload.host,
+          user: payload.user,
+          port: payload.port,
+          label: `${payload.user}@${payload.host}`,
+          state: 'connected',
+        },
+      },
+    }),
+  });
+  const booted = await prepare(boot({ router }));
+  let snapshot = booted.logModel.getSnapshot();
+  assert.equal(sessionById(snapshot, 'ssh-1').state, 'disconnected');
+  const connect = actionButton(renderPanel(booted).tree, 'ssh-connect', 'ssh-1');
+  connect.props.onClick();
+  await new Promise(resolve => setTimeout(resolve, 10));
+
+  const closeCall = booted.calls.filter(call => call.endpoint === 'serialLog/session/close').at(-1);
+  assert.equal(closeCall.payload.sessionId, 'ssh-1');
+  const openCall = booted.calls.filter(call => call.endpoint === 'serialLog/ssh/open').at(-1);
+  assert.deepEqual({ ...openCall.payload }, {
+    host: 'buildbox.example',
+    user: 'dev',
+    port: 2222,
+  });
+  snapshot = booted.logModel.getSnapshot();
+  assert.deepEqual([...snapshot.sessions].map(session => session.id), ['ssh-re']);
+  assert.equal(sessionById(snapshot, 'ssh-re').transport, 'ssh');
+  assert.deepEqual([...snapshot.tabs], ['ssh-re']);
+  assert.ok(booted.sockets.some(socket => socket.path.includes('sessionId=ssh-re')));
+});
+
+test('SSH panes always use the inline CLI, send text with CRLF and never duplicate input locally', async () => {
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: mixedSessionList() } },
+  });
+  const booted = await prepare(boot({ router }));
+  booted.logModel.activateSession('ssh-1');
+  booted.logModel.setLayout('split-v');
+  booted.logModel.setSendMode('composer');
+  let { tree } = renderPanel(booted);
+
+  const sshPane = singleton(byClass(tree, 'dsl-pane'), node => node.props['data-dsl-transport'] === 'ssh', 'SSH pane');
+  assert.equal(byClass(sshPane, 'dsl-term-composer').length, 0, 'SSH pane has no composer plumbing');
+  assert.equal(byClass(sshPane, 'dsl-term-input-line').length, 1, 'SSH pane always renders the inline CLI');
+  assert.deepEqual(byClass(sshPane, 'dsl-term-prompt')[0].props.children, ['❯']);
+  assert.equal(findAll(sshPane, node => node.type === 'select').length, 0, 'no line-ending or encoding controls');
+  assert.equal(findAll(sshPane, node => node.props?.['data-dsl-send-format']).length, 0, 'no HEX/text selector');
+  const serialPane = singleton(byClass(tree, 'dsl-pane'), node => node.props['data-dsl-transport'] === 'serial', 'serial pane');
+  assert.equal(byClass(serialPane, 'dsl-term-composer').length, 1, 'the serial pane keeps composer mode');
+
+  const linesBefore = sessionById(booted.logModel.getSnapshot(), 'ssh-1').lines.length;
+  booted.logModel.updateSendDraft('ssh-1', { text: 'uname -a' });
+  let result = await booted.logModel.writeSession('ssh-1');
+  assert.equal(result.ok, true);
+  let write = booted.calls.filter(call => call.endpoint === 'serialLog/session/write').at(-1);
+  assert.deepEqual({ ...write.payload }, { sessionId: 'ssh-1', data: 'uname -a\r\n', encoding: 'utf8' });
+  assert.equal(
+    sessionById(booted.logModel.getSnapshot(), 'ssh-1').lines.length,
+    linesBefore,
+    'sending does not duplicate CLI input into the local log',
+  );
+
+  booted.logModel.updateSendDraft('ssh-1', { text: '41 42', mode: 'hex', lineEnding: 'none' });
+  result = await booted.logModel.writeSession('ssh-1');
+  assert.equal(result.ok, true);
+  write = booted.calls.filter(call => call.endpoint === 'serialLog/session/write').at(-1);
+  assert.deepEqual({ ...write.payload }, { sessionId: 'ssh-1', data: '41 42\r\n', encoding: 'utf8' }, 'SSH stays text with CRLF');
+
+  const now = Date.now();
+  emitData(booted, 'ssh-1', [
+    { text: 'uname -a', hostTime: now, source: 'human', kind: 'input', direction: 'tx' },
+    { text: 'Linux buildbox 6.8', hostTime: now + 1, source: 'device' },
+    { text: 'agent follow-up', hostTime: now + 2, source: 'agent' },
+  ]);
+  ({ tree } = renderPanel(booted));
+  const sshSnapshot = sessionById(booted.logModel.getSnapshot(), 'ssh-1');
+  assert.equal(sshSnapshot.lines.map(line => line.source).join(','), 'human,device,agent');
+  const pane = singleton(byClass(tree, 'dsl-pane'), node => node.props['data-dsl-transport'] === 'ssh', 'SSH pane');
+  const rows = byClass(pane, 'dsl-log-row');
+  assert.equal(rows.length, 3);
+  const humanRow = rows.find(row => row.props['data-dsl-source'] === 'human');
+  const agentRow = rows.find(row => row.props['data-dsl-source'] === 'agent');
+  const deviceRow = rows.find(row => row.props['data-dsl-source'] === 'device');
+  assert.ok(humanRow, 'human transcript lines keep their source tag');
+  assert.match(flattenText(humanRow), /人工/);
+  assert.ok(agentRow, 'agent transcript lines keep their source tag');
+  assert.match(flattenText(agentRow), /AI/);
+  assert.ok(deviceRow);
+  assert.doesNotMatch(flattenText(deviceRow), /人工|AI/);
+
+  const sshBar = singleton(byClass(pane, 'dsl-pane-actions'), () => true, 'SSH pane actions');
+  for (const action of ['search', 'filter', 'pause', 'clear', 'save', 'ai-summary']) {
+    assert.equal(
+      findAll(sshBar, node => node.type === 'button' && node.props?.['data-dsl-action'] === action).length,
+      1,
+      `the SSH pane owns ${action}`,
+    );
+  }
+  actionButton(tree, 'ai-summary', 'ssh-1').props.onClick();
+  assert.ok(booted.clipboard.at(-1).includes('IO Workbench AI Summary'));
+  assert.match(booted.clipboard.at(-1), /dev@buildbox\.example/);
+  assert.equal(sessionById(booted.logModel.getSnapshot(), 'ssh-1').copyStatus, 'ai-copied');
+
+  actionButton(tree, 'pause', 'ssh-1').props.onClick();
+  assert.equal(sessionById(booted.logModel.getSnapshot(), 'ssh-1').paused, true);
+  actionButton(renderPanel(booted).tree, 'clear', 'ssh-1').props.onClick();
+  assert.equal(sessionById(booted.logModel.getSnapshot(), 'ssh-1').lineCount, 0);
+});
+
+test('closing an SSH tab closes the SSH session and a failed close keeps the tab', async () => {
+  let closeAttempts = 0;
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: mixedSessionList() } },
+    'serialLog/session/close': payload => {
+      closeAttempts += 1;
+      if (closeAttempts === 1) {
+        return {
+          ok: false,
+          error: { code: 'session/close-failed', message: 'remote session still busy' },
+        };
+      }
+      return { ok: true, value: { closed: true } };
+    },
+  });
+  const booted = await prepare(boot({ router }));
+  const closeButton = targetTree => {
+    const button = findAll(targetTree, node => node.type === 'button'
+      && node.props?.['data-dsl-action'] === 'close-tab'
+      && node.props?.['data-dsl-session-id'] === 'ssh-1')[0];
+    assert.ok(button, 'missing SSH close-tab button');
+    return button;
+  };
+
+  let tree = renderPanel(booted).tree;
+  closeButton(tree).props.onClick({ stopPropagation() {} });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  let snapshot = booted.logModel.getSnapshot();
+  let closeCalls = booted.calls.filter(call => call.endpoint === 'serialLog/session/close');
+  assert.equal(closeCalls.length, 1);
+  assert.equal(closeCalls[0].payload.sessionId, 'ssh-1');
+  assert.deepEqual([...snapshot.sessions].map(session => session.id), ['s1', 's2', 'ssh-1']);
+  assert.deepEqual([...snapshot.tabs], ['s1', 's2', 'ssh-1']);
+  assert.equal(sessionById(snapshot, 'ssh-1').state, 'error');
+  assert.equal(sessionById(snapshot, 'ssh-1').error.code, 'session/close-failed');
+
+  closeButton(renderPanel(booted).tree).props.onClick({ stopPropagation() {} });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  snapshot = booted.logModel.getSnapshot();
+  closeCalls = booted.calls.filter(call => call.endpoint === 'serialLog/session/close');
+  assert.equal(closeCalls.length, 2);
+  assert.equal(closeCalls[1].payload.sessionId, 'ssh-1');
+  assert.deepEqual([...snapshot.sessions].map(session => session.id), ['s1', 's2']);
+  assert.deepEqual([...snapshot.tabs], ['s1', 's2']);
+});
+
+test('the UI contains no local shell, PTY, local command entry or virtual loopback', async () => {
   assert.doesNotMatch(clientSource, /VIRTUAL-A/);
   assert.doesNotMatch(clientSource, /loopback/i);
-  assert.doesNotMatch(clientSource, /\bpty\b|node-pty|child_process/i);
-  assert.doesNotMatch(clientSource, /INSTANTIATE_A_SHELL|local shell/i);
-  assert.doesNotMatch(clientSource, /\bssh\b/i);
+  assert.doesNotMatch(clientSource, /\bpty\b|node-pty|conpty|child_process/i);
+  assert.doesNotMatch(clientSource, /INSTANTIATE_A_SHELL/i);
+  assert.doesNotMatch(clientSource, /\b(?:powershell|pwsh|cmd\.exe|bash|zsh)\b/i);
+  assert.doesNotMatch(clientSource, /\b(?:spawn|execFile)\s*\(/);
+  assert.doesNotMatch(clientSource, /\bshell:\s*(?:true|false)/);
+  assert.doesNotMatch(clientSource, /(?<!不)启动本地/);
+  assert.doesNotMatch(clientSource, /(?<!never )starts? a local (?:shell|terminal|command)/i);
+  assert.doesNotMatch(clientSource, /data-dsl-local-(?:shell|pty|command)/i);
+  assert.doesNotMatch(clientSource, /\bcommandInput\b|\blocalCommand\b/);
   assert.doesNotMatch(clientSource, /document\.body/);
   assert.doesNotMatch(clientSource, /\biframe\b/i);
   assert.doesNotMatch(clientSource, /appendChild|append\(/);
   assert.doesNotMatch(clientSource, /\bcreatePortal\b/);
   assert.doesNotMatch(clientSource, /<[a-z][^>]*>/i, 'client.js must use React.createElement, not JSX');
+
+  const booted = await prepare(boot());
+  booted.logModel.openSshLogin();
+  const { tree } = renderPanel(booted);
+  const form = singleton(byClass(tree, 'dsl-ssh-draft-body'), () => true, 'SSH draft body');
+  const fields = findAll(form, node => node.type === 'input' && node.props?.['data-dsl-ssh-field']);
+  assert.deepEqual(
+    fields.map(field => field.props['data-dsl-ssh-field']),
+    ['host', 'user', 'port', 'identityFile'],
+    'the SSH login form exposes only remote-login fields',
+  );
+  assert.equal(findAll(form, node => node.type === 'input' && /shell|command|pty/i.test(String(node.props?.['data-dsl-ssh-field'] ?? ''))).length, 0);
 });
 
 test('unloading effects disposes slots, tabs, dictionaries, sockets and the models idempotently', async () => {
@@ -1416,7 +1824,7 @@ test('a failed tab close keeps the tab and session and surfaces localized close 
   tree = renderPanel(booted).tree;
   const paneError = singleton(byClass(tree, 'dsl-pane-error'), () => true, 'close error banner');
   const errorText = flattenText(paneError);
-  assert.match(errorText, /无法关闭串口/);
+  assert.match(errorText, /无法关闭会话/);
   assert.match(errorText, /port is still busy/);
   assert.equal(byClass(tree, 'dsl-term-tab').length, 2);
 

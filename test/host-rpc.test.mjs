@@ -116,6 +116,7 @@ test('session/open validates its payload and returns the opened session', async 
     path: 'COM3',
     baudRate: 115200,
     kind: 'bridge',
+    origin: 'human',
     maxLines: 500,
     maxBytes: 65536,
   });
@@ -157,6 +158,7 @@ test('session/open forwards stableId and autoReconnect and keeps the stable id i
     kind: 'native',
     stableId: 'usb-stable-1',
     autoReconnect: true,
+    origin: 'human',
   });
   assert.deepEqual(result, {
     ok: true,
@@ -221,6 +223,7 @@ test('session/open forwards serial framing, flow, and signal options', async () 
     flow: 'rtscts',
     rts: true,
     dtr: true,
+    origin: 'human',
   });
   assert.deepEqual(result, {
     ok: true,
@@ -556,7 +559,7 @@ test('session/open Fetch route dispatches the short session/open endpoint', asyn
     result: {
       ok: true,
       value: {
-        session: { id: 'session-2', path: 'COM3', baudRate: 115200 },
+        session: { id: 'session-2', path: 'COM3', baudRate: 115200, origin: 'human' },
       },
     },
   });
@@ -696,6 +699,7 @@ test('ssh/open validates and forwards normalized SSH options and returns the ses
     user: ' alice ',
     port: 2222,
     identityFile: 'C:\\keys\\id_ed25519',
+    password: 'secret',
     maxLines: 500,
   }, undefined, {});
 
@@ -707,7 +711,9 @@ test('ssh/open validates and forwards normalized SSH options and returns the ses
     cols: 120,
     rows: 30,
     identityFile: 'C:\\keys\\id_ed25519',
+    password: 'secret',
     maxLines: 500,
+    origin: 'human',
   });
   assert.deepEqual(result, {
     ok: true,
@@ -748,6 +754,8 @@ test('ssh/open rejects malformed hosts, users, ports, identity files, and limits
     { host: 'h', user: 'u', port: '22' },
     { host: 'h', user: 'u', identityFile: 42 },
     { host: 'h', user: 'u', identityFile: 'id\nfile' },
+    { host: 'h', user: 'u', password: 42 },
+    { host: 'h', user: 'u', password: 'x'.repeat(1025) },
     { host: 'h', user: 'u', connectTimeoutMs: 0 },
     { host: 'h', user: 'u', cols: 0 },
     { host: 'h', user: 'u', rows: 0 },
@@ -825,7 +833,7 @@ test('ssh/open Fetch route dispatches the short ssh/open endpoint', async () => 
   assert.equal(body.result.value.session.transport, 'ssh');
 });
 
-test('the Host plugin registers all eight exact Fetch routes and the stream upgrade', async () => {
+test('the Host plugin registers every exact Fetch route and both upgrade streams', async () => {
   const mod = await import('../index.js');
   const effects = [];
   const fetchRoutes = [];
@@ -860,7 +868,7 @@ test('the Host plugin registers all eight exact Fetch routes and the stream upgr
 
   mod.apply(ctx);
 
-  assert.deepEqual(mod.inject, ['connection', 'webServer']);
+  assert.deepEqual(mod.inject, ['connection', 'webServer', 'credentials']);
   assert.deepEqual(
     fetchRoutes.map((route) => route.path).sort(),
     [
@@ -871,7 +879,20 @@ test('the Host plugin registers all eight exact Fetch routes and the stream upgr
       '/api/serialLog/session/list',
       '/api/serialLog/session/open',
       '/api/serialLog/session/write',
+      '/api/serialLog/ssh/host-key/changes',
       '/api/serialLog/ssh/open',
+      '/api/serialLog/ssh/profiles/audit',
+      '/api/serialLog/ssh/profiles/create',
+      '/api/serialLog/ssh/profiles/delete',
+      '/api/serialLog/ssh/profiles/list',
+      '/api/serialLog/ssh/profiles/repair',
+      '/api/serialLog/ssh/profiles/rotate',
+      '/api/serialLog/ssh/profiles/update',
+      '/api/serialLog/ssh/terminal/archive',
+      '/api/serialLog/ssh/terminal/archive-now',
+      '/api/serialLog/ssh/terminal/input',
+      '/api/serialLog/ssh/terminal/open',
+      '/api/serialLog/ssh/terminal/resize',
     ],
   );
   for (const route of fetchRoutes) {
@@ -880,9 +901,12 @@ test('the Host plugin registers all eight exact Fetch routes and the stream upgr
     assert.equal(typeof route.fetch, 'function');
   }
 
-  assert.equal(upgradeRoutes.length, 1);
-  assert.equal(upgradeRoutes[0].path, '/serialLog/stream');
-  assert.equal(typeof upgradeRoutes[0].handler, 'function');
+  assert.equal(upgradeRoutes.length, 2);
+  assert.deepEqual(upgradeRoutes.map((route) => route.path).sort(), [
+    '/serialLog/ssh/terminal/stream',
+    '/serialLog/stream',
+  ]);
+  for (const route of upgradeRoutes) assert.equal(typeof route.handler, 'function');
 
   const malformed = await fetchRoutes
     .find((route) => route.path.endsWith('/ports/list'))
@@ -894,6 +918,9 @@ test('the Host plugin registers all eight exact Fetch routes and the stream upgr
   assert.equal(malformed.status, 400);
   assert.ok(effects.some((entry) => entry.label === 'serial-log: rpc ports/list'));
   assert.ok(effects.some((entry) => entry.label === 'serial-log: rpc ssh/open'));
+  assert.ok(effects.some((entry) => entry.label === 'serial-log: rpc ssh/terminal/open'));
   assert.ok(effects.some((entry) => entry.label === 'serial-log: stream'));
+  assert.ok(effects.some((entry) => entry.label === 'serial-log: ssh terminal stream'));
+  assert.ok(effects.some((entry) => entry.label === 'serial-log: xterm assets'));
   assert.ok(effects.some((entry) => entry.label === 'serial-log: service'));
 });

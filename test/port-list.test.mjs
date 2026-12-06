@@ -84,86 +84,71 @@ test('PortListModel loads on first subscribe and stops notifying after unsubscri
   assert.equal(notifications, count, 'a disposed model must not publish');
 });
 
-test('the panel renders the no-port shell with the three connection steps and a refresh action', async () => {
+test('the panel starts without session cards or explanatory empty copy', async () => {
   const router = makeRouter({
     'serialLog/ports/list': { ok: true, value: { ports: [] } },
   });
   const booted = await prepare(boot({ router }));
   const { tree } = renderPanel(booted, 'en');
-  const text = flattenText(tree);
-  const dict = booted.locales.dictionaries.get('serialLog').en;
-
-  assert.match(text, new RegExp(dict.emptyTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.match(text, new RegExp(dict.noSessions.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
-  assert.match(text, /USB cable/);
-  assert.match(text, /Device Manager/);
-  assert.match(text, /Select that port/);
-  assert.equal(findAll(tree, node => node.type === 'table').length, 0);
-  const refresh = actionButton(tree, 'refresh-ports');
-  assert.equal(refresh.props.type, 'button');
-  assert.match(flattenText(refresh), new RegExp(dict.refreshPorts));
+  assert.equal(byClass(tree, 'dsl-session').length, 0);
+  assert.equal(byClass(tree, 'dsl-session-empty').length, 0);
+  assert.doesNotMatch(flattenText(tree), /No sessions|USB cable|Device Manager|Select that port/);
+  assert.equal(actionButton(tree, 'new-session').props.type, 'button');
+  assert.equal(actionButton(tree, 'new-session-empty').props.type, 'button');
+  actionButton(tree, 'new-session-empty-terminal').props.onClick();
+  assert.equal(
+    booted.logModel.getSnapshot().sessionCards.some(card => card.transport === 'new'),
+    true,
+    'the terminal empty action really opens the new-session card',
+  );
+  assert.equal(byClass(renderPanel(booted, 'en').tree, 'dsl-history-picker').length, 1);
 });
 
-test('the rail lists every discovered port as an accordion card with the serial fields', async () => {
+test('discovered ports stay out of the session list until the user creates a session', async () => {
   const booted = await prepare(boot({ router: makeRouter() }));
-  const { tree } = renderPanel(booted, 'zh');
-  const cards = byClass(tree, 'dsl-session');
-  assert.equal(cards.length, 2);
-  assert.equal(byClass(tree, 'dsl-session-body').length, 1, 'only one accordion is expanded');
-  const expanded = cards.find(card => byClass(card, 'dsl-expanded').length === 1);
-  assert.ok(expanded);
-  const fields = byClass(expanded, 'dsl-field');
-  assert.ok(fields.length >= 6);
-  const text = flattenText(expanded);
-  for (const label of ['端口', '波特率', '数据位', '校验位', '停止位', '流控', 'RTS', 'DTR', '自动重连', '连接']) {
-    assert.ok(text.includes(label), `expanded port card must expose ${label}`);
-  }
-  assert.equal(byClass(expanded, 'dsl-checks').length, 1);
-  assert.equal(byClass(expanded, 'dsl-btn').length, 1, 'a draft port has one connect button');
-  assert.ok(!flattenText(tree).includes('VIRTUAL-A'));
-  assert.ok(!flattenText(tree).toLowerCase().includes('loopback'));
+  let { tree } = renderPanel(booted, 'zh');
+  assert.equal(byClass(tree, 'dsl-session').length, 0);
+  actionButton(tree, 'new-session').props.onClick();
+  tree = renderPanel(booted, 'zh').tree;
+  actionButton(tree, 'new-session-com').props.onClick();
+  tree = renderPanel(booted, 'zh').tree;
+  const select = findAll(tree, node => node.props?.['data-dsl-new-port-select'] === 'true')[0];
+  assert.ok(select);
+  const values = select.props.children.map(option => option.props.value);
+  assert.ok(values.includes('COM18'));
+  assert.ok(values.includes('COM15'));
 });
 
-test('a port without a friendly name falls back to its localized kind label', async () => {
+test('a port without a friendly name remains selectable in the new-session card', async () => {
   const router = makeRouter({
-    'serialLog/ports/list': {
-      ok: true,
-      value: {
-        ports: [{ path: 'COM9', stableId: 'COM9', kind: 'bridge' }],
-      },
-    },
+    'serialLog/ports/list': { ok: true, value: { ports: [{ path: 'COM9', stableId: 'COM9', kind: 'bridge' }] } },
   });
   const booted = await prepare(boot({ router }));
-  const { tree } = renderPanel(booted, 'zh');
-  assert.match(flattenText(tree), /UART 桥/);
-  const card = singleton(byClass(tree, 'dsl-session'), () => true, 'port card');
-  assert.equal(byClass(card, 'dsl-session-body').length, 1);
+  let { tree } = renderPanel(booted, 'zh');
+  actionButton(tree, 'new-session').props.onClick();
+  tree = renderPanel(booted, 'zh').tree;
+  actionButton(tree, 'new-session-com').props.onClick();
+  tree = renderPanel(booted, 'zh').tree;
+  const select = findAll(tree, node => node.props?.['data-dsl-new-port-select'] === 'true')[0];
+  assert.ok(select.props.children.some(option => option.props.value === 'COM9'));
 });
 
-test('the panel shows the loading state and disables refresh while port discovery is in flight', async () => {
+test('port discovery loading keeps the rail blank', async () => {
   let release;
-  const pending = new Promise((resolve) => {
-    release = resolve;
-  });
-  const router = makeRouter({
-    'serialLog/ports/list': () => pending,
-  });
+  const pending = new Promise((resolve) => { release = resolve; });
+  const router = makeRouter({ 'serialLog/ports/list': () => pending });
   const booted = boot({ router });
   void booted.model.refresh();
   await new Promise(resolve => setTimeout(resolve, 0));
   const { tree } = renderPanel(booted, 'zh');
-  const text = flattenText(tree);
-  assert.match(text, /正在查找本机 COM 口/);
-  assert.match(text, /正在刷新端口/);
-  const refreshButtons = findAll(tree, node => node.type === 'button'
-    && node.props?.['data-dsl-action'] === 'refresh-ports');
-  assert.ok(refreshButtons.length >= 1);
-  assert.equal(refreshButtons[0].props.disabled, true);
+  assert.equal(byClass(tree, 'dsl-empty').length, 0);
+  assert.doesNotMatch(flattenText(tree), /正在查找|正在刷新/);
+  assert.equal(actionButton(tree, 'new-session').props.type, 'button');
   release({ ok: true, value: { ports: [] } });
   await new Promise(resolve => setTimeout(resolve, 0));
 });
 
-test('a port discovery failure renders the localized error and retries from the error state', async () => {
+test('port discovery failure stays out of the UI and recovers through the model', async () => {
   let attempts = 0;
   const router = makeRouter({
     'serialLog/ports/list': () => {
@@ -174,17 +159,10 @@ test('a port discovery failure renders the localized error and retries from the 
     },
   });
   const booted = await prepare(boot({ router }));
-  let { tree } = renderPanel(booted, 'zh');
-  let text = flattenText(tree);
-  assert.match(text, /端口列表读取失败/);
-  assert.match(text, /catalog unavailable/);
-  const retryButtons = findAll(tree, node => node.type === 'button'
-    && node.props?.['data-dsl-action'] === 'refresh-ports');
-  assert.ok(retryButtons.length >= 1);
-  retryButtons[0].props.onClick();
-  await new Promise(resolve => setTimeout(resolve, 0));
-  tree = renderPanel(booted, 'zh').tree;
-  text = flattenText(tree);
-  assert.match(text, /COM18/);
-  assert.ok(!text.includes('端口列表读取失败'));
+  const { tree } = renderPanel(booted, 'zh');
+  assert.doesNotMatch(flattenText(tree), /端口列表读取失败|catalog unavailable/);
+  assert.equal(byClass(tree, 'dsl-error').length, 0);
+  await booted.model.refresh();
+  assert.equal(booted.model.getSnapshot().status, 'ready');
+  assert.equal(booted.model.getSnapshot().ports.length, 2);
 });

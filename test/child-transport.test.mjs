@@ -78,6 +78,31 @@ test('ChildProcessSerialTransport: opens, streams data, forwards signals, and cl
   assert.equal(closes.length, 1);
 });
 
+test('ChildProcessSerialTransport: accepts base64 batched data from the worker', async () => {
+  const { forkImpl, children } = createForked((child, message) => {
+    if (message.type === 'open') queueMicrotask(() => child.emit('message', { type: 'open' }));
+  });
+  const transport = new ChildProcessSerialTransport({
+    path: 'COM18',
+    baudRate: 115200,
+    forkImpl,
+    workerPath: 'worker.js',
+    closeTimeoutMs: 300,
+  });
+  const data = [];
+  transport.onData((chunk) => data.push(chunk));
+
+  await transport.open();
+  children[0].emit('message', {
+    type: 'data',
+    chunk: Buffer.from('batched-payload').toString('base64'),
+    encoding: 'base64',
+  });
+
+  assert.equal(data.length, 1);
+  assert.equal(data[0].toString(), 'batched-payload');
+});
+
 test('serial worker open options carry framing and flow control into serialport', () => {
   assert.deepEqual(createSerialOpenOptions({
     path: 'COM18',

@@ -1,6 +1,7 @@
 import { spawn as nodeSpawn } from 'node:child_process';
 import { LineAssembler } from './line-assembler.js';
 import { LogRingBuffer } from './log-ring-buffer.js';
+import { createSshAskpass } from './ssh-askpass.js';
 
 /**
  * Host-owned SSH terminal session.
@@ -9,9 +10,11 @@ import { LogRingBuffer } from './log-ring-buffer.js';
  * PTY, ConPTY, PowerShell, cmd.exe, or any local command; the only process it
  * owns is the system `ssh.exe` client with a fixed argument array.
  *
- * Authentication uses `-o BatchMode=yes`, so only key/agent authentication is
- * possible. Password and keyboard-interactive prompts are never offered. A
- * connection that requires a password exits with an authentication error.
+ * Authentication defaults to `-o BatchMode=yes`, so key/agent authentication is
+ * the only path for AI/agent calls. A human-opened session may supply a
+ * password; in that case the session uses `BatchMode=no` with an OpenSSH
+ * askpass helper so the password never appears in the transcript or argv.
+ * Password and keyboard-interactive prompts are never offered to AI tools.
  *
  * Output is a bounded line transcript, not a full xterm screen: stdout and
  * stderr are merged into one LineAssembler, ANSI sequences are preserved
@@ -109,6 +112,15 @@ function normalizeIdentityFile(value) {
   return identityFile;
 }
 
+function normalizePassword(value) {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') throw invalid('password must be a string');
+  if (value.length === 0) return null;
+  if (value.length > 1024) throw invalid('password is too long');
+  if (value.includes('\u0000')) throw invalid('password must not contain NUL');
+  return value;
+}
+
 function normalizeBoundedInteger(value, fallback, min, max, name) {
   if (value === undefined || value === null) return fallback;
   if (!Number.isInteger(value) || value < min || value > max) {
@@ -127,6 +139,7 @@ function normalizeBoundedInteger(value, fallback, min, max, name) {
  *   user?: string,
  *   port?: number,
  *   identityFile?: string,
+ *   password?: string,
  *   connectTimeoutMs?: number,
  *   cols?: number,
  *   rows?: number,
@@ -139,6 +152,7 @@ function normalizeBoundedInteger(value, fallback, min, max, name) {
  *   cols: number,
  *   rows: number,
  *   identityFile?: string,
+ *   password?: string,
  * }}
  */
 export function normalizeSshOptions(options = {}) {
@@ -150,6 +164,7 @@ export function normalizeSshOptions(options = {}) {
     user,
     port,
     identityFile,
+    password,
     connectTimeoutMs,
     cols,
     rows,
@@ -170,6 +185,8 @@ export function normalizeSshOptions(options = {}) {
   };
   const normalizedIdentity = normalizeIdentityFile(identityFile);
   if (normalizedIdentity !== null) normalized.identityFile = normalizedIdentity;
+  const normalizedPassword = normalizePassword(password);
+  if (normalizedPassword !== null) normalized.password = normalizedPassword;
   return normalized;
 }
 
@@ -177,14 +194,14 @@ export function normalizeSshOptions(options = {}) {
  * Build the exact ssh.exe argument array. No shell is involved at any point,
  * so host/user/identity values are never interpolated into a command string.
  */
-export function buildSshArgs({ host, user, port, identityFile, connectTimeoutMs } = {}) {
+export function buildSshArgs({ host, user, port, identityFile, connectTimeoutMs, passwordAuth = false } = {}) {
   const seconds = Math.max(1, Math.ceil((connectTimeoutMs ?? DEFAULT_CONNECT_TIMEOUT_MS) / 1000));
   const args = [
     '-tt',
     '-p',
     String(port ?? DEFAULT_PORT),
     '-o',
-    'BatchMode=yes',
+    `BatchMode=${passwordAuth === true ? 'no' : 'yes'}`,
     '-o',
     'StrictHostKeyChecking=accept-new',
     '-o',
@@ -194,6 +211,9 @@ export function buildSshArgs({ host, user, port, identityFile, connectTimeoutMs 
     '-o',
     'ServerAliveCountMax=3',
   ];
+  if (passwordAuth === true) {
+    args.push('-o', 'NumberOfPasswordPrompts=1');
+  }
   if (typeof identityFile === 'string' && identityFile.length > 0) {
     args.push('-i', identityFile);
   }
@@ -228,7 +248,9 @@ export function maskControlCharacters(text) {
 }
 
 function inputMarkerText(buffer) {
-  const masked = maskControlCharacters(buffer.toString('utf8'));
+  // Line endings are transport controls, not part of what the human typed.
+  // Keeping them out of the marker avoids `^M^J` noise after every command.
+  const masked = maskControlCharacters(buffer.toString('utf8').replace(/[\r\n]+$/, ''));
   if (masked.length <= MAX_INPUT_MARKER_CHARS) return `[input] ${masked}`;
   return `[input] ${masked.slice(0, MAX_INPUT_MARKER_CHARS)}… (${buffer.length} bytes)`;
 }
@@ -249,10 +271,31 @@ function normalizeSource(value) {
 }
 
 /**
+ * Map OpenSSH's stderr to a stable error code so the panel can show an
+ * actionable SSH error instead of the generic "log stream error" banner.
+ */
+export function classifySshFailure(detail) {
+  const text = typeof detail === 'string' ? detail : String(detail ?? '');
+  if (/permission denied|authentication failed|no supported authentication methods/i.test(text)) {
+    return 'ssh/auth-failed';
+  }
+  if (/host key verification failed|remote host identification has changed/i.test(text)) {
+    return 'ssh/host-key-failed';
+  }
+  if (/could not resolve hostname|name or service not known|nodename nor servname/i.test(text)) {
+    return 'ssh/host-not-found';
+  }
+  if (/connection timed out|connection refused|network is unreachable|no route to host|connection reset/i.test(text)) {
+    return 'ssh/connection-failed';
+  }
+  return 'ssh/connection-failed';
+}
+
+/**
  * One persistent ssh.exe child process with a shared bounded transcript.
  */
 export class SshSession {
-  #assembler = new LineAssembler();
+  #assembler = new LineAssembler({ crMode: 'overwrite' });
   #buffer;
   #listeners = new Set();
   #state = 'disconnected';
@@ -267,6 +310,9 @@ export class SshSession {
   #statsLastBytes = 0;
   #statsLastLines = 0;
   #lastStderr = '';
+  #lastError = null;
+  #password = null;
+  #askpass = null;
   #spawn;
   #sshPath;
   #now;
@@ -278,6 +324,7 @@ export class SshSession {
     user,
     port,
     identityFile,
+    password,
     connectTimeoutMs,
     cols,
     rows,
@@ -297,6 +344,7 @@ export class SshSession {
       user,
       port,
       identityFile,
+      password,
       connectTimeoutMs,
       cols,
       rows,
@@ -308,6 +356,7 @@ export class SshSession {
     this.user = normalized.user;
     this.port = normalized.port;
     if (normalized.identityFile !== undefined) this.identityFile = normalized.identityFile;
+    this.#password = normalized.password ?? null;
     this.connectTimeoutMs = normalized.connectTimeoutMs;
     this.cols = normalized.cols;
     this.rows = normalized.rows;
@@ -337,6 +386,7 @@ export class SshSession {
     if (typeof this.identityFile === 'string' && this.identityFile.length > 0) {
       info.identityFile = this.identityFile;
     }
+    if (this.#lastError !== null) info.error = { ...this.#lastError };
     return info;
   }
 
@@ -371,16 +421,22 @@ export class SshSession {
     this.#manualClose = false;
     this.#closing = false;
     this.#lastStderr = '';
+    this.#lastError = null;
     this.#setState('connecting');
 
     let child;
     try {
+      this.#askpass?.dispose();
+      this.#askpass = this.#password !== null
+        ? createSshAskpass({ password: this.#password })
+        : null;
       child = this.#spawn(this.#sshPath, buildSshArgs({
         host: this.host,
         user: this.user,
         port: this.port,
         identityFile: this.identityFile,
         connectTimeoutMs: this.connectTimeoutMs,
+        passwordAuth: this.#askpass !== null,
       }), {
         shell: false,
         windowsHide: true,
@@ -390,11 +446,14 @@ export class SshSession {
           TERM: 'xterm-256color',
           COLUMNS: String(this.cols),
           LINES: String(this.rows),
+          ...this.#askpass?.env,
         },
       });
     } catch (error) {
+      this.#askpass?.dispose();
+      this.#askpass = null;
       const message = `Cannot start ${this.#sshPath}: ${errorMessage(error)}`;
-      this.#setState('error', message);
+      this.#setState('error', message, 'ssh/spawn-failed');
       throw new SshSessionError('ssh/spawn-failed', message, { cause: error?.name });
     }
 
@@ -488,6 +547,8 @@ export class SshSession {
     this.#closing = true;
     this.#stopStats();
     this.#flush();
+    this.#disposeAskpass();
+    this.#password = null;
 
     const child = this.#child;
     if (child === null) {
@@ -581,12 +642,13 @@ export class SshSession {
     this.#stopStats();
     this.#flush();
     const message = `ssh failed: ${errorMessage(error)}`;
-    this.#setState('error', message);
+    this.#setState('error', message, 'ssh/connection-failed');
   }
 
   #handleChildClose(child, code, signal) {
     if (this.#child !== child) return;
     this.#child = null;
+    this.#disposeAskpass();
     this.#stopStats();
     this.#flush();
 
@@ -604,7 +666,16 @@ export class SshSession {
     const detail = this.#stderrSummary();
     const suffix = signal ? ` (${signal})` : '';
     const message = `ssh exited with code ${String(code)}${suffix}${detail.length > 0 ? `: ${detail}` : ''}`;
-    this.#setState('error', message);
+    this.#setState('error', message, classifySshFailure(detail || message));
+  }
+
+  #disposeAskpass() {
+    try {
+      this.#askpass?.dispose();
+    } catch {
+      // Temporary askpass cleanup is best effort.
+    }
+    this.#askpass = null;
   }
 
   #flush() {
@@ -683,11 +754,20 @@ export class SshSession {
     });
   }
 
-  #setState(state, message) {
+  #setState(state, message, code) {
     if (this.#state === state && message === undefined) return;
     this.#state = state;
+    if (state === 'error') {
+      this.#lastError = {
+        code: typeof code === 'string' && code.length > 0 ? code : 'ssh/connection-failed',
+        message: typeof message === 'string' ? message : '',
+      };
+    } else {
+      this.#lastError = null;
+    }
     const frame = { type: 'state', state };
     if (message !== undefined) frame.message = message;
+    if (code !== undefined) frame.code = code;
     this.#emit(frame);
   }
 

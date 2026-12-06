@@ -77,25 +77,16 @@ test('intermittent open sends presencePolicy/stableId/absence/reconnect and keep
   });
   const booted = await prepare(boot({ router }));
   const { logModel } = booted;
-  const cards = logModel.getSnapshot().sessionCards.filter(item => item.sessionId === null);
-  assert.ok(cards.length > 0, 'a serial draft card must exist');
-  const card = cards[0];
+  logModel.newSession();
+  logModel.chooseNewSessionKind('com');
+  logModel.selectNewSessionPort('COM18');
+  logModel.updateNewSessionDraft({ presencePolicy: 'intermittent' });
   let draftTree = renderPanel(booted, 'zh').tree;
-  const presenceSelect = findAll(draftTree, node => node.type === 'select'
-    && node.props?.['data-dsl-presence-policy'] === card.cardId)[0];
-  assert.ok(presenceSelect, 'the accordion exposes a presence policy control');
-  assert.equal(presenceSelect.props.value, 'strict', 'strict is the default');
-  presenceSelect.props.onChange({ target: { value: 'intermittent' } });
-  assert.equal(
-    logModel.getSnapshot().sessionCards.find(item => item.cardId === card.cardId).presencePolicy,
-    'intermittent',
-  );
-  draftTree = renderPanel(booted, 'zh').tree;
-  assert.ok(findAll(draftTree, node => node.props?.['data-dsl-stable-id'] === card.cardId).length === 1,
-    'the known port auto-fills the stable ID instead of forcing typing');
-  assert.match(flattenText(draftTree), /间歇设备 · 稳定 ID/);
+  const presenceSelect = findAll(draftTree, node => node.props?.['data-dsl-new-presence'] === 'true')[0];
+  assert.ok(presenceSelect, 'the new-session card exposes a presence policy control');
+  assert.equal(presenceSelect.props.value, 'intermittent');
 
-  const result = await logModel.connect(card.cardId);
+  const result = await logModel.submitNewSession();
   assert.equal(result.ok, true);
   assert.equal(payload.presencePolicy, 'intermittent');
   assert.equal(payload.stableId, 'COM18');
@@ -123,8 +114,6 @@ test('intermittent open sends presencePolicy/stableId/absence/reconnect and keep
   const { tree } = renderPanel(booted, 'zh');
   const text = flattenText(tree);
   assert.match(text, /等待设备唤醒/);
-  assert.match(text, /设备离线（预期）/);
-  assert.match(text, /间歇设备 · 稳定 ID/);
   assert.match(text, /最后在线/);
   assert.match(text, /已离线/);
   assert.doesNotMatch(text, /无法打开会话|连接错误|connection failed/i);
@@ -137,13 +126,13 @@ test('intermittent open sends presencePolicy/stableId/absence/reconnect and keep
 test('intermittent presence requires a non-empty stableId before any RPC', async () => {
   const booted = await prepare(boot());
   const { logModel } = booted;
-  const cards = logModel.getSnapshot().sessionCards.filter(item => item.sessionId === null);
-  assert.ok(cards.length > 0, 'a serial draft card must exist');
-  const card = cards[0];
-  logModel.updateSessionDraft(card.cardId, { presencePolicy: 'intermittent', stableId: '' });
   const callsBefore = booted.calls.filter(call => call.endpoint === 'serialLog/session/open').length;
 
-  const result = await logModel.connect(card.cardId);
+  const result = await logModel.openPort({
+    path: 'COM18',
+    stableId: '',
+    presencePolicy: 'intermittent',
+  });
   assert.equal(result.ok, false);
   assert.equal(result.error.code, 'device/stable-id-required');
   assert.equal(
@@ -153,7 +142,8 @@ test('intermittent presence requires a non-empty stableId before any RPC', async
   );
   const snapshot = logModel.getSnapshot();
   assert.equal(snapshot.sessions.length, 0);
-  const failed = snapshot.sessionCards.find(item => item.cardId === card.cardId);
+  const failed = snapshot.sessionCards.find(item => item.cardId === 'port:COM18');
+  assert.ok(failed);
   assert.equal(failed.state, 'error');
   assert.equal(failed.error.code, 'device/stable-id-required');
 
@@ -216,7 +206,6 @@ test('waiting-device keeps logs, filters, selection and shows localized lastSeen
   tree = renderPanel(booted, 'zh').tree;
   const text = flattenText(tree);
   assert.match(text, /等待设备唤醒/);
-  assert.match(text, /设备离线（预期）/);
   assert.match(text, /最后在线 \d{2}:\d{2}:\d{2}/);
   assert.match(text, /已离线 1 分 \d+ 秒/);
   assert.match(text, /重连尝试 2/);
@@ -479,10 +468,8 @@ test('presence labels are localized in Chinese and English', async () => {
   const zhBefore = flattenText(renderPanel(booted, 'zh').tree);
   for (const label of [
     '等待设备唤醒',
-    '设备离线（预期）',
     '正在重连',
     '多设备匹配歧义',
-    '间歇设备 · 稳定 ID',
     '最后在线',
     '已离线',
   ]) {
@@ -492,10 +479,8 @@ test('presence labels are localized in Chinese and English', async () => {
   const enBefore = flattenText(renderPanel(booted, 'en').tree);
   for (const label of [
     'Waiting for device',
-    'Device offline (expected)',
     'Reconnecting',
     'Ambiguous device',
-    'Intermittent device · stable ID',
   ]) {
     assert.ok(enBefore.includes(label), `en UI must contain ${label}`);
   }

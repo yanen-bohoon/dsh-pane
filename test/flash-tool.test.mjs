@@ -61,22 +61,26 @@ function createService() {
       active = false;
       return true;
     },
-    async suspendForFlash() {
-      events.push('suspend');
-      suspended = true;
-      return session;
-    },
-    appendFlashOutput(text) {
-      events.push(`flash-output:${text}`);
-    },
+    // Pre-window annotations (plan, esptool missing) still go through here.
     appendWorkflowEvent(text, kind) {
       events.push(`workflow:${kind}:${text}`);
     },
-    async resumeAfterFlash() {
-      events.push('resume');
-      suspended = false;
-      active = true;
-      return session;
+    // The suspend/resume protocol itself is covered by serial-service.test.mjs.
+    // This fake only proves the tool does its work inside the window.
+    async withFlashSuspended(_label, work) {
+      events.push('suspend');
+      suspended = true;
+      try {
+        return await work({
+          output: (text) => events.push(`flash-output:${text}`),
+          event: (text, kind) => events.push(`workflow:${kind}:${text}`),
+          markDeviceLost: (reason) => events.push(`device-lost:${reason}`),
+        });
+      } finally {
+        suspended = false;
+        active = true;
+        events.push('resume');
+      }
     },
     // The new no-approval flash path must never call this.
     async requestApproval(request) {
@@ -249,7 +253,6 @@ test('serial_flash flash: executes directly without approval, closes/suspends th
   assert.equal(service.approvalCalls.length, 0);
   assert.ok(service.events.includes('suspend'));
   assert.ok(service.events.includes('resume'));
-  assert.match(service.events.at(-1), /^workflow:resume:/);
   assert.ok(service.events.some((event) => event.startsWith('workflow:plan:')));
   assert.ok(service.events.some((event) => event.startsWith('workflow:success:')));
   const writeCall = process.calls.at(-1);

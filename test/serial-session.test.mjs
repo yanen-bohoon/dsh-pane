@@ -991,6 +991,65 @@ test('SerialSession: stats frames report rates and cumulative totals', async () 
   await session.close();
 });
 
+test('SerialSession: a binary stream without newlines is split into bounded frames', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({
+    id: 'binary-1',
+    path: 'COM15',
+    baudRate: 115200,
+    transport,
+    maxLineChars: 256,
+  });
+  await session.open();
+
+  const frames = [];
+  session.subscribe((frame) => frames.push(frame));
+  const chunk = Buffer.alloc(64, 0x5a);
+  for (let i = 0; i < 4000; i += 1) transport.emitData(chunk);
+
+  const lines = frames
+    .filter((frame) => frame.type === 'data')
+    .flatMap((frame) => frame.lines);
+  assert.ok(lines.length >= 999);
+  assert.ok(lines.every((line) => line.text.length <= 256));
+  assert.ok(lines.every((line) => line.truncated === true));
+  const emittedChars = lines.reduce((total, line) => total + line.text.length, 0);
+  assert.ok(emittedChars >= 4000 * 64 - 256, `emitted ${emittedChars} chars`);
+  assert.ok(emittedChars <= 4000 * 64);
+
+  const snapshot = [];
+  session.subscribe((frame) => snapshot.push(frame));
+  assert.ok(snapshot[0].lines.every((line) => line.text.length <= 256));
+
+  await session.close();
+});
+
+
+test('SerialSession: panel snapshots keep only the newest bounded lines', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({
+    id: 'snapshot-cap-1',
+    path: 'COM16',
+    baudRate: 115200,
+    transport,
+    maxLines: 100000,
+  });
+  await session.open();
+
+  const payload = Buffer.from(Array.from({ length: 5000 }, (_, index) => `line-${index}\n`).join(''));
+  transport.emitData(payload);
+
+  const frames = [];
+  session.subscribe((frame) => frames.push(frame));
+  assert.equal(frames[0].type, 'snapshot');
+  assert.equal(frames[0].lines.length, 2000);
+  assert.equal(frames[0].lines[0].text, 'line-3000');
+  assert.equal(frames[0].lines.at(-1).text, 'line-4999');
+
+  await session.close();
+});
+
+
 test('SerialSession: 1 MB simulated stream stays within the configured buffer bounds', async () => {
   const transport = new FakeTransport();
   const session = new SerialSession({

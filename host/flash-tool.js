@@ -461,7 +461,7 @@ function chipsMatch(actual, expected) {
   return normalize(actual) === normalize(expected);
 }
 
-async function runProbe({ args, processRunner, resolveEsptool, signal, service, appendOutput = false }) {
+async function runProbe({ args, processRunner, resolveEsptool, signal, output = null }) {
   const port = args.portPath ?? args.activePort;
   if (port === null) return failure('flash/invalid-plan', 'probe requires portPath or an active session');
   const esptool = await resolveEsptoolSafe(resolveEsptool);
@@ -475,15 +475,15 @@ async function runProbe({ args, processRunner, resolveEsptool, signal, service, 
       extraArgs: ['--port', port, 'chip_id'],
       signal,
       timeoutMs: args.timeoutMs,
-      onStdout: appendOutput ? (text) => appendFlashChunk(service, text) : undefined,
-      onStderr: appendOutput ? (text) => appendFlashChunk(service, text) : undefined,
+      onStdout: output === null ? undefined : (text) => output(text),
+      onStderr: output === null ? undefined : (text) => output(text),
     });
   } catch (error) {
     return failure('flash/esptool-missing', error.message ?? String(error));
   }
 
-  if (appendOutput && result.stdoutStreamed === false && result.stdout !== '') appendFlashChunk(service, result.stdout);
-  if (appendOutput && result.stderrStreamed === false && result.stderr !== '') appendFlashChunk(service, result.stderr);
+  if (output !== null && result.stdoutStreamed === false && result.stdout !== '') output(result.stdout);
+  if (output !== null && result.stderrStreamed === false && result.stderr !== '') output(result.stderr);
 
   const probeText = `${result.stdout}\n${result.stderr}`;
   const parsed = parseProbeOutput(probeText);
@@ -542,37 +542,6 @@ function workflowEvent(service, text, kind) {
   }
 }
 
-function appendFlashChunk(service, text) {
-  try {
-    if (typeof service?.appendFlashOutput === 'function') {
-      service.appendFlashOutput(text);
-    }
-  } catch {
-    // Flash output annotation must never break the operation.
-  }
-}
-
-/**
- * Preserve an intermittent session after the device disappeared mid-flash.
- * Falls back to a bounded resume when the service does not implement the
- * device-loss hook, so the session is never left suspended.
- */
-async function noteDeviceLostSafely(service) {
-  try {
-    if (typeof service?.noteDeviceLost === 'function') {
-      await service.noteDeviceLost('烧录期间设备离线，等待重新出现');
-      workflowEvent(service, '烧录期间设备离线，等待重新出现。', 'offline');
-      return;
-    }
-    if (typeof service?.resumeAfterFlash === 'function') {
-      await service.resumeAfterFlash();
-      workflowEvent(service, 'Serial session resumed after device loss.', 'resume');
-    }
-  } catch (error) {
-    workflowEvent(service, `Serial session device-loss handling failed: ${error instanceof Error ? error.message : String(error)}`, 'failure');
-  }
-}
-
 async function runStandaloneProbe({ args, service, processRunner, resolveEsptool, signal }) {
   const active = typeof service?.getActiveSession === 'function' ? service.getActiveSession() : null;
   if (active === null || active === undefined) {
@@ -588,57 +557,30 @@ async function runStandaloneProbe({ args, service, processRunner, resolveEsptool
     return failure('flash/invalid-plan', 'probe requires an active serial session with a path');
   }
 
-  let result = null;
-  let suspended = false;
-  let resumeError = null;
-  let deviceLost = false;
   try {
-    workflowEvent(service, `Probe plan ready: ${port}.`, 'plan');
-    const suspendedSession = await service.suspendForFlash();
-    if (suspendedSession === null) {
-      result = failure('flash/port-busy', 'Could not suspend the active serial session');
-      workflowEvent(service, 'Probe failed: serial session could not be suspended.', 'failure');
-    } else {
-      suspended = true;
-      workflowEvent(service, 'Probe started; serial session suspended for esptool.', 'start');
-      result = await runProbe({
+    return await service.withFlashSuspended('probe', async (flash) => {
+      flash.event(`Probe plan ready: ${port}.`, 'plan');
+      const result = await runProbe({
         args: { ...args, portPath: port, activePort: port },
         processRunner,
         resolveEsptool,
         signal,
-        service,
-        appendOutput: true,
+        output: flash.output,
       });
-      deviceLost = resultIsDeviceLost(result);
-      workflowEvent(
-        service,
+      if (resultIsDeviceLost(result)) {
+        flash.markDeviceLost('烧录期间设备离线，等待重新出现');
+      }
+      flash.event(
         result.ok ? `Probe succeeded: ${result.chip ?? 'unknown chip'}.` : `Probe failed: ${result.error.code}.`,
         result.ok ? 'success' : 'failure',
       );
-    }
+      return result;
+    });
   } catch (error) {
-    result = failure('flash/probe-failed', error instanceof Error ? error.message : String(error));
-    workflowEvent(service, `Probe failed: ${result.error.message}`, 'failure');
-  } finally {
-    if (suspended) {
-      if (deviceLost) {
-        await noteDeviceLostSafely(service);
-      } else {
-        try {
-          await service.resumeAfterFlash();
-          workflowEvent(service, 'Serial session resumed after probe.', 'resume');
-        } catch (error) {
-          resumeError = error instanceof Error ? error.message : String(error);
-          workflowEvent(service, `Serial session resume failed: ${resumeError}`, 'failure');
-        }
-      }
-    }
+    const code = error?.code === 'session/not-found' ? 'session/not-found' : 'flash/probe-failed';
+    workflowEvent(service, `Probe failed: ${error instanceof Error ? error.message : String(error)}`, 'failure');
+    return failure(code, error instanceof Error ? error.message : String(error));
   }
-
-  if (resumeError !== null && result?.ok === true) {
-    return failure('flash/resume-failed', resumeError);
-  }
-  return result ?? failure('flash/probe-failed', 'Probe did not complete');
 }
 
 async function runFlashOperation({ action, args, service, processRunner, fileSystem, resolveEsptool, exec, startTime, now }) {
@@ -695,24 +637,15 @@ async function runFlashOperation({ action, args, service, processRunner, fileSys
     return failure('flash/esptool-missing', 'esptool is not available');
   }
 
-  if (args.expectedChip !== null) {
-    // The probe runs inside the same suspended window as the write so esptool
-    // never competes with the Host Session for the COM port.
-    workflowEvent(service, `${action} will verify expected chip ${args.expectedChip} while suspended.`, 'start');
-  }
-
-  let operationResult = null;
-  let suspended = false;
-  let resumeError = null;
-  let deviceLost = false;
   try {
-    const suspendedSession = await service.suspendForFlash();
-    if (suspendedSession === null) {
-      operationResult = failure('flash/port-busy', 'Could not suspend the active serial session');
-      workflowEvent(service, `${action} failed: serial session could not be suspended.`, 'failure');
-    } else {
-      suspended = true;
-      workflowEvent(service, `${action} started; serial session suspended for esptool.`, 'start');
+    return await service.withFlashSuspended(action, async (flash) => {
+      let operationResult = null;
+
+      if (args.expectedChip !== null) {
+        // The probe runs inside the same suspended window as the write so esptool
+        // never competes with the Host Session for the COM port.
+        flash.event(`${action} will verify expected chip ${args.expectedChip} while suspended.`, 'start');
+      }
 
       let canWrite = true;
       if (args.expectedChip !== null) {
@@ -721,13 +654,12 @@ async function runFlashOperation({ action, args, service, processRunner, fileSys
           processRunner,
           resolveEsptool,
           signal: exec?.signal,
-          service,
-          appendOutput: true,
+          output: flash.output,
         });
         if (!probe.ok) {
           operationResult = probe;
-          if (resultIsDeviceLost(probe)) deviceLost = true;
-          workflowEvent(service, `${action} failed: ${probe.error.message}`, 'failure');
+          if (resultIsDeviceLost(probe)) flash.markDeviceLost('烧录期间设备离线，等待重新出现');
+          flash.event(`${action} failed: ${probe.error.message}`, 'failure');
           canWrite = false;
         } else if (!chipsMatch(probe.chip, args.expectedChip)) {
           operationResult = failure(
@@ -735,14 +667,13 @@ async function runFlashOperation({ action, args, service, processRunner, fileSys
             `Expected chip ${args.expectedChip}, detected ${probe.chip ?? 'unknown'}`,
             { probe },
           );
-          workflowEvent(
-            service,
+          flash.event(
             `${action} blocked: expected chip ${args.expectedChip}, detected ${probe.chip ?? 'unknown'}.`,
             'failure',
           );
           canWrite = false;
         } else {
-          workflowEvent(service, `Chip probe matched ${probe.chip}.`, 'probe');
+          flash.event(`Chip probe matched ${probe.chip}.`, 'probe');
         }
       }
 
@@ -760,20 +691,20 @@ async function runFlashOperation({ action, args, service, processRunner, fileSys
             extraArgs: commandArgs.slice(esptool.args.length),
             signal: exec?.signal,
             timeoutMs: args.timeoutMs,
-            onStdout: (text) => appendFlashChunk(service, text),
-            onStderr: (text) => appendFlashChunk(service, text),
+            onStdout: flash.output,
+            onStderr: flash.output,
           });
         } catch (error) {
           operationResult = failure(
             error?.code === 'ENOENT' ? 'flash/esptool-missing' : 'flash/write-failed',
             error instanceof Error ? error.message : String(error),
           );
-          workflowEvent(service, `${action} failed: ${operationResult.error.message}`, 'failure');
+          flash.event(`${action} failed: ${operationResult.error.message}`, 'failure');
         }
 
         if (result !== undefined) {
-          if (result.stdoutStreamed === false && result.stdout !== '') appendFlashChunk(service, result.stdout);
-          if (result.stderrStreamed === false && result.stderr !== '') appendFlashChunk(service, result.stderr);
+          if (result.stdoutStreamed === false && result.stdout !== '') flash.output(result.stdout);
+          if (result.stderrStreamed === false && result.stderr !== '') flash.output(result.stderr);
 
           const bounded = boundedProcess(result);
           if (result.timedOut) {
@@ -800,16 +731,15 @@ async function runFlashOperation({ action, args, service, processRunner, fileSys
             resultIsDeviceLost(operationResult)
             || isDeviceLostOutput(`${result.stdout}\n${result.stderr}`)
           ) {
-            deviceLost = true;
-            if (operationResult !== null && !operationResult.ok && operationResult.error.code !== 'flash/device-lost') {
+            if (!operationResult.ok && operationResult.error.code !== 'flash/device-lost') {
               operationResult = {
                 ...operationResult,
                 error: { ...operationResult.error, code: 'flash/device-lost' },
               };
             }
+            flash.markDeviceLost('烧录期间设备离线，等待重新出现');
           }
-          workflowEvent(
-            service,
+          flash.event(
             operationResult.ok
               ? `${action} succeeded (exit code ${String(result.exitCode)}).`
               : `${action} failed: ${operationResult.error.code}.`,
@@ -817,40 +747,20 @@ async function runFlashOperation({ action, args, service, processRunner, fileSys
           );
         }
       }
-    }
+
+      return operationResult ?? failure('flash/write-failed', 'Flash operation did not complete');
+    });
   } catch (error) {
     const code = error?.code === 'ENOENT'
       ? 'flash/esptool-missing'
-      : typeof error?.code === 'string' && error.code.startsWith('port/')
-        ? 'flash/port-busy'
-        : 'flash/write-failed';
-    operationResult = failure(code, error instanceof Error ? error.message : String(error));
-    workflowEvent(service, `${action} failed: ${operationResult.error.message}`, 'failure');
-  } finally {
-    if (suspended) {
-      if (deviceLost) {
-        // The device vanished mid-flash. Keep an intermittent session in
-        // waiting-device; never hang trying to reopen a COM that is gone.
-        await noteDeviceLostSafely(service);
-      } else {
-        try {
-          await service.resumeAfterFlash();
-          workflowEvent(service, 'Serial session resumed after flash.', 'resume');
-        } catch (error) {
-          resumeError = error instanceof Error ? error.message : String(error);
-          workflowEvent(service, `Serial session resume failed: ${resumeError}`, 'failure');
-        }
-      }
-    }
+      : error?.code === 'session/not-found'
+        ? 'session/not-found'
+        : typeof error?.code === 'string' && error.code.startsWith('port/')
+          ? 'flash/port-busy'
+          : 'flash/write-failed';
+    workflowEvent(service, `${action} failed: ${error instanceof Error ? error.message : String(error)}`, 'failure');
+    return failure(code, error instanceof Error ? error.message : String(error));
   }
-
-  if (resumeError !== null && operationResult?.ok === true) {
-    return failure('flash/resume-failed', resumeError);
-  }
-  if (operationResult === null) {
-    return failure('flash/write-failed', 'Flash operation did not complete');
-  }
-  return operationResult;
 }
 
 function buildTool({ service, processRunner, fileSystem, resolveEsptool, now }) {

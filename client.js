@@ -102,20 +102,16 @@ window.__ModuleLoader__.load({
       clear: '清空',
       save: '保存',
       autoScroll: '自动滚动',
+      timestamps: '时间戳',
+      direction: '方向',
+      level: '级别',
       settingsHeading: '设置',
-      settingsHint: '设置仅保存在本机，日志内容不会上传。',
-      settingsDefaultBaud: '默认波特率',
       settingsMaxLines: '最大日志行数',
       settingsMaxBytes: '最大日志字节数',
-      settingsAutoReconnect: '自动重连',
-      settingsDefaultRawMode: '默认原始模式',
       settingsSave: '保存设置',
       settingsSaved: '设置已保存。',
       settingsSaveFailed: '设置保存失败。',
       settingsLoadWarning: '{count} 项本地设置无效，已恢复默认值。',
-      settingsBytesHint: '1 MiB–256 MiB（字节）',
-      settingsLinesHint: '1,000–1,000,000 行',
-      settingsValidationHint: '波特率必须为正整数；行数和字节数必须在给定范围内。',
       filtersHeading: '过滤与搜索',
       levelFilter: '级别',
       levelInfo: 'Info',
@@ -128,7 +124,6 @@ window.__ModuleLoader__.load({
       tagMode: '匹配方式',
       tagPrefix: '前缀匹配',
       tagExact: '精确匹配',
-      tagFilterHint: 'TAG 过滤不区分大小写；前缀匹配只比较开头。',
       includeFilter: '包含关键字',
       includePlaceholder: '多个关键字用逗号分隔',
       excludeFilter: '排除关键字',
@@ -162,23 +157,78 @@ window.__ModuleLoader__.load({
       disconnectToSwitch: '请先断开连接再切换端口。',
       sessionsHeading: '会话',
       sessionCount: '{count} 个会话',
+      historyHeading: '历史会话',
+      historyShort: '历史',
+      reusableDevices: '可复用设备',
+      noArchivedSessions: '暂无已归档会话',
       newSession: '新建会话',
+      newSessionShort: '新建',
+      sessionScope: '会话范围',
+      scopeAll: '全部',
+      scopeProject: '当前项目',
+      originAi: 'Agent',
+      originHuman: 'Human',
+      originUnknown: 'External',
+      originAiTitle: 'Agent initiated',
+      originHumanTitle: 'Human initiated',
+      startFromHistory: '从历史会话发起',
+      viewRecord: '查看记录',
+      sessionRecord: '会话记录',
+      recordEmpty: '这次会话没有留下可显示的内容。',
+      recordUnavailable: '记录不可用',
+      recordClose: '关闭记录',
       newTerminal: '新建终端',
-      hostSharedReadonly: 'Host 共享 · 只读',
+      tabPicker: '标签列表',
+      tabPickerCount: '{count} 个标签',
+      newSessionCom: 'COM 口连接',
+      newSessionSsh: 'SSH 远程登录',
+      newSessionBack: '返回',
+      newSessionCreate: '创建会话',
+      newSessionPortPlaceholder: '选择检测到的 COM 口',
+
       portLabel: '端口',
       sshLogin: 'SSH 登录',
       sshLoginHeading: 'SSH 远程登录',
       sshHost: '主机',
+      sessionName: '会话名称',
+      sessionNamePlaceholder: '例如：Mac 生产机 · 重启排查',
       sshUser: '用户',
       sshPort: '端口',
       sshIdentityFile: '身份文件',
       sshIdentityFileOptional: '身份文件（可选）',
       sshIdentityPlaceholder: '例如 ~/.ssh/id_ed25519',
+      sshPasswordOptional: '密码（可选）',
+      sshPasswordPlaceholder: '服务器密码（仅本次会话使用）',
+      sshAuthMode: '认证方式',
+      sshAuthLegacy: '临时密码',
+      sshAuthExternal: '已有密钥',
+      sshAuthManaged: '托管密钥',
+      sshProfile: '配置档案',
+      sshProfileNew: '新建托管密钥',
+      sshProfilePlaceholder: '选择配置档案',
+      sshManagedKey: '托管密钥',
+      sshExternalKey: '外部密钥',
+      sshNeedsReauthorization: '需要重新授权',
+      sshPasswordOnce: '一次性密码（仅用于安装密钥）',
+      sshPasswordOncePlaceholder: '首次连接密码，用后即清除',
+      sshPasswordRequired: '托管密钥首次连接需要一次性密码。',
+      sshIdentityRequired: '已有密钥模式需要身份文件。',
+      sshKeyNotAuthorizedTitle: 'SSH 密钥未授权',
+      sshKeyNotAuthorizedBody: '目标机没有这个配置档案的公钥；请用一次性密码重新安装密钥。',
+      sshBootstrapBlockedTitle: '需要人工恢复',
+      sshBootstrapBlockedBody: '没有可用密码或控制台，无法自动安装密钥；请先在目标机配置 SSH 密钥。',
+      sshRepairNeeded: '需要一次性密码重新安装密钥。',
+      sshReinstallKey: '重新安装密钥',
+      sshRotateKey: '轮换密钥',
+      sshHostKeyChanged: '主机指纹已变化，已自动信任并更新',
+      sshHostKeyOld: '旧指纹',
+      sshHostKeyNew: '新指纹',
+      sshProfilesLoadFailed: 'SSH 配置档案读取失败',
       sshConnect: '登录',
       sshConnecting: '正在登录…',
       sshCancel: '取消',
       sshCloseForm: '关闭 SSH 登录',
-      sshLoginHint: 'SSH 输入以普通转录行显示，不启动本地 shell。',
+      sshLoginHint: '支持密钥或密码登录；密码仅用于本次会话，不保存。登录视图由「设置 → SSH 终端模式」决定：终端模式使用交互式终端，旧行日志模式以普通转录行显示；都不启动本地 shell。',
       sshRequired: '请填写主机和用户。',
       sshPortInvalid: 'SSH 端口必须是 1–65535 的整数。',
       sshInvalidTitle: 'SSH 登录信息不完整',
@@ -187,12 +237,56 @@ window.__ModuleLoader__.load({
       sshUnavailableBody: 'Host 尚未提供 SSH 登录接口；请更新 Host 插件后重试。',
       sshOpenFailedTitle: 'SSH 登录失败',
       sshOpenFailedBody: '无法建立 SSH 会话；请检查主机、用户、端口和身份文件。',
+      sshAuthFailedTitle: 'SSH 认证失败',
+      sshAuthFailedBody: '服务器拒绝了认证。请检查身份文件和密码后重试；密码仅用于本次会话，不会保存。',
+      sshHostKeyFailedTitle: 'SSH 主机密钥校验失败',
+      sshHostKeyFailedBody: '服务器的主机密钥与本机 known_hosts 不一致。请确认服务器身份后更新 known_hosts，再重试。',
+      sshHostNotFoundTitle: 'SSH 主机不可达',
+      sshHostNotFoundBody: '无法解析或连接该主机；请检查主机名、网络和端口。',
+      sshConnectionFailedTitle: 'SSH 连接失败',
+      sshConnectionFailedBody: 'SSH 客户端在认证完成前退出；请检查网络、端口和服务端 SSH 配置。',
+      sshSpawnFailedTitle: '无法启动 SSH 客户端',
+      sshSpawnFailedBody: 'Host 无法启动系统 ssh.exe；请确认 OpenSSH 客户端已安装且路径可用。',
       sshSession: 'SSH 会话',
       sshSessionFallback: 'SSH 远程',
+      sshTerminalMode: 'SSH 终端模式',
+      sshTerminalModeTerminal: '终端（xterm.js）',
+      sshTerminalModeLegacy: '旧行日志',
+      sshTerminalModeHint: '对下一次 SSH 登录生效；已有会话保持原视图，仍可查看和关闭。',
       sshNotSet: '未设置（使用 SSH 默认密钥）',
       sshNoIdentity: '未设置',
       sshTransport: 'SSH',
       sshCliPlaceholder: '输入 SSH 命令，回车发送（CRLF）',
+      sshTerminalLoading: '正在加载终端…',
+      sshTerminalLoadFailed: '终端视图加载失败，已切换到原始按键输入。',
+      sshTerminalUnavailable: 'Host 未提供终端资源；当前使用原始按键输入。',
+      sshTerminalRawHint: '原始按键输入：Tab、方向键、Enter 和 Ctrl 组合会原样发送。',
+      sshTerminalRawPlaceholder: '在此输入；Tab 原样发送',
+      sshTerminalDisconnected: '终端已断开。',
+      sshTerminalSearch: '搜索终端输出',
+      archiveSession: '归档会话',
+      sshTerminalSearchPlaceholder: '在滚动缓冲区中搜索',
+      sshTerminalSearchNext: '下一个匹配',
+      sshTerminalSearchPrevious: '上一个匹配',
+      sshTerminalSearchClose: '关闭搜索',
+      sshTerminalSearchNoResults: '无匹配',
+      sshTerminalSearchResults: '{current}/{total}',
+      sshTerminalCopySelection: '复制选区',
+      sshTerminalPaste: '粘贴',
+      sshTerminalCopied: '已复制',
+      sshTerminalClipboardFailed: '剪贴板不可用',
+      sshTerminalInputHuman: '人类输入优先',
+      sshTerminalInputHumanWaiting: '人类输入优先 · AI 等待 {count}',
+      sshTerminalInputAgent: 'AI 正在运行 {operation}',
+      sshTerminalInputAgentWaiting: 'AI 正在运行 {operation} · {count} 个等待',
+      sshTerminalInputWaiting: 'AI 等待中 · {count}',
+      sshTerminalEventsTitle: '输入记录',
+      sshTerminalInputEventAgent: 'AI',
+      sshTerminalInputEventHuman: '人工',
+      sshTerminalAiLegend: '紫色 = AI 输入',
+      sshTerminalHumanLegend: '橙色 = 人工输入',
+      sshTerminalInputEventKeys: '按键 {keys}',
+      sshTerminalInputEventBytes: '{bytes} 字节',
       dataBits: '数据位',
       parity: '校验位',
       stopBits: '停止位',
@@ -277,6 +371,7 @@ window.__ModuleLoader__.load({
       emptyTerminalHint: '也可以使用「SSH 登录」连接远程主机。',
       refreshSessions: '刷新会话',
       copyVisible: '复制日志',
+      exportMenu: '导出',
       aiSummary: 'AI 摘要',
       saveSession: '保存 {path}',
       copiedSession: '日志已复制。',
@@ -412,20 +507,16 @@ window.__ModuleLoader__.load({
       clear: 'Clear',
       save: 'Save',
       autoScroll: 'Auto-scroll',
+      timestamps: 'Timestamps',
+      direction: 'Direction',
+      level: 'Level',
       settingsHeading: 'Settings',
-      settingsHint: 'Settings are stored on this computer only. Log contents are never uploaded.',
-      settingsDefaultBaud: 'Default baud rate',
       settingsMaxLines: 'Max log lines',
       settingsMaxBytes: 'Max log bytes',
-      settingsAutoReconnect: 'Auto-reconnect',
-      settingsDefaultRawMode: 'Default raw mode',
       settingsSave: 'Save settings',
       settingsSaved: 'Settings saved.',
       settingsSaveFailed: 'Could not save settings.',
       settingsLoadWarning: '{count} stored setting(s) were invalid and reset to defaults.',
-      settingsBytesHint: '1 MiB–256 MiB (bytes)',
-      settingsLinesHint: '1,000–1,000,000 lines',
-      settingsValidationHint: 'Baud rate must be a positive integer; line and byte limits must stay in range.',
       filtersHeading: 'Filters & search',
       levelFilter: 'Levels',
       levelInfo: 'Info',
@@ -438,7 +529,6 @@ window.__ModuleLoader__.load({
       tagMode: 'Match',
       tagPrefix: 'Prefix',
       tagExact: 'Exact',
-      tagFilterHint: 'TAG matching is case-insensitive; prefix compares the beginning only.',
       includeFilter: 'Include keywords',
       includePlaceholder: 'Comma-separated keywords',
       excludeFilter: 'Exclude keywords',
@@ -472,23 +562,78 @@ window.__ModuleLoader__.load({
       disconnectToSwitch: 'Disconnect before switching ports.',
       sessionsHeading: 'Sessions',
       sessionCount: '{count} sessions',
+      historyHeading: 'History',
+      historyShort: 'History',
+      reusableDevices: 'Reusable devices',
+      noArchivedSessions: 'No archived sessions',
       newSession: 'New session',
+      newSessionShort: 'New',
+      sessionScope: 'Session scope',
+      scopeAll: 'All',
+      scopeProject: 'Current project',
+      originAi: 'Agent',
+      originHuman: 'Human',
+      originUnknown: 'External',
+      originAiTitle: 'Agent initiated',
+      originHumanTitle: 'Human-initiated',
+      startFromHistory: 'Start from history',
+      viewRecord: 'View record',
+      sessionRecord: 'Session record',
+      recordEmpty: 'This session left no displayable content.',
+      recordUnavailable: 'Record unavailable',
+      recordClose: 'Close record',
       newTerminal: 'New terminal',
-      hostSharedReadonly: 'Host shared · read-only',
+      tabPicker: 'Tab list',
+      tabPickerCount: '{count} tabs',
+      newSessionCom: 'COM port',
+      newSessionSsh: 'SSH remote login',
+      newSessionBack: 'Back',
+      newSessionCreate: 'Create session',
+      newSessionPortPlaceholder: 'Choose a detected COM port',
+
       portLabel: 'Port',
       sshLogin: 'SSH login',
       sshLoginHeading: 'SSH remote login',
       sshHost: 'Host',
+      sessionName: 'Session name',
+      sessionNamePlaceholder: 'e.g. Mac production · restart investigation',
       sshUser: 'User',
       sshPort: 'Port',
       sshIdentityFile: 'Identity file',
       sshIdentityFileOptional: 'Identity file (optional)',
       sshIdentityPlaceholder: 'e.g. ~/.ssh/id_ed25519',
+      sshPasswordOptional: 'Password (optional)',
+      sshPasswordPlaceholder: 'Server password (used only for this session)',
+      sshAuthMode: 'Authentication',
+      sshAuthLegacy: 'Temporary password',
+      sshAuthExternal: 'Existing key',
+      sshAuthManaged: 'Managed key',
+      sshProfile: 'Profile',
+      sshProfileNew: 'New managed key',
+      sshProfilePlaceholder: 'Select a profile',
+      sshManagedKey: 'Managed key',
+      sshExternalKey: 'External key',
+      sshNeedsReauthorization: 'Re-authorization required',
+      sshPasswordOnce: 'One-time password (key installation only)',
+      sshPasswordOncePlaceholder: 'First-connection password, cleared after use',
+      sshPasswordRequired: 'Managed-key first connection requires a one-time password.',
+      sshIdentityRequired: 'Existing-key mode requires an identity file.',
+      sshKeyNotAuthorizedTitle: 'SSH key not authorized',
+      sshKeyNotAuthorizedBody: 'The target does not authorize this profile key; reinstall it with a one-time password.',
+      sshBootstrapBlockedTitle: 'Manual recovery required',
+      sshBootstrapBlockedBody: 'No password or console is available for automatic key installation; configure an SSH key on the target first.',
+      sshRepairNeeded: 'A one-time password is required to reinstall the key.',
+      sshReinstallKey: 'Reinstall key',
+      sshRotateKey: 'Rotate key',
+      sshHostKeyChanged: 'Host fingerprint changed; automatically trusted and updated',
+      sshHostKeyOld: 'Old fingerprint',
+      sshHostKeyNew: 'New fingerprint',
+      sshProfilesLoadFailed: 'Cannot load SSH profiles',
       sshConnect: 'Log in',
       sshConnecting: 'Logging in…',
       sshCancel: 'Cancel',
       sshCloseForm: 'Close SSH login',
-      sshLoginHint: 'SSH input is shown as ordinary transcript lines and never starts a local shell.',
+      sshLoginHint: 'Key or password login is supported; the password is used only for this session and is not saved. The login view follows Settings → SSH terminal mode: the terminal mode uses an interactive terminal, while legacy mode shows ordinary transcript lines; neither uses a local shell.',
       sshRequired: 'Host and user are required.',
       sshPortInvalid: 'The SSH port must be an integer from 1 to 65535.',
       sshInvalidTitle: 'Incomplete SSH login details',
@@ -497,12 +642,56 @@ window.__ModuleLoader__.load({
       sshUnavailableBody: 'The Host does not expose the SSH login endpoint yet; update the Host plugin and retry.',
       sshOpenFailedTitle: 'SSH login failed',
       sshOpenFailedBody: 'Could not establish the SSH session; check the host, user, port and identity file.',
+      sshAuthFailedTitle: 'SSH authentication failed',
+      sshAuthFailedBody: 'The server rejected authentication. Check the identity file and password, then retry; the password is used only for this session and is not saved.',
+      sshHostKeyFailedTitle: 'SSH host key verification failed',
+      sshHostKeyFailedBody: 'The server host key does not match known_hosts. Verify the server identity, update known_hosts, then retry.',
+      sshHostNotFoundTitle: 'SSH host unreachable',
+      sshHostNotFoundBody: 'The host could not be resolved or reached; check the hostname, network and port.',
+      sshConnectionFailedTitle: 'SSH connection failed',
+      sshConnectionFailedBody: 'The SSH client exited before authentication completed; check the network, port and server SSH configuration.',
+      sshSpawnFailedTitle: 'Cannot start the SSH client',
+      sshSpawnFailedBody: 'The Host could not start the system ssh.exe; verify that the OpenSSH client is installed and available.',
       sshSession: 'SSH session',
       sshSessionFallback: 'SSH remote',
+      sshTerminalMode: 'SSH terminal mode',
+      sshTerminalModeTerminal: 'Terminal (xterm.js)',
+      sshTerminalModeLegacy: 'Legacy line log',
+      sshTerminalModeHint: 'Applies to the next SSH login; open sessions keep their current view and stay viewable/closable.',
       sshNotSet: 'Not set (SSH default keys)',
       sshNoIdentity: 'Not set',
       sshTransport: 'SSH',
       sshCliPlaceholder: 'Type an SSH command, then press Enter (CRLF)',
+      sshTerminalLoading: 'Loading terminal…',
+      sshTerminalLoadFailed: 'The terminal view could not load; raw key input is active.',
+      sshTerminalUnavailable: 'The Host does not serve terminal assets; raw key input is active.',
+      sshTerminalRawHint: 'Raw key input: Tab, arrows, Enter and Ctrl combinations are sent unchanged.',
+      sshTerminalRawPlaceholder: 'Type here; Tab is sent unchanged',
+      sshTerminalDisconnected: 'Terminal disconnected.',
+      sshTerminalSearch: 'Search terminal output',
+      archiveSession: 'Archive session',
+      sshTerminalSearchPlaceholder: 'Search the scrollback',
+      sshTerminalSearchNext: 'Next match',
+      sshTerminalSearchPrevious: 'Previous match',
+      sshTerminalSearchClose: 'Close search',
+      sshTerminalSearchNoResults: 'No matches',
+      sshTerminalSearchResults: '{current}/{total}',
+      sshTerminalCopySelection: 'Copy selection',
+      sshTerminalPaste: 'Paste',
+      sshTerminalCopied: 'Copied',
+      sshTerminalClipboardFailed: 'Clipboard unavailable',
+      sshTerminalInputHuman: 'Human input active',
+      sshTerminalInputHumanWaiting: 'Human input active · {count} AI waiting',
+      sshTerminalInputAgent: 'AI running {operation}',
+      sshTerminalInputAgentWaiting: 'AI running {operation} · {count} waiting',
+      sshTerminalInputWaiting: 'AI waiting · {count}',
+      sshTerminalEventsTitle: 'Input log',
+      sshTerminalInputEventAgent: 'AI',
+      sshTerminalInputEventHuman: 'Human',
+      sshTerminalAiLegend: 'Purple = AI input',
+      sshTerminalHumanLegend: 'Amber = human input',
+      sshTerminalInputEventKeys: 'Keys {keys}',
+      sshTerminalInputEventBytes: '{bytes} bytes',
       dataBits: 'Data bits',
       parity: 'Parity',
       stopBits: 'Stop bits',
@@ -587,6 +776,7 @@ window.__ModuleLoader__.load({
       emptyTerminalHint: 'You can also connect a remote host with "SSH login".',
       refreshSessions: 'Refresh sessions',
       copyVisible: 'Copy log',
+      exportMenu: 'Export',
       aiSummary: 'AI summary',
       saveSession: 'Save {path}',
       copiedSession: 'Log copied.',
@@ -645,16 +835,57 @@ window.__ModuleLoader__.load({
     const SSH_DEFAULT_PORT = 22;
     const SSH_PORT_MIN = 1;
     const SSH_PORT_MAX = 65535;
+    const SSH_AUTH_MODES = Object.freeze(['legacy', 'external', 'managed']);
     const SSH_LOGIN_DRAFT = Object.freeze({
       host: '',
+      name: '',
       user: '',
       port: String(SSH_DEFAULT_PORT),
       identityFile: '',
+      password: '',
+      // `legacy` keeps the pre-profile temporary-password/key-file flow as the
+      // default so existing scripts and tests never change behavior implicitly.
+      // The new card offers managed and external-key modes explicitly.
+      authMode: 'legacy',
+      profileId: '',
+      alias: '',
     });
     const DEFAULT_BAUD_RATE = 115200;
     const BAUD_RATES = Object.freeze([9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]);
     const MAX_LOG_LINES = 2000;
+    const MAX_RENDER_LINE_CHARS = 4096;
     const SETTINGS_STORAGE_KEY = 'dsh.serial-log.settings.v1';
+    const SESSION_HISTORY_STORAGE_KEY = 'dsh.serial-log.session-history.v1';
+    const SESSION_HISTORY_LIMIT = 30;
+    const SSH_DRAFT_STORAGE_KEY = 'dsh.serial-log.ssh-draft.v1';
+    const SSH_TERMINAL_STREAM_PATH = '/serialLog/ssh/terminal/stream';
+    const XTERM_MODULE_PATH = '/serialLog/vendor/xterm.mjs';
+    const XTERM_FIT_MODULE_PATH = '/serialLog/vendor/addon-fit.mjs';
+    const XTERM_SEARCH_MODULE_PATH = '/serialLog/vendor/addon-search.mjs';
+    const XTERM_STYLESHEET_PATH = '/serialLog/vendor/xterm.css';
+    const SSH_TERMINAL_DEFAULT_COLS = 120;
+    const SSH_TERMINAL_DEFAULT_ROWS = 30;
+    // Rollout switch for the human SSH login path. `terminal` uses the real
+    // remote terminal + xterm.js session; `legacy` keeps the pre-terminal
+    // line-log route. It is read on every login/reconnect, so switching modes
+    // needs no DSH restart and never rewrites the view of a session that is
+    // already open.
+    const SSH_TERMINAL_MODES = Object.freeze(['terminal', 'legacy']);
+    const DEFAULT_SSH_TERMINAL_MODE = 'terminal';
+    const SSH_TERMINAL_SCROLLBACK = 10000;
+    const SSH_TERMINAL_FIT_MIN_WIDTH = 40;
+    const SSH_TERMINAL_FIT_MIN_HEIGHT = 32;
+    const SSH_TERMINAL_FIT_DELAY_MS = 16;
+    const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
+    const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
+    const SSH_TERMINAL_SEARCH_DECORATIONS = Object.freeze({
+      matchBackground: '#7a6a2a',
+      matchBorder: '#b8a04a',
+      matchOverviewRuler: '#b8a04a',
+      activeMatchBackground: '#d69e2e',
+      activeMatchBorder: '#f6c453',
+      activeMatchColorOverviewRuler: '#f6c453',
+    });
     const SETTINGS_DEFAULTS = Object.freeze({
       defaultBaudRate: DEFAULT_BAUD_RATE,
       maxLines: 100000,
@@ -662,7 +893,12 @@ window.__ModuleLoader__.load({
       autoReconnect: true,
       defaultRawMode: false,
       autoScroll: true,
+      showTimestamps: false,
+      showDirection: false,
+      showLevel: false,
+      sessionScope: 'all',
       sendMode: 'composer',
+      sshTerminalMode: DEFAULT_SSH_TERMINAL_MODE,
       lastPortStableId: null,
       lastBaudRate: null,
     });
@@ -673,7 +909,12 @@ window.__ModuleLoader__.load({
       'autoReconnect',
       'defaultRawMode',
       'autoScroll',
+      'showTimestamps',
+      'showDirection',
+      'showLevel',
+      'sessionScope',
       'sendMode',
+      'sshTerminalMode',
       'lastPortStableId',
       'lastBaudRate',
     ]);
@@ -702,6 +943,17 @@ window.__ModuleLoader__.load({
       'ssh/open-failed': { title: 'sshOpenFailedTitle', body: 'sshOpenFailedBody', action: 'retry' },
       'serialLog/ssh-open-failed': { title: 'sshOpenFailedTitle', body: 'sshOpenFailedBody', action: 'retry' },
       'serialLog/ssh-unavailable': { title: 'sshUnavailableTitle', body: 'sshUnavailableBody', action: 'retry' },
+      'ssh/auth-failed': { title: 'sshAuthFailedTitle', body: 'sshAuthFailedBody', action: 'retry' },
+      'ssh/host-key-failed': { title: 'sshHostKeyFailedTitle', body: 'sshHostKeyFailedBody', action: 'retry' },
+      'ssh/host-not-found': { title: 'sshHostNotFoundTitle', body: 'sshHostNotFoundBody', action: 'retry' },
+      'ssh/connection-failed': { title: 'sshConnectionFailedTitle', body: 'sshConnectionFailedBody', action: 'retry' },
+      'ssh/spawn-failed': { title: 'sshSpawnFailedTitle', body: 'sshSpawnFailedBody', action: 'retry' },
+      'ssh/key-not-authorized': { title: 'sshKeyNotAuthorizedTitle', body: 'sshKeyNotAuthorizedBody', action: 'repair' },
+      'ssh/key-missing': { title: 'sshKeyNotAuthorizedTitle', body: 'sshKeyNotAuthorizedBody', action: 'repair' },
+      'ssh/bootstrap-blocked': { title: 'sshBootstrapBlockedTitle', body: 'sshBootstrapBlockedBody', action: 'close' },
+      'ssh/host-key-verification-failed': { title: 'sshHostKeyFailedTitle', body: 'sshHostKeyFailedBody', action: 'retry' },
+      'ssh/profile-not-found': { title: 'sshOpenFailedTitle', body: 'sshOpenFailedBody', action: 'retry' },
+      'ssh/bootstrap-cancelled': { title: 'sshOpenFailedTitle', body: 'sshOpenFailedBody', action: 'retry' },
     });
 
     const DEFAULT_CONNECTION_ERROR = Object.freeze({
@@ -763,6 +1015,7 @@ window.__ModuleLoader__.load({
       approvalExpired: false,
       settings: SETTINGS_DEFAULTS,
       settingsDraft: SETTINGS_DEFAULTS,
+      sshTerminalMode: DEFAULT_SSH_TERMINAL_MODE,
       settingsStatus: Object.freeze({ type: 'idle', message: '' }),
       settingsError: '',
       settingsLoadErrors: EMPTY_LINES,
@@ -805,6 +1058,14 @@ window.__ModuleLoader__.load({
       resume: () => {},
       clear: () => {},
       setAutoScroll: () => {},
+      setGlobalAutoScroll: () => {},
+      toggleGlobalAutoScroll: () => {},
+      setShowTimestamps: () => {},
+      toggleShowTimestamps: () => {},
+      setShowDirection: () => {},
+      toggleShowDirection: () => {},
+      setShowLevel: () => {},
+      toggleShowLevel: () => {},
       exportText: () => '',
       setRawMode: () => {},
       setParsedMode: () => {},
@@ -916,6 +1177,22 @@ window.__ModuleLoader__.load({
       return normalizeError({ code: 'connection/rpc-failed', message }, 'connection/rpc-failed');
     }
 
+    // A Host that predates the terminal route answers an unknown endpoint or an
+    // unavailable method. Those are the only failures that should transparently
+    // fall back to the legacy line-log `ssh/open`; authentication and transport
+    // errors must surface unchanged.
+    function terminalRouteUnavailable(result) {
+      if (result !== null && typeof result === 'object' && result.ok === true) return false;
+      const code = result !== null && typeof result === 'object' && typeof result.error?.code === 'string'
+        ? result.error.code
+        : '';
+      return /unknown|unsupported|not-impl|unavailable|no-route|method-not-found/i.test(code);
+    }
+
+    function normalizeSshTerminalMode(value) {
+      return value === 'legacy' ? 'legacy' : DEFAULT_SSH_TERMINAL_MODE;
+    }
+
     function normalizeSession(value) {
       if (value === null || typeof value !== 'object') return null;
       const id = textValue(value.id);
@@ -990,6 +1267,7 @@ window.__ModuleLoader__.load({
       for (const key of ['event', 'fromPath', 'toPath']) {
         if (typeof value[key] === 'string' && value[key] !== '') line[key] = value[key];
       }
+      if (value.truncated === true) line.truncated = true;
       const source = normalizeSource(value.source)
         || normalizeSource(value.kind)
         || (value.direction === 'tx' ? 'human' : null);
@@ -1041,26 +1319,75 @@ window.__ModuleLoader__.load({
     function parseAnsiSegments(text) {
       const source = typeof text === 'string' ? text : String(text ?? '');
       const segments = [];
-      const pattern = /\x1b\[([0-9;]*)([A-Za-z])/g;
       let color = null;
-      let lastIndex = 0;
-      let match;
-      while ((match = pattern.exec(source)) !== null) {
-        if (match.index > lastIndex) {
-          segments.push({ text: source.slice(lastIndex, match.index), color });
+      let plain = '';
+      const flush = () => {
+        if (plain.length > 0) {
+          segments.push({ text: plain, color });
+          plain = '';
         }
-        if (match[2] === 'm') {
-          const rawCodes = match[1];
-          const codes = rawCodes === '' ? [0] : rawCodes.split(';').map(code => code === '' ? 0 : Number(code));
-          for (const code of codes) {
-            if (!Number.isInteger(code)) continue;
-            if (code === 0 || code === 39) color = null;
-            else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) color = code;
+      };
+      const applySgr = (rawCodes) => {
+        const codes = rawCodes === '' ? [0] : rawCodes.split(';').map(code => code === '' ? 0 : Number(code));
+        for (const code of codes) {
+          if (!Number.isInteger(code)) continue;
+          if (code === 0 || code === 39) color = null;
+          else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) color = code;
+        }
+      };
+
+      for (let index = 0; index < source.length;) {
+        const code = source.charCodeAt(index);
+        if (code === 0x1b) {
+          const next = source[index + 1];
+          if (next === '[') {
+            // CSI: ESC [ parameters intermediates final-byte. Only SGR (m)
+            // carries color; cursor/title/mode changes are terminal noise.
+            let end = index + 2;
+            while (end < source.length && source.charCodeAt(end) < 0x40) end += 1;
+            if (end >= source.length) break;
+            if (source[end] === 'm') {
+              flush();
+              applySgr(source.slice(index + 2, end));
+            }
+            index = end + 1;
+            continue;
           }
+          if (next === ']') {
+            // OSC title/hyperlink: terminated by BEL or ST.
+            let end = index + 2;
+            while (end < source.length
+              && source.charCodeAt(end) !== 0x07
+              && !(source[end] === '\x1b' && source[end + 1] === '\\')) {
+              end += 1;
+            }
+            if (end >= source.length) break;
+            index = source.charCodeAt(end) === 0x07 ? end + 1 : end + 2;
+            continue;
+          }
+          if (next === 'P' || next === '^' || next === '_') {
+            // DCS/PM/APC: skip until ST.
+            let end = index + 2;
+            while (end < source.length && !(source[end] === '\x1b' && source[end + 1] === '\\')) end += 1;
+            index = Math.min(source.length, end + 2);
+            continue;
+          }
+          index += 2;
+          continue;
         }
-        lastIndex = match.index + match[0].length;
+        if (code === 0x08) {
+          if (plain.length > 0) plain = plain.slice(0, -1);
+          index += 1;
+          continue;
+        }
+        if (code < 0x20 && code !== 0x09 && code !== 0x0a) {
+          index += 1;
+          continue;
+        }
+        plain += source[index];
+        index += 1;
       }
-      if (lastIndex < source.length) segments.push({ text: source.slice(lastIndex), color });
+      flush();
       return segments.filter(segment => segment.text.length > 0);
     }
 
@@ -1209,6 +1536,15 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function defaultSshDraftStorage() {
+      try {
+        if (typeof window === 'undefined') return null;
+        return window.sessionStorage ?? window.localStorage ?? null;
+      } catch {
+        return null;
+      }
+    }
+
     function settingsFieldError(field, message, value) {
       const error = { field, message };
       if (arguments.length >= 3) error.value = value;
@@ -1236,11 +1572,24 @@ window.__ModuleLoader__.load({
         case 'autoReconnect':
         case 'defaultRawMode':
         case 'autoScroll':
+        case 'showTimestamps':
+        case 'showDirection':
+        case 'showLevel':
           return typeof value === 'boolean' ? null : 'must be a boolean';
+        case 'sessionScope':
+          return value === 'all' || value === 'project'
+            ? null
+            : "must be 'all' or 'project'";
         case 'sendMode':
           return value === 'composer' || value === 'cli'
             ? null
             : 'must be composer or cli';
+        case 'sshTerminalMode': {
+          const mode = typeof value === 'string' ? value.trim().toLowerCase() : '';
+          return SSH_TERMINAL_MODES.includes(mode)
+            ? null
+            : "must be 'terminal' or 'legacy'";
+        }
         case 'lastPortStableId':
           return value === null || (typeof value === 'string' && value.trim() !== '')
             ? null
@@ -1259,6 +1608,9 @@ window.__ModuleLoader__.load({
         if (typeof value !== 'string') return value;
         const trimmed = value.trim();
         return trimmed === '' ? null : trimmed;
+      }
+      if (key === 'sshTerminalMode') {
+        return typeof value === 'string' ? value.trim().toLowerCase() : value;
       }
       return value;
     }
@@ -1386,6 +1738,133 @@ window.__ModuleLoader__.load({
     SerialLogSettingsStore.STORAGE_KEY = SETTINGS_STORAGE_KEY;
     SerialLogSettingsStore.DEFAULTS = SETTINGS_DEFAULTS;
     SerialLogSettingsStore.DEFAULT_SETTINGS = SETTINGS_DEFAULTS;
+
+    function normalizeHistoryEntry(value) {
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+      const key = textValue(value.key);
+      if (key === '') return null;
+      const transport = value.transport === 'ssh' ? 'ssh' : 'serial';
+      const origin = value.origin === 'ai' ? 'ai' : (value.origin === 'human' ? 'human' : 'unknown');
+      const entry = {
+        key,
+        transport,
+        origin,
+        label: textValue(value.label),
+        name: textValue(value.name),
+        deviceLabel: textValue(value.deviceLabel),
+        dshSessionId: textValue(value.dshSessionId),
+        projectKey: textValue(value.projectKey),
+        lastSessionId: textValue(value.lastSessionId),
+        createdAt: Number.isFinite(value.createdAt) ? value.createdAt : null,
+        lastUsedAt: Number.isFinite(value.lastUsedAt) ? value.lastUsedAt : null,
+        archivedAt: Number.isFinite(value.archivedAt) ? value.archivedAt : null,
+      };
+      if (transport === 'ssh') {
+        entry.host = textValue(value.host);
+        entry.user = textValue(value.user);
+        entry.port = Number.isInteger(value.port) ? value.port : 22;
+        entry.identityFile = textValue(value.identityFile);
+        entry.profileId = textValue(value.profileId);
+        entry.authMode = value.authMode === 'external'
+          ? 'external'
+          : (value.authMode === 'managed' || entry.profileId !== '' ? 'managed' : 'legacy');
+        entry.terminal = value.terminal === true;
+      } else {
+        entry.path = textValue(value.path);
+        entry.stableId = textValue(value.stableId);
+        entry.baudRate = Number.isInteger(value.baudRate) && value.baudRate > 0 ? value.baudRate : DEFAULT_BAUD_RATE;
+        entry.kind = value.kind === 'native' || value.kind === 'bridge' ? value.kind : 'unknown';
+        entry.presencePolicy = value.presencePolicy === 'intermittent' ? 'intermittent' : 'strict';
+        entry.dataBits = [5, 6, 7, 8].includes(value.dataBits) ? value.dataBits : 8;
+        entry.parity = value.parity === 'even' || value.parity === 'odd' ? value.parity : 'none';
+        entry.stopBits = value.stopBits === 2 ? 2 : 1;
+        entry.flow = value.flow === 'rtscts' ? 'rtscts' : 'none';
+        entry.rts = value.rts === true;
+        entry.dtr = value.dtr === true;
+        entry.autoReconnect = value.autoReconnect === true;
+      }
+      return Object.freeze(entry);
+    }
+
+    /** Persisted recent-session list, scoped by origin/session/project metadata. */
+    class SerialLogHistoryStore {
+      #storage;
+      #entries = [];
+
+      constructor(storage = defaultSettingsStorage()) {
+        this.#storage = storage ?? null;
+        this.load();
+      }
+
+      load = () => {
+        const storage = this.#storage;
+        if (storage === null || typeof storage.getItem !== 'function') {
+          this.#entries = [];
+          return this.#entries;
+        }
+        let raw;
+        try {
+          raw = storage.getItem(SESSION_HISTORY_STORAGE_KEY);
+        } catch {
+          this.#entries = [];
+          return this.#entries;
+        }
+        if (raw === null || raw === undefined || raw === '') {
+          this.#entries = [];
+          return this.#entries;
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          const list = Array.isArray(parsed) ? parsed : [];
+          this.#entries = list.map(normalizeHistoryEntry).filter(Boolean).slice(0, SESSION_HISTORY_LIMIT);
+        } catch {
+          this.#entries = [];
+        }
+        return this.#entries;
+      };
+
+      list = () => this.#entries.slice();
+
+      remember = (value) => {
+        const entry = normalizeHistoryEntry(value);
+        if (entry === null) return null;
+        const next = [entry, ...this.#entries.filter(item => item.key !== entry.key)]
+          .slice(0, SESSION_HISTORY_LIMIT);
+        this.#entries = next;
+        this.#persist();
+        return entry;
+      };
+
+      clear = () => {
+        this.#entries = [];
+        this.#persist();
+      };
+
+      markArchived = (key, at = Date.now()) => {
+        if (typeof key !== 'string' || key === '') return null;
+        let changed = false;
+        this.#entries = this.#entries.map((entry) => {
+          if (entry.key !== key) return entry;
+          changed = true;
+          return Object.freeze({ ...entry, archivedAt: Number.isFinite(at) ? at : Date.now() });
+        });
+        if (changed) this.#persist();
+        return this.#entries.find(entry => entry.key === key) ?? null;
+      };
+
+      #persist() {
+        const storage = this.#storage;
+        if (storage === null || typeof storage.setItem !== 'function') return;
+        try {
+          storage.setItem(SESSION_HISTORY_STORAGE_KEY, JSON.stringify(this.#entries));
+        } catch {
+          // History is best-effort; a full localStorage must not break the panel.
+        }
+      }
+    }
+
+    SerialLogHistoryStore.KEY = SESSION_HISTORY_STORAGE_KEY;
+    SerialLogHistoryStore.LIMIT = SESSION_HISTORY_LIMIT;
 
     /** Pure port-list state store; the panel owns one instance. */
     class PortListModel {
@@ -1558,6 +2037,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
     const PRESENCE_RESTORED_BADGE_MS = 120000;
     const DRAFT_CARD_PREFIX = 'port:';
     const SSH_DRAFT_CARD_ID = 'ssh-draft';
+    const NEW_SESSION_CARD_ID = 'new-session';
     const DEFAULT_CHARSET = 'UTF-8';
     const LINE_ENDINGS = Object.freeze({ CRLF: '\r\n', LF: '\n', CR: '\r', none: '' });
     const COPY_TTL_MS = 2500;
@@ -1597,10 +2077,194 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       return isPresenceState(state) || state === 'reconnecting';
     }
 
+    function normalizeOrigin(value) {
+      return value === 'ai' ? 'ai' : (value === 'human' ? 'human' : 'unknown');
+    }
+
+    /**
+     * Normalize the Host terminal input ownership snapshot for the human
+     * status bar. `owner` is `human` / `agent` / null; `waiting` lists queued
+     * agent operations. Unknown fields are dropped so a newer Host cannot
+     * leak arbitrary data into the UI model.
+     */
+    function normalizeTerminalInputState(value) {
+      if (value === null || typeof value !== 'object') return null;
+      const owner = value.owner === 'human' || value.owner === 'agent' ? value.owner : null;
+      const rawActive = value.active !== null && typeof value.active === 'object' ? value.active : null;
+      const active = rawActive !== null && (rawActive.actor === 'human' || rawActive.actor === 'agent')
+        ? Object.freeze({
+          actor: rawActive.actor,
+          operation: textValue(rawActive.operation),
+          kind: textValue(rawActive.kind),
+          label: textValue(rawActive.label),
+          since: Number.isFinite(rawActive.since) ? rawActive.since : null,
+        })
+        : null;
+      const waiting = Array.isArray(value.waiting)
+        ? value.waiting
+          .filter(item => item !== null && typeof item === 'object')
+          .slice(0, 100)
+          .map(item => Object.freeze({
+            actor: 'agent',
+            operation: textValue(item.operation),
+            kind: textValue(item.kind),
+            label: textValue(item.label),
+            since: Number.isFinite(item.since) ? item.since : null,
+          }))
+        : [];
+      return Object.freeze({
+        owner,
+        humanActive: value.humanActive === true,
+        active,
+        waiting,
+        queueLength: Number.isInteger(value.queueLength) && value.queueLength >= 0
+          ? value.queueLength
+          : waiting.length,
+      });
+    }
+
+    /**
+     * Normalize one input-attribution event. Human text is absent by design;
+     * agent commands carry the Host-redacted audit text.
+     */
+    function normalizeTerminalInputEvent(value) {
+      if (value === null || typeof value !== 'object') return null;
+      const actor = value.actor === 'agent' ? 'agent' : (value.actor === 'human' ? 'human' : null);
+      if (actor === null) return null;
+      const event = {
+        actor,
+        kind: textValue(value.kind) || 'input',
+        bytes: Number.isInteger(value.bytes) && value.bytes >= 0 ? value.bytes : 0,
+        text: textValue(value.text).slice(0, 240),
+        at: Number.isFinite(value.at) ? value.at : null,
+      };
+      if (typeof value.inputText === 'string' && value.inputText.length > 0) {
+        event.inputText = textValue(value.inputText).slice(0, 240);
+      }
+      if (Array.isArray(value.keys)) {
+        const keys = value.keys.filter(key => typeof key === 'string').slice(0, 32);
+        if (keys.length > 0) event.keys = Object.freeze(keys);
+      }
+      return Object.freeze(event);
+    }
+
+    const TERMINAL_SESSION_STATS_FIELDS = Object.freeze([
+      'totalBytes',
+      'totalChunks',
+      'totalLines',
+      'currentBufferLines',
+      'currentBufferBytes',
+      'droppedLines',
+      'replayBytes',
+      'replayChunks',
+      'replayMaxBytes',
+      'replayMaxChunks',
+      'droppedReplayBytes',
+      'droppedReplayChunks',
+      'droppedLiveBytes',
+      'droppedLiveFrames',
+    ]);
+    const TERMINAL_CONNECTION_STATS_FIELDS = Object.freeze([
+      'bufferedAmount',
+      'droppedOutputFrames',
+      'droppedOutputBytes',
+      'sentOutputFrames',
+      'sentOutputBytes',
+    ]);
+
+    /**
+     * Normalize bounded-buffer/backpressure counters for the terminal model.
+     * `connectionValue` is used for the per-WebSocket counters carried in a
+     * `stats` control frame; session counters stay under the same flat object
+     * so the UI has one stable read model.
+     */
+    function normalizeTerminalStats(value, connectionValue) {
+      const source = value !== null && typeof value === 'object' ? value : null;
+      const connection = connectionValue !== null && typeof connectionValue === 'object'
+        ? connectionValue
+        : source?.connection !== null && typeof source?.connection === 'object'
+          ? source.connection
+          : source;
+      if (source === null && connection === null) return null;
+      const stats = {};
+      for (const key of TERMINAL_SESSION_STATS_FIELDS) {
+        const number = Number(source?.[key]);
+        if (Number.isFinite(number) && number >= 0) stats[key] = Math.trunc(number);
+      }
+      for (const key of TERMINAL_CONNECTION_STATS_FIELDS) {
+        const number = Number(connection?.[key]);
+        if (Number.isFinite(number) && number >= 0) stats[key] = Math.trunc(number);
+      }
+      return Object.keys(stats).length > 0 ? Object.freeze(stats) : null;
+    }
+
+    const SSH_KEY_STATUS = new Set(['managed', 'external', 'needs-reauthorization']);
+
+    /** Normalize one Host profile row; never accepts key material. */
+    function normalizeSshProfile(value) {
+      if (value === null || typeof value !== 'object') return null;
+      const id = textValue(value.id);
+      if (id === '') return null;
+      const host = textValue(value.host);
+      const user = textValue(value.user);
+      if (host === '' || user === '') return null;
+      const authMode = value.authMode === 'external' ? 'external' : 'managed';
+      const keyStatus = SSH_KEY_STATUS.has(value.keyStatus)
+        ? value.keyStatus
+        : (authMode === 'external' ? 'external' : 'needs-reauthorization');
+      return Object.freeze({
+        id,
+        alias: textValue(value.alias) || `${user}@${host}`,
+        host,
+        user,
+        port: Number.isInteger(value.port) && value.port >= 1 && value.port <= 65535 ? value.port : 22,
+        authMode,
+        keyId: textValue(value.keyId),
+        identityFile: textValue(value.identityFile),
+        keyState: value.keyState === 'key-missing' ? 'key-missing' : textValue(value.keyState) || 'ready',
+        keyStatus,
+        keyFingerprint: textValue(value.keyFingerprint),
+        hostKeyFingerprint: textValue(value.hostKeyFingerprint),
+        hostKeyPolicy: value.hostKeyPolicy === 'strict' ? 'strict' : 'dev-auto',
+        lastConnectedAt: Number.isFinite(value.lastConnectedAt) ? value.lastConnectedAt : null,
+      });
+    }
+
+    /** Normalize one non-blocking host-key change event. */
+    function normalizeHostKeyChange(value) {
+      if (value === null || typeof value !== 'object') return null;
+      if (value.type !== 'ssh/host-key-auto-updated') return null;
+      if (typeof value.oldFingerprint !== 'string' || typeof value.newFingerprint !== 'string') return null;
+      return Object.freeze({
+        id: textValue(value.id),
+        type: 'ssh/host-key-auto-updated',
+        result: 'auto-accepted',
+        host: textValue(value.host),
+        port: Number.isInteger(value.port) ? value.port : 22,
+        oldFingerprint: value.oldFingerprint,
+        newFingerprint: value.newFingerprint,
+        at: Number.isFinite(value.at) ? value.at : null,
+        profileId: textValue(value.profileId),
+        projectKey: textValue(value.projectKey),
+        sessionId: textValue(value.sessionId),
+      });
+    }
+
+    function sshKeyStatusLabelKey(status) {
+      if (status === 'managed') return 'sshManagedKey';
+      if (status === 'external') return 'sshExternalKey';
+      if (status === 'needs-reauthorization') return 'sshNeedsReauthorization';
+      return 'sshNoIdentity';
+    }
+
     function normalizeSessionInfo(value) {
       if (value === null || typeof value !== 'object') return null;
       const id = textValue(value.id);
       if (id === '') return null;
+      const origin = normalizeOrigin(value.origin);
+      const dshSessionId = textValue(value.dshSessionId);
+      const projectKey = textValue(value.projectKey);
+      const createdAt = Number.isFinite(value.createdAt) ? value.createdAt : null;
       if (value.transport === 'ssh') {
         const host = textValue(value.host);
         const user = textValue(value.user);
@@ -1608,15 +2272,29 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         const port = Number.isInteger(value.port) && value.port >= 1 && value.port <= 65535
           ? value.port
           : 22;
+        const error = value.error !== null && typeof value.error === 'object'
+          ? normalizeError(value.error, 'ssh/connection-failed')
+          : null;
         return Object.freeze({
           transport: 'ssh',
           id,
+          name: textValue(value.name),
           host,
           user,
           port,
           label: textValue(value.label) || `${user}@${host}`,
           identityFile: textValue(value.identityFile),
+          profileId: textValue(value.profileId),
+          terminal: value.terminal === true,
+          cols: Number.isInteger(value.cols) && value.cols > 0 ? value.cols : SSH_TERMINAL_DEFAULT_COLS,
+          rows: Number.isInteger(value.rows) && value.rows > 0 ? value.rows : SSH_TERMINAL_DEFAULT_ROWS,
+          input: normalizeTerminalInputState(value.input),
+          origin,
+          dshSessionId,
+          projectKey,
+          createdAt,
           state: normalizeSessionState(value.state),
+          error,
         });
       }
       const baudRate = Number.isInteger(value.baudRate) && value.baudRate > 0
@@ -1635,6 +2313,10 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         reconnectAttempt: presenceAttempt(value.reconnectAttempt),
         state: normalizeSessionState(value.state),
         external: value.external === true,
+        origin,
+        dshSessionId,
+        projectKey,
+        createdAt,
       });
     }
 
@@ -1644,10 +2326,17 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         return Object.freeze({
           transport: 'ssh',
           id: record.id,
+          name: record.name ?? '',
           host: record.host,
           user: record.user,
           port: record.port,
           label: record.label,
+          terminal: record.terminal === true,
+          cols: record.cols,
+          rows: record.rows,
+          profileId: record.profileId ?? '',
+          input: record.input ?? null,
+          origin: record.origin ?? 'unknown',
           state: record.state,
         });
       }
@@ -1730,6 +2419,9 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       #closeSession;
       #writeSession = null;
       #sshOpen = null;
+      #sshTerminalOpen = null;
+      #terminalInput = null;
+      #terminalResize = null;
       #openWebSocket;
       #listSessions = null;
       #getCurrentSession = null;
@@ -1772,6 +2464,28 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       #sshError = null;
       #sshAvailable = null;
       #sshController = null;
+      #sshProfiles = [];
+      #sshProfilesStatus = 'idle';
+      #sshProfilesError = null;
+      #sshProfilesRequest = null;
+      #sshHostKeyChanges = [];
+      #sshHostKeyNotice = null;
+      #sshProfilesList = null;
+      #sshProfileRepair = null;
+      #sshProfileRotate = null;
+      #sshProfileDelete = null;
+      #draftStorage = null;
+      #dshSessionId = null;
+      #projectKey = null;
+      #historyStore = null;
+      #history = [];
+      #historyOpen = false;
+      #archiveView = null;
+      #terminalArchive = null;
+      #terminalArchiveNow = null;
+      #newSessionOpen = false;
+      #newSessionStep = 'choose';
+      #newSessionDraft = null;
       #lineSeq = 1_000_000;
       #pollTimer = null;
       #presenceTimer = null;
@@ -1797,6 +2511,17 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         this.#sshOpen = typeof options.sshOpen === 'function'
           ? options.sshOpen
           : (typeof options.openSsh === 'function' ? options.openSsh : null);
+        this.#sshTerminalOpen = typeof options.sshTerminalOpen === 'function'
+          ? options.sshTerminalOpen
+          : (typeof options.openSshTerminal === 'function' ? options.openSshTerminal : null);
+        this.#terminalInput = typeof options.terminalInput === 'function' ? options.terminalInput : null;
+        this.#terminalResize = typeof options.terminalResize === 'function' ? options.terminalResize : null;
+        this.#terminalArchive = typeof options.terminalArchive === 'function' ? options.terminalArchive : null;
+        this.#terminalArchiveNow = typeof options.terminalArchiveNow === 'function' ? options.terminalArchiveNow : null;
+        this.#sshProfilesList = typeof options.sshProfilesList === 'function' ? options.sshProfilesList : null;
+        this.#sshProfileRepair = typeof options.sshProfileRepair === 'function' ? options.sshProfileRepair : null;
+        this.#sshProfileRotate = typeof options.sshProfileRotate === 'function' ? options.sshProfileRotate : null;
+        this.#sshProfileDelete = typeof options.sshProfileDelete === 'function' ? options.sshProfileDelete : null;
         this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
         this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
         this.#resolveApprovalRpc = typeof options.resolveApproval === 'function' ? options.resolveApproval : null;
@@ -1805,6 +2530,14 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         if (!this.#settingsStore || typeof this.#settingsStore.get !== 'function') {
           throw new TypeError('SerialLogModel needs a settings store');
         }
+        this.#dshSessionId = typeof options.dshSessionId === 'string' && options.dshSessionId.trim() !== ''
+          ? options.dshSessionId.trim()
+          : null;
+        this.#projectKey = typeof options.projectKey === 'string' && options.projectKey.trim() !== ''
+          ? options.projectKey.trim()
+          : null;
+        this.#historyStore = options.historyStore ?? new SerialLogHistoryStore(null);
+        this.#history = typeof this.#historyStore.list === 'function' ? this.#historyStore.list() : [];
         if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
         const stored = this.#settingsStore.get() || {};
         const settings = Object.freeze({
@@ -1812,6 +2545,9 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           ...stored,
           sendMode: stored.sendMode === 'cli' ? 'cli' : 'composer',
           autoScroll: stored.autoScroll !== false,
+          // A custom store or a stale in-memory value must never leave the
+          // route switch in an unknown state.
+          sshTerminalMode: normalizeSshTerminalMode(stored.sshTerminalMode),
         });
         this.#settings = settings;
         this.#settingsDraft = Object.freeze({ ...settings });
@@ -1819,6 +2555,8 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           ? this.#settingsStore.getErrors()
           : EMPTY_LINES;
         this.#settingsLoadErrors = Array.isArray(loadErrors) ? loadErrors : EMPTY_LINES;
+        this.#draftStorage = options.draftStorage ?? defaultSshDraftStorage();
+        this.#restoreSshDraft();
         this.#sendMode = settings.sendMode;
         this.#snapshot = Object.freeze(this.#buildSnapshot());
       }
@@ -1839,6 +2577,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           this.#ensureExpanded();
           if (this.#portModel.getSnapshot().status === 'idle') void this.#portModel.refresh();
           if (this.#listSessions !== null || this.#getCurrentSession !== null) void this.refreshSessions();
+          if (this.#sshProfilesList !== null) void this.refreshSshProfiles();
           this.#startSessionPolling();
           this.#startPresenceTicker();
           this.#publish();
@@ -1951,6 +2690,22 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         ? Promise.resolve(null)
         : this.#getCurrentSession(signal));
 
+      setDshSessionId = (sessionId) => {
+        if (this.#disposed) return;
+        const next = typeof sessionId === 'string' && sessionId.trim() !== '' ? sessionId.trim() : null;
+        if (next === this.#dshSessionId) return;
+        this.#dshSessionId = next;
+        this.#publish();
+      };
+
+      setProjectKey = (projectKey) => {
+        if (this.#disposed) return;
+        const next = typeof projectKey === 'string' && projectKey.trim() !== '' ? projectKey.trim() : null;
+        if (next === this.#projectKey) return;
+        this.#projectKey = next;
+        this.#publish();
+      };
+
       attachSession = (info) => {
         if (this.#disposed) return false;
         const raw = info && typeof info === 'object'
@@ -2029,17 +2784,122 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         }
       }
 
+      #historyKeyOf(record) {
+        return record.transport === 'ssh'
+          ? `ssh:${record.id}`
+          : `serial:${record.id || record.stableId || record.path}`;
+      }
+
+      #scopeAllows(entry) {
+        if (entry === null || typeof entry !== 'object') return false;
+        if ((this.#settings.sessionScope ?? 'all') !== 'project') return true;
+        if (this.#projectKey === null && this.#dshSessionId === null) return true;
+        return (this.#projectKey !== null && entry.projectKey !== '' && entry.projectKey === this.#projectKey)
+          || (this.#dshSessionId !== null && entry.dshSessionId !== '' && entry.dshSessionId === this.#dshSessionId);
+      }
+
+      #visibleHistory() {
+        return this.#history.filter(entry => this.#scopeAllows(entry));
+      }
+
+      #visibleArchivedHistory() {
+        return this.#visibleHistory().filter(entry => entry.archivedAt !== null);
+      }
+
+      #reusableDevices() {
+        const devices = new Map();
+        for (const entry of this.#visibleHistory()) {
+          const key = entry.transport === 'ssh'
+            ? `ssh:${entry.profileId || entry.identityFile || 'legacy'}:${entry.user}@${entry.host}:${entry.port}`
+            : `serial:${entry.stableId || entry.path}`;
+          const current = devices.get(key);
+          if (current === undefined
+            || (entry.lastUsedAt ?? 0) > (current.lastUsedAt ?? 0)) {
+            devices.set(key, entry);
+          }
+        }
+        return [...devices.values()]
+          .sort((left, right) => (right.lastUsedAt ?? 0) - (left.lastUsedAt ?? 0));
+      }
+
+      #markArchived(key, at = this.#now()) {
+        if (this.#historyStore === null || typeof this.#historyStore.markArchived !== 'function') return;
+        this.#historyStore.markArchived(key, at);
+        this.#history = this.#historyStore.list();
+      }
+
+      #deviceLabelFor(record) {
+        if (record.transport !== 'ssh') return record.stableId || record.path || '';
+        const profile = this.#sshProfiles.find(entry => entry.id === record.profileId) ?? null;
+        if (profile !== null) {
+          const alias = textValue(profile.alias);
+          if (alias !== '') return alias;
+        }
+        return `${record.user}@${record.host}:${record.port}`;
+      }
+
+      #rememberRecord(record) {
+        if (record === null || typeof record !== 'object' || this.#historyStore === null) return;
+        const entry = {
+          key: this.#historyKeyOf(record),
+          transport: record.transport,
+          origin: record.origin ?? 'unknown',
+          label: record.transport === 'ssh'
+            ? (record.name || record.label || `${record.user}@${record.host}`)
+            : (record.path || record.stableId),
+          name: record.name ?? '',
+          deviceLabel: this.#deviceLabelFor(record),
+          dshSessionId: record.dshSessionId ?? '',
+          projectKey: record.projectKey ?? '',
+          lastSessionId: record.id ?? '',
+          createdAt: record.createdAt ?? null,
+          lastUsedAt: this.#now(),
+          archivedAt: null,
+          ...record.transport === 'ssh'
+            ? {
+              host: record.host,
+              user: record.user,
+              port: record.port,
+              identityFile: record.identityFile ?? '',
+              profileId: record.profileId ?? '',
+              authMode: record.profileId
+                ? 'managed'
+                : (record.identityFile ? 'external' : 'legacy'),
+              terminal: record.terminal === true,
+            }
+            : {
+              path: record.path,
+              stableId: record.stableId,
+              baudRate: record.baudRate,
+              kind: record.kind,
+              presencePolicy: record.presencePolicy ?? DEFAULT_PRESENCE_POLICY,
+              dataBits: record.dataBits,
+              parity: record.parity,
+              stopBits: record.stopBits,
+              flow: record.flow,
+              rts: record.rts === true,
+              dtr: record.dtr === true,
+              autoReconnect: record.autoReconnect === true,
+            },
+        };
+        const saved = this.#historyStore.remember(entry);
+        if (saved !== null) this.#history = this.#historyStore.list();
+      }
+
       #adopt(raw, options = {}) {
         const info = normalizeSessionInfo(raw);
         if (info === null) return null;
         const external = options.external === true;
         let record = this.#sessions.get(info.id) ?? null;
+        let created = false;
         if (record === null) {
           record = this.#createRecord(info, external);
           this.#sessions.set(record.id, record);
+          created = true;
         } else {
           this.#mergeRecordInfo(record, info);
         }
+        if (created) this.#rememberRecord(record);
         if (options.tab !== false
           && !this.#tabs.includes(record.id)
           && !this.#closedTabIds.has(record.id)) {
@@ -2074,8 +2934,15 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           host: transport === 'ssh' ? info.host : '',
           user: transport === 'ssh' ? info.user : '',
           port: transport === 'ssh' ? info.port : 0,
+          name: transport === 'ssh' ? info.name ?? '' : '',
           label: transport === 'ssh' ? info.label : '',
           identityFile: transport === 'ssh' ? info.identityFile ?? '' : '',
+          profileId: transport === 'ssh' ? info.profileId ?? '' : '',
+          terminal: transport === 'ssh' && info.terminal === true,
+          cols: transport === 'ssh' && Number.isInteger(info.cols) ? info.cols : SSH_TERMINAL_DEFAULT_COLS,
+          rows: transport === 'ssh' && Number.isInteger(info.rows) ? info.rows : SSH_TERMINAL_DEFAULT_ROWS,
+          input: transport === 'ssh' ? normalizeTerminalInputState(info.input) : null,
+          sshPassword: '',
           presencePolicy: info.presencePolicy ?? DEFAULT_PRESENCE_POLICY,
           lastSeen: info.lastSeen ?? null,
           offlineSince: info.offlineSince ?? (isPresenceState(state) ? this.#now() : null),
@@ -2084,8 +2951,12 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           restoredFromPath: '',
           state,
           statusMessage: '',
-          error: null,
+          error: info.error ?? null,
           external,
+          origin: info.origin ?? 'unknown',
+          dshSessionId: info.dshSessionId ?? '',
+          projectKey: info.projectKey ?? '',
+          createdAt: info.createdAt ?? null,
           socket: null,
           lines: EMPTY_LINES,
           pendingLineCount: 0,
@@ -2128,13 +2999,24 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       }
 
       #mergeRecordInfo(record, info) {
+        if (info.origin && info.origin !== 'unknown') record.origin = info.origin;
+        if (info.dshSessionId !== '') record.dshSessionId = info.dshSessionId;
+        if (info.projectKey !== '') record.projectKey = info.projectKey;
+        if (info.createdAt !== null) record.createdAt = info.createdAt;
         if (info.transport === 'ssh' && record.transport === 'ssh') {
           if (info.host !== '') record.host = info.host;
           if (info.user !== '') record.user = info.user;
           if (Number.isInteger(info.port) && info.port > 0) record.port = info.port;
           if (info.label !== '') record.label = info.label;
           if (info.identityFile !== '') record.identityFile = info.identityFile;
+          if (info.profileId !== '') record.profileId = info.profileId;
+          if (info.terminal === true) record.terminal = true;
+          if (Number.isInteger(info.cols) && info.cols > 0) record.cols = info.cols;
+          if (Number.isInteger(info.rows) && info.rows > 0) record.rows = info.rows;
+          if (info.input !== null && info.input !== undefined) record.input = normalizeTerminalInputState(info.input);
           if (info.state !== null) record.state = info.state;
+          if (info.error !== null) record.error = info.error;
+          else if (info.state === 'connected') record.error = null;
           return;
         }
         if (record.transport === 'ssh') return;
@@ -2263,7 +3145,12 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
               record.port = Number.isInteger(info.port) && info.port > 0 ? info.port : record.port;
               record.label = info.label === '' ? record.label : info.label;
               if (info.identityFile !== '') record.identityFile = info.identityFile;
+              if (info.terminal === true) record.terminal = true;
+              if (Number.isInteger(info.cols) && info.cols > 0) record.cols = info.cols;
+              if (Number.isInteger(info.rows) && info.rows > 0) record.rows = info.rows;
               record.state = info.state ?? record.state;
+              if (info.error !== null) record.error = info.error;
+              else if (info.state === 'connected') record.error = null;
             } else {
               record.path = info.path === '' ? record.path : info.path;
               record.baudRate = info.baudRate;
@@ -2286,7 +3173,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
               }
             }
           }
-          record.lines = this.#adoptLines(record, normalizeLines(frame.lines), record.selected);
+          record.lines = this.#adoptLines(record, normalizeLines(capLines(Array.isArray(frame.lines) ? frame.lines : EMPTY_LINES)), record.selected);
           record.pendingLineCount = record.paused ? record.lines.length : 0;
           const dropped = Number(frame.droppedLines);
           if (Number.isFinite(dropped)) record.droppedLines = Math.max(0, Math.round(dropped));
@@ -2299,7 +3186,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         }
 
         if (frame.type === 'data') {
-          const incoming = this.#adoptLines(record, normalizeLines(frame.lines));
+          const incoming = this.#adoptLines(record, normalizeLines(capLines(Array.isArray(frame.lines) ? frame.lines : EMPTY_LINES)));
           if (incoming.length === 0) return;
           record.lines = Object.freeze(capLines([...record.lines, ...incoming]));
           if (record.paused) record.pendingLineCount += incoming.length;
@@ -2503,6 +3390,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           draft = this.#makeDraftFromPort(portRequest, stableId);
           this.#drafts.set(stableId, draft);
         }
+        draft.visible = true;
         const policy = normalizePresencePolicy(portRequest.presencePolicy);
         if (policy !== null) draft.presencePolicy = policy;
         if (policy === 'intermittent'
@@ -2525,6 +3413,146 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         return this.#startOpen(DRAFT_CARD_PREFIX + stableId, draft);
       };
 
+      refreshSshProfiles = () => {
+        if (this.#disposed || this.#sshProfilesList === null) return Promise.resolve(null);
+        if (this.#sshProfilesRequest !== null) return this.#sshProfilesRequest;
+        this.#sshProfilesStatus = this.#sshProfiles.length === 0 ? 'loading' : 'ready';
+        const request = (async () => {
+          try {
+            const result = await Promise.resolve().then(() => this.#sshProfilesList({ projectKey: this.#projectKey }));
+            if (result === null || typeof result !== 'object' || result.ok !== true) {
+              const error = normalizeError(
+                errorFromResult(result, 'serialLog/ssh-profiles-failed'),
+                'serialLog/ssh-profiles-failed',
+              );
+              this.#sshProfilesStatus = 'error';
+              this.#sshProfilesError = error;
+              this.#publish();
+              return result;
+            }
+            const value = result.value ?? {};
+            const profiles = Array.isArray(value.profiles) ? value.profiles : [];
+            this.#sshProfiles = profiles.map(normalizeSshProfile).filter((profile) => profile !== null);
+            const changes = Array.isArray(value.hostKeyChanges)
+              ? value.hostKeyChanges.map(normalizeHostKeyChange).filter((change) => change !== null)
+              : [];
+            this.#sshHostKeyChanges = changes;
+            this.#sshHostKeyNotice = changes.length > 0 ? changes[0] : null;
+            this.#sshProfilesStatus = 'ready';
+            this.#sshProfilesError = null;
+            this.#publish();
+            return result;
+          } catch (error) {
+            this.#sshProfilesStatus = 'error';
+            this.#sshProfilesError = normalizeError(errorFromThrow(error), 'serialLog/ssh-profiles-failed');
+            this.#publish();
+            return null;
+          } finally {
+            if (this.#sshProfilesRequest === request) this.#sshProfilesRequest = null;
+          }
+        })();
+        this.#sshProfilesRequest = request;
+        return request;
+      };
+
+      #mergeSshProfile(value) {
+        const profile = normalizeSshProfile(value);
+        if (profile === null) return null;
+        const next = this.#sshProfiles.filter((entry) => entry.id !== profile.id);
+        next.push(profile);
+        next.sort((left, right) => left.alias.localeCompare(right.alias));
+        this.#sshProfiles = next;
+        return profile;
+      }
+
+      #sshProfileById(profileId) {
+        if (typeof profileId !== 'string' || profileId === '') return null;
+        return this.#sshProfiles.find((profile) => profile.id === profileId) ?? null;
+      }
+
+      selectSshProfile = (profileId) => {
+        if (this.#disposed) return null;
+        const id = textValue(profileId);
+        if (id === '') {
+          this.#sshForm = Object.freeze({ ...this.#sshForm, profileId: '' });
+          this.#saveSshDraft();
+          this.#publish();
+          return this.#sshForm;
+        }
+        const profile = this.#sshProfileById(id);
+        if (profile === null) return null;
+        this.#sshForm = Object.freeze({
+          ...this.#sshForm,
+          profileId: profile.id,
+          host: profile.host,
+          user: profile.user,
+          port: String(profile.port),
+          identityFile: profile.identityFile,
+          authMode: profile.authMode === 'external' ? 'external' : 'managed',
+          password: '',
+        });
+        this.#saveSshDraft();
+        this.#publish();
+        return this.#sshForm;
+      };
+
+      /** Reinstall a profile key with one password; the profile is kept on failure. */
+      repairSshProfile = async (profileId, password = '') => {
+        if (this.#disposed) return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
+        if (this.#sshProfileRepair === null) {
+          return { ok: false, error: { code: 'serialLog/ssh-profiles-unavailable', message: 'SSH profile service is unavailable' } };
+        }
+        if (typeof password !== 'string' || password === '') {
+          return { ok: false, error: { code: 'ssh/bootstrap-blocked', message: 'a one-time password is required' } };
+        }
+        const result = await Promise.resolve().then(() => this.#sshProfileRepair({
+          projectKey: this.#projectKey,
+          profileId,
+          password,
+        }));
+        if (result?.ok === true && result.value?.profile !== undefined) {
+          this.#mergeSshProfile(result.value.profile);
+          this.#publish();
+        }
+        return result;
+      };
+
+      rotateSshProfile = async (profileId, password = '') => {
+        if (this.#disposed) return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
+        if (this.#sshProfileRotate === null) {
+          return { ok: false, error: { code: 'serialLog/ssh-profiles-unavailable', message: 'SSH profile service is unavailable' } };
+        }
+        if (typeof password !== 'string' || password === '') {
+          return { ok: false, error: { code: 'ssh/bootstrap-blocked', message: 'a one-time password is required' } };
+        }
+        const result = await Promise.resolve().then(() => this.#sshProfileRotate({
+          projectKey: this.#projectKey,
+          profileId,
+          password,
+        }));
+        if (result?.ok === true && result.value?.profile !== undefined) {
+          this.#mergeSshProfile(result.value.profile);
+          this.#publish();
+        }
+        return result;
+      };
+
+      deleteSshProfile = async (profileId) => {
+        if (this.#disposed) return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
+        if (this.#sshProfileDelete === null) {
+          return { ok: false, error: { code: 'serialLog/ssh-profiles-unavailable', message: 'SSH profile service is unavailable' } };
+        }
+        const result = await Promise.resolve().then(() => this.#sshProfileDelete({
+          projectKey: this.#projectKey,
+          profileId,
+        }));
+        if (result?.ok === true) {
+          this.#sshProfiles = this.#sshProfiles.filter((profile) => profile.id !== profileId);
+          this.#publish();
+        }
+        return result;
+      };
+
       openSshLogin = () => {
         if (this.#disposed) return null;
         if (!this.#sshFormOpen) {
@@ -2534,6 +3562,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         this.#sshFormOpen = true;
         this.#expandedCardId = SSH_DRAFT_CARD_ID;
         this.#expandedTouched = true;
+        this.#saveSshDraft();
         this.#publish();
         return this.#sshForm;
       };
@@ -2546,6 +3575,8 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         }
         this.#sshFormOpen = false;
         this.#sshStatus = 'idle';
+        this.#sshForm = Object.freeze({ ...this.#sshForm, password: '' });
+        this.#clearSshDraft();
         if (this.#expandedCardId === SSH_DRAFT_CARD_ID) {
           this.#expandedCardId = this.#activeSessionId ?? this.#firstCardId();
           this.#expandedTouched = this.#expandedCardId !== null;
@@ -2570,12 +3601,13 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       updateSshForm = (patch) => {
         if (this.#disposed || patch === null || typeof patch !== 'object') return;
         const next = { ...this.#sshForm };
-        for (const key of ['host', 'user', 'port', 'identityFile']) {
+        for (const key of ['host', 'user', 'port', 'identityFile', 'password', 'authMode', 'profileId', 'alias']) {
           if (Object.prototype.hasOwnProperty.call(patch, key)) {
             next[key] = typeof patch[key] === 'string' ? patch[key] : String(patch[key] ?? '');
           }
         }
         this.#sshForm = Object.freeze(next);
+        this.#saveSshDraft();
         if (this.#sshStatus === 'error') {
           this.#sshStatus = 'idle';
           this.#sshError = null;
@@ -2604,7 +3636,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         if (!Number.isInteger(port) || port < SSH_PORT_MIN || port > SSH_PORT_MAX) {
           return this.#failSshValidation(`port must be an integer between ${SSH_PORT_MIN} and ${SSH_PORT_MAX}`);
         }
-        if (this.#sshOpen === null) {
+        if (this.#sshOpen === null && this.#sshTerminalOpen === null) {
           const error = normalizeError({
             code: 'serialLog/ssh-unavailable',
             message: 'SSH login endpoint is unavailable',
@@ -2618,10 +3650,125 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           return Promise.resolve({ ok: false, error });
         }
         const identityFile = textValue(this.#sshForm.identityFile);
-        const payload = { host, user, port };
-        if (identityFile !== '') payload.identityFile = identityFile;
-        return this.#startSshOpen(payload);
+        const password = typeof this.#sshForm.password === 'string' ? this.#sshForm.password : '';
+        const authMode = SSH_AUTH_MODES.includes(this.#sshForm.authMode) ? this.#sshForm.authMode : 'legacy';
+        const profileId = textValue(this.#sshForm.profileId);
+        if (authMode === 'managed' && profileId === '' && password === '') {
+          return this.#failSshValidation('managed-key first connection requires a one-time password');
+        }
+        const selectedProfile = profileId === '' ? null : this.#sshProfileById(profileId);
+        if (authMode === 'managed' && selectedProfile?.keyStatus === 'needs-reauthorization' && password === '') {
+          return this.#failSshValidation('re-authorizing this profile requires a one-time password');
+        }
+        if (authMode === 'external' && identityFile === '') {
+          return this.#failSshValidation('existing-key mode requires an identity file');
+        }
+        const payload = { host, user, port, origin: 'human' };
+        const sessionName = textValue(this.#sshForm.name);
+        if (sessionName !== '') payload.name = sessionName;
+        if (this.#dshSessionId !== null) payload.dshSessionId = this.#dshSessionId;
+        if (this.#projectKey !== null) payload.projectKey = this.#projectKey;
+        if (authMode === 'managed') {
+          if (profileId !== '') {
+            payload.profileId = profileId;
+          } else {
+            payload.managedKey = true;
+            payload.password = password;
+            const alias = textValue(this.#sshForm.alias);
+            if (alias !== '') payload.alias = alias;
+          }
+        } else {
+          if (identityFile !== '') payload.identityFile = identityFile;
+          if (password !== '') payload.password = password;
+        }
+        if (authMode === 'managed' && selectedProfile?.keyStatus === 'needs-reauthorization' && password !== '') {
+          return (async () => {
+            const repair = await this.repairSshProfile(profileId, password);
+            if (repair.ok !== true) {
+              const error = normalizeError(
+                errorFromResult(repair, 'ssh/key-not-authorized'),
+                'ssh/key-not-authorized',
+              );
+              this.#sshStatus = 'error';
+              this.#sshError = error;
+              this.#publish();
+              return { ok: false, error };
+            }
+            return this.#startSshOpen(payload, 'terminal');
+          })();
+        }
+        return this.#startSshOpen(payload, authMode === 'managed' ? 'terminal' : null);
       };
+
+      #restoreSshDraft() {
+        const storage = this.#draftStorage;
+        if (storage === null || typeof storage.getItem !== 'function') return;
+        try {
+          const raw = storage.getItem(SSH_DRAFT_STORAGE_KEY);
+          if (typeof raw !== 'string' || raw === '') return;
+          const value = JSON.parse(raw);
+          if (value === null || typeof value !== 'object' || value.open !== true) return;
+          const host = textValue(value.host);
+          const user = textValue(value.user);
+          const identityFile = textValue(value.identityFile);
+          if (host === '' && user === '' && identityFile === '') return;
+          this.#sshForm = Object.freeze({
+            host,
+            name: textValue(value.name),
+            user,
+            port: textValue(value.port) || String(SSH_DEFAULT_PORT),
+            identityFile,
+            password: '',
+            authMode: SSH_AUTH_MODES.includes(value.authMode) ? value.authMode : 'legacy',
+            profileId: textValue(value.profileId),
+            alias: textValue(value.alias),
+          });
+          this.#sshFormOpen = true;
+          this.#expandedCardId = SSH_DRAFT_CARD_ID;
+          this.#expandedTouched = true;
+        } catch {
+          // Corrupt or unavailable draft storage must not block the panel.
+        }
+      }
+
+      #saveSshDraft() {
+        const storage = this.#draftStorage;
+        if (storage === null) return;
+        try {
+          if (!this.#sshFormOpen) {
+            storage.removeItem?.(SSH_DRAFT_STORAGE_KEY);
+            return;
+          }
+          const host = textValue(this.#sshForm.host);
+          const user = textValue(this.#sshForm.user);
+          const identityFile = textValue(this.#sshForm.identityFile);
+          if (host === '' && user === '' && identityFile === '') {
+            storage.removeItem?.(SSH_DRAFT_STORAGE_KEY);
+            return;
+          }
+          storage.setItem(SSH_DRAFT_STORAGE_KEY, JSON.stringify({
+            open: true,
+            host,
+            name: textValue(this.#sshForm.name),
+            user,
+            port: textValue(this.#sshForm.port),
+            identityFile,
+            authMode: SSH_AUTH_MODES.includes(this.#sshForm.authMode) ? this.#sshForm.authMode : 'legacy',
+            profileId: textValue(this.#sshForm.profileId),
+            alias: textValue(this.#sshForm.alias),
+          }));
+        } catch {
+          // Draft persistence is a convenience; never break typing.
+        }
+      }
+
+      #clearSshDraft() {
+        try {
+          this.#draftStorage?.removeItem?.(SSH_DRAFT_STORAGE_KEY);
+        } catch {
+          // Draft cleanup is best effort.
+        }
+      }
 
       #failSshValidation(message) {
         const error = normalizeError({ code: 'serialLog/ssh-invalid', message }, 'serialLog/ssh-invalid');
@@ -2636,6 +3783,16 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       #normalizeSshError(error) {
         const code = typeof error?.code === 'string' ? error.code : '';
         const message = typeof error?.message === 'string' ? error.message : '';
+        const preserved = new Set([
+          'ssh/key-not-authorized',
+          'ssh/key-missing',
+          'ssh/bootstrap-blocked',
+          'ssh/bootstrap-cancelled',
+          'ssh/host-key-verification-failed',
+          'ssh/profile-not-found',
+          'ssh/profile-invalid',
+        ]);
+        if (preserved.has(code)) return normalizeError({ code, message }, code);
         if (/^(?:ssh\/validation-failed|serialLog\/ssh-invalid)$/.test(code)) {
           return normalizeError({ code: 'serialLog/ssh-invalid', message }, 'serialLog/ssh-invalid');
         }
@@ -2645,8 +3802,8 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         return normalizeError({ code: 'serialLog/ssh-open-failed', message }, 'serialLog/ssh-open-failed');
       }
 
-      #startSshOpen(options) {
-        if (this.#sshOpen === null) {
+      #startSshOpen(options, modeOverride = null) {
+        if (this.#sshOpen === null && this.#sshTerminalOpen === null) {
           const error = normalizeError({
             code: 'serialLog/ssh-unavailable',
             message: 'SSH login endpoint is unavailable',
@@ -2659,6 +3816,16 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           this.#publish();
           return Promise.resolve({ ok: false, error });
         }
+        // The rollout switch is evaluated for every login/reconnect. Existing
+        // sessions are never converted: their recorded `terminal` flag keeps
+        // driving the pane view (xterm.js vs. legacy line log) until close.
+        const profileRequest = typeof options.profileId === 'string' && options.profileId !== ''
+          || options.managedKey === true;
+        const mode = profileRequest
+          ? 'terminal'
+          : (modeOverride === 'terminal' || modeOverride === 'legacy'
+            ? modeOverride
+            : normalizeSshTerminalMode(this.#settings.sshTerminalMode));
         const controller = new AbortController();
         this.#sshController = controller;
         this.#sshStatus = 'connecting';
@@ -2668,7 +3835,30 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         this.#publish();
         const promise = (async () => {
           try {
-            const result = await Promise.resolve().then(() => this.#sshOpen(options, controller.signal));
+            let result = null;
+            if (mode === 'legacy') {
+              if (this.#sshOpen !== null) {
+                result = await Promise.resolve().then(() => this.#sshOpen(options, controller.signal));
+                // An old Host may expose no legacy route; the terminal route is
+                // still a valid fallback in that direction.
+                if (terminalRouteUnavailable(result) && this.#sshTerminalOpen !== null) {
+                  result = await Promise.resolve().then(() => this.#sshTerminalOpen(options, controller.signal));
+                }
+              } else {
+                result = await Promise.resolve().then(() => this.#sshTerminalOpen(options, controller.signal));
+              }
+            } else if (this.#sshTerminalOpen !== null) {
+              try {
+                result = await Promise.resolve().then(() => this.#sshTerminalOpen(options, controller.signal));
+              } catch (error) {
+                result = { ok: false, error: errorFromThrow(error) };
+              }
+              if (terminalRouteUnavailable(result) && this.#sshOpen !== null) {
+                result = await Promise.resolve().then(() => this.#sshOpen(options, controller.signal));
+              }
+            } else {
+              result = await Promise.resolve().then(() => this.#sshOpen(options, controller.signal));
+            }
             if (this.#disposed || controller.signal.aborted) return null;
             if (result === null || typeof result !== 'object' || result.ok !== true) {
               const error = this.#normalizeSshError(errorFromResult(result, 'serialLog/ssh-open-failed'));
@@ -2679,6 +3869,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
               return { ok: false, error };
             }
             const value = result.value ?? {};
+            if (value.profile !== undefined && value.profile !== null) this.#mergeSshProfile(value.profile);
             const raw = value.session ?? value;
             const info = normalizeSessionInfo(raw);
             if (info === null || info.transport !== 'ssh') {
@@ -2698,16 +3889,29 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
             }, { external: false, tab: true, activate: true });
             if (record !== null) {
               record.identityFile = info.identityFile || options.identityFile || '';
+              record.profileId = info.profileId || options.profileId || '';
+              // A managed-key bootstrap password is one-time only: never keep it
+              // for reconnect, memory state, or a later RPC.
+              record.sshPassword = options.managedKey === true
+                ? ''
+                : (typeof options.password === 'string' ? options.password : '');
               record.state = 'connected';
               record.error = null;
-              this.#expandedCardId = record.id;
+              record.origin = info.origin === 'unknown' ? 'human' : info.origin;
+              record.dshSessionId = record.dshSessionId || this.#dshSessionId || '';
+              record.projectKey = record.projectKey || this.#projectKey || '';
+              this.#rememberRecord(record);
+              this.#expandedCardId = null;
               this.#expandedTouched = true;
               this.#activeCardId = record.id;
             }
             this.#sshAvailable = true;
             this.#sshStatus = 'idle';
             this.#sshError = null;
+            this.#sshForm = Object.freeze({ ...this.#sshForm, password: '' });
+            this.#clearSshDraft();
             this.#sshFormOpen = false;
+            if (this.#sshProfilesList !== null) void this.refreshSshProfiles();
             this.#publish();
             return result;
           } catch (error) {
@@ -2811,6 +4015,9 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           baudRate: draft.baudRate,
           kind: draft.kind,
           stableId: draft.stableId,
+          origin: 'human',
+          ...this.#dshSessionId === null ? {} : { dshSessionId: this.#dshSessionId },
+          ...this.#projectKey === null ? {} : { projectKey: this.#projectKey },
           presencePolicy,
           ...presencePolicy === 'intermittent'
             ? {
@@ -2875,8 +4082,12 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
                 ?? (isPresenceState(adoptedState) ? this.#now() : null);
               record.reconnectAttempt = info.reconnectAttempt ?? record.reconnectAttempt ?? null;
               record.error = null;
+              record.origin = info.origin === 'unknown' ? 'human' : info.origin;
+              record.dshSessionId = record.dshSessionId || this.#dshSessionId || '';
+              record.projectKey = record.projectKey || this.#projectKey || '';
+              this.#rememberRecord(record);
               this.#draftStates.delete(cardId);
-              this.#expandedCardId = record.id;
+              this.#expandedCardId = null;
               this.#expandedTouched = true;
               this.#activeCardId = record.id;
             }
@@ -2991,15 +4202,39 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         const record = this.#target(sessionId);
         if (record === null) return null;
         if (record.transport === 'ssh') {
+          if (record.error !== null && record.error.code === 'ssh/auth-failed') {
+            const closed = await this.closeSession(record.id);
+            if (!closed || closed.ok !== true) return closed;
+            this.#sshForm = Object.freeze({
+              host: record.host,
+              user: record.user,
+              port: String(record.port),
+              identityFile: record.identityFile,
+              password: '',
+            });
+            this.#sshFormOpen = true;
+            this.#sshStatus = 'idle';
+            this.#sshError = null;
+            this.#expandedCardId = SSH_DRAFT_CARD_ID;
+            this.#expandedTouched = true;
+            this.#publish();
+            return { ok: false, error: record.error, needsCredentials: true };
+          }
           const options = {
             host: record.host,
             user: record.user,
             port: record.port,
           };
           if (record.identityFile !== '') options.identityFile = record.identityFile;
+          if (typeof record.sshPassword === 'string' && record.sshPassword !== '') {
+            options.password = record.sshPassword;
+          }
           const closed = await this.closeSession(record.id);
           if (!closed || closed.ok !== true) return closed;
-          return this.#startSshOpen(options);
+          // Reconnecting an existing session keeps its original transport: a
+          // legacy card must not silently become an xterm.js session (or vice
+          // versa) after the rollout setting changed.
+          return this.#startSshOpen(options, record.terminal === true ? 'terminal' : 'legacy');
         }
         const payload = {
           path: record.path,
@@ -3022,6 +4257,9 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
 
       #removeSession(record) {
         if (record === null) return;
+        if (record.transport === 'ssh' && record.terminal === true) {
+          this.#markArchived(this.#historyKeyOf(record));
+        }
         this.#closeSocket(record);
         this.#stopApprovalTimer(record);
         if (record.copyTimer !== null && typeof clearTimeout === 'function') {
@@ -3075,6 +4313,28 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         const firstDraft = this.#drafts.keys().next();
         if (!firstDraft.done) return DRAFT_CARD_PREFIX + firstDraft.value;
         return null;
+      }
+
+      #defaultNewSessionDraft() {
+        return {
+          key: NEW_SESSION_CARD_ID,
+          stableId: '',
+          presencePolicy: DEFAULT_PRESENCE_POLICY,
+          absenceTimeoutMs: 0,
+          reconnectDelaysMs: [...DEFAULT_RECONNECT_DELAYS_MS],
+          waitForDeviceMs: 0,
+          path: '',
+          name: '',
+          kind: 'unknown',
+          baudRate: this.#settings.defaultBaudRate ?? DEFAULT_BAUD_RATE,
+          dataBits: 8,
+          parity: 'none',
+          stopBits: 1,
+          flow: 'none',
+          rts: false,
+          dtr: false,
+          autoReconnect: false,
+        };
       }
 
       #makeDraftFromPort(port, stableId) {
@@ -3160,8 +4420,8 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           if (this.#activeCardId === null) this.#activeCardId = this.#expandedCardId;
           return;
         }
-        if (this.#expandedTouched && this.#expandedCardId === null && this.#activeSessionId === null) {
-          this.#activeCardId = cardIds[0] ?? null;
+        if (this.#expandedTouched && this.#expandedCardId === null) {
+          this.#activeCardId = this.#activeSessionId ?? cardIds[0] ?? null;
           return;
         }
         const next = this.#activeSessionId
@@ -3176,18 +4436,56 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         const cards = [];
         const matchedStableIds = new Set();
         const matchedPaths = new Set();
+        if (this.#newSessionOpen) cards.push(this.#cardForNewSession());
         for (const record of this.#sessions.values()) {
           if (record.stableId !== '') matchedStableIds.add(record.stableId);
           if (record.path !== '') matchedPaths.add(record.path);
+          if (!this.#scopeAllows({ projectKey: record.projectKey, dshSessionId: record.dshSessionId })) continue;
           cards.push(this.#cardForSession(record));
         }
         for (const draft of this.#drafts.values()) {
+          if (draft.visible !== true) continue;
           if (draft.stableId !== '' && matchedStableIds.has(draft.stableId)) continue;
           if (draft.path !== '' && matchedPaths.has(draft.path)) continue;
           cards.push(this.#cardForDraft(draft));
         }
         if (this.#sshFormOpen) cards.push(this.#cardForSshDraft());
         return cards;
+      }
+
+      #cardForNewSession() {
+        const draft = this.#newSessionDraft ?? this.#defaultNewSessionDraft();
+        const status = this.#draftStates.get(NEW_SESSION_CARD_ID) ?? null;
+        return {
+          cardId: NEW_SESSION_CARD_ID,
+          sessionId: null,
+          transport: 'new',
+          draft: true,
+          stage: this.#newSessionStep,
+          path: draft.path,
+          name: draft.name || draft.path,
+          baudRate: draft.baudRate,
+          kind: draft.kind,
+          stableId: draft.stableId,
+          presencePolicy: draft.presencePolicy ?? DEFAULT_PRESENCE_POLICY,
+          absenceTimeoutMs: draft.absenceTimeoutMs ?? 0,
+          reconnectDelaysMs: draft.reconnectDelaysMs ?? DEFAULT_RECONNECT_DELAYS_MS,
+          lastSeen: null,
+          offlineSince: null,
+          reconnectAttempt: null,
+          state: status?.state ?? 'idle',
+          external: false,
+          expanded: true,
+          active: this.#activeCardId === NEW_SESSION_CARD_ID,
+          dataBits: draft.dataBits,
+          parity: draft.parity,
+          stopBits: draft.stopBits,
+          flow: draft.flow,
+          rts: draft.rts,
+          dtr: draft.dtr,
+          autoReconnect: draft.autoReconnect,
+          error: status?.error ?? null,
+        };
       }
 
       #cardForSshDraft() {
@@ -3207,10 +4505,15 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           host,
           user,
           port: Number.isInteger(port) ? port : 0,
-          label: host === '' && user === '' ? '' : `${user}@${host}`,
+          label: textValue(form.name) || (host === '' && user === '' ? '' : `${user}@${host}`),
           identityFile: textValue(form.identityFile),
+          password: typeof form.password === 'string' ? form.password : '',
+          authMode: SSH_AUTH_MODES.includes(form.authMode) ? form.authMode : 'legacy',
+          profileId: textValue(form.profileId),
+          alias: textValue(form.alias),
+          sshProfiles: this.#sshProfiles,
           path: '',
-          name: '',
+          name: textValue(form.name),
           kind: 'ssh',
           state,
           external: false,
@@ -3229,6 +4532,17 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
 
       #cardForSession(record) {
         if (record.transport === 'ssh') {
+          const profile = this.#sshProfiles.find((entry) => entry.id === record.profileId)
+            ?? this.#sshProfiles.find((entry) => entry.host === record.host
+              && entry.port === record.port
+              && entry.user === record.user)
+            ?? null;
+          const notice = this.#sshHostKeyNotice !== null
+            && ((this.#sshHostKeyNotice.profileId !== ''
+              && this.#sshHostKeyNotice.profileId === record.profileId)
+              || (this.#sshHostKeyNotice.host === record.host && this.#sshHostKeyNotice.port === record.port))
+            ? this.#sshHostKeyNotice
+            : null;
           return {
             cardId: record.id,
             sessionId: record.id,
@@ -3236,13 +4550,20 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
             host: record.host,
             user: record.user,
             port: record.port,
-            label: record.label,
+            label: record.name || record.label,
+            name: record.name || record.label,
             identityFile: record.identityFile,
-            path: record.label,
-            name: record.label,
+            profileId: record.profileId ?? '',
+            keyStatus: profile?.keyStatus ?? '',
+            keyFingerprint: profile?.keyFingerprint ?? '',
+            hostKeyNotice: notice,
+            path: record.name || record.label,
             kind: 'ssh',
             state: record.state,
             external: record.external,
+            origin: record.origin ?? 'unknown',
+            dshSessionId: record.dshSessionId ?? '',
+            projectKey: record.projectKey ?? '',
             expanded: this.#expandedCardId === record.id,
             active: this.#activeSessionId === record.id,
             error: record.error,
@@ -3272,6 +4593,9 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           restoredFromPath: record.restoredFromPath ?? '',
           state: record.state,
           external: record.external,
+          origin: record.origin ?? 'unknown',
+          dshSessionId: record.dshSessionId ?? '',
+          projectKey: record.projectKey ?? '',
           expanded: this.#expandedCardId === record.id,
           active: this.#activeSessionId === record.id,
           dataBits: record.dataBits,
@@ -3465,18 +4789,298 @@ toggleSession = (cardId) => {
         return null;
       };
 
+      toggleHistory = () => {
+        if (this.#disposed) return;
+        this.#historyOpen = !this.#historyOpen;
+        this.#publish();
+      };
+
+      closeHistory = () => {
+        if (this.#disposed || !this.#historyOpen) return;
+        this.#historyOpen = false;
+        this.#publish();
+      };
+
+      openNewSession = () => {
+        if (this.#disposed) return null;
+        if (!this.#newSessionOpen) return this.newSession();
+        this.#historyOpen = false;
+        this.#expandedCardId = NEW_SESSION_CARD_ID;
+        this.#expandedTouched = true;
+        this.#activeCardId = NEW_SESSION_CARD_ID;
+        this.#publish();
+        return NEW_SESSION_CARD_ID;
+      };
+
       newSession = () => {
         if (this.#disposed) return null;
-        const draft = this.#firstDraftCard();
-        if (draft !== null) {
-          this.#activeCardId = draft;
-          this.#expandedCardId = draft;
-          this.#expandedTouched = true;
-          this.#publish();
-          return draft;
+        this.#historyOpen = false;
+        if (this.#newSessionOpen) {
+          this.closeNewSession();
+          return null;
         }
-        void this.refreshPorts();
-        return null;
+        if (this.#sshController !== null) {
+          this.#sshController.abort();
+          this.#sshController = null;
+        }
+        this.#sshFormOpen = false;
+        this.#sshStatus = 'idle';
+        this.#sshError = null;
+        this.#clearSshDraft();
+        this.#newSessionOpen = true;
+        this.#newSessionStep = 'choose';
+        this.#newSessionDraft = this.#defaultNewSessionDraft();
+        this.#draftStates.delete(NEW_SESSION_CARD_ID);
+        this.#expandedCardId = NEW_SESSION_CARD_ID;
+        this.#expandedTouched = true;
+        this.#activeCardId = NEW_SESSION_CARD_ID;
+        this.#publish();
+        return NEW_SESSION_CARD_ID;
+      };
+
+      closeNewSession = () => {
+        if (this.#disposed || !this.#newSessionOpen) return;
+        this.#newSessionOpen = false;
+        this.#newSessionStep = 'choose';
+        this.#newSessionDraft = null;
+        this.#draftStates.delete(NEW_SESSION_CARD_ID);
+        if (this.#expandedCardId === NEW_SESSION_CARD_ID) {
+          this.#expandedCardId = this.#activeSessionId ?? this.#firstCardId();
+          this.#expandedTouched = this.#expandedCardId !== null;
+        }
+        this.#publish();
+      };
+
+      chooseNewSessionKind = (kind) => {
+        if (this.#disposed || !this.#newSessionOpen) return;
+        if (kind === 'ssh') {
+          this.#newSessionOpen = false;
+          this.#newSessionStep = 'choose';
+          this.#newSessionDraft = null;
+          this.openSshLogin();
+          return;
+        }
+        if (kind === 'back') {
+          this.#newSessionStep = 'choose';
+          this.#newSessionDraft = this.#defaultNewSessionDraft();
+          this.#draftStates.delete(NEW_SESSION_CARD_ID);
+          this.#publish();
+          return;
+        }
+        if (kind !== 'com') return;
+        this.#newSessionStep = 'com';
+        this.#newSessionDraft = this.#defaultNewSessionDraft();
+        this.#draftStates.delete(NEW_SESSION_CARD_ID);
+        this.#publish();
+      };
+
+      selectNewSessionPort = (value) => {
+        if (this.#disposed || !this.#newSessionOpen || this.#newSessionDraft === null) return;
+        const choice = textValue(value);
+        const draft = this.#newSessionDraft;
+        const portsSnapshot = this.#portModel.getSnapshot();
+        const ports = Array.isArray(portsSnapshot.ports) ? portsSnapshot.ports : [];
+        const port = ports.find(item => item.path === choice || item.stableId === choice) ?? null;
+        if (port === null) return;
+        draft.path = textValue(port.path);
+        draft.name = textValue(port.name) || draft.path;
+        draft.stableId = textValue(port.stableId) || draft.path;
+        draft.kind = port.kind === 'native' || port.kind === 'bridge' ? port.kind : 'unknown';
+        draft.baudRate = draft.kind === 'native'
+          ? DEFAULT_BAUD_RATE
+          : (this.#settings.defaultBaudRate ?? DEFAULT_BAUD_RATE);
+        draft.presencePolicy = 'strict';
+        draft.autoReconnect = draft.kind === 'native' ? this.#settings.autoReconnect !== false : false;
+        this.#publish();
+      };
+
+      updateNewSessionDraft = (patch) => {
+        if (this.#disposed || this.#newSessionDraft === null || patch === null || typeof patch !== 'object') return;
+        const draft = this.#newSessionDraft;
+        if (Object.prototype.hasOwnProperty.call(patch, 'presencePolicy')) {
+          const policy = normalizePresencePolicy(patch.presencePolicy);
+          if (policy !== null) draft.presencePolicy = policy;
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, 'baudRate')) {
+          const baud = Number(patch.baudRate);
+          if (Number.isInteger(baud) && baud > 0) draft.baudRate = baud;
+        }
+        if (Object.prototype.hasOwnProperty.call(patch, 'absenceTimeoutMs')) {
+          const absence = Number(patch.absenceTimeoutMs);
+          if (Number.isInteger(absence) && absence >= 0) draft.absenceTimeoutMs = absence;
+        }
+        this.#publish();
+      };
+
+      submitNewSession = () => {
+        if (this.#disposed || !this.#newSessionOpen || this.#newSessionDraft === null) return Promise.resolve(null);
+        if (this.#newSessionStep !== 'com') return Promise.resolve(null);
+        const draft = this.#newSessionDraft;
+        const path = textValue(draft.path);
+        const stableId = textValue(draft.stableId);
+        const presencePolicy = normalizePresencePolicy(draft.presencePolicy) ?? DEFAULT_PRESENCE_POLICY;
+        let error = null;
+        if (path === '') {
+          error = normalizeError({ code: 'session/validation-failed', message: 'COM port path is required' }, 'session/validation-failed');
+        } else if (presencePolicy === 'intermittent' && stableId === '') {
+          error = normalizeError({ code: 'device/stable-id-required', message: 'intermittent presence requires a stableId' }, 'device/stable-id-required');
+        }
+        if (error !== null) {
+          this.#draftStates.set(NEW_SESSION_CARD_ID, { state: 'error', error });
+          this.#publish();
+          return Promise.resolve({ ok: false, error });
+        }
+        const requestDraft = {
+          ...draft,
+          key: NEW_SESSION_CARD_ID,
+          presencePolicy,
+          path,
+          stableId,
+          autoReconnect: draft.autoReconnect === true || presencePolicy === 'intermittent',
+        };
+        const promise = this.#startOpen(NEW_SESSION_CARD_ID, requestDraft);
+        return promise.then((result) => {
+          if (result !== null && result !== undefined && result.ok === true && this.#newSessionOpen) {
+            this.#newSessionOpen = false;
+            this.#newSessionStep = 'choose';
+            this.#newSessionDraft = null;
+            this.#draftStates.delete(NEW_SESSION_CARD_ID);
+            this.#publish();
+          }
+          return result;
+        });
+      };
+
+      archiveActiveSession = async () => {
+        const sessionId = this.#activeSessionId;
+        if (this.#disposed || sessionId === null || this.#terminalArchiveNow === null) return null;
+        try {
+          const result = await Promise.resolve(this.#terminalArchiveNow({ sessionId }));
+          const record = this.#sessions.get(sessionId);
+          if (record !== undefined) {
+            this.#markArchived(this.#historyKeyOf(record));
+            this.#publish();
+          }
+          return result;
+        } catch {
+          return null;
+        }
+      };
+
+      openHistoryRecord = async (historyKey) => {
+        if (this.#disposed) return null;
+        const entry = this.#history.find(item => item.key === historyKey) ?? null;
+        if (entry === null) return null;
+        const sessionId = textValue(entry.lastSessionId);
+        this.#historyOpen = false;
+        if (sessionId === '') {
+          this.#archiveView = {
+            open: true,
+            loading: false,
+            error: '该历史记录没有可用的会话记录',
+            entry,
+            archive: null,
+          };
+          this.#publish();
+          return null;
+        }
+        if (this.#terminalArchive === null) {
+          this.#archiveView = {
+            open: true,
+            loading: false,
+            error: '当前 Host 不支持会话记录',
+            entry,
+            archive: null,
+          };
+          this.#publish();
+          return null;
+        }
+        this.#archiveView = { open: true, loading: true, error: null, entry, archive: null };
+        this.#publish();
+        try {
+          const result = await Promise.resolve(this.#terminalArchive({ sessionId }));
+          const archive = result?.value?.archive ?? result?.archive ?? null;
+          if (this.#disposed) return null;
+          if (archive === null || typeof archive !== 'object') {
+            this.#archiveView = {
+              open: true,
+              loading: false,
+              error: '没有找到这次会话的记录',
+              entry,
+              archive: null,
+            };
+          } else {
+            this.#archiveView = { open: true, loading: false, error: null, entry, archive };
+          }
+          this.#publish();
+          return archive;
+        } catch (error) {
+          if (this.#disposed) return null;
+          this.#archiveView = {
+            open: true,
+            loading: false,
+            error: errorMessage(error),
+            entry,
+            archive: null,
+          };
+          this.#publish();
+          return null;
+        }
+      };
+
+      closeHistoryRecord = () => {
+        if (this.#disposed || this.#archiveView === null) return;
+        this.#archiveView = null;
+        this.#publish();
+      };
+
+      startHistorySession = (historyKey) => {
+        if (this.#disposed) return Promise.resolve(null);
+        const entry = this.#history.find(item => item.key === historyKey) ?? null;
+        if (entry === null) return Promise.resolve(null);
+        this.#historyOpen = false;
+        const active = [...this.#sessions.values()].find(record => this.#historyKeyOf(record) === entry.key);
+        if (active !== undefined) {
+          this.activateSession(active.id);
+          return Promise.resolve({ ok: true, value: { session: sessionInfoOf(active) } });
+        }
+        if (entry.transport === 'ssh') {
+          this.openSshLogin();
+          this.updateSshForm({
+            host: entry.host,
+            user: entry.user,
+            port: String(entry.port),
+            identityFile: entry.identityFile,
+            authMode: entry.authMode === 'managed' ? 'managed' : (entry.authMode === 'external' ? 'external' : 'legacy'),
+            profileId: entry.profileId ?? '',
+          });
+          return this.submitSshLogin();
+        }
+        const draft = {
+          ...this.#defaultNewSessionDraft(),
+          path: entry.path,
+          name: entry.label || entry.path,
+          baudRate: entry.baudRate,
+          kind: entry.kind,
+          stableId: entry.stableId,
+          presencePolicy: entry.presencePolicy,
+          dataBits: entry.dataBits,
+          parity: entry.parity,
+          stopBits: entry.stopBits,
+          flow: entry.flow,
+          rts: entry.rts,
+          dtr: entry.dtr,
+          autoReconnect: entry.autoReconnect,
+        };
+        this.#newSessionOpen = true;
+        this.#newSessionStep = 'com';
+        this.#newSessionDraft = draft;
+        this.#draftStates.delete(NEW_SESSION_CARD_ID);
+        this.#expandedCardId = NEW_SESSION_CARD_ID;
+        this.#expandedTouched = true;
+        this.#activeCardId = NEW_SESSION_CARD_ID;
+        this.#publish();
+        return this.submitNewSession();
       };
 
       #firstDraftCard() {
@@ -3732,6 +5336,55 @@ toggleSession = (cardId) => {
         record.autoScroll = autoScroll;
         this.#persistPreference({ autoScroll });
         this.#publish();
+      };
+
+      setGlobalAutoScroll = (value) => {
+        if (this.#disposed) return;
+        const autoScroll = Boolean(value);
+        if (autoScroll === (this.#settings.autoScroll !== false)) return;
+        this.#persistPreference({ autoScroll });
+        for (const record of this.#sessions.values()) record.autoScroll = autoScroll;
+        this.#publish();
+      };
+
+      toggleGlobalAutoScroll = () => {
+        this.setGlobalAutoScroll(this.#settings.autoScroll === false);
+      };
+
+      setShowTimestamps = (value) => {
+        if (this.#disposed) return;
+        const showTimestamps = Boolean(value);
+        if (showTimestamps === (this.#settings.showTimestamps !== false)) return;
+        this.#persistPreference({ showTimestamps });
+        this.#publish();
+      };
+
+      toggleShowTimestamps = () => {
+        this.setShowTimestamps(this.#settings.showTimestamps === false);
+      };
+
+      setShowDirection = (value) => {
+        if (this.#disposed) return;
+        const showDirection = Boolean(value);
+        if (showDirection === (this.#settings.showDirection === true)) return;
+        this.#persistPreference({ showDirection });
+        this.#publish();
+      };
+
+      toggleShowDirection = () => {
+        this.setShowDirection(this.#settings.showDirection !== true);
+      };
+
+      setShowLevel = (value) => {
+        if (this.#disposed) return;
+        const showLevel = Boolean(value);
+        if (showLevel === (this.#settings.showLevel === true)) return;
+        this.#persistPreference({ showLevel });
+        this.#publish();
+      };
+
+      toggleShowLevel = () => {
+        this.setShowLevel(this.#settings.showLevel !== true);
       };
 
       exportText = (sessionId) => {
@@ -4323,9 +5976,50 @@ toggleSession = (cardId) => {
         }
       };
 
+      openTerminalStream = (sessionId) => {
+        if (this.#disposed || typeof sessionId !== 'string' || sessionId === '') return null;
+        // `screen=1` requests the serialized screen snapshot before live bytes
+        // and lets the Host skip the legacy raw replay for this subscriber.
+        return this.#openWebSocket(
+          `${SSH_TERMINAL_STREAM_PATH}?sessionId=${encodeURIComponent(sessionId)}&screen=1`,
+        );
+      };
+
+      sendTerminalInput = (sessionId, data) => {
+        if (this.#disposed) {
+          return Promise.resolve({ ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } });
+        }
+        if (typeof data !== 'string' || data.length === 0) {
+          return Promise.resolve({ ok: true, value: { bytesWritten: 0 } });
+        }
+        if (this.#terminalInput === null) {
+          return Promise.resolve({
+            ok: false,
+            error: { code: 'ssh/terminal-input-unavailable', message: 'terminal input is unavailable' },
+          });
+        }
+        try {
+          return Promise.resolve(this.#terminalInput({ sessionId, data, encoding: 'utf8' }));
+        } catch (error) {
+          return Promise.resolve({ ok: false, error: errorFromThrow(error) });
+        }
+      };
+
+      resizeTerminal = (sessionId, cols, rows) => {
+        if (this.#disposed || this.#terminalResize === null) return Promise.resolve(null);
+        try {
+          return Promise.resolve(this.#terminalResize({ sessionId, cols, rows }));
+        } catch (error) {
+          return Promise.resolve({ ok: false, error: errorFromThrow(error) });
+        }
+      };
+
       getSettings = () => this.#settings;
 
       getSettingsDraft = () => this.#settingsDraft;
+
+      /** Current SSH rollout mode: `terminal` or `legacy`. */
+      getSshTerminalMode = () => normalizeSshTerminalMode(this.#settings.sshTerminalMode);
 
       updateSettingsDraft = (patch) => {
         if (this.#disposed || patch === null || typeof patch !== 'object') return;
@@ -4356,7 +6050,13 @@ toggleSession = (cardId) => {
           maxBytes: numberOrValue(draft.maxBytes),
           autoReconnect: booleanValue(draft.autoReconnect),
           defaultRawMode: booleanValue(draft.defaultRawMode),
+          autoScroll: booleanValue(draft.autoScroll),
+          showTimestamps: booleanValue(draft.showTimestamps),
+          showDirection: booleanValue(draft.showDirection),
+          showLevel: booleanValue(draft.showLevel),
+          sessionScope: draft.sessionScope === 'project' ? 'project' : 'all',
           sendMode: draft.sendMode === 'cli' ? 'cli' : 'composer',
+          sshTerminalMode: normalizeSshTerminalMode(draft.sshTerminalMode),
         };
         const result = typeof this.#settingsStore.save === 'function'
           ? this.#settingsStore.save(patch)
@@ -4372,6 +6072,12 @@ toggleSession = (cardId) => {
         }
         this.#settings = result.value ?? (typeof this.#settingsStore.get === 'function' ? this.#settingsStore.get() : this.#settings);
         this.#settingsDraft = Object.freeze({ ...this.#settings });
+        const autoScroll = this.#settings.autoScroll !== false;
+        const rawMode = this.#settings.defaultRawMode === true;
+        for (const record of this.#sessions.values()) {
+          record.autoScroll = autoScroll;
+          record.rawMode = rawMode;
+        }
         this.#settingsStatus = Object.freeze({ type: 'saved', message: '' });
         this.#settingsError = '';
         this.#settingsLoadErrors = EMPTY_LINES;
@@ -4412,6 +6118,9 @@ toggleSession = (cardId) => {
         this.#sshController?.abort();
         this.#sshController = null;
         this.#sshStatus = 'idle';
+        this.#newSessionOpen = false;
+        this.#newSessionStep = 'choose';
+        this.#newSessionDraft = null;
         for (const controller of this.#openControllers.values()) controller.abort();
         for (const controller of this.#closeControllers.values()) controller.abort();
         this.#openControllers.clear();
@@ -4516,6 +6225,9 @@ toggleSession = (cardId) => {
           port: isSsh ? record.port : 0,
           label: isSsh ? record.label : '',
           identityFile: isSsh ? record.identityFile : '',
+          terminal: isSsh && record.terminal === true,
+          cols: isSsh ? record.cols : 0,
+          rows: isSsh ? record.rows : 0,
           state: record.state,
           status: record.state,
           statusMessage: record.statusMessage,
@@ -4607,6 +6319,9 @@ toggleSession = (cardId) => {
             port: activeView.port,
             label: activeView.label,
             identityFile: activeView.identityFile,
+            terminal: activeView.terminal,
+            cols: activeView.cols,
+            rows: activeView.rows,
             lines: activeView.lines,
             visibleLines: activeView.visibleLines,
             filteredCount: activeView.filteredCount,
@@ -4660,6 +6375,11 @@ toggleSession = (cardId) => {
             ?? this.#settings.defaultBaudRate,
           sessions: Object.freeze(sessions),
           sessionCards: Object.freeze(cards),
+          history: Object.freeze(this.#visibleArchivedHistory()),
+          archivedHistory: Object.freeze(this.#visibleArchivedHistory()),
+          reusableDevices: Object.freeze(this.#reusableDevices()),
+          historyOpen: this.#historyOpen,
+          archiveView: this.#archiveView,
           activeSessionId: this.#activeSessionId,
           activeCardId: this.#activeCardId,
           tabs: Object.freeze([...this.#tabs]),
@@ -4681,8 +6401,14 @@ toggleSession = (cardId) => {
           sshStatus: this.#sshStatus,
           sshError: this.#sshError,
           sshAvailable: this.#sshAvailable,
+          sshProfiles: Object.freeze([...this.#sshProfiles]),
+          sshProfilesStatus: this.#sshProfilesStatus,
+          sshProfilesError: this.#sshProfilesError,
+          sshHostKeyChanges: Object.freeze([...this.#sshHostKeyChanges]),
+          sshHostKeyNotice: this.#sshHostKeyNotice,
           settings: this.#settings,
           settingsDraft: this.#settingsDraft,
+          sshTerminalMode: normalizeSshTerminalMode(this.#settings.sshTerminalMode),
           settingsStatus: this.#settingsStatus,
           settingsError: this.#settingsError,
           settingsLoadErrors: Object.freeze([...(Array.isArray(this.#settingsLoadErrors) ? this.#settingsLoadErrors : EMPTY_LINES)]),
@@ -4801,15 +6527,12 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-brand-mark {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  background: var(--dsl-primary);
-  color: var(--dsl-on-primary);
-  box-shadow: var(--dsl-shadow);
+  width: 28px;
+  height: 28px;
+  color: var(--dsl-text);
   flex: none;
 }
-.dsl-brand-mark svg { width: 18px; height: 18px; }
+.dsl-brand-mark svg { width: 20px; height: 20px; }
 .dsl-brand-name {
   font-size: 15px;
   font-weight: 600;
@@ -4819,24 +6542,7 @@ const PANEL_CSS = `.dsl-panel {
   text-overflow: ellipsis;
 }
 .dsl-appbar-spacer { flex: 1; min-width: 4px; }
-.dsl-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 999px;
-  background: var(--dsl-surface);
-  color: var(--dsl-muted);
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 48%;
-  min-width: 0;
-  flex: 0 1 auto;
-}
+.dsl-appbar-controls { display: flex; align-items: center; gap: 6px; flex: none; }
 .dsl-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dsl-success); flex: none; }
 .dsl-dot-amber { background: var(--dsl-warn); }
 .dsl-dot-blue { background: var(--dsl-primary); }
@@ -4895,6 +6601,124 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-tag-red { background: var(--dsl-danger-soft); color: var(--dsl-danger); }
 .dsl-tag-ai { background: var(--dsl-ai-soft); color: var(--dsl-ai-ink); }
 .dsl-session-list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dsl-rail-empty { flex: 1; min-height: 0; display: grid; place-items: center; padding: 18px 0; }
+.dsl-rail-empty-card {
+  width: 100%;
+  min-height: 112px;
+  padding: 16px 10px;
+  border: 1px dashed var(--dsl-line-strong);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dsl-surface-muted) 55%, transparent);
+  color: var(--dsl-muted);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+}
+.dsl-rail-empty-card:hover {
+  border-color: var(--dsl-primary);
+  background: color-mix(in srgb, var(--dsl-primary) 6%, var(--dsl-surface));
+  color: var(--dsl-primary);
+}
+.dsl-rail-empty-plus {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--dsl-line-strong);
+  border-radius: 50%;
+  background: var(--dsl-surface);
+}
+.dsl-rail-empty-plus svg { width: 16px; height: 16px; }
+.dsl-rail-empty-label { font-size: 12px; }
+.dsl-origin-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex: none;
+}
+.dsl-origin-ai { background: var(--dsl-ai-soft); color: var(--dsl-ai-ink); }
+.dsl-origin-human { background: var(--dsl-warn-soft); color: var(--dsl-warn); }
+.dsl-origin-unknown { background: var(--dsl-surface-muted); color: var(--dsl-muted); }
+.dsl-history {
+  flex: none;
+  border-top: 1px solid var(--dsl-line);
+  padding-top: 3px;
+}
+.dsl-history > summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 2px;
+  color: var(--dsl-muted);
+  font-size: 12px;
+  cursor: default;
+  list-style: none;
+}
+.dsl-history > summary::-webkit-details-marker { display: none; }
+.dsl-history > summary svg { width: 13px; height: 13px; }
+.dsl-history-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.dsl-rail-subsection { border-top: 1px solid var(--dsl-line); margin-top: 6px; padding-top: 7px; }
+.dsl-rail-subtitle { color: var(--dsl-muted); font-size: 10px; font-weight: 600; letter-spacing: .03em; padding: 0 2px 4px; }
+.dsl-reusable-list { display: flex; flex-direction: column; gap: 2px; }
+.dsl-reusable-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  border: 0;
+  border-radius: 5px;
+  padding: 4px 3px;
+  background: transparent;
+  color: var(--dsl-text);
+  text-align: left;
+  cursor: pointer;
+}
+.dsl-reusable-item:hover { background: var(--dsl-surface-muted); }
+.dsl-reusable-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; flex: 1; }
+.dsl-reusable-main b,
+.dsl-reusable-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsl-reusable-main b { font: 600 11px/1.3 var(--dsl-font-mono); }
+.dsl-reusable-main span { color: var(--dsl-muted); font-size: 10px; }
+.dsl-history-empty { color: var(--dsl-muted); font-size: 11px; padding: 8px 6px; }
+.dsl-history-list { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 4px; }
+.dsl-history-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 3px 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsl-text);
+  text-align: left;
+}
+.dsl-history-item:hover { background: var(--dsl-surface-muted); }
+.dsl-history-row { display: flex; align-items: stretch; gap: 3px; }
+.dsl-history-row .dsl-history-item { flex: 1 1 auto; min-width: 0; }
+.dsl-history-record {
+  flex: none;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsl-muted);
+  font-size: 10px;
+  padding: 0 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.dsl-history-record:hover { background: var(--dsl-surface-muted); color: var(--dsl-text); }
+.dsl-history-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.dsl-history-main b { font: 600 12px/1.3 var(--dsl-font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsl-history-main span { color: var(--dsl-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsl-session {
   min-width: 0;
   border: 1px solid var(--dsl-line);
@@ -4904,7 +6728,10 @@ const PANEL_CSS = `.dsl-panel {
   overflow: hidden;
 }
 .dsl-session.dsl-expanded { border-color: color-mix(in srgb, var(--dsl-primary) 35%, var(--dsl-line)); }
-.dsl-session.dsl-active-session .dsl-session-summary { box-shadow: inset 2px 0 0 var(--dsl-primary); }
+.dsl-session.dsl-active-session {
+  border-color: color-mix(in srgb, var(--dsl-primary) 32%, var(--dsl-line));
+  background: var(--dsl-surface-muted);
+}
 .dsl-session.dsl-session-error { border-color: color-mix(in srgb, var(--dsl-danger) 40%, var(--dsl-line)); }
 .dsl-session-summary {
   display: flex;
@@ -4979,18 +6806,6 @@ const PANEL_CSS = `.dsl-panel {
   background: var(--dsl-success-soft);
 }
 .dsl-presence-summary.dsl-presence-restored b { color: var(--dsl-success-ink); }
-.dsl-presence-hint {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-  margin: 2px 0 6px;
-  color: var(--dsl-muted);
-  font-size: 11px;
-  line-height: 1.45;
-}
-.dsl-presence-hint-text { flex: 1 1 100%; }
-.dsl-presence-error { flex: 1 1 100%; color: var(--dsl-danger); }
 .dsl-field {
   display: grid;
   grid-template-columns: 58px minmax(0, 1fr);
@@ -5110,6 +6925,33 @@ const PANEL_CSS = `.dsl-panel {
   container-type: inline-size;
   container-name: dsl-terminal;
 }
+.dsl-terminal-empty {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  padding: 24px;
+  background: var(--dsl-surface);
+}
+.dsl-terminal-empty-art { color: var(--dsl-faint); opacity: 0.45; }
+.dsl-terminal-empty-art svg { width: 42px; height: 42px; }
+.dsl-terminal-empty-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  background: var(--dsl-surface);
+  color: var(--dsl-text);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.dsl-terminal-empty-action:hover { background: var(--dsl-surface-muted); border-color: var(--dsl-line-strong); }
 .dsl-terminal-tabs {
   display: flex;
   align-items: center;
@@ -5189,6 +7031,116 @@ const PANEL_CSS = `.dsl-panel {
 }
 .dsl-tab-new:hover { border-color: var(--dsl-primary); color: var(--dsl-primary); }
 .dsl-tab-new svg { width: 14px; height: 14px; }
+.dsl-new-session-entry {
+  width: auto;
+  padding: 0 8px;
+  display: inline-flex;
+  gap: 4px;
+  border-style: solid;
+  font-size: 12px;
+}
+.dsl-new-session-entry svg { width: 12px; height: 12px; }
+.dsl-history-picker { position: relative; flex: none; }
+.dsl-history-summary { height: 28px; padding: 0 8px; font-size: 12px; }
+.dsl-history-picker:not([open]) .dsl-tab-picker-menu { display: none; }
+.dsl-history-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsl-text);
+  text-align: left;
+  font-size: 12px;
+}
+.dsl-history-menu-item:hover { background: var(--dsl-surface-muted); }
+.dsl-tab-picker { display: none; position: relative; flex: 0 0 auto; min-width: 0; }
+.dsl-tab-picker-summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  max-width: 260px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  background: var(--dsl-surface);
+  color: var(--dsl-text);
+  cursor: pointer;
+  list-style: none;
+}
+.dsl-tab-picker-summary::-webkit-details-marker { display: none; }
+.dsl-tab-picker-summary:hover { border-color: var(--dsl-line-strong); }
+.dsl-tab-picker-summary svg { margin-left: auto; flex: none; color: var(--dsl-muted); transition: transform .16s ease; }
+.dsl-tab-picker[open] .dsl-tab-picker-summary svg { transform: rotate(180deg); }
+.dsl-tab-picker-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 12px/1.2 var(--dsl-font-mono);
+}
+.dsl-tab-picker-count {
+  flex: none;
+  color: var(--dsl-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.dsl-tab-picker-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: auto;
+  z-index: 30;
+  min-width: 220px;
+  max-width: min(420px, 82vw);
+  max-height: 280px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 8px;
+  background: var(--dsl-surface);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--dsl-text) 18%, transparent);
+}
+.dsl-tab-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsl-text);
+  text-align: left;
+  font-size: 12px;
+}
+.dsl-tab-picker-item:hover { background: var(--dsl-surface-muted); }
+.dsl-tab-picker-item.dsl-on {
+  background: color-mix(in srgb, var(--dsl-primary) 10%, var(--dsl-surface));
+  color: var(--dsl-primary);
+}
+.dsl-tab-picker-port { font-family: var(--dsl-font-mono); flex: none; }
+.dsl-tab-picker-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsl-muted);
+}
+.dsl-tab-picker-state { margin-left: auto; flex: none; color: var(--dsl-muted); font-size: 12px; }
+.dsl-tab-picker-item.dsl-on .dsl-tab-picker-name,
+.dsl-tab-picker-item.dsl-on .dsl-tab-picker-state { color: var(--dsl-primary); }
+.dsl-tab-picker:not([open]) .dsl-tab-picker-menu { display: none; }
+.dsl-tab-scroll .dsl-term-tab:nth-child(n+5) { display: none; }
+.dsl-terminal-tabs:has(.dsl-tab-scroll .dsl-term-tab:nth-child(5)) .dsl-tab-picker { display: block; }
 .dsl-tabs-spacer { flex: 1; min-width: 8px; }
 .dsl-send-mode,
 .dsl-layout-switch {
@@ -5218,18 +7170,6 @@ const PANEL_CSS = `.dsl-panel {
 }
 .dsl-layout-switch .dsl-icon-btn { width: 26px; height: 26px; border-radius: 4px; }
 .dsl-layout-switch .dsl-icon-btn.dsl-on { background: var(--dsl-surface); color: var(--dsl-primary); box-shadow: var(--dsl-shadow); }
-.dsl-terminal-subbar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  min-height: 40px;
-  padding: 0 10px;
-  border-bottom: 1px solid var(--dsl-line);
-  flex: none;
-  flex-wrap: wrap;
-  row-gap: 5px;
-}
 .dsl-search { position: relative; flex: 1 1 auto; min-width: 100px; max-width: 380px; }
 .dsl-search svg {
   position: absolute;
@@ -5279,8 +7219,6 @@ const PANEL_CSS = `.dsl-panel {
 }
 .dsl-filter-summary b { color: var(--dsl-text); font-weight: 500; }
 .dsl-filter-summary svg { width: 13px; height: 13px; }
-.dsl-subbar-spacer { flex: 1; }
-.dsl-line-count { color: var(--dsl-muted); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .dsl-mini-btn {
   display: inline-flex;
   align-items: center;
@@ -5329,12 +7267,10 @@ const PANEL_CSS = `.dsl-panel {
   container-name: dsl-pane;
 }
 .dsl-split-area[data-layout="single"] .dsl-pane { border: 0; border-radius: 0; }
-.dsl-pane.dsl-pane-active { border-color: var(--dsl-primary); box-shadow: inset 2px 0 0 var(--dsl-primary); }
+.dsl-pane.dsl-pane-active { border-color: var(--dsl-primary); }
 .dsl-pane.dsl-pane-secondary-split {
   border-color: color-mix(in srgb, var(--dsl-accent) 45%, var(--dsl-line));
-  box-shadow: inset 2px 0 0 var(--dsl-accent);
 }
-.dsl-pane.dsl-pane-active.dsl-pane-secondary-split { box-shadow: inset 2px 0 0 var(--dsl-accent); }
 .dsl-pane-actions {
   display: flex;
   align-items: center;
@@ -5356,12 +7292,56 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-pane-actions .dsl-icon-btn svg { width: 14px; height: 14px; }
 .dsl-pane-actions .dsl-filter-summary { height: 25px; padding: 0 6px; font-size: 12px; }
 .dsl-pane-actions .dsl-filter-summary svg { width: 12px; height: 12px; }
+.dsl-pane-actions .dsl-mini-btn { height: 25px; padding: 0 6px; font-size: 12px; gap: 4px; }
+.dsl-pane-actions .dsl-mini-btn svg { width: 12px; height: 12px; }
+.dsl-pane-actions .dsl-mini-btn.dsl-icon-only {
+  width: 25px;
+  padding: 0;
+  justify-content: center;
+  font-size: 13px;
+}
+.dsl-export-menu { position: relative; flex: none; }
+.dsl-export-menu > summary { list-style: none; }
+.dsl-export-menu > summary::-webkit-details-marker { display: none; }
+.dsl-export-menu-list {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 40;
+  min-width: 170px;
+  padding: 4px;
+  border: 1px solid var(--dsl-line);
+  border-radius: 7px;
+  background: var(--dsl-surface);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--dsl-text) 18%, transparent);
+}
+.dsl-export-menu:not([open]) .dsl-export-menu-list { display: none; }
+.dsl-export-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--dsl-text);
+  font-size: 12px;
+  text-align: left;
+}
+.dsl-export-menu-item:hover { background: var(--dsl-surface-muted); }
+.dsl-export-menu-item svg { width: 13px; height: 13px; color: var(--dsl-muted); }
+.dsl-pane-actions .dsl-pane-search { flex: 1 1 150px; max-width: 240px; min-width: 110px; }
+.dsl-pane-actions .dsl-pane-search input { height: 26px; padding: 0 8px 0 26px; }
+.dsl-pane-actions .dsl-pane-search svg { top: 7px; left: 7px; width: 13px; height: 13px; }
 .dsl-pane-metric { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 12px; }
 .dsl-pane-metric b { color: var(--dsl-text); font: 600 12px/1 var(--dsl-font-mono); font-variant-numeric: tabular-nums; }
 .dsl-log {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
+  padding-bottom: 4px;
   font-family: var(--dsl-font-mono);
   font-size: 12px;
   line-height: 1.65;
@@ -5381,21 +7361,15 @@ const PANEL_CSS = `.dsl-panel {
   min-height: 27px;
   padding: 3px 10px;
   border-bottom: 1px solid var(--dsl-surface-muted);
-  border-left: 2px solid transparent;
   font-variant-numeric: tabular-nums;
   cursor: default;
 }
 .dsl-log-row:hover { background: var(--dsl-surface-muted); }
 .dsl-log-row.dsl-selected {
   background: color-mix(in srgb, var(--dsl-primary) 8%, var(--dsl-surface));
-  box-shadow: inset 2px 0 0 var(--dsl-primary);
 }
-.dsl-log-row.dsl-source-agent { box-shadow: inset 2px 0 0 var(--dsl-ai); }
-.dsl-log-row.dsl-source-flash { box-shadow: inset 2px 0 0 var(--dsl-accent); }
-.dsl-log-row.dsl-log-line-human { border-left-color: var(--dsl-warn); }
 .dsl-log-row.dsl-log-event {
-  background: var(--dsl-success-soft);
-  box-shadow: inset 2px 0 0 var(--dsl-success);
+  background: var(--dsl-surface-muted);
 }
 .dsl-log-row.dsl-log-event .dsl-log-msg { color: var(--dsl-success-ink); }
 .dsl-log-time { color: var(--dsl-muted); padding-top: 1px; white-space: nowrap; }
@@ -5671,44 +7645,106 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-sheet-head .dsl-spacer { flex: 1; }
 .dsl-sheet-body { display: flex; flex-direction: column; gap: 6px; }
 .dsl-sheet .dsl-field { grid-template-columns: 156px minmax(0, 1fr); }
-.dsl-sheet-hint { color: var(--dsl-muted); font-size: 12px; line-height: 1.6; }
 .dsl-sheet-status { color: var(--dsl-success); font-size: 12px; }
 .dsl-sheet-status.dsl-sheet-error { color: var(--dsl-danger); }
 .dsl-sheet-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .dsl-sheet-actions .dsl-spacer { flex: 1; }
 .dsl-sheet-actions .dsl-btn { width: auto; }
+.dsl-archive-sheet { width: min(920px, calc(100vw - 40px)); max-height: min(760px, calc(100vh - 80px)); }
+.dsl-archive-meta { color: var(--dsl-muted); font-size: 11px; margin: 2px 0 8px; }
+.dsl-archive-body {
+  min-height: 180px;
+  max-height: min(560px, calc(100vh - 230px));
+  overflow: auto;
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  background: var(--dsl-surface-muted);
+}
+.dsl-archive-terminal {
+  height: min(480px, calc(100vh - 270px));
+  min-height: 200px;
+  padding: 4px 6px;
+  background: var(--dsl-surface-muted);
+}
+.dsl-archive-terminal .xterm { height: 100%; }
+.dsl-archive-lines {
+  margin: 0;
+  padding: 8px 10px;
+  color: var(--dsl-text);
+  font: 12px/1.5 var(--dsl-font-mono);
+  white-space: pre;
+  tab-size: 4;
+}
+.dsl-archive-line {
+  min-height: 1.5em;
+  padding: 0 5px;
+  border-radius: 3px;
+  white-space: pre;
+}
+.dsl-archive-line-agent {
+  background: var(--dsl-ai-soft);
+  color: var(--dsl-ai-ink);
+}
+.dsl-archive-line-human {
+  background: var(--dsl-warn-soft);
+  color: var(--dsl-warn);
+}
+.dsl-archive-terminal-wrap {
+  position: relative;
+  height: min(560px, calc(100vh - 230px));
+  min-height: 180px;
+  background: var(--dsl-bg);
+}
+.dsl-archive-terminal {
+  position: absolute;
+  inset: 0;
+  padding: 4px 6px;
+  overflow: hidden;
+}
+.dsl-archive-terminal .xterm { height: 100%; }
+.dsl-archive-fallback {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  overflow: auto;
+  background: var(--dsl-bg);
+  color: var(--dsl-text);
+  font: 12px/1.5 var(--dsl-font-mono);
+  white-space: pre;
+}
+.dsl-archive-empty { padding: 24px 14px; color: var(--dsl-muted); font-size: 12px; }
 .dsl-level-row { display: flex; gap: 12px; flex-wrap: wrap; }
 .dsl-level-check { display: inline-flex; align-items: center; gap: 5px; color: var(--dsl-muted); font-size: 12px; }
 .dsl-level-check input { accent-color: var(--dsl-primary); }
 .dsl-source-agent { color: var(--dsw-alias-json-tree-keyword); }
 .dsl-source-human { color: var(--dsw-alias-state-warn-primary); }
-.dsl-rail-action {
-  display: inline-flex;
-  align-items: center;
+.dsl-new-session-summary { cursor: default; }
+.dsl-new-session-body { display: flex; flex-direction: column; gap: 6px; }
+.dsl-new-session-choices {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.dsl-new-session-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   gap: 4px;
-  height: 24px;
-  padding: 0 7px;
+  min-width: 0;
+  padding: 9px;
   border: 1px solid var(--dsl-line);
-  border-radius: 6px;
+  border-radius: 7px;
   background: var(--dsl-surface-muted);
-  color: var(--dsl-muted);
-  font-size: 11px;
-  font-weight: 600;
-  white-space: nowrap;
-  flex: none;
+  color: var(--dsl-text);
+  text-align: left;
 }
-.dsl-rail-action:hover { color: var(--dsl-text); border-color: var(--dsl-line-strong); }
-.dsl-rail-action.dsl-on {
+.dsl-new-session-choice:hover {
   border-color: var(--dsl-primary);
-  color: var(--dsl-primary);
-  background: color-mix(in srgb, var(--dsl-primary) 10%, transparent);
+  background: color-mix(in srgb, var(--dsl-primary) 8%, var(--dsl-surface));
 }
-.dsl-rail-head .dsl-tag {
-  max-width: 96px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: 0 1 auto;
-}
+.dsl-new-session-choice b { font-size: 12.5px; }
+.dsl-new-session-choice-icon { display: flex; color: var(--dsl-primary); }
+.dsl-new-session-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px; }
 .dsl-ssh-form {
   display: flex;
   flex-direction: column;
@@ -5728,9 +7764,48 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-ssh-draft-body .dsl-ssh-form-actions { margin-top: 2px; }
 .dsl-ssh-draft-body .dsl-btn { width: auto; }
 .dsl-ssh-form-actions .dsl-btn { width: auto; }
-.dsl-ssh-note { color: var(--dsl-muted); font-size: 11px; line-height: 1.45; }
 .dsl-ssh-error { color: var(--dsl-danger); font-size: 11px; line-height: 1.45; }
 .dsl-ssh-error code { color: var(--dsl-muted); font-size: 10.5px; }
+.dsl-key-status {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  white-space: nowrap;
+  color: var(--dsl-muted);
+  background: var(--dsl-surface-muted);
+}
+.dsl-key-status-managed { color: var(--dsl-success-ink); background: var(--dsl-success-soft); }
+.dsl-key-status-external { color: var(--dsl-ai-ink); background: var(--dsl-ai-soft); }
+.dsl-key-status-warn { color: var(--dsl-warn); background: var(--dsl-warn-soft); }
+.dsl-ssh-hostkey-notice {
+  border: 1px solid color-mix(in srgb, var(--dsl-warn) 38%, transparent);
+  background: var(--dsl-warn-soft);
+  color: var(--dsl-muted);
+  border-radius: 6px;
+  padding: 7px 8px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.dsl-ssh-hostkey-notice b { color: var(--dsl-warn); font-weight: 600; }
+.dsl-ssh-hostkey-values { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; }
+.dsl-ssh-hostkey-values code { font-family: var(--dsl-font-mono); font-size: 10px; word-break: break-all; }
+.dsl-ssh-repair-hint { color: var(--dsl-warn); font-size: 11px; line-height: 1.45; }
+.dsl-ssh-hostkey-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--dsl-warn);
+  background: var(--dsl-warn-soft);
+  border: 1px solid color-mix(in srgb, var(--dsl-warn) 42%, transparent);
+}
 .dsl-field code,
 .dsl-ssh-body code {
   display: block;
@@ -5756,7 +7831,6 @@ const PANEL_CSS = `.dsl-panel {
   .dsl-rail { max-height: 42vh; padding-right: 0; }
   .dsl-terminal-card { min-height: 430px; }
   .dsl-brand-name { font-size: 14px; }
-  .dsl-status-pill { max-width: 44%; padding: 0 8px; }
   .dsl-sidebar-collapsed .dsl-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .dsl-sidebar-collapsed .dsl-terminal-card { min-height: 0; }
 }
@@ -5765,18 +7839,16 @@ const PANEL_CSS = `.dsl-panel {
   .dsl-brand { gap: 6px; }
   .dsl-brand-mark { width: 26px; height: 26px; }
   .dsl-brand-name { font-size: 13px; }
-  .dsl-status-pill { max-width: 46%; }
   .dsl-rail-title, .dsl-rail-count { font-size: 12px; }
   .dsl-scrim { padding: 12px 8px; }
+}
+@container dsl-terminal (max-width: 620px) {
+  .dsl-tab-scroll .dsl-term-tab:nth-child(n+3) { display: none; }
+  .dsl-terminal-tabs:has(.dsl-tab-scroll .dsl-term-tab:nth-child(3)) .dsl-tab-picker { display: block; }
 }
 @container dsl-terminal (max-width: 560px) {
   .dsl-terminal-tabs { flex-wrap: wrap; min-height: 0; row-gap: 5px; }
   .dsl-tab-scroll { flex-basis: 100%; order: 1; }
-  .dsl-send-mode { order: 2; }
-  .dsl-layout-switch { order: 3; margin-left: auto; }
-  .dsl-terminal-subbar { flex-wrap: wrap; padding: 6px 8px; row-gap: 5px; }
-  .dsl-search { max-width: none; flex-basis: 100%; }
-  .dsl-line-count { display: none; }
   .dsl-log-row { grid-template-columns: 90px 30px 30px minmax(0, 1fr); padding: 3px 6px; }
   .dsl-pane-actions { gap: 1px; padding: 0 4px; }
   .dsl-pane-actions .dsl-icon-btn { width: 24px; height: 24px; }
@@ -5807,6 +7879,9 @@ const PANEL_CSS = `.dsl-panel {
 `;
 const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ current: null });
     const useEffectSafe = typeof React.useEffect === 'function' ? React.useEffect : () => {};
+    const useStateSafe = typeof React.useState === 'function'
+      ? React.useState
+      : (initial) => [typeof initial === 'function' ? initial() : initial, () => {}];
 
     function SerialLogIcon({ size = 16, active = false } = {}) {
       return h('svg', {
@@ -5905,12 +7980,27 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
       ]);
     }
 
+    function PasteGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [
+        h('rect', { x: 4.5, y: 5.5, width: 15, height: 15, rx: 2, key: 'board' }),
+        h('path', { d: 'M9 5.5V4a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 4v1.5', key: 'clip' }),
+        h('path', { d: 'M12 10v5m-2.5-2.5L12 15l2.5-2.5', key: 'arrow' }),
+      ]);
+    }
+
     function RefreshGlyph({ size = 15 } = {}) {
       return ToolGlyph({ size }, [
         h('path', { d: 'M20 11a8 8 0 0 0-14.9-4L3 10', key: 'left' }),
         h('path', { d: 'M3 5v5h5', key: 'left-head' }),
         h('path', { d: 'M4 13a8 8 0 0 0 14.9 4L21 14', key: 'right' }),
         h('path', { d: 'M21 19v-5h-5', key: 'right-head' }),
+      ]);
+    }
+
+    function HistoryGlyph({ size = 15 } = {}) {
+      return ToolGlyph({ size }, [
+        h('path', { d: 'M4 12a8 8 0 1 0 2.3-5.7L4 8', key: 'arc' }),
+        h('path', { d: 'M4 4v4h4', key: 'arrow' }),
       ]);
     }
 
@@ -6177,7 +8267,7 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
       return 'dsl-tag dsl-tag-orange';
     }
 
-    function renderPresenceEventLine(t, session, line, index) {
+    function renderPresenceEventLine(t, session, line, index, display = {}) {
       const info = presenceEventInfo(t, line);
       if (info === null) return null;
       const lineKey = Number.isInteger(line.id) ? line.id : index;
@@ -6186,6 +8276,11 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
         pieces.push(h('span', { className: presenceEventClass(info.event), key: 'event-tag' }, info.tag));
       }
       if (info.text !== '') pieces.push(info.text);
+      const cells = [];
+      if (display.showTime === true) cells.push(h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))));
+      if (display.showDirection === true) cells.push(h('span', { className: 'dsl-log-dir dsl-sys' }, 'SYS'));
+      if (display.showLevel === true) cells.push(h('span', { className: 'dsl-log-level' }, '\u00b7'));
+      cells.push(h('span', { className: 'dsl-log-msg' }, pieces));
       return h('div', {
         className: 'dsl-log-row dsl-log-event',
         key: lineKey,
@@ -6194,13 +8289,9 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
         'data-dsl-source': 'device',
         'data-dsl-event': info.event,
         title: line.text,
+        style: { gridTemplateColumns: display.columns },
         onClick: () => {},
-      },
-        h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))),
-        h('span', { className: 'dsl-log-dir dsl-sys' }, 'SYS'),
-        h('span', { className: 'dsl-log-level' }, '·'),
-        h('span', { className: 'dsl-log-msg' }, pieces),
-      );
+      }, ...cells);
     }
 
     function downloadLogText(text, filename) {
@@ -6242,6 +8333,21 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
       if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') return true;
       if (target.isContentEditable === true) return true;
       return typeof target.getAttribute === 'function' && target.getAttribute('contenteditable') === 'true';
+    }
+
+    /**
+     * True when a key event originates from the xterm host or the terminal's
+     * own search/copy controls. Panel-wide shortcuts must not steal those keys
+     * from the terminal: Ctrl+S/F/K/C etc. have terminal meanings.
+     */
+    function eventTargetIsTerminal(target) {
+      if (target === null || typeof target !== 'object' || typeof target.closest !== 'function') return false;
+      try {
+        return target.closest('[data-dsl-terminal-host]') !== null
+          || target.closest('[data-dsl-terminal-controls]') !== null;
+      } catch {
+        return false;
+      }
     }
 
     function sendErrorLabel(t, session) {
@@ -6295,10 +8401,23 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
     }
 
     function renderLogLine(t, logModel, session, line, index) {
+      const display = typeof logModel.getSettings === 'function' ? logModel.getSettings() : {};
+      const showTime = display.showTimestamps === true;
+      const showDirection = display.showDirection === true;
+      const showLevel = display.showLevel === true;
+      const columns = [
+        showTime ? '96px' : null,
+        showDirection ? '42px' : null,
+        showLevel ? '42px' : null,
+        'minmax(0, 1fr)',
+      ].filter(Boolean).join(' ');
       if (isPresenceEventLine(line)) {
-        return renderPresenceEventLine(t, session, line, index);
+        return renderPresenceEventLine(t, session, line, index, { showTime, showDirection, showLevel, columns });
       }
-      const parsed = session.rawMode ? null : parseEspLogLine(line.text);
+      const rawText = typeof line.text === 'string' ? line.text : String(line.text ?? '');
+      const overlong = line.truncated === true || rawText.length > MAX_RENDER_LINE_CHARS;
+      const displayText = overlong ? rawText.slice(0, MAX_RENDER_LINE_CHARS) : rawText;
+      const parsed = session.rawMode ? null : parseEspLogLine(displayText);
       const isTx = line.direction === 'tx' || line.kind === 'tx';
       const source = normalizeSource(line.source) || (isTx ? 'human' : null);
       const direction = isTx ? 'tx' : (source === 'agent' || source === 'flash' ? 'sys' : 'rx');
@@ -6321,23 +8440,25 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
           ...renderHighlightedText(`${parsed.tag}: `, session.search, 'tag')));
         pieces.push(...renderAnsiText(parsed.message, session.search, 'msg'));
       } else {
-        pieces.push(...renderAnsiText(line.text, session.search, session.rawMode ? 'raw' : 'text'));
+        pieces.push(...renderAnsiText(displayText, session.search, session.rawMode ? 'raw' : 'text'));
       }
+      if (overlong) pieces.push(h('span', { className: 'dsl-muted', key: 'truncated' }, ' …'));
       const lineKey = Number.isInteger(line.id) ? line.id : index;
+      const cells = [];
+      if (showTime) cells.push(h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))));
+      if (showDirection) cells.push(h('span', { className: `dsl-log-dir dsl-${direction}` }, direction.toUpperCase()));
+      if (showLevel) cells.push(h('span', { className: `dsl-log-level${level ? ` dsl-lv-${level.toLowerCase()}` : ''}` }, level || '\u00b7'));
+      cells.push(h('span', { className: 'dsl-log-msg' }, pieces));
       return h('div', {
         className: classes.join(' '),
         key: lineKey,
         'data-dsl-line': lineKey,
         'data-dsl-direction': direction,
         'data-dsl-source': source ?? 'device',
-        title: line.text,
+        title: displayText,
+        style: { gridTemplateColumns: columns },
         onClick: () => logModel.toggleLine(line, session.id),
-      },
-        h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))),
-        h('span', { className: `dsl-log-dir dsl-${direction}` }, direction.toUpperCase()),
-        h('span', { className: `dsl-log-level${level ? ` dsl-lv-${level.toLowerCase()}` : ''}` }, level || '·'),
-        h('span', { className: 'dsl-log-msg' }, pieces),
-      );
+      }, ...cells);
     }
 
 function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs }) {
@@ -6361,6 +8482,2082 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
       );
     }
 
+    const SSH_TERMINAL_CSS = `
+.dsl-ssh-terminal {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  position: relative;
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsl-ssh-terminal[data-dsl-terminal-input-owner="human"]::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  z-index: 3;
+  background: #f59e0b;
+  pointer-events: none;
+}
+.dsl-ssh-terminal-controls {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+}
+.dsl-ssh-terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  min-width: 0;
+  min-height: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  overflow: hidden;
+}
+.dsl-ssh-terminal-bar .dsl-icon-btn {
+  width: 26px;
+  height: 26px;
+  color: var(--dsw-alias-label-secondary);
+}
+.dsl-ssh-terminal-bar .dsl-icon-btn:hover {
+  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
+  color: var(--dsw-alias-label-primary);
+}
+.dsl-ssh-terminal-bar .dsl-icon-btn[aria-pressed="true"] {
+  background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
+  color: var(--dsw-alias-state-business-primary);
+}
+.dsl-ssh-terminal-bar .dsl-spacer { flex: 1; min-width: 0; }
+.dsl-ssh-terminal-bar-status {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.dsl-ssh-terminal-input-status {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--dsw-alias-state-business-primary);
+}
+.dsl-ssh-terminal-input-status[data-dsl-terminal-input-owner="human"] {
+  color: var(--dsw-alias-state-warning-primary, var(--dsw-alias-label-secondary));
+}
+.dsl-ssh-terminal-events {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  min-width: 0;
+  min-height: 24px;
+  padding: 3px 6px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+  scrollbar-width: thin;
+}
+.dsl-ssh-terminal-events-latest {
+  animation: dsl-ssh-terminal-event-dismiss 4s ease forwards;
+}
+@keyframes dsl-ssh-terminal-event-dismiss {
+  0%, 82% { max-height: 32px; opacity: 1; }
+  100% { max-height: 0; min-height: 0; opacity: 0; padding-top: 0; padding-bottom: 0; border-bottom-width: 0; overflow: hidden; }
+}
+.dsl-ssh-terminal-event {
+  display: inline-flex;
+  flex: none;
+  gap: 4px;
+  align-items: baseline;
+  max-width: 320px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 18px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dsl-ssh-terminal-event b {
+  flex: none;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  text-transform: uppercase;
+}
+.dsl-ssh-terminal-event-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.dsl-ssh-terminal-event-agent {
+  background: var(--dsl-ai-soft);
+  color: var(--dsl-ai-ink);
+}
+.dsl-ssh-terminal-event-human {
+  background: var(--dsl-warn-soft);
+  color: var(--dsl-warn);
+}
+.dsl-ssh-terminal-bar .dsl-origin-badge {
+  flex: none;
+  margin-left: 4px;
+}
+.dsl-ssh-terminal-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+  margin-left: 4px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 10px;
+  white-space: nowrap;
+}
+.dsl-ssh-terminal-legend-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: #ede9fe;
+  border: 1px solid #5b21b6;
+}
+.dsl-ssh-terminal-legend-human .dsl-ssh-terminal-legend-swatch {
+  background: #f59e0b;
+  border-color: #d97706;
+}
+.dsl-ssh-terminal-search {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-1);
+}
+.dsl-ssh-terminal-search .dsl-search {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+.dsl-ssh-terminal-search .dsl-search input {
+  height: 26px;
+  padding: 0 8px 0 26px;
+  border-color: var(--dsw-alias-border-l1);
+  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-label-primary);
+}
+.dsl-ssh-terminal-search .dsl-search svg {
+  top: 6px;
+  left: 7px;
+  width: 13px;
+  height: 13px;
+}
+.dsl-ssh-terminal-search .dsl-icon-btn { width: 24px; height: 24px; }
+.dsl-ssh-terminal-search .dsl-icon-btn:disabled { opacity: .4; cursor: default; }
+.dsl-ssh-terminal-bar .dsl-icon-btn:focus-visible,
+.dsl-ssh-terminal-search .dsl-icon-btn:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+.dsl-ssh-terminal-search-count {
+  flex: none;
+  max-width: 72px;
+  overflow: hidden;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsl-ssh-terminal-host {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  background: var(--dsw-alias-bg-layer-1);
+}
+body[data-ds-dark-theme] .dsl-ssh-terminal,
+body[data-ds-dark-theme] .dsl-ssh-terminal-host {
+  background: #0f1115 !important;
+}
+.dsl-ssh-terminal-host .xterm {
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 4px 6px 2px;
+}
+.dsl-ssh-terminal-host .xterm-viewport {
+  background-color: transparent !important;
+  scrollbar-width: thin;
+}
+.dsl-ssh-terminal-host .xterm-viewport::-webkit-scrollbar { width: 8px; height: 8px; }
+.dsl-ssh-terminal-host .xterm-viewport::-webkit-scrollbar-track { background: transparent; }
+.dsl-ssh-ai-input {
+  border-radius: 2px;
+}
+.dsl-ssh-terminal-banner {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 8px 10px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  border-bottom: 1px solid var(--dsw-alias-border-l1);
+}
+.dsl-ssh-terminal-banner code {
+  font-size: 11px;
+  opacity: 0.8;
+}
+.dsl-ssh-raw-input {
+  margin: 8px;
+  padding: 7px 9px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2, var(--dsw-alias-bg-layer-1));
+  color: var(--dsw-alias-label-primary);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 12px;
+}
+.dsl-ssh-raw-input:focus-visible {
+  outline: 2px solid var(--dsw-alias-state-business-primary);
+  outline-offset: 1px;
+}
+@container dsl-pane (max-width: 340px) {
+  .dsl-ssh-terminal-bar { gap: 1px; padding: 0 3px; }
+  .dsl-ssh-terminal-bar .dsl-icon-btn { width: 24px; height: 24px; }
+  .dsl-ssh-terminal-search { padding: 3px 4px; }
+  .dsl-ssh-terminal-search-count { max-width: 54px; }
+}
+`;
+
+    /**
+     * Translate one DOM keyboard event to the bytes a terminal would send.
+     * Used only by the raw-key fallback when xterm.js cannot load; the normal
+     * xterm path forwards `terminal.onData` unchanged and never inspects keys.
+     */
+    function keyEventToBytes(event) {
+      if (event === null || typeof event !== 'object' || typeof event.key !== 'string') return null;
+      const key = event.key;
+      const ctrl = event.ctrlKey === true;
+      const alt = event.altKey === true;
+      const meta = event.metaKey === true;
+      const shift = event.shiftKey === true;
+      if (ctrl && !alt && !meta && !shift && /^[a-zA-Z]$/.test(key)) {
+        return String.fromCharCode(key.toUpperCase().charCodeAt(0) - 64);
+      }
+      if (key === 'Tab') return '\t';
+      if (key === 'Enter') return '\r';
+      if (key === 'Backspace') return '\x7f';
+      if (key === 'Escape') return '\x1b';
+      const named = {
+        ArrowUp: '\x1b[A',
+        ArrowDown: '\x1b[B',
+        ArrowRight: '\x1b[C',
+        ArrowLeft: '\x1b[D',
+        Home: '\x1b[H',
+        End: '\x1b[F',
+        PageUp: '\x1b[5~',
+        PageDown: '\x1b[6~',
+        Delete: '\x1b[3~',
+      };
+      if (Object.prototype.hasOwnProperty.call(named, key)) return named[key];
+      if (!ctrl && !alt && !meta && key.length === 1) return key;
+      return null;
+    }
+
+    let xtermModulePromise = null;
+
+    function isDshDarkTheme() {
+      try {
+        if (typeof document === 'undefined') return false;
+        const body = typeof document.querySelector === 'function' ? document.querySelector('body') : null;
+        if (body?.hasAttribute?.('data-ds-dark-theme') === true) return true;
+        if (typeof window !== 'undefined'
+          && typeof window.matchMedia === 'function'
+          && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          return true;
+        }
+        return typeof document.documentElement !== 'undefined'
+          && typeof getComputedStyle === 'function'
+          && getComputedStyle(document.documentElement).colorScheme === 'dark';
+      } catch {
+        return false;
+      }
+    }
+
+    function readSshTerminalTheme(element = null) {
+      const fallback = { foreground: '#1f2328', background: '#ffffff' };
+      if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return fallback;
+      const transparent = (value) => {
+        if (typeof value !== 'string') return true;
+        const text = value.trim().toLowerCase();
+        return text === '' || text === 'transparent'
+          || /^rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)$/.test(text);
+      };
+      const firstColor = (values) => {
+        for (const value of values) {
+          if (typeof value === 'string' && value.trim() !== '') return value.trim();
+        }
+        return '';
+      };
+      const readNodeTheme = (node) => {
+        if (node === null || node === undefined) return null;
+        try {
+          const styles = getComputedStyle(node);
+          return {
+            foreground: firstColor([
+              styles.getPropertyValue('--dsw-alias-label-primary'),
+              styles.getPropertyValue('--dsw-alias-label-secondary'),
+              styles.color,
+            ]),
+            background: firstColor([
+              styles.getPropertyValue('--dsw-alias-bg-primary'),
+              styles.getPropertyValue('--dsw-alias-bg-layer-1'),
+              styles.getPropertyValue('--dsw-alias-bg-layer-2'),
+              styles.backgroundColor,
+            ]),
+          };
+        } catch {
+          return null;
+        }
+      };
+      const isDark = (value) => {
+        if (typeof value !== 'string') return false;
+        const rgb = /rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(value);
+        if (rgb !== null) {
+          return (Number(rgb[1]) + Number(rgb[2]) + Number(rgb[3])) / 3 < 128;
+        }
+        const hex = /^#([0-9a-f]{6})$/i.exec(value.trim());
+        if (hex !== null) {
+          const valueInt = Number.parseInt(hex[1], 16);
+          return ((valueInt >> 16) + ((valueInt >> 8) & 0xff) + (valueInt & 0xff)) / 3 < 128;
+        }
+        return false;
+      };
+      // DSH can render the plugin inside a light-colored pane inside a dark
+      // application shell. The application body is the authoritative theme
+      // surface; use its dark background instead of the pane's stale token.
+      const body = typeof document.querySelector === 'function' ? document.querySelector('body') : null;
+      const bodyTheme = readNodeTheme(body);
+      const bodyIsDark = body !== null
+        && (body.hasAttribute?.('data-ds-dark-theme') === true
+          || (typeof document.documentElement !== 'undefined'
+            && getComputedStyle(document.documentElement).colorScheme === 'dark'));
+      if (bodyIsDark) {
+        return {
+          foreground: bodyTheme?.foreground || '#e6edf3',
+          background: bodyTheme !== null && isDark(bodyTheme.background) ? bodyTheme.background : '#0f1115',
+        };
+      }
+      if (bodyTheme !== null && !transparent(bodyTheme.background) && isDark(bodyTheme.background)) {
+        return {
+          foreground: bodyTheme.foreground || '#f0f0f0',
+          background: bodyTheme.background,
+        };
+      }
+      let foreground = '';
+      let background = '';
+      let nearest = null;
+      let node = element !== null && typeof element === 'object' && element.nodeType === 1
+        ? element
+        : document.documentElement;
+      while (node !== null && node !== undefined) {
+        const stylesTheme = readNodeTheme(node);
+        if (stylesTheme !== null) {
+          if (nearest === null && !transparent(stylesTheme.background)) nearest = stylesTheme;
+          // A dark application shell can surround a light-colored plugin pane.
+          // Prefer the dark ancestor instead of the pane's stale light token.
+          if (!transparent(stylesTheme.background) && isDark(stylesTheme.background)) {
+            return {
+              foreground: stylesTheme.foreground || '#f0f0f0',
+              background: stylesTheme.background,
+            };
+          }
+          if (foreground === '') foreground = stylesTheme.foreground;
+          if (transparent(background) && !transparent(stylesTheme.background)) background = stylesTheme.background;
+        }
+        node = node.parentElement ?? null;
+      }
+      return {
+        foreground: foreground || nearest?.foreground || fallback.foreground,
+        background: !transparent(background)
+          ? background
+          : (nearest?.background ?? fallback.background),
+      };
+    }
+
+    function createSshTerminalOptions(terminalTheme = null) {
+      const theme = terminalTheme ?? readSshTerminalTheme();
+      return {
+        cursorBlink: true,
+        convertEol: false,
+        scrollback: SSH_TERMINAL_SCROLLBACK,
+        scrollOnUserInput: true,
+        scrollOnEraseInDisplay: true,
+        scrollSensitivity: 1,
+        fastScrollSensitivity: 5,
+        smoothScrollDuration: 0,
+        macOptionIsMeta: true,
+        rightClickSelectsWord: true,
+        // @xterm/addon-search highlights matches through Terminal.registerDecoration.
+        allowProposedApi: true,
+        fontFamily: 'ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace',
+        fontSize: 13,
+        theme: {
+          // xterm defaults to white text; on the light DSH surface that makes
+          // every prompt and command invisible until a foreground is set.
+          foreground: theme.foreground,
+          background: theme.background,
+          cursor: theme.foreground,
+          cursorAccent: theme.background,
+          selectionBackground: '#3b82f680',
+          scrollbarSliderBackground: '#8a8a8a66',
+          scrollbarSliderHoverBackground: '#8a8a8a99',
+          scrollbarSliderActiveBackground: '#8a8a8ab3',
+        },
+        overviewRuler: { width: 10, showTopBorder: false, showBottomBorder: false },
+      };
+    }
+
+    function defaultLoadXterm() {
+      if (xtermModulePromise === null) {
+        xtermModulePromise = Promise.all([
+          import(XTERM_MODULE_PATH),
+          import(XTERM_FIT_MODULE_PATH),
+          // Search is an enhancement: an older Host without the vendor route
+          // must not take the whole terminal view down.
+          import(XTERM_SEARCH_MODULE_PATH).catch(() => null),
+        ]).then(([xterm, fitModule, searchModule]) => {
+          const Terminal = xterm.Terminal ?? xterm.default?.Terminal;
+          const FitAddon = fitModule.FitAddon ?? fitModule.default?.FitAddon;
+          if (typeof Terminal !== 'function' || typeof FitAddon !== 'function') {
+            throw new Error('xterm module did not expose Terminal/FitAddon');
+          }
+          const SearchAddon = searchModule === null
+            ? null
+            : (searchModule.SearchAddon ?? searchModule.default?.SearchAddon ?? null);
+          return {
+            Terminal,
+            FitAddon,
+            SearchAddon: typeof SearchAddon === 'function' ? SearchAddon : null,
+          };
+        });
+      }
+      return xtermModulePromise;
+    }
+
+    const EMPTY_TERMINAL_VIEW_STATE = Object.freeze({
+      searchOpen: false,
+      query: '',
+      resultIndex: -1,
+      resultCount: 0,
+      searchStatus: 'idle',
+      copyStatus: '',
+      canSearch: false,
+    });
+    const EMPTY_TERMINAL_VIEW_STORE = Object.freeze({
+      subscribe() {
+        return () => {};
+      },
+      getSnapshot() {
+        return EMPTY_TERMINAL_VIEW_STATE;
+      },
+    });
+
+    function defaultWriteClipboard(text) {
+      try {
+        if (typeof navigator === 'undefined'
+          || !navigator.clipboard
+          || typeof navigator.clipboard.writeText !== 'function') return false;
+        const result = navigator.clipboard.writeText(String(text ?? ''));
+        if (result && typeof result.catch === 'function') result.catch(() => {});
+        return true;
+      } catch {
+        return false;
+      }
+    }
+
+    function defaultReadClipboard() {
+      try {
+        if (typeof navigator === 'undefined'
+          || !navigator.clipboard
+          || typeof navigator.clipboard.readText !== 'function') return Promise.resolve('');
+        return Promise.resolve(navigator.clipboard.readText()).then(
+          (text) => typeof text === 'string' ? text : '',
+          () => '',
+        );
+      } catch {
+        return Promise.resolve('');
+      }
+    }
+
+    /**
+     * Owns the browser-side terminal viewport behaviour that is independent of
+     * React and of xterm internals:
+     *  - observe the terminal container and coalesce panel/split/window resizes
+     *    into `fitAddon.fit()` calls (the resulting `terminal.onResize` is what
+     *    `SshTerminalModel` forwards to the remote terminal);
+     *  - search the scrollback through an injected search adapter;
+     *  - copy/paste via terminal selection and the clipboard, with no implicit
+     *    Enter or `[input]` marker;
+     *  - map only terminal-local shortcuts (Ctrl+Shift+C/V/F) while every
+     *    ordinary key, Tab, and Ctrl+C/D/Z stays untouched.
+     *
+     * All dependencies are injected so tests can drive a fake xterm adapter and
+     * fake search adapter and assert only observable traffic/state.
+     */
+    class SshTerminalViewport {
+      #terminal;
+      #fitAddon;
+      #searchAddon;
+      #model;
+      #container = null;
+      #resizeObserver = null;
+      #fitTimer = null;
+      #searchInput = null;
+      #disposed = false;
+      #listeners = new Set();
+      #state = EMPTY_TERMINAL_VIEW_STATE;
+      #scheduleFit;
+      #cancelFit;
+      #writeClipboard;
+      #readClipboard;
+      #copyStatusTimer = null;
+      #unsubscribeSearchResults = null;
+      #searchOptions;
+      #onWindowResize = () => this.scheduleFit();
+      #writeParsedDisposable = null;
+      #attributionKeys = new Set();
+      #pendingAttribution = [];
+      #attributionDecorations = [];
+
+      constructor({
+        terminal,
+        fitAddon = null,
+        searchAddon = null,
+        model,
+        scheduleFit,
+        cancelFit,
+        writeClipboard,
+        readClipboard,
+        searchOptions,
+      } = {}) {
+        if (terminal === null || typeof terminal !== 'object') {
+          throw new TypeError('SshTerminalViewport requires an xterm-compatible terminal');
+        }
+        if (model === null || typeof model !== 'object' || typeof model.resize !== 'function') {
+          throw new TypeError('SshTerminalViewport requires a model with resize()');
+        }
+        this.#terminal = terminal;
+        this.#fitAddon = fitAddon !== null && typeof fitAddon === 'object' && typeof fitAddon.fit === 'function'
+          ? fitAddon
+          : null;
+        this.#searchAddon = searchAddon !== null && typeof searchAddon === 'object' ? searchAddon : null;
+        this.#model = model;
+        this.#scheduleFit = typeof scheduleFit === 'function'
+          ? scheduleFit
+          : (callback) => setTimeout(callback, SSH_TERMINAL_FIT_DELAY_MS);
+        this.#cancelFit = typeof cancelFit === 'function'
+          ? cancelFit
+          : (timer) => clearTimeout(timer);
+        this.#writeClipboard = typeof writeClipboard === 'function' ? writeClipboard : defaultWriteClipboard;
+        this.#readClipboard = typeof readClipboard === 'function' ? readClipboard : defaultReadClipboard;
+        this.#searchOptions = searchOptions !== null && typeof searchOptions === 'object'
+          ? { ...searchOptions }
+          : { ...SSH_TERMINAL_SEARCH_DECORATIONS };
+        this.#state = Object.freeze({
+          ...EMPTY_TERMINAL_VIEW_STATE,
+          canSearch: this.#searchAddon !== null && typeof this.#searchAddon.findNext === 'function',
+        });
+        const results = this.#searchAddon?.onDidChangeResults;
+        if (results !== null && typeof results === 'function') {
+          this.#unsubscribeSearchResults = results((event) => this.#handleSearchResults(event));
+        }
+        if (typeof this.#terminal.onWriteParsed === 'function') {
+          try {
+            this.#writeParsedDisposable = this.#terminal.onWriteParsed(() => this.#applyPendingAttribution());
+          } catch {
+            this.#writeParsedDisposable = null;
+          }
+        }
+      }
+
+      getSnapshot = () => this.#state;
+
+      subscribe = (listener) => {
+        if (this.#disposed || typeof listener !== 'function') return () => {};
+        this.#listeners.add(listener);
+        return () => {
+          this.#listeners.delete(listener);
+        };
+      };
+
+      get canSearch() {
+        return this.#state.canSearch;
+      }
+
+      /** Bind the DOM container that determines the terminal size. */
+      attachContainer(container, { ResizeObserver: ResizeObserverCtor } = {}) {
+        if (this.#disposed) return this;
+        this.#container = container !== null && typeof container === 'object' ? container : null;
+        const Ctor = ResizeObserverCtor !== undefined
+          ? ResizeObserverCtor
+          : (typeof ResizeObserver === 'function' ? ResizeObserver : null);
+        if (this.#container !== null && typeof Ctor === 'function') {
+          try {
+            this.#resizeObserver = new Ctor(() => this.scheduleFit());
+            this.#resizeObserver.observe(this.#container);
+          } catch {
+            this.#resizeObserver = null;
+          }
+        }
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('resize', this.#onWindowResize);
+        }
+        if (typeof document !== 'undefined'
+          && document.fonts !== null
+          && typeof document.fonts?.ready?.then === 'function') {
+          document.fonts.ready.then(() => {
+            if (!this.#disposed) this.scheduleFit();
+          }, () => {});
+        }
+        this.scheduleFit();
+        return this;
+      }
+
+      highlightInputEvent(event) {
+        if (event === null || typeof event !== 'object') return;
+        this.highlightInputEvents([event]);
+      }
+
+      /**
+       * Attribute the echo of a new agent input event to the terminal line.
+       *
+       * The Host sends the event before it writes the bytes to the remote shell. We
+       * anchor a marker at the current cursor, then on the next parsed write
+       * look for the exact command text in the rows that appeared after the
+       * anchor. This is deliberately a marker/diff, not a whole-screen text
+       * search: output may legitimately contain the same text later.
+       *
+       * @param {object[]} events
+       */
+      highlightInputEvents(events, { fromTop = false } = {}) {
+        if (this.#disposed || !Array.isArray(events)) return;
+        for (const event of events) {
+          if (event === null || typeof event !== 'object') continue;
+          const actor = event.actor === 'agent' ? 'agent' : (event.actor === 'human' ? 'human' : null);
+          if (actor === null) continue;
+          if (typeof event.text !== 'string' || event.text.length === 0) continue;
+          const buffer = this.#terminal?.buffer?.active;
+          const column = fromTop ? 0 : (Number.isInteger(buffer?.cursorX) && buffer.cursorX >= 0 ? buffer.cursorX : 0);
+          const text = (typeof event.inputText === 'string' && event.inputText.length > 0
+            ? event.inputText
+            : event.text.replace(/^\[AI\]\s*/u, ''))
+            .replace(/[\r\n]+/gu, ' ')
+            .trim();
+          if (text.length === 0 || text.startsWith('[redacted')) continue;
+          const key = `${actor}:${event.at ?? ''}\u0000${text}`;
+          if (this.#attributionKeys.has(key)) continue;
+          let marker = null;
+          try {
+            marker = typeof this.#terminal.registerMarker === 'function'
+              ? this.#terminal.registerMarker(0)
+              : null;
+          } catch {
+            marker = null;
+          }
+          if (marker === null || typeof marker !== 'object') continue;
+          this.#attributionKeys.add(key);
+          this.#pendingAttribution.push({ key, text, marker, attempts: 0, actor, fromTop, column });
+        }
+        this.#applyPendingAttribution();
+      }
+
+      /** Highlight locally typed human input as it is echoed by the remote shell. */
+      highlightHumanInput(data) {
+        if (this.#disposed || typeof data !== 'string') return;
+        const text = data.replace(/[\r\n]+/gu, '');
+        if (text.length === 0 || /[\u0000-\u001f\u007f]/u.test(text)) return;
+        this.highlightInputEvents([{
+          actor: 'human',
+          text,
+          inputText: text,
+          at: Date.now(),
+        }]);
+      }
+
+      #applyPendingAttribution() {
+        if (this.#disposed || this.#pendingAttribution.length === 0) return;
+        const buffer = this.#terminal?.buffer?.active;
+        if (buffer === null || typeof buffer !== 'object'
+          || !Number.isInteger(buffer.length) || typeof buffer.getLine !== 'function') return;
+        const cursorLine = Number.isInteger(buffer.baseY) && Number.isInteger(buffer.cursorY)
+          ? buffer.baseY + buffer.cursorY
+          : null;
+        for (const item of [...this.#pendingAttribution]) {
+          item.attempts += 1;
+          const markerLine = item.fromTop ? 0 : (Number.isInteger(item.marker.line) ? item.marker.line : cursorLine);
+          if (markerLine === null) {
+            this.#removePendingAttribution(item);
+            continue;
+          }
+          const start = Math.max(0, Math.min(markerLine, buffer.length - 1));
+          const end = item.fromTop
+            ? Math.min(buffer.length - 1, start + 2000)
+            : Math.min(buffer.length - 1, start + 20);
+          const rows = [];
+          let combined = '';
+          for (let y = start; y <= end; y += 1) {
+            const line = buffer.getLine(y);
+            const text = typeof line?.translateToString === 'function' ? line.translateToString(true) : '';
+            rows.push({ y, start: combined.length, end: combined.length + text.length, text });
+            combined += text;
+          }
+          const foundAt = combined.indexOf(item.text, item.column ?? 0);
+          if (foundAt < 0) {
+            if (item.attempts > 40) this.#removePendingAttribution(item);
+            continue;
+          }
+          const foundEnd = foundAt + item.text.length;
+          let decorated = false;
+          for (const row of rows) {
+            const from = Math.max(foundAt, row.start);
+            const to = Math.min(foundEnd, row.end);
+            if (to <= from) continue;
+            const x = from - row.start;
+            const width = Math.max(1, to - from);
+            let marker = item.marker;
+            if (cursorLine !== null && typeof this.#terminal.registerMarker === 'function') {
+              try {
+                marker = this.#terminal.registerMarker(row.y - cursorLine);
+              } catch {
+                marker = item.marker;
+              }
+            }
+            if (marker === null || typeof this.#terminal.registerDecoration !== 'function') continue;
+            let decoration = null;
+            try {
+              decoration = this.#terminal.registerDecoration({
+                marker,
+                x,
+                width,
+                backgroundColor: item.actor === 'human' ? '#fffbeb' : '#ede9fe',
+                foregroundColor: item.actor === 'human' ? '#b45309' : '#5b21b6',
+                layer: 'top',
+              });
+            } catch {
+              decoration = null;
+            }
+            if (decoration !== null && typeof decoration === 'object') {
+              try {
+                decoration.onRender?.((element) => element.classList.add('dsl-ssh-ai-input'));
+              } catch {
+                // Decoration rendering is best effort.
+              }
+              this.#attributionDecorations.push(decoration);
+              decorated = true;
+            }
+          }
+          if (!decorated && item.attempts <= 40) continue;
+          this.#removePendingAttribution(item);
+        }
+      }
+
+      #removePendingAttribution(item) {
+        const index = this.#pendingAttribution.indexOf(item);
+        if (index >= 0) this.#pendingAttribution.splice(index, 1);
+        try {
+          item.marker?.dispose?.();
+        } catch {
+          // Marker cleanup is best effort.
+        }
+      }
+
+      /** Coalesce ResizeObserver bursts into one fit on the next frame/timer. */
+      scheduleFit() {
+        if (this.#disposed || this.#fitTimer !== null) return;
+        this.#fitTimer = this.#scheduleFit(() => {
+          this.#fitTimer = null;
+          this.fit();
+        });
+      }
+
+      /** Fit once; skip hidden or zero-size panes so split transitions do not shrink the remote terminal. */
+      fit() {
+        if (this.#disposed || this.#fitAddon === null || this.#container === null) return false;
+        if (!this.#containerHasUsableSize()) return false;
+        try {
+          this.#fitAddon.fit();
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      #containerHasUsableSize() {
+        const container = this.#container;
+        if (container === null) return false;
+        let width = 0;
+        let height = 0;
+        try {
+          if (typeof container.getBoundingClientRect === 'function') {
+            const rect = container.getBoundingClientRect();
+            width = Number(rect?.width) || 0;
+            height = Number(rect?.height) || 0;
+          }
+          if (width <= 0) width = Number(container.clientWidth) || 0;
+          if (height <= 0) height = Number(container.clientHeight) || 0;
+        } catch {
+          return false;
+        }
+        return width >= SSH_TERMINAL_FIT_MIN_WIDTH && height >= SSH_TERMINAL_FIT_MIN_HEIGHT;
+      }
+
+      openSearch() {
+        this.setSearchOpen(true);
+      }
+
+      closeSearch() {
+        this.setSearchOpen(false);
+      }
+
+      toggleSearch() {
+        this.setSearchOpen(!this.#state.searchOpen);
+      }
+
+      setSearchOpen(open) {
+        if (this.#disposed) return;
+        const next = open === true;
+        if (next === this.#state.searchOpen) {
+          if (next) this.#focusSearchInput();
+          return;
+        }
+        this.#update({ searchOpen: next });
+        if (next) this.#focusSearchInput();
+        else {
+          this.#resetSearch();
+          this.focus();
+        }
+      }
+
+      /** Register the search input so opening search can focus it. */
+      setSearchInput(element) {
+        this.#searchInput = element !== null && typeof element === 'object' ? element : null;
+      }
+
+      #focusSearchInput() {
+        const input = this.#searchInput;
+        if (input === null) return;
+        try {
+          if (typeof input.focus === 'function') input.focus();
+          if (typeof input.select === 'function') input.select();
+        } catch {
+          // Focus is best effort while the search row mounts.
+        }
+      }
+
+      setQuery(query) {
+        if (this.#disposed) return;
+        const value = typeof query === 'string' ? query : '';
+        if (value === this.#state.query) return;
+        this.#update({
+          query: value,
+          resultIndex: -1,
+          resultCount: 0,
+          searchStatus: value === '' ? 'idle' : this.#state.searchStatus,
+        });
+        if (value === '') {
+          this.#clearSearchDecorations();
+          return;
+        }
+        this.#runSearch('next', true);
+      }
+
+      findNext() {
+        return this.#runSearch('next', false);
+      }
+
+      findPrevious() {
+        return this.#runSearch('previous', false);
+      }
+
+      #runSearch(direction, incremental) {
+        if (this.#disposed) return false;
+        if (this.#state.query === '') return false;
+        const addon = this.#searchAddon;
+        if (addon === null || typeof addon.findNext !== 'function') {
+          this.#update({ searchStatus: 'unavailable' });
+          return false;
+        }
+        let matched = false;
+        try {
+          const options = { ...this.#searchOptions, incremental: incremental === true };
+          matched = direction === 'previous'
+            ? addon.findPrevious(this.#state.query, options) === true
+            : addon.findNext(this.#state.query, options) === true;
+        } catch {
+          this.#update({ searchStatus: 'error' });
+          return false;
+        }
+        this.#update({
+          searchStatus: matched ? 'ok' : 'no-results',
+          ...matched ? {} : { resultIndex: -1, resultCount: 0 },
+        });
+        return matched;
+      }
+
+      #handleSearchResults(event) {
+        if (this.#disposed) return;
+        const resultCount = Number.isInteger(event?.resultCount) && event.resultCount > 0 ? event.resultCount : 0;
+        const resultIndex = Number.isInteger(event?.resultIndex) && event.resultIndex >= 0 ? event.resultIndex : -1;
+        this.#update({
+          resultCount,
+          resultIndex: resultCount === 0 ? -1 : resultIndex,
+          searchStatus: resultCount === 0 ? 'no-results' : 'ok',
+        });
+      }
+
+      #resetSearch() {
+        this.#update({ query: '', resultIndex: -1, resultCount: 0, searchStatus: 'idle' });
+        this.#clearSearchDecorations();
+      }
+
+      #clearSearchDecorations() {
+        try {
+          this.#searchAddon?.clearActiveDecoration?.();
+          this.#searchAddon?.clearDecorations?.();
+        } catch {
+          // Clearing decorations on a disposed terminal is harmless.
+        }
+      }
+
+      /** Copy the current xterm selection; never sends bytes to the remote terminal. */
+      copySelection() {
+        if (this.#disposed) return false;
+        let text = '';
+        try {
+          if (typeof this.#terminal.getSelection === 'function') text = this.#terminal.getSelection();
+        } catch {
+          text = '';
+        }
+        if (typeof text !== 'string' || text.length === 0) {
+          this.#setCopyStatus('');
+          return false;
+        }
+        const copied = this.#writeClipboard(text) === true;
+        this.#setCopyStatus(copied ? 'copied' : 'failed');
+        return copied;
+      }
+
+      /** Paste text through xterm so it uses the terminal's bracketed-paste path. */
+      pasteText(text) {
+        if (this.#disposed || typeof text !== 'string' || text.length === 0) return false;
+        try {
+          if (typeof this.#terminal.paste === 'function') {
+            this.#terminal.paste(text);
+          } else {
+            void this.#model.send(text);
+          }
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      async pasteFromClipboard() {
+        if (this.#disposed) return false;
+        let text = '';
+        try {
+          text = await this.#readClipboard();
+        } catch {
+          text = '';
+        }
+        if (typeof text !== 'string' || text.length === 0) {
+          this.#setCopyStatus('failed');
+          return false;
+        }
+        return this.pasteText(text);
+      }
+
+      #setCopyStatus(status) {
+        this.#update({ copyStatus: typeof status === 'string' ? status : '' });
+        if (this.#copyStatusTimer !== null) {
+          clearTimeout(this.#copyStatusTimer);
+          this.#copyStatusTimer = null;
+        }
+        if (this.#state.copyStatus !== '') {
+          this.#copyStatusTimer = setTimeout(() => {
+            this.#copyStatusTimer = null;
+            if (!this.#disposed) this.#update({ copyStatus: '' });
+          }, 1800);
+          this.#copyStatusTimer.unref?.();
+        }
+      }
+
+      /**
+       * Terminal-local shortcut policy. Returns true only when the event was
+       * consumed; returning false leaves xterm's normal raw key encoding alone
+       * (Tab, arrows, Enter, Ctrl+C/D/Z, plain text).
+       */
+      handleKeyDown(event) {
+        if (this.#disposed || event === null || typeof event !== 'object' || typeof event.key !== 'string') {
+          return false;
+        }
+        const key = event.key.toLowerCase();
+        const ctrl = event.ctrlKey === true;
+        const meta = event.metaKey === true;
+        const shift = event.shiftKey === true;
+        const prevent = () => {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+        };
+        if (key === 'escape' && this.#state.searchOpen) {
+          prevent();
+          this.closeSearch();
+          return true;
+        }
+        if (ctrl && shift) {
+          if (key === 'c') {
+            prevent();
+            this.copySelection();
+            return true;
+          }
+          if (key === 'v') {
+            prevent();
+            void this.pasteFromClipboard();
+            return true;
+          }
+          if (key === 'f') {
+            prevent();
+            this.openSearch();
+            return true;
+          }
+          return false;
+        }
+        if (meta && !ctrl && !shift) {
+          if (key === 'c') {
+            prevent();
+            this.copySelection();
+            return true;
+          }
+          if (key === 'v') {
+            prevent();
+            void this.pasteFromClipboard();
+            return true;
+          }
+          if (key === 'f') {
+            prevent();
+            this.openSearch();
+            return true;
+          }
+        }
+        return false;
+      }
+
+      focus() {
+        if (this.#disposed) return;
+        try {
+          this.#terminal.focus?.();
+        } catch {
+          // Focusing a terminal that is not mounted yet is harmless.
+        }
+      }
+
+      dispose() {
+        if (this.#disposed) return;
+        this.#disposed = true;
+        if (this.#fitTimer !== null) {
+          try {
+            this.#cancelFit(this.#fitTimer);
+          } catch {
+            // Timer cancellation is best effort.
+          }
+          this.#fitTimer = null;
+        }
+        try {
+          this.#resizeObserver?.disconnect?.();
+        } catch {
+          // Disconnect on a disposed observer is harmless.
+        }
+        this.#resizeObserver = null;
+        if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+          window.removeEventListener('resize', this.#onWindowResize);
+        }
+        if (this.#copyStatusTimer !== null) {
+          clearTimeout(this.#copyStatusTimer);
+          this.#copyStatusTimer = null;
+        }
+        try {
+          this.#unsubscribeSearchResults?.();
+        } catch {
+          // Search adapter cleanup is best effort.
+        }
+        this.#unsubscribeSearchResults = null;
+        try {
+          this.#writeParsedDisposable?.dispose?.();
+        } catch {
+          // Write-parsed listener cleanup is best effort.
+        }
+        this.#writeParsedDisposable = null;
+        for (const item of this.#pendingAttribution.splice(0)) {
+          try {
+            item.marker?.dispose?.();
+          } catch {
+            // Marker cleanup is best effort.
+          }
+        }
+        for (const decoration of this.#attributionDecorations.splice(0)) {
+          try {
+            decoration?.dispose?.();
+          } catch {
+            // Decoration cleanup is best effort.
+          }
+        }
+        this.#attributionKeys.clear();
+        this.#clearSearchDecorations();
+        this.#searchInput = null;
+        this.#container = null;
+        this.#listeners.clear();
+      }
+
+      #update(patch) {
+        if (this.#disposed) return;
+        this.#state = Object.freeze({ ...this.#state, ...patch });
+        for (const listener of [...this.#listeners]) {
+          try {
+            listener();
+          } catch {
+            // One subscriber must not break terminal resize/search handling.
+          }
+        }
+      }
+    }
+
+    /** Human-readable owner/waiting label for the terminal status bar. */
+    function terminalInputStatusLabel(t, input) {
+      if (input === null || typeof input !== 'object') return '';
+      const waiting = Array.isArray(input.waiting) ? input.waiting.length : 0;
+      if (input.owner === 'agent') {
+        const operation = input.active?.operation !== undefined && input.active.operation !== ''
+          ? input.active.operation
+          : 'input';
+        return waiting > 0
+          ? t('sshTerminalInputAgentWaiting', { operation, count: waiting })
+          : t('sshTerminalInputAgent', { operation });
+      }
+      if (input.owner === 'human' || input.humanActive === true) {
+        return waiting > 0
+          ? t('sshTerminalInputHumanWaiting', { count: waiting })
+          : t('sshTerminalInputHuman');
+      }
+      if (waiting > 0) return t('sshTerminalInputWaiting', { count: waiting });
+      return '';
+    }
+
+    function terminalInputEventLabel(t, event) {
+      if (event === null || typeof event !== 'object') return '';
+      if (typeof event.inputText === 'string' && event.inputText.length > 0) {
+        return event.inputText;
+      }
+      if (typeof event.text === 'string' && event.text.length > 0) {
+        return event.text.replace(/^\[AI\]\s*/u, '');
+      }
+      if (Array.isArray(event.keys) && event.keys.length > 0) {
+        return t('sshTerminalInputEventKeys', { keys: event.keys.join(' ') });
+      }
+      return t('sshTerminalInputEventBytes', { bytes: event.bytes });
+    }
+
+    /**
+     * Terminal-local toolbar/search row. It lives outside the xterm host so it
+     * never covers terminal rows or the pane action bar.
+     */
+    function SshTerminalControls({ t, viewport = null, input = null, events = [], origin = 'unknown', onArchive = null }) {
+      const store = viewport !== null && typeof viewport.subscribe === 'function'
+        ? viewport
+        : EMPTY_TERMINAL_VIEW_STORE;
+      const useSync = typeof React.useSyncExternalStore === 'function'
+        ? React.useSyncExternalStore
+        : null;
+      const state = useSync !== null ? useSync(store.subscribe, store.getSnapshot) : store.getSnapshot();
+      const disabled = viewport === null;
+      const canSearch = state.canSearch === true;
+      const countLabel = (() => {
+        if (state.query === '') return '';
+        if (state.resultCount > 0) {
+          return t('sshTerminalSearchResults', {
+            current: Math.max(1, state.resultIndex + 1),
+            total: state.resultCount,
+          });
+        }
+        if (state.searchStatus === 'no-results') return t('sshTerminalSearchNoResults');
+        return '';
+      })();
+      const copyLabel = state.copyStatus === 'copied'
+        ? t('sshTerminalCopied')
+        : (state.copyStatus === 'failed' ? t('sshTerminalClipboardFailed') : '');
+      const inputLabel = terminalInputStatusLabel(t, input);
+      const inputWaiting = input !== null && Array.isArray(input.waiting) ? input.waiting.length : 0;
+      // Human typing generates one event per key; do not turn that into a
+      // meaningless wall of "人工 1 字节" chips. Human input is represented by
+      // the amber terminal highlight and the input-owner status instead.
+      const visibleEvents = events.filter(event => event !== null && event.actor === 'agent');
+      const latestEvent = visibleEvents.length > 0 ? visibleEvents[visibleEvents.length - 1] : null;
+      const bindSearch = (element) => {
+        viewport?.setSearchInput?.(element);
+      };
+      const onSearchKeyDown = (event) => {
+        if (viewport === null || event === null || typeof event !== 'object') return;
+        if (event.key === 'Enter') {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          if (event.shiftKey === true) viewport.findPrevious();
+          else viewport.findNext();
+        } else if (event.key === 'Escape') {
+          if (typeof event.preventDefault === 'function') event.preventDefault();
+          viewport.closeSearch();
+        }
+      };
+      return h('div', {
+        className: 'dsl-ssh-terminal-controls',
+        'data-dsl-terminal-controls': 'true',
+      },
+        h('div', { className: 'dsl-ssh-terminal-bar' },
+          h('button', {
+            type: 'button',
+            className: 'dsl-icon-btn',
+            title: t('sshTerminalSearch'),
+            'aria-label': t('sshTerminalSearch'),
+            'aria-pressed': state.searchOpen === true,
+            'data-dsl-terminal-action': 'search',
+            disabled: disabled || !canSearch,
+            onClick: () => viewport?.toggleSearch(),
+          }, SearchGlyph({ size: 14 })),
+          h('button', {
+            type: 'button',
+            className: 'dsl-icon-btn',
+            title: t('sshTerminalCopySelection'),
+            'aria-label': t('sshTerminalCopySelection'),
+            'data-dsl-terminal-action': 'copy',
+            disabled,
+            onClick: () => viewport?.copySelection(),
+          }, CopyGlyph({ size: 14 })),
+          h('button', {
+            type: 'button',
+            className: 'dsl-icon-btn',
+            title: t('sshTerminalPaste'),
+            'aria-label': t('sshTerminalPaste'),
+            'data-dsl-terminal-action': 'paste',
+            disabled,
+            onClick: () => { void viewport?.pasteFromClipboard(); },
+          }, PasteGlyph({ size: 14 })),
+          h('button', {
+            type: 'button',
+            className: 'dsl-icon-btn',
+            title: t('archiveSession'),
+            'aria-label': t('archiveSession'),
+            'data-dsl-terminal-action': 'archive',
+            disabled: disabled || onArchive === null,
+            onClick: () => { void onArchive?.(); },
+          }, SaveGlyph({ size: 14 })),
+          h('span', { className: 'dsl-spacer' }),
+          inputLabel === ''
+            ? null
+            : h('span', {
+              className: 'dsl-ssh-terminal-input-status',
+              role: 'status',
+              'data-dsl-terminal-input-owner': input?.owner ?? (input?.humanActive === true ? 'human' : 'idle'),
+              'data-dsl-terminal-input-waiting': inputWaiting,
+            }, inputLabel),
+          copyLabel === ''
+            ? null
+            : h('span', {
+              className: 'dsl-ssh-terminal-bar-status',
+              role: 'status',
+              'data-dsl-terminal-copy-status': state.copyStatus,
+            }, copyLabel),
+          h('span', {
+            className: `dsl-origin-badge dsl-origin-${origin === 'ai' ? 'ai' : (origin === 'human' ? 'human' : 'unknown')}`,
+            title: origin === 'ai' ? t('originAiTitle') : (origin === 'human' ? t('originHumanTitle') : t('originUnknown')),
+            'data-dsl-terminal-origin': origin,
+          }, originLabel(t, origin)),
+          h('span', {
+            className: 'dsl-ssh-terminal-legend',
+            'data-dsl-terminal-legend': 'ai',
+            title: t('sshTerminalAiLegend'),
+          },
+            h('i', { className: 'dsl-ssh-terminal-legend-swatch', 'aria-hidden': true }),
+            t('sshTerminalAiLegend'),
+          ),
+          h('span', {
+            className: 'dsl-ssh-terminal-legend dsl-ssh-terminal-legend-human',
+            'data-dsl-terminal-legend': 'human',
+            title: t('sshTerminalHumanLegend'),
+          },
+            h('i', { className: 'dsl-ssh-terminal-legend-swatch', 'aria-hidden': true }),
+            t('sshTerminalHumanLegend'),
+          ),
+        ),
+        latestEvent === null
+          ? null
+          : h('div', {
+            key: `latest-${latestEvent.at ?? ''}-${latestEvent.text ?? ''}`,
+            className: 'dsl-ssh-terminal-events dsl-ssh-terminal-events-latest',
+            role: 'list',
+            'aria-label': t('sshTerminalEventsTitle'),
+            'data-dsl-terminal-events': 'true',
+          }, h('span', {
+            className: `dsl-ssh-terminal-event dsl-ssh-terminal-event-${latestEvent.actor}`,
+            role: 'listitem',
+            title: terminalInputEventLabel(t, latestEvent),
+            'data-dsl-terminal-event-actor': latestEvent.actor,
+          },
+            h('b', null, t('sshTerminalInputEventAgent')),
+            h('span', { className: 'dsl-ssh-terminal-event-text' }, terminalInputEventLabel(t, latestEvent)),
+          )),
+        state.searchOpen === true
+          ? h('div', { className: 'dsl-ssh-terminal-search', role: 'search' },
+            h('div', { className: 'dsl-search' },
+              SearchGlyph({ size: 13 }),
+              h('input', {
+                type: 'search',
+                ref: bindSearch,
+                value: state.query,
+                placeholder: t('sshTerminalSearchPlaceholder'),
+                'aria-label': t('sshTerminalSearch'),
+                'data-dsl-terminal-search': 'true',
+                spellCheck: false,
+                autoComplete: 'off',
+                onChange: event => viewport?.setQuery(event?.target?.value ?? ''),
+                onKeyDown: onSearchKeyDown,
+              }),
+            ),
+            h('span', {
+              className: 'dsl-ssh-terminal-search-count',
+              'aria-live': 'polite',
+              'data-dsl-terminal-search-count': 'true',
+            }, countLabel),
+            h('button', {
+              type: 'button',
+              className: 'dsl-icon-btn',
+              title: t('sshTerminalSearchPrevious'),
+              'aria-label': t('sshTerminalSearchPrevious'),
+              'data-dsl-terminal-action': 'search-previous',
+              disabled: disabled || state.query === '',
+              onClick: () => viewport?.findPrevious(),
+            }, h('span', { 'aria-hidden': true }, '↑')),
+            h('button', {
+              type: 'button',
+              className: 'dsl-icon-btn',
+              title: t('sshTerminalSearchNext'),
+              'aria-label': t('sshTerminalSearchNext'),
+              'data-dsl-terminal-action': 'search-next',
+              disabled: disabled || state.query === '',
+              onClick: () => viewport?.findNext(),
+            }, h('span', { 'aria-hidden': true }, '↓')),
+            h('button', {
+              type: 'button',
+              className: 'dsl-icon-btn',
+              title: t('sshTerminalSearchClose'),
+              'aria-label': t('sshTerminalSearchClose'),
+              'data-dsl-terminal-action': 'search-close',
+              disabled,
+              onClick: () => viewport?.closeSearch(),
+            }, h('span', { 'aria-hidden': true }, '✕')),
+          )
+          : null,
+      );
+    }
+
+    /**
+     * Client-side terminal state: owns the terminal WebSocket and the xterm
+     * adapter, forwards raw data with no local editing or interception, and
+     * exposes RPC calls for input and resize. A transient socket close is
+     * retried against the same Host session id, so reconnect restores the
+     * existing terminal screen instead of opening a second SSH connection.
+     */
+    class SshTerminalModel {
+      #sessionId;
+      #openSocket;
+      #sendInput;
+      #resize;
+      #socket = null;
+      #adapter = null;
+      #unsubscribeData = null;
+      #unsubscribeResize = null;
+      #listeners = new Set();
+      #disposed = false;
+      #lastInput = '';
+      #lastScreenSnapshot = null;
+      #snapshot;
+      #reconnectTimer = null;
+      #reconnectAttempts = 0;
+      #exitReceived = false;
+      #reconnectDelayMs;
+      #reconnectMaxAttempts;
+      #onInputEvent = null;
+      #onHumanInput = null;
+
+      constructor({
+        sessionId,
+        openSocket,
+        sendInput,
+        resize,
+        cols,
+        rows,
+        input = null,
+        reconnectDelayMs = SSH_TERMINAL_RECONNECT_DELAY_MS,
+        reconnectMaxAttempts = SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS,
+      } = {}) {
+        if (typeof sessionId !== 'string' || sessionId.length === 0) {
+          throw new TypeError('SshTerminalModel requires a non-empty sessionId');
+        }
+        if (typeof openSocket !== 'function') {
+          throw new TypeError('SshTerminalModel requires an openSocket function');
+        }
+        this.#sessionId = sessionId;
+        this.#openSocket = openSocket;
+        this.#sendInput = typeof sendInput === 'function' ? sendInput : () => Promise.resolve(null);
+        this.#resize = typeof resize === 'function' ? resize : () => Promise.resolve(null);
+        this.#reconnectDelayMs = Number.isFinite(reconnectDelayMs) && reconnectDelayMs >= 0
+          ? reconnectDelayMs
+          : SSH_TERMINAL_RECONNECT_DELAY_MS;
+        this.#reconnectMaxAttempts = Number.isInteger(reconnectMaxAttempts) && reconnectMaxAttempts > 0
+          ? reconnectMaxAttempts
+          : SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS;
+        this.#snapshot = Object.freeze({
+          status: 'loading',
+          connected: false,
+          error: null,
+          cols: Number.isInteger(cols) && cols > 0 ? cols : SSH_TERMINAL_DEFAULT_COLS,
+          rows: Number.isInteger(rows) && rows > 0 ? rows : SSH_TERMINAL_DEFAULT_ROWS,
+          title: '',
+          exitCode: null,
+          input: normalizeTerminalInputState(input),
+          inputEvents: Object.freeze([]),
+          stats: null,
+        });
+      }
+
+      getSnapshot = () => this.#snapshot;
+
+      subscribe = (listener) => {
+        if (this.#disposed || typeof listener !== 'function') return () => {};
+        this.#listeners.add(listener);
+        return () => {
+          this.#listeners.delete(listener);
+        };
+      };
+
+      get lastInput() {
+        return this.#lastInput;
+      }
+
+      /** Last ANSI screen snapshot applied to the xterm adapter, if any. */
+      get lastScreenSnapshot() {
+        return this.#lastScreenSnapshot;
+      }
+
+      /** Observe agent input events synchronously, before echoed bytes arrive. */
+      setInputEventHandler(handler) {
+        this.#onInputEvent = typeof handler === 'function' ? handler : null;
+        return this;
+      }
+
+      /** Observe locally typed human input before it is sent to the Host. */
+      setHumanInputHandler(handler) {
+        this.#onHumanInput = typeof handler === 'function' ? handler : null;
+        return this;
+      }
+
+      /** Attach an xterm-compatible adapter and open the terminal stream. */
+      attach(adapter) {
+        if (this.#disposed) return this;
+        if (adapter === null || typeof adapter !== 'object' || typeof adapter.onData !== 'function') {
+          throw new TypeError('SshTerminalModel.attach requires an adapter with onData');
+        }
+        this.#adapter = adapter;
+        this.#unsubscribeData = adapter.onData((data) => {
+          try {
+            this.#onHumanInput?.(data);
+          } catch {
+            // Human attribution is a visual aid; never break raw input.
+          }
+          void this.send(data);
+        });
+        if (typeof adapter.onResize === 'function') {
+          this.#unsubscribeResize = adapter.onResize(({ cols, rows } = {}) => {
+            void this.resize(cols, rows);
+          });
+        }
+        this.#openConnection();
+        return this;
+      }
+
+      #openConnection() {
+        let socket;
+        try {
+          socket = this.#openSocket();
+        } catch (error) {
+          this.fail('ssh/terminal-stream-open-failed', errorMessage(error));
+          return;
+        }
+        if (!socket
+          || typeof socket.addEventListener !== 'function'
+          || typeof socket.close !== 'function') {
+          this.fail('ssh/terminal-stream-invalid', 'terminal stream is unavailable');
+          return;
+        }
+        this.#socket = socket;
+        try {
+          socket.binaryType = 'arraybuffer';
+        } catch {
+          // Some hosts expose a read-only binaryType; ArrayBuffer handling
+          // below also accepts typed arrays and Blobs.
+        }
+        socket.addEventListener('open', () => {
+          if (this.#disposed || this.#socket !== socket) return;
+          this.#reconnectAttempts = 0;
+          this.#update({ status: 'connected', connected: true, error: null });
+        });
+        socket.addEventListener('message', (event) => {
+          if (this.#disposed || this.#socket !== socket) return;
+          this.handleSocketMessage(event !== null && typeof event === 'object' ? event.data : event);
+        });
+        socket.addEventListener('error', () => {
+          if (this.#disposed || this.#socket !== socket) return;
+          this.#update({
+            status: 'error',
+            error: { code: 'ssh/terminal-stream-error', message: 'terminal stream error' },
+          });
+        });
+        socket.addEventListener('close', (event) => {
+          if (this.#disposed || this.#socket !== socket) return;
+          this.#socket = null;
+          if (this.#exitReceived) {
+            // The SSH process is gone; there is nothing to reattach to. Keep
+            // the final screen visible and the explicit terminal state.
+            this.#update({
+              status: this.#snapshot.status === 'error' ? 'error' : 'disconnected',
+              connected: false,
+            });
+            return;
+          }
+          this.#update({ status: 'disconnected', connected: false });
+          if (event !== null && typeof event === 'object' && event.code === 1008) return;
+          this.#scheduleReconnect();
+        });
+      }
+
+      #scheduleReconnect() {
+        if (this.#disposed || this.#exitReceived || this.#reconnectTimer !== null) return;
+        if (this.#reconnectAttempts >= this.#reconnectMaxAttempts) return;
+        this.#reconnectAttempts += 1;
+        const timer = setTimeout(() => {
+          if (this.#reconnectTimer !== timer) return;
+          this.#reconnectTimer = null;
+          if (this.#disposed || this.#exitReceived || this.#socket !== null) return;
+          this.#openConnection();
+        }, this.#reconnectDelayMs);
+        timer.unref?.();
+        this.#reconnectTimer = timer;
+      }
+
+      #cancelReconnect() {
+        if (this.#reconnectTimer === null) return;
+        clearTimeout(this.#reconnectTimer);
+        this.#reconnectTimer = null;
+      }
+
+      /** Handle one WebSocket payload: JSON control frame or raw binary bytes. */
+      handleSocketMessage(data) {
+        if (this.#disposed) return;
+        if (typeof data === 'string') {
+          let frame;
+          try {
+            frame = JSON.parse(data);
+          } catch {
+            return;
+          }
+          if (frame === null || typeof frame !== 'object') return;
+          if (frame.type === 'ready') {
+            this.#exitReceived = false;
+            this.#reconnectAttempts = 0;
+            this.#cancelReconnect();
+            const session = frame.session !== null && typeof frame.session === 'object' ? frame.session : {};
+            // A retained session can be reattached after its SSH process
+            // exited. `ready` must reflect that terminal state instead of
+            // pretending a dead shell is connected; the screen frame still
+            // restores the final view for inspection.
+            const sessionState = typeof session.state === 'string' ? session.state : null;
+            if (sessionState === 'error' || sessionState === 'disconnected') this.#exitReceived = true;
+            const failed = sessionState === 'error';
+            const disconnected = sessionState === 'disconnected';
+            const sessionError = failed
+              ? normalizeError(session.error, 'ssh/terminal-failed')
+              : null;
+            this.#update({
+              status: failed ? 'error' : disconnected ? 'disconnected' : 'connected',
+              connected: !failed && !disconnected,
+              error: sessionError,
+              cols: Number.isInteger(frame.cols) ? frame.cols : this.#snapshot.cols,
+              rows: Number.isInteger(frame.rows) ? frame.rows : this.#snapshot.rows,
+              title: typeof session.title === 'string' ? session.title : this.#snapshot.title,
+              input: normalizeTerminalInputState(session.input) ?? this.#snapshot.input,
+              stats: normalizeTerminalStats(frame.stats) ?? normalizeTerminalStats(session.stats) ?? this.#snapshot.stats,
+            });
+            // A Host with an idle screen can fold the snapshot into `ready`;
+            // otherwise a separate `screen` frame follows before live bytes.
+            if (typeof frame.snapshot === 'string') {
+              this.#applyScreenSnapshot({ ...frame, session });
+            }
+            return;
+          }
+          if (frame.type === 'screen' || frame.type === 'screen-snapshot') {
+            this.#applyScreenSnapshot(frame);
+            this.#update({
+              cols: Number.isInteger(frame.cols) ? frame.cols : this.#snapshot.cols,
+              rows: Number.isInteger(frame.rows) ? frame.rows : this.#snapshot.rows,
+              title: typeof frame.title === 'string' ? frame.title : this.#snapshot.title,
+            });
+            return;
+          }
+          if (frame.type === 'input-state') {
+            this.#update({ input: normalizeTerminalInputState(frame) });
+            return;
+          }
+          if (frame.type === 'input-event') {
+            const event = normalizeTerminalInputEvent(frame);
+            if (event !== null) {
+              try {
+                this.#onInputEvent?.(event);
+              } catch {
+                // Attribution is a visual aid; never break the stream.
+              }
+              const events = [...(this.#snapshot.inputEvents ?? []), event].slice(-8);
+              this.#update({ inputEvents: Object.freeze(events) });
+            }
+            return;
+          }
+          if (frame.type === 'stats') {
+            this.#update({
+              stats: normalizeTerminalStats(frame.stats, frame.connection ?? frame) ?? this.#snapshot.stats,
+            });
+            return;
+          }
+          if (frame.type === 'resize') {
+            this.#update({
+              cols: Number.isInteger(frame.cols) ? frame.cols : this.#snapshot.cols,
+              rows: Number.isInteger(frame.rows) ? frame.rows : this.#snapshot.rows,
+            });
+            return;
+          }
+          if (frame.type === 'exit') {
+            this.#exitReceived = true;
+            this.#cancelReconnect();
+            const failed = frame.reason !== 'closed' && Number.isInteger(frame.code) && frame.code !== 0;
+            this.#update({
+              status: failed ? 'error' : 'disconnected',
+              connected: false,
+              exitCode: Number.isInteger(frame.code) ? frame.code : null,
+              ...failed
+                ? { error: { code: 'ssh/terminal-exit', message: typeof frame.message === 'string' ? frame.message : 'terminal exited' } }
+                : {},
+            });
+            return;
+          }
+          if (frame.type === 'state') {
+            if (frame.state === 'connected') this.#update({ status: 'connected', connected: true, error: null });
+            else if (frame.state === 'disconnected') this.#update({ status: 'disconnected', connected: false });
+            else if (frame.state === 'error') {
+              this.#update({
+                status: 'error',
+                connected: false,
+                error: {
+                  code: typeof frame.code === 'string' ? frame.code : 'ssh/terminal-failed',
+                  message: typeof frame.message === 'string' ? frame.message : 'terminal failed',
+                },
+              });
+            }
+          }
+          return;
+        }
+        if (data instanceof ArrayBuffer) {
+          this.#writeRaw(new Uint8Array(data));
+          return;
+        }
+        if (ArrayBuffer.isView(data)) {
+          this.#writeRaw(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+          return;
+        }
+        if (data !== null && typeof data === 'object' && typeof data.arrayBuffer === 'function') {
+          void data.arrayBuffer().then((buffer) => {
+            if (!this.#disposed) this.#writeRaw(new Uint8Array(buffer));
+          });
+        }
+      }
+
+      /**
+       * Rebuild the local xterm screen from a Host screen snapshot.
+       *
+       * The adapter is reset (or cleared) first so bytes from the legacy raw
+       * replay that may have arrived earlier cannot survive as duplicate
+       * history. Resizing before the write keeps wrapped rows and the cursor
+       * identical to the Host screen, then the serialized ANSI text restores
+       * content, styles, scrollback and the cursor position.
+       */
+      #applyScreenSnapshot(frame) {
+        const snapshot = frame !== null && typeof frame === 'object' && typeof frame.snapshot === 'string'
+          ? frame.snapshot
+          : null;
+        const adapter = this.#adapter;
+        if (snapshot === null || adapter === null) return false;
+        let cleared = false;
+        try {
+          if (typeof adapter.reset === 'function') {
+            adapter.reset();
+            cleared = true;
+          } else if (typeof adapter.clear === 'function') {
+            adapter.clear();
+            cleared = true;
+          }
+        } catch {
+          cleared = false;
+        }
+        if (!cleared && typeof adapter.write === 'function') {
+          try {
+            adapter.write('\x1b[2J\x1b[H');
+          } catch {
+            // Fall through to the snapshot write; xterm may already be gone.
+          }
+        }
+        if (Number.isInteger(frame.cols) && frame.cols > 0
+          && Number.isInteger(frame.rows) && frame.rows > 0
+          && typeof adapter.resize === 'function') {
+          try {
+            adapter.resize(frame.cols, frame.rows);
+          } catch {
+            // A failed resize must not prevent restoring the screen text.
+          }
+        }
+        if (typeof adapter.write === 'function') {
+          try {
+            adapter.write(snapshot);
+          } catch {
+            return false;
+          }
+        }
+        this.#lastScreenSnapshot = snapshot;
+        return true;
+      }
+
+      #writeRaw(bytes) {
+        if (this.#adapter !== null && typeof this.#adapter.write === 'function' && bytes.length > 0) {
+          this.#adapter.write(bytes);
+        }
+      }
+
+      /** Send raw input text; no local echo, marker, or key filtering. */
+      send(data) {
+        if (this.#disposed) return Promise.resolve(null);
+        if (typeof data !== 'string' || data.length === 0) return Promise.resolve(null);
+        this.#lastInput = data;
+        let request;
+        try {
+          request = this.#sendInput({
+            sessionId: this.#sessionId,
+            data,
+            encoding: 'utf8',
+          });
+        } catch (error) {
+          request = Promise.reject(error);
+        }
+        return Promise.resolve(request).then((result) => {
+          if (this.#disposed) return result;
+          if (result !== null && typeof result === 'object' && result.ok === false) {
+            this.#update({
+              error: normalizeError(result.error, 'ssh/terminal-input-failed'),
+            });
+          }
+          return result;
+        }, (error) => {
+          if (!this.#disposed) {
+            this.#update({ error: normalizeError(errorFromThrow(error), 'ssh/terminal-input-failed') });
+          }
+          return null;
+        });
+      }
+
+      /** Ask the Host to resize the remote terminal. */
+      resize(cols, rows) {
+        if (this.#disposed || !Number.isInteger(cols) || !Number.isInteger(rows)) return Promise.resolve(null);
+        this.#update({ cols, rows });
+        let request;
+        try {
+          request = this.#resize(cols, rows);
+        } catch (error) {
+          request = Promise.reject(error);
+        }
+        return Promise.resolve(request).then(
+          (result) => result,
+          () => null, // A transient resize failure must not surface as an unhandled rejection.
+        );
+      }
+
+      fail(code, message) {
+        if (this.#disposed) return;
+        this.#update({
+          status: 'error',
+          connected: false,
+          error: normalizeError({ code, message }, 'ssh/terminal-load-failed'),
+        });
+      }
+
+      dispose() {
+        if (this.#disposed) return;
+        this.#disposed = true;
+        this.#cancelReconnect();
+        try {
+          this.#unsubscribeData?.();
+        } catch {
+          // Adapter cleanup is best effort.
+        }
+        try {
+          this.#unsubscribeResize?.();
+        } catch {
+          // Adapter cleanup is best effort.
+        }
+        this.#unsubscribeData = null;
+        this.#unsubscribeResize = null;
+        const socket = this.#socket;
+        this.#socket = null;
+        try {
+          socket?.close?.();
+        } catch {
+          // A socket that already closed ignores close().
+        }
+        this.#adapter = null;
+        this.#listeners.clear();
+      }
+
+      #update(patch) {
+        if (this.#disposed) return;
+        const next = { ...this.#snapshot, ...patch };
+        this.#snapshot = Object.freeze(next);
+        for (const listener of [...this.#listeners]) {
+          try {
+            listener();
+          } catch {
+            // One listener must not break the terminal stream reader.
+          }
+        }
+      }
+    }
+
+    /** Raw-key fallback used only when the xterm.js module cannot load. */
+    function SshRawKeyInput({ t, model }) {
+      const onKeyDown = (event) => {
+        const bytes = keyEventToBytes(event);
+        if (bytes === null) return;
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        void model.send(bytes);
+      };
+      const onPaste = (event) => {
+        const text = event?.clipboardData?.getData?.('text');
+        if (typeof text !== 'string' || text.length === 0) return;
+        if (typeof event.preventDefault === 'function') event.preventDefault();
+        void model.send(text);
+      };
+      return h('input', {
+        className: 'dsl-ssh-raw-input',
+        type: 'text',
+        placeholder: t('sshTerminalRawPlaceholder'),
+        'aria-label': t('sshTerminalRawHint'),
+        'data-dsl-terminal-raw-input': 'true',
+        spellCheck: false,
+        autoComplete: 'off',
+        onKeyDown,
+        onPaste,
+      });
+    }
+
+    /**
+     * React view for one SSH terminal session. Loads xterm.js from the Host's
+     * static routes, attaches a fit addon once, and delegates all input to the
+     * model without intercepting Tab, arrows, Enter or Ctrl combinations.
+     */
+    function SshTerminalView({ t, session, logModel, loadXterm = defaultLoadXterm }) {
+      const containerRef = useRefSafe(null);
+      const modelRef = useRefSafe(null);
+      const viewportRef = useRefSafe(null);
+      const [viewport, setViewport] = useStateSafe(null);
+      if (modelRef.current === null) {
+        modelRef.current = new SshTerminalModel({
+          sessionId: session.id,
+          cols: session.cols,
+          rows: session.rows,
+          input: session.input ?? null,
+          openSocket: () => logModel.openTerminalStream(session.id),
+          sendInput: (payload) => logModel.sendTerminalInput(session.id, payload.data),
+          resize: (cols, rows) => logModel.resizeTerminal(session.id, cols, rows),
+        });
+      }
+      const model = modelRef.current;
+      const useSync = typeof React.useSyncExternalStore === 'function'
+        ? React.useSyncExternalStore
+        : null;
+      const snapshot = useSync !== null ? useSync(model.subscribe, model.getSnapshot) : model.getSnapshot();
+      useEffectSafe(() => {
+        let cancelled = false;
+        let terminal = null;
+        let themeObserver = null;
+        Promise.resolve()
+          .then(() => loadXterm())
+          .then(({ Terminal, FitAddon, SearchAddon = null }) => {
+            if (cancelled || model.getSnapshot().status === 'error') return;
+            const terminalTheme = isDshDarkTheme()
+              ? { foreground: '#e6edf3', background: '#0f1115' }
+              : readSshTerminalTheme(containerRef.current);
+            terminal = new Terminal(createSshTerminalOptions(terminalTheme));
+            if (containerRef.current !== null) containerRef.current.style.background = terminalTheme.background;
+            const applyTheme = () => {
+              if (cancelled || terminal === null) return;
+              const next = isDshDarkTheme()
+                ? { foreground: '#e6edf3', background: '#0f1115' }
+                : readSshTerminalTheme(containerRef.current);
+              if (terminal.options !== null && typeof terminal.options === 'object') {
+                terminal.options.theme = {
+                  ...terminal.options.theme,
+                  foreground: next.foreground,
+                  background: next.background,
+                  cursor: next.foreground,
+                  cursorAccent: next.background,
+                };
+              }
+              if (containerRef.current !== null) containerRef.current.style.background = next.background;
+            };
+            if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
+              try {
+                themeObserver = new MutationObserver(applyTheme);
+                themeObserver.observe(document.documentElement, {
+                  attributes: true,
+                  attributeFilter: ['class', 'style', 'data-theme', 'data-color-scheme', 'data-ds-dark-theme'],
+                });
+                const body = document.querySelector('body');
+                if (body !== null) {
+                  themeObserver.observe(body, {
+                    attributes: true,
+                    attributeFilter: ['class', 'style', 'data-theme', 'data-color-scheme', 'data-ds-dark-theme'],
+                  });
+                }
+              } catch {
+                themeObserver = null;
+              }
+            }
+            const fitAddon = new FitAddon();
+            terminal.loadAddon(fitAddon);
+            let searchAddon = null;
+            if (typeof SearchAddon === 'function') {
+              try {
+                searchAddon = new SearchAddon();
+                terminal.loadAddon(searchAddon);
+              } catch {
+                searchAddon = null;
+              }
+            }
+            if (containerRef.current !== null) terminal.open(containerRef.current);
+            if (typeof terminal.focus === 'function') terminal.focus();
+            model.attach(terminal);
+            const controller = new SshTerminalViewport({
+              terminal,
+              fitAddon,
+              searchAddon,
+              model,
+            });
+            viewportRef.current = controller;
+            model.setInputEventHandler?.((event) => controller.highlightInputEvent(event));
+            model.setHumanInputHandler?.((data) => controller.highlightHumanInput(data));
+            if (typeof terminal.attachCustomKeyEventHandler === 'function') {
+              terminal.attachCustomKeyEventHandler((event) => !controller.handleKeyDown(event));
+            }
+            if (containerRef.current !== null) controller.attachContainer(containerRef.current);
+            // Fit synchronously once the DOM container exists, then let the
+            // ResizeObserver/retry timer pick up later layout and font changes.
+            controller.fit();
+            setViewport(controller);
+          })
+          .catch((error) => {
+            if (!cancelled) model.fail('ssh/terminal-load-failed', errorMessage(error));
+          });
+        return () => {
+          cancelled = true;
+          try {
+            viewportRef.current?.dispose();
+          } catch {
+            // Viewport cleanup is best effort.
+          }
+          viewportRef.current = null;
+          try {
+            themeObserver?.disconnect?.();
+          } catch {
+            // Theme observer cleanup is best effort.
+          }
+          themeObserver = null;
+          model.dispose();
+          try {
+            terminal?.dispose?.();
+          } catch {
+            // xterm disposal is best effort.
+          }
+        };
+      }, [session.id]);
+      useEffectSafe(() => {
+        viewport?.highlightInputEvents(snapshot.inputEvents);
+      }, [viewport, snapshot.inputEvents]);
+      const showBanner = snapshot.status === 'error';
+      return h('div', {
+        className: 'dsl-ssh-terminal',
+        'data-dsl-terminal-session': session.id,
+        'data-dsl-terminal-input-owner': snapshot.input?.owner ?? (snapshot.input?.humanActive === true ? 'human' : 'idle'),
+        'data-dsl-terminal-input-waiting': snapshot.input !== null && Array.isArray(snapshot.input.waiting)
+          ? snapshot.input.waiting.length
+          : 0,
+      },
+        h('link', { rel: 'stylesheet', href: XTERM_STYLESHEET_PATH }),
+        h('style', null, SSH_TERMINAL_CSS),
+        showBanner
+          ? h('div', { className: 'dsl-ssh-terminal-banner', role: 'alert' },
+            t('sshTerminalLoadFailed'), ' ',
+            h('code', null, snapshot.error?.code ?? ''))
+          : null,
+        h(SshTerminalControls, {
+          t,
+          viewport,
+          input: snapshot.input,
+          events: snapshot.inputEvents,
+          origin: session.origin,
+          onArchive: () => logModel.archiveActiveSession(),
+        }),
+        h('div', {
+          className: 'dsl-ssh-terminal-host',
+          ref: containerRef,
+          'data-dsl-terminal-host': session.id,
+          'aria-label': t('sshSession'),
+        }),
+        showBanner ? h(SshRawKeyInput, { t, model }) : null,
+      );
+    }
+
     function renderTerminalPane({
       t,
       logModel,
@@ -6377,6 +10574,7 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
         if (!active) logModel.activateSession(session.id);
       };
       const isSsh = session.transport === 'ssh';
+      const isTerminal = isSsh && session.terminal === true;
       const paneSendMode = isSsh ? 'cli' : sendMode;
       const sendError = sendErrorLabel(t, session);
       const sendBlocked = session.sendDisabled === true;
@@ -6405,6 +10603,12 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
           if (typeof event.preventDefault === 'function') event.preventDefault();
           submitSend();
         }
+      };
+      const closeExportMenu = event => {
+        const details = event !== null && typeof event?.currentTarget?.closest === 'function'
+          ? event.currentTarget.closest('details')
+          : null;
+        details?.removeAttribute?.('open');
       };
       const actionButton = (action, label, icon, options = {}) => h('button', {
         type: 'button',
@@ -6491,7 +10695,6 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
             h('span', { className: 'dsl-dot dsl-dot-amber' }),
             h('div', { className: 'dsl-presence-main' },
               h('b', null, t('stateWaitingDevice')),
-              h('span', { className: 'dsl-presence-sub' }, t('presenceOfflineExpected')),
               presenceBits.map((bit, index) => h('span', { className: 'dsl-presence-bit', key: index }, bit)),
             ),
           );
@@ -6506,7 +10709,6 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
             h('span', { className: 'dsl-dot dsl-dot-red' }),
             h('div', { className: 'dsl-presence-main' },
               h('b', null, t('stateAmbiguous')),
-              h('span', { className: 'dsl-presence-sub' }, t('presenceAmbiguousHint')),
               presenceBits.map((bit, index) => h('span', { className: 'dsl-presence-bit', key: index }, bit)),
             ),
             h('button', {
@@ -6655,6 +10857,9 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
       const classes = ['dsl-pane'];
       if (active) classes.push('dsl-pane-active');
       if (secondary) classes.push('dsl-pane-secondary-split');
+      const terminalView = isTerminal
+        ? h(SshTerminalView, { key: `terminal-${session.id}`, t, session, logModel })
+        : null;
       return h('div', {
         className: classes.join(' '),
         key: session.id,
@@ -6667,7 +10872,9 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
         presenceNode,
         approvalNode,
         errorNode,
-        renderLogViewport({ t, logModel, session, emptyNode, children: cliNode, logRefs }),
+        terminalView !== null
+          ? terminalView
+          : renderLogViewport({ t, logModel, session, emptyNode, children: cliNode, logRefs }),
         h('div', {
           className: 'dsl-pane-actions',
           'data-dsl-pane-actions': session.id,
@@ -6688,12 +10895,20 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
               'data-dsl-send-error': session.id,
             }, sendError),
           h('span', { className: 'dsl-spacer' }),
-          actionButton('search', `${t('search')} ${session.path}`, h(SearchGlyph, { size: 14 }), {
-            onClick: () => {
-              logModel.activateSession(session.id);
-              if (typeof focusSearch === 'function') focusSearch();
-            },
-          }),
+          isTerminal
+            ? null
+            : h('div', { className: 'dsl-search dsl-pane-search' },
+              SearchGlyph({ size: 14 }),
+              h('input', {
+                type: 'search',
+                ref: element => { if (active && element) activeSearchInput = element; },
+                value: session.search,
+                placeholder: t('searchPlaceholder'),
+                'aria-label': t('search'),
+                'data-dsl-search': 'true',
+                onChange: event => logModel.setSearch(event.target.value, session.id),
+              }),
+            ),
           h('button', {
             type: 'button',
             className: 'dsl-filter-summary',
@@ -6704,6 +10919,48 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
             onClick: () => logModel.toggleFilters(session.id),
           }, h(FilterGlyph, { size: 12 }), t('filterButton'), ' ',
             h('b', null, session.filterCount)),
+          h('details', { className: 'dsl-export-menu', 'data-dsl-export-menu': 'true' },
+            h('summary', {
+              className: 'dsl-icon-btn',
+              title: t('exportMenu'),
+              'aria-label': t('exportMenu'),
+            }, SaveGlyph({ size: 14 })),
+            h('div', { className: 'dsl-export-menu-list', role: 'menu' },
+              h('button', {
+                type: 'button',
+                className: 'dsl-export-menu-item',
+                'data-dsl-action': 'copy-visible',
+                'data-dsl-session-id': session.id,
+                onClick: event => {
+                  const copied = copyLogText(logModel.copyText(session.id));
+                  logModel.setCopyStatus(copied ? 'copied' : 'failed', session.id);
+                  closeExportMenu(event);
+                },
+              }, CopyGlyph({ size: 13 }), t('copyVisible')),
+              h('button', {
+                type: 'button',
+                className: 'dsl-export-menu-item',
+                'data-dsl-action': 'save',
+                'data-dsl-session-id': session.id,
+                onClick: event => {
+                  const saved = downloadLogText(logModel.exportText(session.id), `serial-log-${session.path || 'session'}.txt`);
+                  if (saved) logModel.markSaved(session.id);
+                  closeExportMenu(event);
+                },
+              }, SaveGlyph({ size: 13 }), t('save')),
+              h('button', {
+                type: 'button',
+                className: 'dsl-export-menu-item',
+                'data-dsl-action': 'ai-summary',
+                'data-dsl-session-id': session.id,
+                onClick: event => {
+                  const copied = copyLogText(logModel.getAiSummary({ limit: 200 }, session.id));
+                  logModel.setCopyStatus(copied ? 'ai-copied' : 'failed', session.id);
+                  closeExportMenu(event);
+                },
+              }, SparkleGlyph({ size: 13 }), t('aiSummary')),
+            ),
+          ),
           actionButton(
             'pause',
             `${session.paused ? t('resume') : t('pause')} ${session.path}`,
@@ -6712,18 +10969,6 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
           ),
           actionButton('clear', `${t('clear')} ${session.path}`, h(ClearGlyph, { size: 14 }), {
             onClick: () => logModel.clear(session.id),
-          }),
-          actionButton('save', t('saveSession', { path: session.path }), h(SaveGlyph, { size: 14 }), {
-            onClick: () => {
-              const saved = downloadLogText(logModel.exportText(session.id), `serial-log-${session.path || 'session'}.txt`);
-              if (saved) logModel.markSaved(session.id);
-            },
-          }),
-          actionButton('ai-summary', `${t('aiSummary')} ${session.path}`, h(SparkleGlyph, { size: 14 }), {
-            onClick: () => {
-              const copied = copyLogText(logModel.getAiSummary({ limit: 200 }, session.id));
-              logModel.setCopyStatus(copied ? 'ai-copied' : 'failed', session.id);
-            },
           }),
         ),
         composerNode,
@@ -6764,17 +11009,6 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
           ),
           h('div', { className: 'dsl-sheet-body' },
             h('div', { className: 'dsl-field' },
-              h('label', { htmlFor: 'dsl-settings-baud' }, t('settingsDefaultBaud')),
-              h('input', {
-                id: 'dsl-settings-baud',
-                className: 'dsl-input',
-                type: 'number',
-                min: 1,
-                value: draft.defaultBaudRate,
-                onChange: event => update({ defaultBaudRate: event.target.value }),
-              }),
-            ),
-            h('div', { className: 'dsl-field' },
               h('label', { htmlFor: 'dsl-settings-lines' }, t('settingsMaxLines')),
               h('input', {
                 id: 'dsl-settings-lines',
@@ -6799,26 +11033,75 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
               }),
             ),
             h('div', { className: 'dsl-field' },
-              h('label', { htmlFor: 'dsl-settings-autoreconnect' }, t('settingsAutoReconnect')),
+              h('label', { htmlFor: 'dsl-settings-parsed' }, t('parsedMode')),
               h('input', {
-                id: 'dsl-settings-autoreconnect',
+                id: 'dsl-settings-parsed',
                 type: 'checkbox',
-                checked: draft.autoReconnect === true,
-                onChange: event => update({ autoReconnect: event.target.checked }),
+                checked: draft.defaultRawMode !== true,
+                onChange: event => update({ defaultRawMode: !event.target.checked }),
               }),
             ),
             h('div', { className: 'dsl-field' },
-              h('label', { htmlFor: 'dsl-settings-raw' }, t('settingsDefaultRawMode')),
+              h('label', { htmlFor: 'dsl-settings-auto-scroll' }, t('autoScroll')),
               h('input', {
-                id: 'dsl-settings-raw',
+                id: 'dsl-settings-auto-scroll',
                 type: 'checkbox',
-                checked: draft.defaultRawMode === true,
-                onChange: event => update({ defaultRawMode: event.target.checked }),
+                checked: draft.autoScroll !== false,
+                onChange: event => update({ autoScroll: event.target.checked }),
               }),
             ),
-            h('p', { className: 'dsl-sheet-hint' }, t('settingsHint')),
-            h('p', { className: 'dsl-sheet-hint' }, `${t('settingsLinesHint')} · ${t('settingsBytesHint')}`),
-            h('p', { className: 'dsl-sheet-hint' }, t('settingsValidationHint')),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-timestamps' }, t('timestamps')),
+              h('input', {
+                id: 'dsl-settings-timestamps',
+                type: 'checkbox',
+                checked: draft.showTimestamps === true,
+                onChange: event => update({ showTimestamps: event.target.checked }),
+              }),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-direction' }, t('direction')),
+              h('input', {
+                id: 'dsl-settings-direction',
+                type: 'checkbox',
+                checked: draft.showDirection === true,
+                onChange: event => update({ showDirection: event.target.checked }),
+              }),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-level' }, t('level')),
+              h('input', {
+                id: 'dsl-settings-level',
+                type: 'checkbox',
+                checked: draft.showLevel === true,
+                onChange: event => update({ showLevel: event.target.checked }),
+              }),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-scope' }, t('sessionScope')),
+              h('select', {
+                id: 'dsl-settings-scope',
+                className: 'dsl-select',
+                value: draft.sessionScope === 'project' ? 'project' : 'all',
+                onChange: event => update({ sessionScope: event.target.value }),
+              },
+                h('option', { value: 'all' }, t('scopeAll')),
+                h('option', { value: 'project' }, t('scopeProject')),
+              ),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-ssh-terminal-mode' }, t('sshTerminalMode')),
+              h('select', {
+                id: 'dsl-settings-ssh-terminal-mode',
+                className: 'dsl-select',
+                title: t('sshTerminalModeHint'),
+                value: draft.sshTerminalMode === 'legacy' ? 'legacy' : 'terminal',
+                onChange: event => update({ sshTerminalMode: event.target.value }),
+              },
+                h('option', { value: 'terminal' }, t('sshTerminalModeTerminal')),
+                h('option', { value: 'legacy' }, t('sshTerminalModeLegacy')),
+              ),
+            ),
             loadErrors.length === 0 ? null : h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, t('settingsLoadWarning', { count: loadErrors.length })),
             status.type === 'error'
               ? h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, `${t('settingsSaveFailed')} ${status.message ?? ''}`)
@@ -6946,7 +11229,6 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
                 onChange: event => logModel.setSearch(event.target.value, session.id),
               }),
             ),
-            h('p', { className: 'dsl-sheet-hint' }, t('tagFilterHint')),
           ),
           h('div', { className: 'dsl-sheet-actions' },
             h('button', {
@@ -6961,10 +11243,148 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
         ),
       );
     }
+    function plainAnsiText(value) {
+      return parseAnsiSegments(value).map(segment => segment.text).join('');
+    }
+
+    function renderArchiveAnsiLines(archive, keyPrefix = 'archive') {
+      const ansi = typeof archive?.ansi === 'string' ? archive.ansi.replace(/\r\n?/gu, '\n') : '';
+      const sourceLines = ansi.split('\n');
+      const pendingEvents = (Array.isArray(archive?.inputEvents) ? archive.inputEvents : [])
+        .filter(event => event !== null && typeof event === 'object' && typeof event.text === 'string')
+        .map(event => ({ ...event, text: event.text.replace(/[\r\n]+/gu, ' ').trim() }))
+        .filter(event => event.text !== '');
+      const actorsByLine = new Map();
+      for (let index = 0; index < sourceLines.length; index += 1) {
+        const plain = plainAnsiText(sourceLines[index]);
+        const eventIndex = pendingEvents.findIndex(event => event.text !== ''
+          && (plain.includes(event.text)
+            || (event.text.length >= 16 && plain.includes(event.text.slice(0, 48)))
+            || (event.text.split(/\s+/u)[0]?.length >= 3 && plain.includes(event.text.split(/\s+/u)[0]))));
+        if (eventIndex >= 0) {
+          actorsByLine.set(index, pendingEvents[eventIndex].actor);
+          pendingEvents.splice(eventIndex, 1);
+        }
+      }
+      return sourceLines.map((raw, index) => {
+        const actor = actorsByLine.get(index) ?? null;
+        const className = actor === 'agent'
+          ? 'dsl-archive-line dsl-archive-line-agent'
+          : (actor === 'human' ? 'dsl-archive-line dsl-archive-line-human' : 'dsl-archive-line');
+        return h('div', { key: `${keyPrefix}-ansi-${index}`, className },
+          raw === '' ? ' ' : renderAnsiText(raw, '', `${keyPrefix}-ansi-${index}`));
+      });
+    }
+
+    function renderArchiveLines(archive, keyPrefix = 'archive') {
+      const sourceLines = Array.isArray(archive?.lines) ? archive.lines : [];
+      const inputEvents = Array.isArray(archive?.inputEvents) ? archive.inputEvents : [];
+      const pendingEvents = inputEvents
+        .filter(event => event !== null && typeof event === 'object' && typeof event.text === 'string')
+        .map(event => ({ ...event }));
+      const actorsByLine = new Map();
+      for (let index = 0; index < sourceLines.length; index += 1) {
+        const raw = typeof sourceLines[index] === 'string' ? sourceLines[index] : '';
+        if (/^\[(?:AI|Human)\]/u.test(raw)) continue;
+        const text = raw.replace(/\r/gu, '');
+        const eventIndex = pendingEvents.findIndex(event => event.text !== ''
+          && (text.includes(event.text) || text.includes(event.text.replace(/[\r\n]+/gu, ' '))));
+        if (eventIndex >= 0) {
+          actorsByLine.set(index, pendingEvents[eventIndex].actor);
+          pendingEvents.splice(eventIndex, 1);
+        }
+      }
+      return sourceLines.map((line, index) => {
+        const raw = typeof line === 'string' ? line : String(line ?? '');
+        const synthetic = /^\[(?:AI|Human)\]/u.test(raw);
+        if (synthetic && actorsByLine.size > 0) return null;
+        const text = raw
+          .replace(/\r/gu, '')
+          .replace(/^\[Human\]\s?/u, '[Human] ')
+          .replace(/^\[AI\]\s?/u, '[AI] ');
+        const actor = actorsByLine.get(index) ?? (synthetic ? (/^\[AI\]/u.test(text) ? 'agent' : 'human') : null);
+        const className = actor === 'agent'
+          ? 'dsl-archive-line dsl-archive-line-agent'
+          : (actor === 'human' ? 'dsl-archive-line dsl-archive-line-human' : 'dsl-archive-line');
+        const style = actor === 'agent'
+          ? { background: '#ede9fe', color: '#5b21b6' }
+          : (actor === 'human' ? { background: '#fffbeb', color: '#b45309' } : undefined);
+        return h('div', { key: `${keyPrefix}-${index}-${text.slice(0, 24)}`, className, style },
+          text === '' ? ' ' : (text.includes('\x1b') ? renderAnsiText(text, '', `${keyPrefix}-${index}`) : text));
+      }).filter(Boolean);
+    }
+
+    function SshTerminalArchiveView({ archive }) {
+      if (typeof archive?.ansi === 'string' && archive.ansi.length > 0) {
+        return h('div', { className: 'dsl-archive-lines dsl-archive-ansi-lines' },
+          renderArchiveAnsiLines(archive, 'archive'));
+      }
+      return h('div', { className: 'dsl-archive-lines' }, renderArchiveLines(archive, 'archive'));
+    }
+
+    function renderArchiveSheet(t, snapshot, logModel) {
+      const view = snapshot.archiveView;
+      if (view === null || typeof view !== 'object' || view.open !== true) return null;
+      const entry = view.entry ?? {};
+      const archive = view.archive ?? null;
+      const title = archive?.name || archive?.label || entry.name || entry.label || archive?.host || entry.host || t('sessionRecord');
+      const close = () => logModel.closeHistoryRecord();
+      return h('div', {
+        className: 'dsl-scrim',
+        onClick: close,
+        'data-dsl-archive-scrim': 'true',
+      },
+        h('div', {
+          className: 'dsl-sheet dsl-archive-sheet',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': t('sessionRecord'),
+          'data-dsl-archive': 'true',
+          onClick: event => event.stopPropagation(),
+        },
+          h('div', { className: 'dsl-sheet-head' },
+            h(HistoryGlyph, { size: 16 }),
+            h('span', { className: 'dsl-sheet-title' }, `${t('sessionRecord')} · ${title}`),
+            h('span', { className: 'dsl-spacer' }),
+            h('button', {
+              type: 'button',
+              className: 'dsl-icon-btn',
+              title: t('recordClose'),
+              'aria-label': t('recordClose'),
+              onClick: close,
+            }, h(CloseGlyph, { size: 13 })),
+          ),
+          h('div', { className: 'dsl-archive-meta' },
+            archive === null ? null : `${archive.user ?? ''}@${archive.host ?? ''}:${archive.port ?? ''}`,
+            archive?.closedAt ? ` · ${new Date(archive.closedAt).toLocaleString()}` : '',
+          ),
+          h('div', { className: 'dsl-archive-body' },
+            view.loading === true
+              ? h('div', { className: 'dsl-archive-empty' }, '…')
+              : (view.error !== null && view.error !== undefined
+                ? h('div', { className: 'dsl-archive-empty' }, view.error || t('recordUnavailable'))
+                : ((Array.isArray(archive?.lines) && archive.lines.length > 0)
+                  || (typeof archive?.ansi === 'string' && archive.ansi.length > 0)
+                  ? h(SshTerminalArchiveView, { archive, t })
+                  : h('div', { className: 'dsl-archive-empty' }, t('recordEmpty')))),
+          ),
+          h('div', { className: 'dsl-sheet-actions' },
+            h('span', { className: 'dsl-spacer' }),
+            h('button', { type: 'button', className: 'dsl-btn', onClick: close }, t('recordClose')),
+          ),
+        ),
+      );
+    }
+
 const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       ...EMPTY_SERIAL_SNAPSHOT,
       sessions: EMPTY_LINES,
       sessionCards: EMPTY_LINES,
+      history: EMPTY_LINES,
+      archivedHistory: EMPTY_LINES,
+      reusableDevices: EMPTY_LINES,
+      historyOpen: false,
+      archiveView: null,
       activeSessionId: null,
       activeCardId: null,
       tabs: EMPTY_LINES,
@@ -7011,6 +11431,18 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       closeTab: () => false,
       newTerminal: () => null,
       newSession: () => null,
+      openNewSession: () => null,
+      toggleHistory: () => {},
+      closeHistory: () => {},
+      startHistorySession: () => Promise.resolve(null),
+      archiveActiveSession: () => Promise.resolve(null),
+      openHistoryRecord: () => Promise.resolve(null),
+      closeHistoryRecord: () => {},
+      closeNewSession: () => {},
+      chooseNewSessionKind: () => {},
+      selectNewSessionPort: () => {},
+      updateNewSessionDraft: () => {},
+      submitNewSession: () => Promise.resolve(null),
       setRailCollapsed: () => {},
       toggleRail: () => {},
       setLayout: () => {},
@@ -7029,6 +11461,14 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       togglePause: () => {},
       clear: () => {},
       setAutoScroll: () => {},
+      setGlobalAutoScroll: () => {},
+      toggleGlobalAutoScroll: () => {},
+      setShowTimestamps: () => {},
+      toggleShowTimestamps: () => {},
+      setShowDirection: () => {},
+      toggleShowDirection: () => {},
+      setShowLevel: () => {},
+      toggleShowLevel: () => {},
       exportText: () => '',
       exportVisibleText: () => '',
       setRawMode: () => {},
@@ -7076,26 +11516,40 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
 
     let activeSearchInput = null;
 
+    function renderSendModeSwitch(t, snapshot, logModel) {
+      return h('span', { className: 'dsl-send-mode', role: 'group', 'aria-label': t('sendModeLabel') },
+        h('button', {
+          type: 'button',
+          className: snapshot.sendMode === 'composer' ? 'dsl-on' : '',
+          'aria-pressed': snapshot.sendMode === 'composer' ? 'true' : 'false',
+          'data-dsl-send-mode': 'composer',
+          onClick: () => logModel.setSendMode('composer'),
+        }, t('sendComposer')),
+        h('button', {
+          type: 'button',
+          className: snapshot.sendMode === 'cli' ? 'dsl-on' : '',
+          'aria-pressed': snapshot.sendMode === 'cli' ? 'true' : 'false',
+          'data-dsl-send-mode': 'cli',
+          onClick: () => logModel.setSendMode('cli'),
+        }, t('sendCli')),
+      );
+    }
+
+    function renderLayoutSwitch(t, snapshot, logModel) {
+      return h('span', { className: 'dsl-layout-switch', role: 'group', 'aria-label': t('layoutLabel') },
+        ['single', 'split-v', 'split-h'].map(layout => h('button', {
+          type: 'button',
+          className: `dsl-icon-btn${snapshot.layout === layout ? ' dsl-on' : ''}`,
+          title: t(layout === 'single' ? 'layoutSingle' : (layout === 'split-v' ? 'layoutSplitV' : 'layoutSplitH')),
+          'aria-label': t(layout === 'single' ? 'layoutSingle' : (layout === 'split-v' ? 'layoutSplitV' : 'layoutSplitH')),
+          'aria-pressed': snapshot.layout === layout ? 'true' : 'false',
+          'data-dsl-layout': layout,
+          onClick: () => logModel.setLayout(layout),
+        }, LayoutGlyph({ mode: layout, size: 15 }))),
+      );
+    }
+
     function renderAppbar(t, snapshot, logModel) {
-      const activeSession = snapshot.sessions.find(item => item.id === snapshot.activeSessionId) ?? null;
-      const activeCard = snapshot.sessionCards.find(item => item.cardId === snapshot.activeCardId) ?? null;
-      const state = activeSession?.state ?? activeCard?.state ?? 'idle';
-      const path = activeSession?.path ?? activeCard?.path ?? '';
-      let statusText = t('connectionIdle');
-      if (activeSession !== null) {
-        const tag = t(tagKeyForState(activeSession.state));
-        if (activeSession.transport === 'ssh') {
-          statusText = `${tag} · ${activeSession.label || activeSession.path}:${activeSession.port} · ${t('sshTransport')}`;
-        } else {
-          statusText = activeSession.state === 'connected'
-            ? `${tag} · ${path} · ${activeSession.baudRate}`
-            : `${tag} · ${path}`;
-        }
-      } else if (activeCard !== null) {
-        statusText = activeCard.transport === 'ssh'
-          ? t('sshLoginHeading')
-          : `${t('connectionIdle')} · ${path}`;
-      }
       const collapsed = snapshot.railCollapsed === true;
       return h('header', { className: 'dsl-appbar' },
         h('button', {
@@ -7111,11 +11565,11 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           h('span', { className: 'dsl-brand-mark', 'aria-hidden': true }, SerialLogIcon({ size: 18, active: true })),
           h('span', { className: 'dsl-brand-name' }, t('title')),
         ),
-        h('span', { className: 'dsl-status-pill', role: 'status', 'data-dsl-status': state },
-          h('span', { className: `dsl-dot ${dotClassForState(state)}` }),
-          h('span', null, statusText),
-        ),
         h('span', { className: 'dsl-appbar-spacer' }),
+        h('div', { className: 'dsl-appbar-controls' },
+          renderSendModeSwitch(t, snapshot, logModel),
+          renderLayoutSwitch(t, snapshot, logModel),
+        ),
         h('button', {
           type: 'button',
           className: 'dsl-icon-btn dsl-settings-button',
@@ -7148,8 +11602,28 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         ? `${card.user}@${card.host}`
         : t('sshSessionFallback'));
       const subtitle = draft
-        ? `${t('sshLoginHeading')} · ${t('sshTransport')}`
-        : `${card.user}@${card.host} · ${t('sshPort')} ${card.port} · ${t('sshTransport')}`;
+        ? t('sshLoginHeading')
+        : `${t('sshPort')} ${card.port}`;
+      const authMode = draft && SSH_AUTH_MODES.includes(card.authMode) ? card.authMode : 'legacy';
+      const keyStatusLabel = card.keyStatus === undefined || card.keyStatus === ''
+        ? ''
+        : t(sshKeyStatusLabelKey(card.keyStatus));
+      const keyStatusClass = card.keyStatus === 'needs-reauthorization'
+        ? 'dsl-key-status-warn'
+        : (card.keyStatus === 'external' ? 'dsl-key-status-external' : 'dsl-key-status-managed');
+      const hostKeyNoticeNode = card.hostKeyNotice === null || card.hostKeyNotice === undefined
+        ? null
+        : h('div', {
+          className: 'dsl-ssh-hostkey-notice',
+          role: 'status',
+          'data-dsl-host-key-notice': 'true',
+        },
+          h('b', null, t('sshHostKeyChanged')),
+          h('div', { className: 'dsl-ssh-hostkey-values' },
+            h('span', null, `${t('sshHostKeyOld')}: `, h('code', null, card.hostKeyNotice.oldFingerprint)),
+            h('span', null, `${t('sshHostKeyNew')}: `, h('code', null, card.hostKeyNotice.newFingerprint)),
+          ),
+        );
       const classes = ['dsl-session', 'dsl-ssh-session'];
       if (draft) classes.push('dsl-ssh-draft');
       if (card.expanded) classes.push('dsl-expanded');
@@ -7181,6 +11655,17 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           onChange: event => logModel.updateSshForm({ [name]: event.target.value }),
         }),
       );
+      const draftSelect = (name, label, value, choices, onChange) => h('div', { className: 'dsl-field' },
+        h('label', { htmlFor: `${idBase}-ssh-${name}` }, label),
+        h('select', {
+          id: `${idBase}-ssh-${name}`,
+          className: 'dsl-input',
+          value,
+          disabled: connecting,
+          'data-dsl-ssh-field': name,
+          onChange,
+        }, choices.map(choice => h('option', { key: choice.value, value: choice.value }, choice.label))),
+      );
       const actualField = (name, label, value) => h('div', { className: 'dsl-field' },
         h('label', { htmlFor: `${idBase}-ssh-${name}` }, label),
         h('code', { id: `${idBase}-ssh-${name}`, 'data-dsl-ssh-field': name }, value),
@@ -7196,11 +11681,26 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       );
       let body = null;
       if (draft) {
+        const profileChoices = [
+          { value: '', label: t('sshProfileNew') },
+          ...(Array.isArray(card.sshProfiles) ? card.sshProfiles : []).map(profile => ({
+            value: profile.id,
+            label: `${profile.alias} · ${t(sshKeyStatusLabelKey(profile.keyStatus))}`,
+          })),
+        ];
         body = h('div', {
           className: 'dsl-session-body dsl-ssh-body dsl-ssh-draft-body',
           id: `${idBase}-body`,
           'data-dsl-ssh-form': 'true',
         },
+          draftSelect('authMode', t('sshAuthMode'), authMode, [
+            { value: 'managed', label: t('sshAuthManaged') },
+            { value: 'external', label: t('sshAuthExternal') },
+            { value: 'legacy', label: t('sshAuthLegacy') },
+          ], event => logModel.updateSshForm({ authMode: event.target.value, profileId: '' })),
+          draftSelect('profileId', t('sshProfile'), card.profileId ?? '', profileChoices,
+            event => logModel.selectSshProfile(event.target.value)),
+          draftField('name', t('sessionName'), 'text', t('sessionNamePlaceholder')),
           draftField('host', t('sshHost'), 'text', t('sshHost')),
           draftField('user', t('sshUser'), 'text', t('sshUser')),
           draftField('port', t('sshPort'), 'number', String(SSH_DEFAULT_PORT), {
@@ -7208,8 +11708,14 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             max: SSH_PORT_MAX,
             inputMode: 'numeric',
           }),
-          draftField('identityFile', t('sshIdentityFileOptional'), 'text', t('sshIdentityPlaceholder')),
-          h('p', { className: 'dsl-ssh-note' }, t('sshLoginHint')),
+          authMode === 'managed' ? null
+            : draftField('identityFile', t('sshIdentityFileOptional'), 'text', t('sshIdentityPlaceholder')),
+          draftField(
+            'password',
+            authMode === 'managed' ? t('sshPasswordOnce') : t('sshPasswordOptional'),
+            'password',
+            authMode === 'managed' ? t('sshPasswordOncePlaceholder') : t('sshPasswordPlaceholder'),
+          ),
           errorNode,
           h('div', { className: 'dsl-ssh-form-actions' },
             h('button', {
@@ -7235,11 +11741,28 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           actualField('host', t('sshHost'), card.host),
           actualField('user', t('sshUser'), card.user),
           actualField('port', t('sshPort'), String(card.port)),
-          actualField('identityFile', t('sshIdentityFile'), card.identityFile || t('sshNoIdentity')),
+          card.profileId ? actualField('profileId', t('sshProfile'), card.profileId) : null,
+          card.keyStatus === 'managed' || card.keyStatus === 'needs-reauthorization'
+            ? actualField('keyStatus', t('sshAuthMode'), keyStatusLabel)
+            : actualField('identityFile', t('sshIdentityFile'), card.identityFile || t('sshNoIdentity')),
+          hostKeyNoticeNode,
           errorNode,
+          card.keyStatus === 'needs-reauthorization' ? h('div', { className: 'dsl-ssh-repair-hint' },
+            t('sshRepairNeeded'),
+          ) : null,
+          card.keyStatus === 'needs-reauthorization' ? h('button', {
+            type: 'button',
+            className: 'dsl-btn',
+            'data-dsl-action': 'ssh-repair',
+            'data-dsl-profile-id': card.profileId,
+            onClick: () => {
+              logModel.openSshLogin();
+              logModel.selectSshProfile(card.profileId);
+            },
+          }, t('sshReinstallKey')) : null,
           h('button', {
             type: 'button',
-            className: online ? 'dsl-btn dsl-primary' : 'dsl-btn',
+            className: online ? 'dsl-btn' : 'dsl-btn dsl-primary',
             disabled: connecting || disconnecting,
             'data-dsl-action': connectAction,
             'data-dsl-session-id': card.sessionId ?? card.cardId,
@@ -7256,6 +11779,8 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         key: card.cardId,
         'data-dsl-card': card.cardId,
         'data-dsl-transport': 'ssh',
+        'data-dsl-origin': card.origin ?? 'unknown',
+        'data-dsl-dsh-session-id': card.dshSessionId || undefined,
         'data-dsl-ssh-draft': draft ? 'true' : undefined,
         'data-dsl-session-id': card.sessionId ?? card.cardId,
         'data-dsl-connected': card.sessionId !== null ? 'true' : 'false',
@@ -7269,14 +11794,31 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           'data-dsl-session-card': card.cardId,
           onClick: () => logModel.toggleSession(card.cardId),
         },
-          h('span', { className: `dsl-dot ${dotClassForState(card.state)}` }),
+          h('span', {
+            className: `dsl-dot ${dotClassForState(card.state)}`,
+            title: stateLabel,
+            'aria-label': stateLabel,
+          }),
           h('span', { className: 'dsl-session-main' },
             h('b', null, fallbackLabel),
             h('span', null, subtitle),
           ),
           h('span', { className: 'dsl-session-aside' },
-            h('span', { className: 'dsl-tag dsl-tag-blue' }, t('sshTransport')),
-            h('span', { className: tagClassForState(card.state) }, stateLabel),
+            card.hostKeyNotice === null || card.hostKeyNotice === undefined ? null : h('span', {
+              className: 'dsl-ssh-hostkey-dot',
+              title: t('sshHostKeyChanged'),
+              'aria-label': t('sshHostKeyChanged'),
+              'data-dsl-hostkey-warn': 'true',
+            }, '!'),
+            keyStatusLabel === '' ? null : h('span', {
+              className: `dsl-key-status ${keyStatusClass}`,
+              'data-dsl-key-status': card.keyStatus,
+            }, keyStatusLabel),
+            h('span', {
+              className: `dsl-origin-badge dsl-origin-${card.origin ?? 'unknown'}`,
+              title: originTitle(t, card.origin, card.dshSessionId),
+            }, originLabel(t, card.origin)),
+            card.state === 'connected' ? null : h('span', { className: tagClassForState(card.state) }, stateLabel),
             ChevronGlyph(),
           ),
         ),
@@ -7284,7 +11826,127 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       );
     }
 
+    function renderNewSessionCard(t, logModel, card, portSnapshot) {
+      const stage = card.stage === 'com' ? 'com' : 'choose';
+      const ports = Array.isArray(portSnapshot.ports) ? portSnapshot.ports : [];
+      const selectValue = card.path || '';
+      const presencePolicy = normalizePresencePolicy(card.presencePolicy) ?? DEFAULT_PRESENCE_POLICY;
+      const errorInfo = card.error === null || card.error === undefined
+        ? null
+        : connectionErrorInfo(t, card.error.code);
+      const update = patch => logModel.updateNewSessionDraft(patch);
+      const baudRates = BAUD_RATES.includes(card.baudRate)
+        ? BAUD_RATES
+        : [card.baudRate, ...BAUD_RATES];
+      const errorNode = errorInfo === null ? null : h('div', { className: 'dsl-error', role: 'alert' },
+        h('b', null, errorInfo.title),
+        h('span', null, ` ${errorInfo.body}`),
+        h('code', null, ` ${card.error.code}${card.error.message ? ` · ${card.error.message}` : ''}`),
+      );
+      let body;
+      if (stage === 'choose') {
+        body = h('div', { className: 'dsl-session-body dsl-new-session-body' },
+          h('div', { className: 'dsl-new-session-choices' },
+            h('button', {
+              type: 'button',
+              className: 'dsl-new-session-choice',
+              'data-dsl-action': 'new-session-com',
+              onClick: () => logModel.chooseNewSessionKind('com'),
+            },
+              h('span', { className: 'dsl-new-session-choice-icon' }, TerminalGlyph({ size: 18 })),
+              h('b', null, t('newSessionCom')),
+            ),
+            h('button', {
+              type: 'button',
+              className: 'dsl-new-session-choice',
+              'data-dsl-action': 'new-session-ssh',
+              onClick: () => logModel.chooseNewSessionKind('ssh'),
+            },
+              h('span', { className: 'dsl-new-session-choice-icon' }, SerialLogIcon({ size: 18 })),
+              h('b', null, t('newSessionSsh')),
+            ),
+          ),
+          h('div', { className: 'dsl-new-session-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn',
+              'data-dsl-action': 'new-session-cancel',
+              onClick: () => logModel.closeNewSession(),
+            }, t('sshCancel')),
+          ),
+        );
+      } else {
+        body = h('div', { className: 'dsl-session-body dsl-new-session-body' },
+          h('div', { className: 'dsl-field' },
+            h('label', { htmlFor: 'dsl-new-session-port' }, t('portLabel')),
+            h('select', {
+              id: 'dsl-new-session-port',
+              className: 'dsl-select',
+              value: selectValue,
+              'data-dsl-new-port-select': 'true',
+              onChange: event => logModel.selectNewSessionPort(event.target.value),
+            },
+              h('option', { value: '' }, t('newSessionPortPlaceholder')),
+              ports.map(port => h('option', { value: port.path, key: port.path }, `${port.path} · ${port.name || port.path}`)),
+            ),
+          ),
+          h('div', { className: 'dsl-field' },
+            h('label', { htmlFor: 'dsl-new-session-presence' }, t('presencePolicy')),
+            h('select', {
+              id: 'dsl-new-session-presence',
+              className: 'dsl-select',
+              value: presencePolicy,
+              'data-dsl-new-presence': 'true',
+              onChange: event => update({ presencePolicy: event.target.value }),
+            },
+              h('option', { value: 'strict' }, t('presenceStrict')),
+              h('option', { value: 'intermittent' }, t('presenceIntermittent')),
+            ),
+          ),
+          h('div', { className: 'dsl-field' },
+            h('label', { htmlFor: 'dsl-new-session-baud' }, t('baudRate')),
+            h('select', {
+              id: 'dsl-new-session-baud',
+              className: 'dsl-select',
+              value: card.baudRate,
+              onChange: event => update({ baudRate: Number(event.target.value) }),
+            }, baudRates.map(rate => h('option', { value: rate, key: rate }, String(rate)))),
+          ),
+          errorNode,
+          h('div', { className: 'dsl-new-session-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn',
+              'data-dsl-action': 'new-session-back',
+              onClick: () => logModel.chooseNewSessionKind('back'),
+            }, t('newSessionBack')),
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn dsl-primary',
+              disabled: card.state === 'connecting',
+              'data-dsl-action': 'new-session-create',
+              onClick: () => { void logModel.submitNewSession(); },
+            }, card.state === 'connecting' ? t('connecting') : t('newSessionCreate')),
+          ),
+        );
+      }
+      return h('div', {
+        className: `dsl-session dsl-new-session${card.active ? ' dsl-active-session' : ''}`,
+        'data-dsl-card': card.cardId,
+        'data-dsl-new-session': card.stage,
+      },
+        h('div', { className: 'dsl-session-summary dsl-new-session-summary' },
+          h('span', { className: 'dsl-dot dsl-dot-blue' }),
+          h('span', { className: 'dsl-session-main' },
+            h('b', null, t('newSession')),
+          ),
+        ),
+        body,
+      );
+    }
+
     function renderSessionCard(t, snapshot, portSnapshot, logModel, card) {
+      if (card.transport === 'new') return renderNewSessionCard(t, logModel, card, portSnapshot);
       if (card.transport === 'ssh') return renderSshSessionCard(t, logModel, card);
       const idBase = `dsl-${sanitizeId(card.cardId)}`;
       const sessionCard = card.sessionId !== null;
@@ -7329,10 +11991,9 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       if (sessionCard) {
         if (connecting) connectLabel = t('connecting');
         else if (disconnecting) connectLabel = t('disconnecting');
-        else if (card.state === 'disconnected') connectLabel = t('connect');
+        else if (card.state === 'disconnected' || card.state === 'error') connectLabel = t('connect');
         else connectLabel = t('disconnect');
-        if (card.state === 'connected' || connecting || disconnecting
-          || card.state === 'waiting-device' || card.state === 'ambiguous') {
+        if (card.state === 'disconnected' || card.state === 'error') {
           connectClass = 'dsl-btn dsl-primary';
         }
       } else if (connecting) {
@@ -7393,17 +12054,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         }, ABSENCE_TIMEOUT_CHOICES_MS.map(ms => h('option', { value: ms, key: ms },
           ms === 0 ? t('presenceAbsenceInfinite') : t('presenceAbsenceMinutes', { minutes: ms / 60000 })))),
       );
-      const presenceHintNode = !intermittent ? null : h('div', { className: 'dsl-presence-hint' },
-        h('span', { className: 'dsl-tag dsl-tag-blue' }, t('presenceIntermittentHint')),
-        stableIdText !== '' && !sessionCard
-          ? h('span', { className: 'dsl-presence-hint-text' }, t('presenceStableIdAuto'))
-          : null,
-        stableIdText === ''
-          ? h('span', { className: 'dsl-presence-error' }, t('presenceStableIdRequired'))
-          : null,
-        h('span', { className: 'dsl-presence-hint-text' }, t('presencePolicyHint')),
-        h('span', { className: 'dsl-presence-hint-text' }, t('presenceReconnectBackoff')),
-      );
       const presenceStatusNode = !sessionCard ? null : (() => {
         if (offlineState) {
           return h('div', {
@@ -7412,9 +12062,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             'data-dsl-presence-status': card.cardId,
           },
             h('b', null, card.state === 'ambiguous' ? t('stateAmbiguous') : t('stateWaitingDevice')),
-            h('span', { className: 'dsl-presence-sub' }, card.state === 'ambiguous'
-              ? t('presenceAmbiguousHint')
-              : t('presenceOfflineExpected')),
             statusBits.map((bit, index) => h('span', { className: 'dsl-presence-bit', key: index }, bit)),
             card.state === 'ambiguous'
               ? h('button', {
@@ -7457,6 +12104,8 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         key: card.cardId,
         'data-dsl-card': card.cardId,
         'data-dsl-port': card.path,
+        'data-dsl-origin': card.origin ?? 'unknown',
+        'data-dsl-dsh-session-id': card.dshSessionId || undefined,
         'data-dsl-connected': sessionCard ? 'true' : 'false',
         'data-dsl-presence': card.state === 'waiting-device' || card.state === 'ambiguous'
           ? card.state
@@ -7471,14 +12120,21 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           'data-dsl-session-card': card.cardId,
           onClick: () => logModel.toggleSession(card.cardId),
         },
-          h('span', { className: `dsl-dot ${dotClassForState(card.state)}` }),
+          h('span', {
+            className: `dsl-dot ${dotClassForState(card.state)}`,
+            title: stateLabel,
+            'aria-label': stateLabel,
+          }),
           h('span', { className: 'dsl-session-main' },
             h('b', null, card.path || t('sessionNameFallback')),
             h('span', null, subtitle),
           ),
           h('span', { className: 'dsl-session-aside' },
-            h('span', { className: 'dsl-session-rate' }, String(card.baudRate)),
-            h('span', { className: tagClassForState(card.state) }, stateLabel),
+            h('span', {
+              className: `dsl-origin-badge dsl-origin-${card.origin ?? 'unknown'}`,
+              title: originTitle(t, card.origin, card.dshSessionId),
+            }, originLabel(t, card.origin)),
+            card.state === 'connected' ? null : h('span', { className: tagClassForState(card.state) }, stateLabel),
             ChevronGlyph(),
           ),
         ),
@@ -7511,7 +12167,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           presencePolicyNode,
           presenceStableIdNode,
           presenceAbsenceNode,
-          presenceHintNode,
           h('div', { className: 'dsl-field' },
             h('label', { htmlFor: `${idBase}-baud` }, t('baudRate')),
             h('select', {
@@ -7630,75 +12285,177 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       );
     }
 
+    function originLabel(t, origin) {
+      return origin === 'ai' ? t('originAi') : (origin === 'human' ? t('originHuman') : t('originUnknown'));
+    }
+
+    function originTitle(t, origin, dshSessionId) {
+      const label = origin === 'ai' ? t('originAiTitle') : (origin === 'human' ? t('originHumanTitle') : t('originUnknown'));
+      return dshSessionId ? `${label} · DSH ${dshSessionId}` : label;
+    }
+
+    function deviceTitleForSerial(entry) {
+      return entry.path || entry.stableId || entry.name || '';
+    }
+
     function renderRail(t, snapshot, portSnapshot, logModel) {
       const cards = snapshot.sessionCards;
-      const portsStatus = portSnapshot.status;
+      const history = Array.isArray(snapshot.archivedHistory) ? snapshot.archivedHistory : [];
+      const reusableDevices = Array.isArray(snapshot.reusableDevices) ? snapshot.reusableDevices : [];
       return h('aside', { className: 'dsl-rail', 'aria-label': t('sessionsHeading') },
         h('div', { className: 'dsl-rail-head' },
           h('span', { className: 'dsl-rail-title' }, t('sessionsHeading')),
-          h('span', { className: 'dsl-rail-count' }, String(cards.length)),
+          h('span', { className: 'dsl-rail-count' }, String(cards.filter(card => card.sessionId !== null).length)),
           h('span', { className: 'dsl-spacer' }),
+          h('details', {
+            className: 'dsl-history-picker',
+            'data-dsl-history-picker': 'true',
+          },
+            h('summary', {
+              className: 'dsl-tab-picker-summary dsl-history-summary',
+              title: t('historyHeading'),
+              'aria-label': t('historyHeading'),
+            }, h('span', null, t('historyShort'))),
+            h('div', { className: 'dsl-tab-picker-menu dsl-history-menu', role: 'menu' },
+              history.length === 0
+                ? h('div', { className: 'dsl-history-empty' }, t('noArchivedSessions'))
+                : history.map(entry => h('div', {
+                key: entry.key,
+                className: 'dsl-history-row',
+              },
+                h('button', {
+                  type: 'button',
+                  className: 'dsl-history-menu-item dsl-history-item',
+                  title: t('viewRecord'),
+                  'data-dsl-action': 'history-record',
+                  'data-dsl-history-key': entry.key,
+                  'data-dsl-origin': entry.origin,
+                  'data-dsl-dsh-session-id': entry.dshSessionId || undefined,
+                  onClick: event => {
+                    void logModel.openHistoryRecord(entry.key);
+                    const details = event !== null && typeof event?.currentTarget?.closest === 'function'
+                      ? event.currentTarget.closest('details')
+                      : null;
+                    details?.removeAttribute?.('open');
+                  },
+                },
+                  h('span', { className: `dsl-origin-badge dsl-origin-${entry.origin}` }, originLabel(t, entry.origin)),
+                  h('span', { className: 'dsl-history-main' },
+                    h('b', null, entry.name || entry.label || entry.path || entry.host),
+                    h('span', null, entry.transport === 'ssh'
+                      ? `${entry.user}@${entry.host}:${entry.port}${entry.lastSessionId ? ` · ${entry.lastSessionId}` : ''}`
+                      : entry.path),
+                  ),
+                ),
+              )),
+            ),
+          ),
           h('button', {
             type: 'button',
-            className: `dsl-rail-action${snapshot.sshFormOpen === true ? ' dsl-on' : ''}`,
-            title: t('sshLogin'),
-            'aria-label': t('sshLogin'),
-            'aria-expanded': snapshot.sshFormOpen === true ? 'true' : 'false',
-            'data-dsl-action': 'ssh-login',
-            onClick: () => logModel.openSshLogin(),
-          }, TerminalGlyph({ size: 12 }), t('sshLogin')),
-          h('span', { className: 'dsl-tag dsl-tag-ai', title: t('hostSharedReadonly') }, t('hostSharedReadonly')),
-          h('button', {
-            type: 'button',
-            className: 'dsl-tab-new',
+            className: 'dsl-tab-new dsl-new-session-entry',
             title: t('newSession'),
             'aria-label': t('newSession'),
             'data-dsl-action': 'new-session',
             onClick: () => logModel.newSession(),
-          }, PlusGlyph()),
+          }, PlusGlyph({ size: 12 }), h('span', null, t('newSessionShort'))),
         ),
-        cards.length > 0 && portSnapshot.error !== null
-          ? h('div', { className: 'dsl-error', role: 'status' },
-            h('b', null, t('loadFailed')),
-            h('span', null, ` ${portSnapshot.error.message || portSnapshot.error.code}`),
+        cards.length === 0
+          ? h('div', { className: 'dsl-rail-empty' },
             h('button', {
               type: 'button',
-              className: 'dsl-btn dsl-small',
-              'data-dsl-action': 'refresh-ports',
-              onClick: () => { void logModel.refreshPorts(); },
-            }, t('retry')),
+              className: 'dsl-rail-empty-card',
+              'data-dsl-action': 'new-session-empty',
+              onClick: () => logModel.newSession(),
+            },
+              h('span', { className: 'dsl-rail-empty-plus' }, PlusGlyph({ size: 16 })),
+              h('span', { className: 'dsl-rail-empty-label' }, t('newSession')),
+            ),
           )
-          : null,
-        h('div', { className: 'dsl-session-list' },
-          cards.length === 0
-            ? h('div', { className: portsStatus === 'error' || portSnapshot.error !== null ? 'dsl-error' : 'dsl-session-empty' },
-              h('b', null, portsStatus === 'loading' ? t('loadingHint') : t('noSessions')),
-              h('span', null, portsStatus === 'loading'
-                ? ''
-                : (portSnapshot.error !== null
-                  ? `${t('loadFailed')} · ${portSnapshot.error.message || portSnapshot.error.code}`
-                  : t('noSessionsBody'))),
-              portsStatus === 'error'
-                ? h('button', {
+          : h('div', { className: 'dsl-session-list' },
+            cards.map(card => renderSessionCard(t, snapshot, portSnapshot, logModel, card)),
+          ),
+        reusableDevices.length === 0
+          ? null
+          : h('div', { className: 'dsl-rail-subsection', 'data-dsl-reusable': 'true' },
+            h('div', { className: 'dsl-rail-subtitle' }, t('reusableDevices')),
+            h('div', { className: 'dsl-reusable-list' },
+              reusableDevices.map(entry => {
+                const endpoint = entry.transport === 'ssh'
+                  ? `${entry.user}@${entry.host}:${entry.port}`
+                  : (entry.path || entry.stableId);
+                const deviceTitle = entry.transport === 'ssh'
+                  ? (entry.deviceLabel || endpoint)
+                  : deviceTitleForSerial(entry);
+                return h('button', {
                   type: 'button',
-                  className: 'dsl-btn dsl-small',
-                  'data-dsl-action': 'refresh-ports',
-                  onClick: () => { void logModel.refreshPorts(); },
-                }, t('retry'))
-                : null,
-            )
-            : cards.map(card => renderSessionCard(t, snapshot, portSnapshot, logModel, card)),
-        ),
+                  key: entry.key,
+                  className: 'dsl-reusable-item',
+                  'data-dsl-action': 'reusable-open',
+                  'data-dsl-history-key': entry.key,
+                  onClick: () => { void logModel.startHistorySession(entry.key); },
+                },
+                  h('span', { className: 'dsl-reusable-main' },
+                    h('b', null, deviceTitle),
+                    h('span', null, entry.transport === 'ssh'
+                      ? (deviceTitle === endpoint ? 'SSH' : endpoint)
+                      : endpoint),
+                  ),
+                  PlusGlyph({ size: 11 }),
+                );
+              }),
+            ),
+          ),
       );
     }
 
     function renderTabs(t, snapshot, logModel) {
       const sessions = snapshot.sessions;
+      if (sessions.length === 0) return null;
       const tabs = snapshot.tabs
         .map(id => sessions.find(session => session.id === id) ?? null)
         .filter(session => session !== null);
       const activeId = snapshot.activeSessionId;
       const splitId = snapshot.layout === 'single' ? null : snapshot.splitSessionId;
+      const tabName = session => session.name || kindLabel(t, session.kind);
+      const activeTab = tabs.find(session => session.id === activeId) ?? tabs[0] ?? null;
+      const selectTab = (event, sessionId) => {
+        logModel.activateSession(sessionId);
+        const details = event !== null && typeof event?.currentTarget?.closest === 'function'
+          ? event.currentTarget.closest('details')
+          : null;
+        details?.removeAttribute?.('open');
+      };
+      const picker = tabs.length > 0 ? h('details', {
+        className: 'dsl-tab-picker',
+        'data-dsl-tab-picker': 'true',
+      },
+        h('summary', {
+          className: 'dsl-tab-picker-summary',
+          'aria-label': `${t('tabPicker')} · ${t('tabPickerCount', { count: tabs.length })}`,
+        },
+          activeTab === null ? null : h('span', { className: `dsl-dot ${dotClassForState(activeTab.state)}` }),
+          h('span', { className: 'dsl-tab-picker-label' }, t('tabPicker')),
+          h('span', { className: 'dsl-tab-picker-count' }, t('tabPickerCount', { count: tabs.length })),
+          ChevronGlyph({ size: 14 }),
+        ),
+        h('div', { className: 'dsl-tab-picker-menu', role: 'menu' },
+          tabs.map(session => h('button', {
+            type: 'button',
+            key: session.id,
+            role: 'menuitem',
+            className: `dsl-tab-picker-item${session.id === activeId ? ' dsl-on' : ''}`,
+            'data-dsl-tab': session.id,
+            'data-dsl-transport': session.transport,
+            'aria-current': session.id === activeId ? 'true' : undefined,
+            onClick: event => selectTab(event, session.id),
+          },
+            h('span', { className: `dsl-dot ${dotClassForState(session.state)}` }),
+            h('span', { className: 'dsl-tab-picker-port' }, session.path),
+            h('span', { className: 'dsl-tab-picker-name' }, tabName(session)),
+            h('span', { className: 'dsl-tab-picker-state' }, t(tagKeyForState(session.state))),
+          )),
+        ),
+      ) : null;
       return h('div', { className: 'dsl-terminal-tabs', role: 'tablist', 'aria-label': t('title') },
         h('div', { className: 'dsl-tab-scroll' },
           tabs.map(session => {
@@ -7707,7 +12464,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             const classes = ['dsl-term-tab'];
             if (active) classes.push('dsl-term-tab-active');
             if (split) classes.push('dsl-term-tab-split');
-            const name = session.name || kindLabel(t, session.kind);
+            const name = tabName(session);
             return h('div', {
               className: classes.join(' '),
               key: session.id,
@@ -7745,162 +12502,23 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               }, CloseGlyph({ size: 11 })),
             );
           }),
-          h('button', {
-            type: 'button',
-            className: 'dsl-tab-new',
-            title: t('newTerminal'),
-            'aria-label': t('newTerminal'),
-            'data-dsl-action': 'new-terminal',
-            onClick: () => logModel.newTerminal(),
-          }, PlusGlyph()),
         ),
-        h('span', { className: 'dsl-send-mode', role: 'group', 'aria-label': t('sendModeLabel') },
-          h('button', {
-            type: 'button',
-            className: snapshot.sendMode === 'composer' ? 'dsl-on' : '',
-            'aria-pressed': snapshot.sendMode === 'composer' ? 'true' : 'false',
-            'data-dsl-send-mode': 'composer',
-            onClick: () => logModel.setSendMode('composer'),
-          }, t('sendComposer')),
-          h('button', {
-            type: 'button',
-            className: snapshot.sendMode === 'cli' ? 'dsl-on' : '',
-            'aria-pressed': snapshot.sendMode === 'cli' ? 'true' : 'false',
-            'data-dsl-send-mode': 'cli',
-            onClick: () => logModel.setSendMode('cli'),
-          }, t('sendCli')),
-        ),
-        h('span', { className: 'dsl-layout-switch', role: 'group', 'aria-label': t('layoutLabel') },
-          ['single', 'split-v', 'split-h'].map(layout => h('button', {
-            type: 'button',
-            className: `dsl-icon-btn${snapshot.layout === layout ? ' dsl-on' : ''}`,
-            title: t(layout === 'single' ? 'layoutSingle' : (layout === 'split-v' ? 'layoutSplitV' : 'layoutSplitH')),
-            'aria-label': t(layout === 'single' ? 'layoutSingle' : (layout === 'split-v' ? 'layoutSplitV' : 'layoutSplitH')),
-            'aria-pressed': snapshot.layout === layout ? 'true' : 'false',
-            'data-dsl-layout': layout,
-            onClick: () => logModel.setLayout(layout),
-          }, LayoutGlyph({ mode: layout, size: 15 }))),
-        ),
+        picker,
       );
     }
 
-    function renderSubbar(t, snapshot, logModel) {
-      const session = snapshot.sessions.find(item => item.id === snapshot.activeSessionId) ?? null;
-      if (session === null) return null;
-      return h('div', { className: 'dsl-terminal-subbar' },
-        h('div', { className: 'dsl-search' },
-          SearchGlyph({ size: 14 }),
-          h('input', {
-            type: 'search',
-            ref: element => { if (element) activeSearchInput = element; },
-            value: session.search,
-            placeholder: t('searchPlaceholder'),
-            'aria-label': t('search'),
-            'data-dsl-search': 'true',
-            onChange: event => logModel.setSearch(event.target.value, session.id),
-          }),
-          h('kbd', null, 'Ctrl K'),
-        ),
+    function renderTerminalEmpty(t, snapshot, logModel) {
+      return h('div', { className: 'dsl-terminal-empty' },
+        h('div', { className: 'dsl-terminal-empty-art', 'aria-hidden': true }, TerminalGlyph({ size: 44 })),
         h('button', {
           type: 'button',
-          className: 'dsl-filter-summary',
-          title: t('filterOpen', { path: session.path }),
-          'aria-label': t('filterOpen', { path: session.path }),
-          'data-dsl-action': 'filter',
-          'data-dsl-session-id': session.id,
-          onClick: () => logModel.toggleFilters(session.id),
-        }, FilterGlyph({ size: 13 }), t('filterButton'), ' ', h('b', null, session.filterCount)),
-        h('button', {
-          type: 'button',
-          className: 'dsl-mini-btn',
-          title: session.rawMode ? t('parsedMode') : t('rawMode'),
-          'aria-label': session.rawMode ? t('parsedMode') : t('rawMode'),
-          'aria-pressed': session.rawMode ? 'true' : 'false',
-          'data-dsl-action': 'toggle-raw',
-          'data-dsl-session-id': session.id,
-          onClick: () => logModel.setRawMode(!session.rawMode, session.id),
-        }, session.rawMode ? t('rawMode') : t('parsedMode')),
-        h('button', {
-          type: 'button',
-          className: 'dsl-mini-btn',
-          title: t('autoScroll'),
-          'aria-label': t('autoScroll'),
-          'aria-pressed': session.autoScroll ? 'true' : 'false',
-          'data-dsl-action': 'toggle-autoscroll',
-          'data-dsl-session-id': session.id,
-          onClick: () => logModel.setAutoScroll(!session.autoScroll, session.id),
-        }, session.autoScroll ? '●' : '○', ' ', t('autoScroll')),
-        h('span', { className: 'dsl-subbar-spacer' }),
-        session.selectedCount > 0
-          ? h('span', { className: 'dsl-line-count' }, t('selectedCount', { count: session.selectedCount }))
-          : null,
-        h('button', {
-          type: 'button',
-          className: 'dsl-mini-btn',
-          title: t('copyVisible'),
-          'aria-label': t('copyVisible'),
-          'data-dsl-action': 'copy-visible',
-          'data-dsl-session-id': session.id,
-          onClick: () => {
-            const copied = copyLogText(logModel.copyText(session.id));
-            logModel.setCopyStatus(copied ? 'copied' : 'failed', session.id);
-          },
-        }, CopyGlyph({ size: 13 }), t('copyVisible')),
-      );
-    }
-
-    function renderTerminalEmpty(t, snapshot, portSnapshot, logModel) {
-      const cards = snapshot.sessionCards;
-      if (cards.length > 0) {
-        return h('div', { className: 'dsl-empty' },
-          h('span', { className: 'dsl-empty-art', 'aria-hidden': true }, TerminalGlyph({ size: 26 })),
-          h('h3', { className: 'dsl-empty-title' }, t('emptyTerminalTitle')),
-          h('p', { className: 'dsl-empty-body' }, t('selectSessionHint')),
-          h('p', { className: 'dsl-empty-body' }, t('emptyTerminalHint')),
-          h('div', { className: 'dsl-empty-actions' },
-            h('button', {
-              type: 'button',
-              className: 'dsl-btn dsl-primary',
-              'data-dsl-action': 'new-terminal',
-              onClick: () => logModel.newTerminal(),
-            }, PlusGlyph({ size: 14 }), ' ', t('newTerminal')),
-          ),
-        );
-      }
-      if (portSnapshot.status === 'loading') {
-        return h('div', { className: 'dsl-empty' },
-          h('span', { className: 'dsl-empty-art', 'aria-hidden': true }, SerialLogIcon({ size: 30 })),
-          h('h3', { className: 'dsl-empty-title' }, t('emptyTitle')),
-          h('p', { className: 'dsl-empty-body' }, t('loadingHint')),
-          h('div', { className: 'dsl-empty-actions' },
-            h('button', {
-              type: 'button',
-              className: 'dsl-btn',
-              disabled: true,
-              'data-dsl-action': 'refresh-ports',
-            }, RefreshGlyph({ size: 14 }), ' ', t('refreshing')),
-          ),
-        );
-      }
-      return h('div', { className: 'dsl-empty' },
-        h('span', { className: 'dsl-empty-art', 'aria-hidden': true }, SerialLogIcon({ size: 34 })),
-        h('h3', { className: 'dsl-empty-title' }, t('emptyTitle')),
-        h('p', { className: 'dsl-empty-body' }, t('emptyBody')),
-        h('ol', { className: 'dsl-empty-steps' },
-          h('li', null, t('step1')),
-          h('li', null, t('step2')),
-          h('li', null, t('step3')),
-        ),
-        portSnapshot.error === null ? null : h('p', { className: 'dsl-empty-body' },
-          `${t('loadFailed')} · ${portSnapshot.error.message || portSnapshot.error.code}`),
-        h('div', { className: 'dsl-empty-actions' },
-          h('button', {
-            type: 'button',
-            className: 'dsl-btn dsl-primary',
-            disabled: portSnapshot.status === 'loading',
-            'data-dsl-action': 'refresh-ports',
-            onClick: () => { void logModel.refreshPorts(); },
-          }, RefreshGlyph({ size: 14 }), ' ', t('refreshPorts')),
+          className: 'dsl-terminal-empty-action',
+          'data-dsl-action': 'new-session-empty-terminal',
+          onClick: () => logModel.openNewSession(),
+        },
+          PlusGlyph({ size: 14 }),
+          ' ',
+          t('newSession'),
         ),
       );
     }
@@ -7911,9 +12529,8 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         .filter(session => session !== null);
       return h('main', { className: 'dsl-terminal-card' },
         renderTabs(t, snapshot, logModel),
-        renderSubbar(t, snapshot, logModel),
         sessions.length === 0
-          ? renderTerminalEmpty(t, snapshot, portSnapshot, logModel)
+          ? renderTerminalEmpty(t, snapshot, logModel)
           : h('div', {
             className: 'dsl-split-area',
             'data-layout': snapshot.layout,
@@ -7952,6 +12569,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         return false;
       }
       if (!(event.ctrlKey === true || event.metaKey === true)) return false;
+      if (eventTargetIsTerminal(event.target)) return false;
       const key = event.key.toLowerCase();
       const prevent = () => {
         if (typeof event.preventDefault === 'function') event.preventDefault();
@@ -8010,7 +12628,8 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       if (key === 'enter') {
         prevent();
         const cardId = snapshot.activeSessionId ?? snapshot.activeCardId;
-        if (cardId !== null) void logModel.toggleSessionConnection(cardId);
+        if (cardId === NEW_SESSION_CARD_ID) void logModel.submitNewSession();
+        else if (cardId !== null) void logModel.toggleSessionConnection(cardId);
         return true;
       }
 
@@ -8092,6 +12711,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           ),
           renderSettingsSheet(t, logSnapshot, logModel),
           renderFilterSheet(t, logSnapshot, logModel),
+          renderArchiveSheet(t, logSnapshot, logModel),
         ),
       );
     }
@@ -8123,23 +12743,52 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
     return {
       inject: ['slots', 'locale', 'connection', 'sidebarRight', 'sidebarRightTabs'],
       SerialLogSettingsStore,
+      SerialLogHistoryStore,
+      SshTerminalModel,
+      SshTerminalView,
+      SshTerminalViewport,
+      SshTerminalControls,
+      createSshTerminalOptions,
+      eventTargetIsTerminal,
+      keyEventToBytes,
       parseEspLogLine,
       parseEspLog,
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { en, zh }), 'serial-log: locale dictionaries');
         const t = ctx.locale.bind(NS);
         const settingsStore = new SerialLogSettingsStore();
+        const historyStore = new SerialLogHistoryStore();
+        const projectKey = (() => {
+          try {
+            const boot = typeof window === 'undefined' ? null : window.__DSH_BOOT__;
+            const candidates = [boot?.projectKey, boot?.workspaceRoot, boot?.workspace?.path, boot?.cwd];
+            return candidates.find(value => typeof value === 'string' && value.trim() !== '') ?? null;
+          } catch {
+            return null;
+          }
+        })();
         const portModel = new PortListModel(
           signal => ctx.connection.rpc.call('/api', 'serialLog/ports/list', {}, signal),
         );
         const logModel = new SerialLogModel({
           portModel,
           settingsStore,
+          historyStore,
+          projectKey,
           listSessions: signal => ctx.connection.rpc.call('/api', 'serialLog/session/list', {}, signal),
           getCurrentSession: signal => ctx.connection.rpc.call('/api', 'serialLog/session/current', {}, signal),
           resolveApproval: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/flash/approval', request, signal),
           openSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/open', request, signal),
           openSsh: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/open', request, signal),
+          sshTerminalOpen: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/open', request, signal),
+          sshProfilesList: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/list', request, signal),
+          sshProfileRepair: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/repair', request, signal),
+          sshProfileRotate: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/rotate', request, signal),
+          sshProfileDelete: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/delete', request, signal),
+          terminalInput: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/input', request, signal),
+          terminalResize: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/resize', request, signal),
+          terminalArchive: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/archive', request, signal),
+          terminalArchiveNow: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/archive-now', request, signal),
           closeSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/close', request, signal),
           writeSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/write', request, signal),
           openWebSocket: path => ctx.connection.openWebSocket(path),
@@ -8177,14 +12826,20 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           name: 'sidebar.right.pane.tab',
           key: TAB_ID,
           locale: NS,
-          inject: () => ({ model: portModel, logModel, t }),
+          inject: (sessionId) => {
+            logModel.setDshSessionId(sessionId);
+            return { model: portModel, logModel, t };
+          },
         }, SerialLogPanel)), 'serial-log: sidebar-right tab body');
         ctx.effect(() => ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
           name: 'conversation.session.header.utilities',
           id: 'serial-log',
           order: 20,
           locale: NS,
-          inject: (sessionId) => ({ t }),
+          inject: (sessionId) => {
+            logModel.setDshSessionId(sessionId);
+            return { t };
+          },
         }, HeaderButton)), 'serial-log: header button');
       },
     };

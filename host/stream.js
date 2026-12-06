@@ -1,5 +1,10 @@
 export const SERIAL_LOG_STREAM_PATH = '/serialLog/stream';
 
+// A slow renderer must not make the Host retain unlimited WebSocket frames.
+// Data frames are disposable because a fresh subscriber gets a snapshot of the
+// bounded ring buffer; snapshots themselves are always attempted.
+const MAX_WS_BUFFERED_BYTES = 8 * 1024 * 1024;
+
 function rejectUpgrade(socket, status) {
   const reason = status === 401 ? 'Unauthorized' : status === 403 ? 'Forbidden' : 'Forbidden';
   try {
@@ -114,6 +119,11 @@ export function registerSerialLogStream({ webServer, connection, service, WebSoc
         try {
           unsubscribe = service.subscribe(sessionId, (frame) => {
             try {
+              if (frame?.type !== 'snapshot'
+                && typeof ws.bufferedAmount === 'number'
+                && ws.bufferedAmount > MAX_WS_BUFFERED_BYTES) {
+                return;
+              }
               ws.send(JSON.stringify(frame));
             } catch {
               // A closed socket ends through its close/error handler.

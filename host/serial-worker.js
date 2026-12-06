@@ -1,10 +1,12 @@
 import { SerialPort } from 'serialport';
 import { closeNativeSerialHandle } from './serial-native-close.js';
 import { createSerialOpenOptions } from './serial-open-options.js';
+import { DataBatcher } from './data-batcher.js';
 
 let port = null;
 let opened = false;
 let closing = false;
+let dataBatcher = null;
 
 function errorPayload(error) {
   const value = error instanceof Error ? error : new Error(String(error));
@@ -61,6 +63,7 @@ async function closePort() {
     if (finished) return;
     finished = true;
     if (timer !== null) clearTimeout(timer);
+    dataBatcher?.close();
     sendAndExit({ type: 'closed' }, 0);
   };
 
@@ -95,7 +98,10 @@ function openPort({ path, baudRate = 115200, dataBits, parity, stopBits, rtscts 
     return;
   }
 
-  port.on('data', (chunk) => send({ type: 'data', chunk }));
+  dataBatcher = new DataBatcher({
+    send: (data) => send({ type: 'data', chunk: data.toString('base64'), encoding: 'base64' }),
+  });
+  port.on('data', (chunk) => dataBatcher.push(chunk));
   port.on('error', (error) => {
     send({ type: 'error', error: errorPayload(error) });
   });

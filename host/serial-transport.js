@@ -661,7 +661,14 @@ export class ChildProcessSerialTransport extends SerialTransport {
   #handleMessage(message) {
     if (message === null || typeof message !== 'object') return;
     if (message.type === 'data') {
-      const chunk = toChunk(message.chunk);
+      let chunk;
+      if (typeof message.chunk === 'string') {
+        chunk = message.encoding === 'base64'
+          ? Buffer.from(message.chunk, 'base64')
+          : Buffer.from(message.chunk, 'utf8');
+      } else {
+        chunk = toChunk(message.chunk);
+      }
       for (const listener of this.#dataListeners) listener(chunk);
       return;
     }

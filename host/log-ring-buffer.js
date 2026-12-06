@@ -39,6 +39,20 @@ export class LogRingBuffer {
       if (line !== null && typeof line === 'object' && line.source !== undefined) entry.source = line.source;
       if (line !== null && typeof line === 'object' && line.kind !== undefined) entry.kind = line.kind;
       if (line !== null && typeof line === 'object' && line.direction !== undefined) entry.direction = line.direction;
+      if (line !== null && typeof line === 'object' && line.truncated === true) entry.truncated = true;
+      // Optional audit metadata used by AI input events (`source: 'agent'`).
+      // Stored explicitly so transcript readers can identify the session,
+      // actor, time and key names without parsing the display text.
+      if (line !== null && typeof line === 'object' && typeof line.sessionId === 'string' && line.sessionId !== '') {
+        entry.sessionId = line.sessionId;
+      }
+      if (line !== null && typeof line === 'object' && typeof line.actor === 'string' && line.actor !== '') {
+        entry.actor = line.actor;
+      }
+      if (line !== null && typeof line === 'object' && Number.isFinite(line.at)) entry.at = line.at;
+      if (line !== null && typeof line === 'object' && Array.isArray(line.keys)) {
+        entry.keys = line.keys.filter((key) => typeof key === 'string');
+      }
       this.#lines.push(entry);
       this.#bytes += Buffer.byteLength(text, 'utf8');
     }
@@ -66,6 +80,11 @@ export class LogRingBuffer {
         ...line.source === undefined ? {} : { source: line.source },
         ...line.kind === undefined ? {} : { kind: line.kind },
         ...line.direction === undefined ? {} : { direction: line.direction },
+        ...line.truncated === true ? { truncated: true } : {},
+        ...line.sessionId === undefined ? {} : { sessionId: line.sessionId },
+        ...line.actor === undefined ? {} : { actor: line.actor },
+        ...line.at === undefined ? {} : { at: line.at },
+        ...line.keys === undefined ? {} : { keys: [...line.keys] },
       })),
       droppedLines: this.#droppedLines,
     };

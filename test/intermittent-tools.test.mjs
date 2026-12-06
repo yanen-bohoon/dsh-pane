@@ -106,6 +106,7 @@ test('serial_session open forwards presence options and permits an intermittent 
     waitForDeviceMs: 0,
     absenceTimeoutMs: 0,
     reconnectDelaysMs: [5, 10],
+    origin: 'ai',
   }]);
   assert.equal(result.session.state, 'waiting-device');
 });
@@ -405,7 +406,7 @@ function createFileSystem() {
   };
 }
 
-function createFlashHarness({ state = 'connected', waitOnline = null, withDeviceLossHook = true } = {}) {
+function createFlashHarness({ state = 'connected', waitOnline = null } = {}) {
   const events = [];
   let currentState = state;
   const session = {
@@ -429,27 +430,33 @@ function createFlashHarness({ state = 'connected', waitOnline = null, withDevice
   const service = {
     events,
     getActiveSession: () => session,
-    async suspendForFlash() {
-      events.push('suspend');
-      currentState = 'flashing';
-      return session;
-    },
-    appendFlashOutput() {},
     appendWorkflowEvent(text, kind) {
       events.push(`workflow:${kind}:${text}`);
     },
-    async resumeAfterFlash() {
-      events.push('resume');
-      currentState = 'connected';
-      return session;
+    // Mirrors the real window's observable contract; the protocol itself is
+    // covered in serial-service.test.mjs.
+    async withFlashSuspended(_label, work) {
+      events.push('suspend');
+      currentState = 'flashing';
+      let deviceLost = false;
+      try {
+        return await work({
+          output: () => {},
+          event: (text, kind) => events.push(`workflow:${kind}:${text}`),
+          markDeviceLost: (reason) => {
+            deviceLost = true;
+            events.push(`device-lost:${reason}`);
+            currentState = 'waiting-device';
+          },
+        });
+      } finally {
+        if (!deviceLost) {
+          events.push('resume');
+          currentState = 'connected';
+        }
+      }
     },
   };
-  if (withDeviceLossHook) {
-    service.noteDeviceLost = async (reason) => {
-      events.push(`device-lost:${reason}`);
-      currentState = 'waiting-device';
-    };
-  }
 
   const process = { calls: [], queue: [] };
   const processRunner = async (command, args, options) => {

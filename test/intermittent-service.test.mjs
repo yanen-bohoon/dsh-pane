@@ -297,7 +297,7 @@ test('intermittent service: noteDeviceLost keeps a flashing session in waiting-d
     reconnectDelaysMs: [1000],
   });
   session.appendWorkflowEvent('flash log stays', 'event');
-  await service.suspendForFlash();
+  await session.suspendForFlash();
   assert.equal(session.getState(), 'flashing');
 
   await service.noteDeviceLost('烧录期间设备离线');

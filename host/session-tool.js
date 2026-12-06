@@ -205,6 +205,28 @@ function openOptionsOf(values) {
   };
 }
 
+function executionSessionMeta(exec = {}) {
+  const source = exec !== null && typeof exec === 'object' ? exec : {};
+  const nested = source.session !== null && typeof source.session === 'object' ? source.session : {};
+  const dshSessionId = [
+    source.sessionId,
+    source.agentSessionId,
+    nested.id,
+  ].find(value => typeof value === 'string' && value.trim() !== '');
+  const projectKey = [
+    source.projectKey,
+    source.workspace,
+    source.cwd,
+    nested.projectKey,
+    nested.workspace,
+  ].find(value => typeof value === 'string' && value.trim() !== '');
+  return {
+    origin: 'ai',
+    ...dshSessionId === undefined ? {} : { dshSessionId: dshSessionId.trim() },
+    ...projectKey === undefined ? {} : { projectKey: projectKey.trim() },
+  };
+}
+
 function findTargetSession({ service, values }) {
   if (values.sessionId !== undefined) {
     const session = typeof service.getSession === 'function' ? service.getSession(values.sessionId) : null;
@@ -345,7 +367,10 @@ export function createSerialSessionTool({ service } = {}) {
           return failure('session/unavailable', 'Serial Log service cannot open a session');
         }
         try {
-          const session = await service.open(openOptionsOf(values));
+          const session = await service.open({
+            ...openOptionsOf(values),
+            ...executionSessionMeta(exec),
+          });
           return { ok: true, action: 'open', session: sessionInfo(session) };
         } catch (error) {
           return failure(serviceErrorCode(error, 'session/open-failed'), error instanceof Error ? error.message : String(error));

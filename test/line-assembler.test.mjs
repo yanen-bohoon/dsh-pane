@@ -64,3 +64,70 @@ test('LineAssembler: CR at a chunk boundary does not create a phantom line befor
   assert.deepEqual(assembler.push('\ndef\n', 20), [{ text: 'def', hostTime: 20 }]);
   assert.deepEqual(assembler.flush(30), []);
 });
+
+test('LineAssembler: overwrite mode treats a bare CR as a line redraw', () => {
+  const assembler = new LineAssembler({ crMode: 'overwrite' });
+  assert.deepEqual(assembler.push('old prompt\rupdated\n', 10), [{ text: 'updated', hostTime: 10 }]);
+
+  assert.deepEqual(assembler.push('line1\r', 20), []);
+  assert.deepEqual(assembler.push('\nline2', 30), [{ text: 'line1', hostTime: 30 }]);
+  assert.deepEqual(assembler.flush(40), [{ text: 'line2', hostTime: 40 }]);
+
+  assert.deepEqual(assembler.push('discard\rkept', 50), []);
+  assert.deepEqual(assembler.flush(60), [{ text: 'kept', hostTime: 60 }]);
+});
+
+test('LineAssembler: overwrite mode keeps CRLF and LF line endings', () => {
+  const assembler = new LineAssembler({ crMode: 'overwrite' });
+  assert.deepEqual(assembler.push('a\r\nb\n', 10).map((line) => line.text), ['a', 'b']);
+});
+
+test('LineAssembler: rejects an invalid maxLineChars', () => {
+  assert.throws(() => new LineAssembler({ maxLineChars: 0 }), TypeError);
+  assert.throws(() => new LineAssembler({ maxLineChars: 1.5 }), TypeError);
+});
+
+test('LineAssembler: a binary stream without newlines stays bounded and emits truncated fragments', () => {
+  const assembler = new LineAssembler({ maxLineChars: 256 });
+  const chunk = Buffer.alloc(64, 0x5a);
+  const emitted = [];
+
+  for (let i = 0; i < 4000; i += 1) {
+    emitted.push(...assembler.push(chunk, 1000 + i));
+    assert.ok(
+      assembler.pendingChars <= 256,
+      `pendingChars must stay bounded, got ${assembler.pendingChars} after ${i + 1} pushes`,
+    );
+  }
+
+  assert.ok(emitted.length >= 999);
+  assert.ok(emitted.every((line) => line.text.length <= 256));
+  assert.ok(emitted.every((line) => line.truncated === true));
+  const flushed = assembler.flush(9999);
+  assert.ok(flushed.length <= 1);
+  assert.equal(assembler.pendingChars, 0);
+});
+
+test('LineAssembler: a very long terminated line is split into bounded fragments', () => {
+  const assembler = new LineAssembler({ maxLineChars: 100 });
+  const lines = assembler.push(`${'x'.repeat(1050)}\n`, 7);
+
+  assert.equal(lines.length, 11);
+  assert.ok(lines.every((line) => line.text.length <= 100));
+  assert.ok(lines.every((line) => line.truncated === true));
+  assert.equal(lines.map((line) => line.text).join(''), 'x'.repeat(1050));
+});
+
+test('LineAssembler: incremental scanning does not rescan an already checked prefix', () => {
+  const assembler = new LineAssembler({ maxLineChars: 2 * 1024 * 1024 });
+  // Fill a 1 MiB pending line in one push, then append many tiny chunks. The
+  // old implementation rescanned the full 1 MiB on every push; the incremental
+  // scanner should only inspect the newly appended bytes.
+  assembler.push('a'.repeat(1024 * 1024), 1);
+  const started = process.hrtime.bigint();
+  for (let i = 0; i < 500; i += 1) assembler.push('b', 2);
+  const elapsedMs = Number(process.hrtime.bigint() - started) / 1e6;
+
+  assert.ok(elapsedMs < 1500, `incremental pushes took ${elapsedMs.toFixed(1)}ms`);
+  assert.equal(assembler.pendingChars, 1024 * 1024 + 500);
+});

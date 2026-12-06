@@ -11,6 +11,10 @@ const WRITE_FAILED = 'session/write-failed';
 const LIST_SESSIONS_FAILED = 'session/list-failed';
 const UNKNOWN_ENDPOINT = 'serialLog/unknown-endpoint';
 const INVALID_REQUEST_RPC_ID = 'invalid-request';
+const TERMINAL_VALIDATION_FAILED = 'ssh/validation-failed';
+const TERMINAL_INPUT_FAILED = 'ssh/terminal-input-failed';
+const TERMINAL_RESIZE_FAILED = 'ssh/terminal-resize-failed';
+const TERMINAL_OPEN_FAILED = 'ssh/terminal-open-failed';
 const MAX_WRITE_BYTES = 1024 * 1024;
 const WRITE_ENCODINGS = ['utf8', 'hex', 'base64'];
 const DATA_BITS_VALUES = [5, 6, 7, 8];
@@ -40,6 +44,71 @@ export const SERIAL_LOG_ROUTES = Object.freeze([
     path: '/api/serialLog/ssh/open',
     method: 'serialLog/ssh/open',
     endpoint: 'ssh/open',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/terminal/open',
+    method: 'serialLog/ssh/terminal/open',
+    endpoint: 'ssh/terminal/open',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/terminal/input',
+    method: 'serialLog/ssh/terminal/input',
+    endpoint: 'ssh/terminal/input',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/terminal/resize',
+    method: 'serialLog/ssh/terminal/resize',
+    endpoint: 'ssh/terminal/resize',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/terminal/archive',
+    method: 'serialLog/ssh/terminal/archive',
+    endpoint: 'ssh/terminal/archive',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/terminal/archive-now',
+    method: 'serialLog/ssh/terminal/archive-now',
+    endpoint: 'ssh/terminal/archive-now',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/profiles/list',
+    method: 'serialLog/ssh/profiles/list',
+    endpoint: 'ssh/profiles/list',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/profiles/create',
+    method: 'serialLog/ssh/profiles/create',
+    endpoint: 'ssh/profiles/create',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/profiles/update',
+    method: 'serialLog/ssh/profiles/update',
+    endpoint: 'ssh/profiles/update',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/profiles/delete',
+    method: 'serialLog/ssh/profiles/delete',
+    endpoint: 'ssh/profiles/delete',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/profiles/repair',
+    method: 'serialLog/ssh/profiles/repair',
+    endpoint: 'ssh/profiles/repair',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/profiles/rotate',
+    method: 'serialLog/ssh/profiles/rotate',
+    endpoint: 'ssh/profiles/rotate',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/host-key/changes',
+    method: 'serialLog/ssh/host-key/changes',
+    endpoint: 'ssh/host-key/changes',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/profiles/audit',
+    method: 'serialLog/ssh/profiles/audit',
+    endpoint: 'ssh/profiles/audit',
   }),
   Object.freeze({
     path: '/api/serialLog/session/close',
@@ -89,6 +158,22 @@ function invalidRequestResponse(rpcId) {
 
 function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
+}
+
+function profileServiceErrorCode(error) {
+  const code = typeof error?.code === 'string' ? error.code : '';
+  return code.startsWith('ssh/') ? code : 'ssh/profile-operation-failed';
+}
+
+function sessionMetaOf(payload) {
+  const meta = { origin: payload.origin === 'ai' ? 'ai' : 'human' };
+  if (typeof payload.dshSessionId === 'string' && payload.dshSessionId.trim() !== '') {
+    meta.dshSessionId = payload.dshSessionId.trim();
+  }
+  if (typeof payload.projectKey === 'string' && payload.projectKey.trim() !== '') {
+    meta.projectKey = payload.projectKey.trim();
+  }
+  return meta;
 }
 
 function validateOpenPayload(payload) {
@@ -184,6 +269,7 @@ function validateOpenPayload(payload) {
   return {
     ok: true,
     value: {
+      ...sessionMetaOf(payload),
       ...path.length === 0 ? {} : { path },
       baudRate: payload.baudRate,
       ...payload.kind === undefined ? {} : { kind: payload.kind },
@@ -210,14 +296,58 @@ function validateSshOpenPayload(payload) {
     return { ok: false, code: SSH_VALIDATION_FAILED, message: 'ssh/open payload must be an object' };
   }
 
+  const profileId = typeof payload.profileId === 'string' ? payload.profileId.trim() : '';
+  if (payload.profileId !== undefined && profileId === '') {
+    return { ok: false, code: SSH_VALIDATION_FAILED, message: 'profileId must be a non-empty string' };
+  }
+  if (payload.managedKey !== undefined && typeof payload.managedKey !== 'boolean') {
+    return { ok: false, code: SSH_VALIDATION_FAILED, message: 'managedKey must be a boolean' };
+  }
+  if (payload.reinstall !== undefined && typeof payload.reinstall !== 'boolean') {
+    return { ok: false, code: SSH_VALIDATION_FAILED, message: 'reinstall must be a boolean' };
+  }
+  if (payload.alias !== undefined && (typeof payload.alias !== 'string' || payload.alias.trim() === '')) {
+    return { ok: false, code: SSH_VALIDATION_FAILED, message: 'alias must be a non-empty string' };
+  }
+  const managedKey = payload.managedKey === true;
+  const profileRequest = profileId !== '' || managedKey === true;
+
   let value;
-  try {
-    value = normalizeSshOptions(payload);
-  } catch (error) {
-    return { ok: false, code: SSH_VALIDATION_FAILED, message: errorMessage(error) };
+  if (profileRequest) {
+    if (managedKey === true && profileId === '') {
+      // First connection requires the target fields plus a one-time password.
+      if (typeof payload.host !== 'string' || payload.host.trim() === ''
+        || typeof payload.user !== 'string' || payload.user.trim() === '') {
+        return { ok: false, code: SSH_VALIDATION_FAILED, message: 'managedKey first connection requires host and user' };
+      }
+      if (typeof payload.password !== 'string' || payload.password.length === 0) {
+        return {
+          ok: false,
+          code: 'ssh/bootstrap-blocked',
+          message: 'managedKey first connection requires a one-time password; no console is available for interactive prompts',
+        };
+      }
+    }
+    try {
+      value = normalizeSshOptions(payload);
+    } catch (error) {
+      if (profileId !== '' && managedKey !== true) {
+        // Profile lookup supplies the connection fields; explicit host/user
+        // values are optional and are only validated when complete.
+        value = {};
+      } else {
+        return { ok: false, code: SSH_VALIDATION_FAILED, message: errorMessage(error) };
+      }
+    }
+  } else {
+    try {
+      value = normalizeSshOptions(payload);
+    } catch (error) {
+      return { ok: false, code: SSH_VALIDATION_FAILED, message: errorMessage(error) };
+    }
   }
 
-  for (const name of ['maxLines', 'maxBytes']) {
+  for (const name of ['maxLines', 'maxBytes', 'maxRawBytes', 'maxRawChunks']) {
     const field = payload[name];
     if (field !== undefined && (!Number.isInteger(field) || field <= 0)) {
       return { ok: false, code: SSH_VALIDATION_FAILED, message: `${name} must be a positive integer` };
@@ -228,10 +358,219 @@ function validateSshOpenPayload(payload) {
     ok: true,
     value: {
       ...value,
+      ...sessionMetaOf(payload),
+      ...profileId === '' ? {} : { profileId },
+      ...managedKey === true ? { managedKey: true } : {},
+      ...payload.reinstall === true ? { reinstall: true } : {},
+      ...typeof payload.alias === 'string' && payload.alias.trim() !== '' ? { alias: payload.alias.trim() } : {},
+      ...payload.terminal === true ? { terminal: true } : {},
       ...payload.maxLines === undefined ? {} : { maxLines: payload.maxLines },
       ...payload.maxBytes === undefined ? {} : { maxBytes: payload.maxBytes },
+      ...payload.maxRawBytes === undefined ? {} : { maxRawBytes: payload.maxRawBytes },
+      ...payload.maxRawChunks === undefined ? {} : { maxRawChunks: payload.maxRawChunks },
     },
   };
+}
+
+function profileProjectKey(payload) {
+  if (payload === undefined || payload === null) return undefined;
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { error: 'payload must be an object' };
+  }
+  if (payload.projectKey === undefined || payload.projectKey === null) return undefined;
+  if (typeof payload.projectKey !== 'string' || payload.projectKey.trim() === '') {
+    return { error: 'projectKey must be a non-empty string' };
+  }
+  return payload.projectKey.trim();
+}
+
+function validateProfileListPayload(payload) {
+  if (payload !== undefined && payload !== null && (typeof payload !== 'object' || Array.isArray(payload))) {
+    return { ok: false, message: 'ssh/profiles/list payload must be an object' };
+  }
+  const project = profileProjectKey(payload);
+  if (project !== null && typeof project === 'object') return { ok: false, message: project.error };
+  return { ok: true, value: project === undefined ? {} : { projectKey: project } };
+}
+
+function validateProfileCreatePayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, message: 'ssh/profiles/create payload must be an object' };
+  }
+  const project = profileProjectKey(payload);
+  if (project !== null && typeof project === 'object') return { ok: false, message: project.error };
+  const profile = payload.profile !== undefined ? payload.profile : payload.fields;
+  if (profile === null || typeof profile !== 'object' || Array.isArray(profile)) {
+    return { ok: false, message: 'ssh/profiles/create requires a profile object' };
+  }
+  return {
+    ok: true,
+    value: { ...(project === undefined ? {} : { projectKey: project }), profile },
+  };
+}
+
+function validateProfileUpdatePayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, message: 'ssh/profiles/update payload must be an object' };
+  }
+  const project = profileProjectKey(payload);
+  if (project !== null && typeof project === 'object') return { ok: false, message: project.error };
+  if (typeof payload.profileId !== 'string' || payload.profileId.trim() === '') {
+    return { ok: false, message: 'ssh/profiles/update requires a non-empty profileId' };
+  }
+  if (payload.patch === null || typeof payload.patch !== 'object' || Array.isArray(payload.patch)) {
+    return { ok: false, message: 'ssh/profiles/update requires a patch object' };
+  }
+  return {
+    ok: true,
+    value: {
+      ...(project === undefined ? {} : { projectKey: project }),
+      profileId: payload.profileId.trim(),
+      patch: payload.patch,
+    },
+  };
+}
+
+function validateProfileDeletePayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, message: 'ssh/profiles/delete payload must be an object' };
+  }
+  const project = profileProjectKey(payload);
+  if (project !== null && typeof project === 'object') return { ok: false, message: project.error };
+  if (typeof payload.profileId !== 'string' || payload.profileId.trim() === '') {
+    return { ok: false, message: 'ssh/profiles/delete requires a non-empty profileId' };
+  }
+  return {
+    ok: true,
+    value: {
+      ...(project === undefined ? {} : { projectKey: project }),
+      profileId: payload.profileId.trim(),
+    },
+  };
+}
+
+function validateProfileKeyActionPayload(payload, action) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, message: `ssh/profiles/${action} payload must be an object` };
+  }
+  const project = profileProjectKey(payload);
+  if (project !== null && typeof project === 'object') return { ok: false, message: project.error };
+  if (typeof payload.profileId !== 'string' || payload.profileId.trim() === '') {
+    return { ok: false, message: `ssh/profiles/${action} requires a non-empty profileId` };
+  }
+  if (payload.password !== undefined && typeof payload.password !== 'string') {
+    return { ok: false, message: `ssh/profiles/${action} password must be a string` };
+  }
+  return {
+    ok: true,
+    value: {
+      ...(project === undefined ? {} : { projectKey: project }),
+      profileId: payload.profileId.trim(),
+      ...typeof payload.password === 'string' ? { password: payload.password } : {},
+    },
+  };
+}
+
+function validateHostKeyChangesPayload(payload) {
+  if (payload === undefined || payload === null) return { ok: true, value: {} };
+  if (typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, message: 'ssh/host-key/changes payload must be an object' };
+  }
+  const project = profileProjectKey(payload);
+  if (project !== null && typeof project === 'object') return { ok: false, message: project.error };
+  if (payload.profileId !== undefined && (typeof payload.profileId !== 'string' || payload.profileId.trim() === '')) {
+    return { ok: false, message: 'profileId must be a non-empty string' };
+  }
+  if (payload.limit !== undefined && (!Number.isInteger(payload.limit) || payload.limit < 1 || payload.limit > 500)) {
+    return { ok: false, message: 'limit must be an integer between 1 and 500' };
+  }
+  return {
+    ok: true,
+    value: {
+      ...(project === undefined ? {} : { projectKey: project }),
+      ...payload.profileId === undefined ? {} : { profileId: payload.profileId.trim() },
+      ...payload.limit === undefined ? {} : { limit: payload.limit },
+    },
+  };
+}
+
+function validateTerminalInputPayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/input payload must be an object' };
+  }
+  const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId.trim() : '';
+  if (sessionId.length === 0) {
+    return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/input requires a non-empty sessionId' };
+  }
+
+  const encoding = payload.encoding === undefined ? 'utf8' : payload.encoding;
+  if (encoding !== 'utf8' && encoding !== 'base64') {
+    return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/input encoding must be utf8 or base64' };
+  }
+
+  const data = payload.data;
+  let buffer;
+  if (typeof data === 'string') {
+    if (data.length === 0) {
+      return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/input requires non-empty data' };
+    }
+    if (encoding === 'base64') {
+      if (data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
+        return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/input base64 data is invalid' };
+      }
+      buffer = Buffer.from(data, 'base64');
+    } else {
+      buffer = Buffer.from(data, 'utf8');
+    }
+  } else if (Array.isArray(data)) {
+    if (data.length === 0) {
+      return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/input requires non-empty data' };
+    }
+    for (const byte of data) {
+      if (!Number.isInteger(byte) || byte < 0 || byte > 255) {
+        return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/input byte values must be 0-255' };
+      }
+    }
+    buffer = Buffer.from(data);
+  } else {
+    return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/input data must be a string or byte array' };
+  }
+
+  if (buffer.length === 0) {
+    return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/input requires non-empty data' };
+  }
+  if (buffer.length > MAX_WRITE_BYTES) {
+    return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: `ssh/terminal/input data exceeds ${MAX_WRITE_BYTES} bytes` };
+  }
+  return { ok: true, value: { sessionId, data: buffer, encoding } };
+}
+
+function validateTerminalResizePayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/resize payload must be an object' };
+  }
+  const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId.trim() : '';
+  if (sessionId.length === 0) {
+    return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/resize requires a non-empty sessionId' };
+  }
+  for (const name of ['cols', 'rows']) {
+    const value = payload[name];
+    if (!Number.isInteger(value) || value < 1 || value > 1000) {
+      return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: `ssh/terminal/resize ${name} must be an integer between 1 and 1000` };
+    }
+  }
+  return { ok: true, value: { sessionId, cols: payload.cols, rows: payload.rows } };
+}
+
+function validateTerminalArchivePayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/archive payload must be an object' };
+  }
+  const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId.trim() : '';
+  if (sessionId.length === 0) {
+    return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/archive requires a non-empty sessionId' };
+  }
+  return { ok: true, value: { sessionId } };
 }
 
 function validateClosePayload(payload) {
@@ -339,7 +678,7 @@ function sessionInfo(session) {
  * }} options
  * @returns {(endpoint: string, payload: unknown, signal: AbortSignal | undefined, peer: unknown) => Promise<object>}
  */
-export function createSerialLogRpcHandler({ catalog, service } = {}) {
+export function createSerialLogRpcHandler({ catalog, service, sshProfileService = null } = {}) {
   if (catalog !== undefined && (catalog === null || typeof catalog.list !== 'function')) {
     throw new TypeError('createSerialLogRpcHandler catalog must provide a list function');
   }
@@ -352,6 +691,7 @@ export function createSerialLogRpcHandler({ catalog, service } = {}) {
   if (catalog === undefined && service === undefined) {
     throw new TypeError('createSerialLogRpcHandler requires a catalog or service');
   }
+  const profileServiceOf = () => service?.sshProfileService ?? sshProfileService;
 
   return async function handleSerialLogRpc(endpoint, payload, signal, peer) {
     switch (endpoint) {
@@ -387,13 +727,122 @@ export function createSerialLogRpcHandler({ catalog, service } = {}) {
         }
         try {
           const session = await service.openSsh(validation.value);
-          return { ok: true, value: { session: sessionInfo(session) } };
+          const value = { session: sessionInfo(session) };
+          if (session?.profile !== undefined && session.profile !== null) value.profile = session.profile;
+          return { ok: true, value };
         } catch (error) {
           const code = typeof error?.code === 'string'
             && (error.code.startsWith('ssh/') || error.code.startsWith('session/'))
             ? error.code
             : SSH_OPEN_FAILED;
           return failure(code, errorMessage(error));
+        }
+      }
+
+      case 'ssh/terminal/open': {
+        const validation = validateSshOpenPayload(payload);
+        if (!validation.ok) return failure(validation.code ?? SSH_VALIDATION_FAILED, validation.message);
+        if (service === undefined || typeof service.openSshTerminal !== 'function') {
+          return failure(TERMINAL_OPEN_FAILED, 'No SSH terminal service is available');
+        }
+        try {
+          const session = await service.openSshTerminal(validation.value);
+          const value = { session: sessionInfo(session) };
+          if (session?.profile !== undefined && session.profile !== null) value.profile = session.profile;
+          return { ok: true, value };
+        } catch (error) {
+          const code = typeof error?.code === 'string'
+            && (error.code.startsWith('ssh/') || error.code.startsWith('session/'))
+            ? error.code
+            : TERMINAL_OPEN_FAILED;
+          return failure(code, errorMessage(error));
+        }
+      }
+
+      case 'ssh/terminal/input': {
+        const validation = validateTerminalInputPayload(payload);
+        if (!validation.ok) return failure(validation.code ?? TERMINAL_VALIDATION_FAILED, validation.message);
+        if (service === undefined || typeof service.writeTerminalInput !== 'function') {
+          return failure(TERMINAL_INPUT_FAILED, 'No SSH terminal service is available');
+        }
+        try {
+          const result = await service.writeTerminalInput(validation.value.sessionId, validation.value.data);
+          const bytesWritten = result !== null && typeof result === 'object' && Number.isInteger(result.bytesWritten)
+            ? result.bytesWritten
+            : validation.value.data.length;
+          return { ok: true, value: { bytesWritten } };
+        } catch (error) {
+          const code = typeof error?.code === 'string'
+            && (error.code.startsWith('ssh/') || error.code.startsWith('session/'))
+            ? error.code
+            : TERMINAL_INPUT_FAILED;
+          return failure(code, errorMessage(error));
+        }
+      }
+
+      case 'ssh/terminal/resize': {
+        const validation = validateTerminalResizePayload(payload);
+        if (!validation.ok) return failure(validation.code ?? TERMINAL_VALIDATION_FAILED, validation.message);
+        if (service === undefined || typeof service.resizeTerminal !== 'function') {
+          return failure(TERMINAL_RESIZE_FAILED, 'No SSH terminal service is available');
+        }
+        try {
+          const result = service.resizeTerminal(validation.value.sessionId, validation.value.cols, validation.value.rows);
+          return {
+            ok: true,
+            value: {
+              cols: Number.isInteger(result?.cols) ? result.cols : validation.value.cols,
+              rows: Number.isInteger(result?.rows) ? result.rows : validation.value.rows,
+            },
+          };
+        } catch (error) {
+          const code = typeof error?.code === 'string'
+            && (error.code.startsWith('ssh/') || error.code.startsWith('session/'))
+            ? error.code
+            : TERMINAL_RESIZE_FAILED;
+          return failure(code, errorMessage(error));
+        }
+      }
+
+      case 'ssh/terminal/archive-now': {
+        const validation = validateTerminalArchivePayload(payload);
+        if (!validation.ok) return failure(validation.code ?? TERMINAL_VALIDATION_FAILED, validation.message);
+        if (service === undefined || typeof service.archiveSshTerminal !== 'function') {
+          return failure('ssh/archive-unavailable', 'No SSH terminal archive service is available');
+        }
+        try {
+          const archive = await service.archiveSshTerminal(validation.value.sessionId);
+          return {
+            ok: true,
+            value: {
+              archived: true,
+              sessionId: validation.value.sessionId,
+              name: typeof archive?.name === 'string' ? archive.name : '',
+              lines: Array.isArray(archive?.lines) ? archive.lines.length : 0,
+            },
+          };
+        } catch (error) {
+          const code = typeof error?.code === 'string' && error.code.startsWith('ssh/')
+            ? error.code
+            : 'ssh/archive-failed';
+          return failure(code, errorMessage(error));
+        }
+      }
+
+      case 'ssh/terminal/archive': {
+        const validation = validateTerminalArchivePayload(payload);
+        if (!validation.ok) return failure(validation.code ?? TERMINAL_VALIDATION_FAILED, validation.message);
+        if (service === undefined || typeof service.getSshTerminalArchive !== 'function') {
+          return failure('ssh/archive-unavailable', 'No SSH terminal archive service is available');
+        }
+        try {
+          const archive = await service.getSshTerminalArchive(validation.value.sessionId);
+          if (archive === null || archive === undefined) {
+            return failure('ssh/archive-not-found', `No archived terminal session ${validation.value.sessionId}`);
+          }
+          return { ok: true, value: { archive } };
+        } catch (error) {
+          return failure('ssh/archive-failed', errorMessage(error));
         }
       }
 
@@ -465,6 +914,118 @@ export function createSerialLogRpcHandler({ catalog, service } = {}) {
           return failure('flash/approval-not-found', 'Approval token is unknown or already resolved');
         }
         return { ok: true, value: { resolved: true } };
+      }
+
+      case 'ssh/profiles/list': {
+        const validation = validateProfileListPayload(payload);
+        if (!validation.ok) return failure(SSH_VALIDATION_FAILED, validation.message);
+        const profileService = profileServiceOf();
+        if (profileService === null || typeof profileService.list !== 'function') {
+          return failure('ssh/profile-service-unavailable', 'SSH profile service is unavailable');
+        }
+        try {
+          return { ok: true, value: await profileService.list(validation.value) };
+        } catch (error) {
+          return failure(profileServiceErrorCode(error), errorMessage(error));
+        }
+      }
+
+      case 'ssh/profiles/create': {
+        const validation = validateProfileCreatePayload(payload);
+        if (!validation.ok) return failure(SSH_VALIDATION_FAILED, validation.message);
+        const profileService = profileServiceOf();
+        if (profileService === null || typeof profileService.create !== 'function') {
+          return failure('ssh/profile-service-unavailable', 'SSH profile service is unavailable');
+        }
+        try {
+          return { ok: true, value: { profile: await profileService.create(validation.value) } };
+        } catch (error) {
+          return failure(profileServiceErrorCode(error), errorMessage(error));
+        }
+      }
+
+      case 'ssh/profiles/update': {
+        const validation = validateProfileUpdatePayload(payload);
+        if (!validation.ok) return failure(SSH_VALIDATION_FAILED, validation.message);
+        const profileService = profileServiceOf();
+        if (profileService === null || typeof profileService.update !== 'function') {
+          return failure('ssh/profile-service-unavailable', 'SSH profile service is unavailable');
+        }
+        try {
+          return { ok: true, value: { profile: await profileService.update(validation.value) } };
+        } catch (error) {
+          return failure(profileServiceErrorCode(error), errorMessage(error));
+        }
+      }
+
+      case 'ssh/profiles/delete': {
+        const validation = validateProfileDeletePayload(payload);
+        if (!validation.ok) return failure(SSH_VALIDATION_FAILED, validation.message);
+        const profileService = profileServiceOf();
+        if (profileService === null || typeof profileService.delete !== 'function') {
+          return failure('ssh/profile-service-unavailable', 'SSH profile service is unavailable');
+        }
+        try {
+          return { ok: true, value: await profileService.delete(validation.value) };
+        } catch (error) {
+          return failure(profileServiceErrorCode(error), errorMessage(error));
+        }
+      }
+
+      case 'ssh/profiles/repair': {
+        const validation = validateProfileKeyActionPayload(payload, 'repair');
+        if (!validation.ok) return failure(SSH_VALIDATION_FAILED, validation.message);
+        const profileService = profileServiceOf();
+        if (profileService === null || typeof profileService.repair !== 'function') {
+          return failure('ssh/profile-service-unavailable', 'SSH profile service is unavailable');
+        }
+        try {
+          return { ok: true, value: { profile: await profileService.repair(validation.value) } };
+        } catch (error) {
+          return failure(profileServiceErrorCode(error), errorMessage(error));
+        }
+      }
+
+      case 'ssh/profiles/rotate': {
+        const validation = validateProfileKeyActionPayload(payload, 'rotate');
+        if (!validation.ok) return failure(SSH_VALIDATION_FAILED, validation.message);
+        const profileService = profileServiceOf();
+        if (profileService === null || typeof profileService.rotate !== 'function') {
+          return failure('ssh/profile-service-unavailable', 'SSH profile service is unavailable');
+        }
+        try {
+          return { ok: true, value: { profile: await profileService.rotate(validation.value) } };
+        } catch (error) {
+          return failure(profileServiceErrorCode(error), errorMessage(error));
+        }
+      }
+
+      case 'ssh/host-key/changes': {
+        const validation = validateHostKeyChangesPayload(payload);
+        if (!validation.ok) return failure(SSH_VALIDATION_FAILED, validation.message);
+        const profileService = profileServiceOf();
+        if (profileService === null || typeof profileService.listHostKeyChanges !== 'function') {
+          return failure('ssh/profile-service-unavailable', 'SSH profile service is unavailable');
+        }
+        try {
+          return { ok: true, value: { changes: await profileService.listHostKeyChanges(validation.value) } };
+        } catch (error) {
+          return failure(profileServiceErrorCode(error), errorMessage(error));
+        }
+      }
+
+      case 'ssh/profiles/audit': {
+        const validation = validateHostKeyChangesPayload(payload);
+        if (!validation.ok) return failure(SSH_VALIDATION_FAILED, validation.message);
+        const profileService = profileServiceOf();
+        if (profileService === null || typeof profileService.listAudit !== 'function') {
+          return failure('ssh/profile-service-unavailable', 'SSH profile service is unavailable');
+        }
+        try {
+          return { ok: true, value: { events: await profileService.listAudit(validation.value) } };
+        } catch (error) {
+          return failure(profileServiceErrorCode(error), errorMessage(error));
+        }
       }
 
       default:

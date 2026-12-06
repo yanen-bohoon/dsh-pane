@@ -86,6 +86,100 @@ class FakeSshSession {
   }
 }
 
+class FakeTerminalSession {
+  constructor({ id = 'ssh-term-1', screen = {}, lines = [] } = {}) {
+    this.id = id;
+    this.host = 'h';
+    this.user = 'u';
+    this.port = 22;
+    this.state = 'connected';
+    this.lines = lines.map((line) => ({ ...line }));
+    this.listeners = new Set();
+    this.writes = [];
+    this.screenCalls = [];
+    this.screen = {
+      cols: 80,
+      rows: 24,
+      cursor: { x: 0, y: 0 },
+      altScreen: false,
+      title: '',
+      lines: [],
+      totalLines: undefined,
+      truncatedRows: 0,
+      truncatedChars: false,
+      truncated: false,
+      ...screen,
+    };
+  }
+
+  getInfo() {
+    return {
+      id: this.id,
+      transport: 'ssh',
+      terminal: true,
+      host: this.host,
+      user: this.user,
+      port: this.port,
+      label: `${this.user}@${this.host}`,
+      state: this.state,
+      cols: this.screen.cols,
+      rows: this.screen.rows,
+      altScreen: this.screen.altScreen,
+      title: this.screen.title,
+    };
+  }
+
+  getState() {
+    return this.state;
+  }
+
+  getStats() {
+    return {
+      totalBytes: 0,
+      totalLines: this.lines.length,
+      currentBufferLines: this.lines.length,
+      currentBufferBytes: 0,
+      droppedLines: 0,
+    };
+  }
+
+  getSnapshot() {
+    return {
+      type: 'snapshot',
+      session: this.getInfo(),
+      lines: this.lines.map((line) => ({ ...line })),
+      droppedLines: 0,
+      stats: this.getStats(),
+    };
+  }
+
+  async getScreenSnapshot(options = {}) {
+    this.screenCalls.push({ ...options });
+    const lines = this.screen.lines.map((line) => String(line));
+    return {
+      ...this.screen,
+      lines,
+      lineCount: lines.length,
+      totalLines: this.screen.totalLines ?? lines.length,
+      truncated: this.screen.truncated === true,
+      truncatedRows: this.screen.truncatedRows ?? 0,
+      truncatedChars: this.screen.truncatedChars === true,
+    };
+  }
+
+  subscribe(listener) {
+    this.listeners.add(listener);
+    listener(this.getSnapshot());
+    return () => this.listeners.delete(listener);
+  }
+
+  async write(data, { source = 'human' } = {}) {
+    const buffer = Buffer.isBuffer(data) ? data : Buffer.from(String(data), 'utf8');
+    this.writes.push({ data: buffer, source });
+    return { bytesWritten: buffer.length };
+  }
+}
+
 function createFakeService({ sessions = [], openError = null } = {}) {
   const calls = [];
   const open = [];
@@ -133,7 +227,7 @@ function createFakeService({ sessions = [], openError = null } = {}) {
   return service;
 }
 
-test('ssh_terminal: definition exposes the seven SSH actions and no local shell actions', () => {
+test('ssh_terminal: definition exposes the SSH actions and no local shell actions', () => {
   const tool = createSshTerminalTool({ service: createFakeService() });
 
   assert.equal(tool.name, 'ssh_terminal');
@@ -145,13 +239,25 @@ test('ssh_terminal: definition exposes the seven SSH actions and no local shell 
   assert.deepEqual(tool.parameters.properties.action.enum, [
     'open',
     'list',
+    'snapshot',
+    'type',
+    'keys',
     'write',
     'read',
     'wait',
+    'exec',
     'interrupt',
+    'archive',
     'close',
   ]);
-  for (const forbidden of ['command', 'shell', 'cwd', 'pty', 'localCommand']) {
+  assert.deepEqual(tool.parameters.properties.mode.enum, ['screen', 'transcript']);
+  assert.equal(tool.parameters.properties.submit.type, 'boolean');
+  assert.equal(tool.parameters.properties.keys.type, 'array');
+  assert.equal(tool.parameters.properties.screenRegex.type, 'string');
+  assert.equal(tool.parameters.properties.promptRegex.type, 'string');
+  assert.equal(tool.parameters.properties.idleMs.type, 'integer');
+  assert.equal(tool.parameters.properties.command.type, 'string');
+  for (const forbidden of ['shell', 'cwd', 'pty', 'localCommand']) {
     assert.equal(Object.hasOwn(tool.parameters.properties, forbidden), false, forbidden);
   }
   assert.equal(typeof tool.output.render, 'function');
@@ -164,7 +270,12 @@ test('ssh_terminal open: forwards only supplied options and returns the SSH sess
   const minimal = await tool.execute({ action: 'open', host: ' example.com ', user: ' alice ' }, {});
   assert.equal(minimal.ok, true);
   assert.equal(minimal.action, 'open');
-  assert.deepEqual(service.calls[0], ['openSsh', { host: 'example.com', user: 'alice' }]);
+  assert.deepEqual(service.calls[0], ['openSsh', {
+    host: 'example.com',
+    user: 'alice',
+    terminal: true,
+    origin: 'ai',
+  }]);
   assert.deepEqual(minimal.session, {
     id: 'ssh-1',
     transport: 'ssh',
@@ -194,6 +305,8 @@ test('ssh_terminal open: forwards only supplied options and returns the SSH sess
     connectTimeoutMs: 5000,
     cols: 100,
     rows: 40,
+    terminal: true,
+    origin: 'ai',
   }]);
 });
 
@@ -316,6 +429,107 @@ test('ssh_terminal read: returns the newest bounded lines, state, dropped count,
     const invalid = await tool.execute({ action: 'read', limit }, {});
     assert.equal(invalid.error.code, 'tool/invalid-arguments', String(limit));
   }
+});
+
+test('ssh_terminal snapshot: returns stable screen fields and forwards bounds', async () => {
+  const session = new FakeTerminalSession({
+    screen: {
+      cols: 100,
+      rows: 30,
+      cursor: { x: 5, y: 7 },
+      altScreen: true,
+      title: 'vim',
+      lines: ['one', 'two'],
+      totalLines: 2,
+    },
+  });
+  const tool = createSshTerminalTool({ service: createFakeService({ sessions: [session] }) });
+
+  const result = await tool.execute({ action: 'snapshot', limit: 50, maxChars: 1000 });
+  assert.equal(result.ok, true);
+  assert.equal(result.action, 'snapshot');
+  assert.equal(result.mode, 'screen');
+  assert.equal(result.sessionId, session.id);
+  assert.equal(result.cols, 100);
+  assert.equal(result.rows, 30);
+  assert.deepEqual(result.cursor, { x: 5, y: 7 });
+  assert.equal(result.altScreen, true);
+  assert.equal(result.title, 'vim');
+  assert.deepEqual(result.lines, ['one', 'two']);
+  assert.equal(result.lineCount, 2);
+  assert.equal(result.totalLines, 2);
+  assert.equal(result.truncated, false);
+  assert.equal(result.maxRows, 50);
+  assert.equal(result.maxChars, 1000);
+  assert.deepEqual(session.screenCalls[0], { maxRows: 50, maxChars: 1000 });
+});
+
+test('ssh_terminal snapshot: character cap keeps output bounded and strips ANSI/OSC bytes', async () => {
+  const session = new FakeTerminalSession({
+    screen: {
+      title: '\x1b]0;build\x07ready',
+      lines: [`\x1b[31m${'A'.repeat(50)}`, 'B'.repeat(30)],
+      totalLines: 2,
+    },
+  });
+  const tool = createSshTerminalTool({ service: createFakeService({ sessions: [session] }) });
+
+  const result = await tool.execute({ action: 'snapshot', maxChars: 20 });
+  assert.equal(result.ok, true);
+  assert.equal(result.truncatedChars, true);
+  assert.equal(result.truncated, true);
+  assert.equal(result.lines.length, 1);
+  assert.equal(result.lines[0], 'B'.repeat(20));
+  assert.ok(result.lines.join('\n').length <= 20);
+  assert.equal(result.title, 'ready');
+  assert.doesNotMatch(JSON.stringify(result), /\u001b/, 'AI snapshot must not leak ESC bytes');
+});
+
+test('ssh_terminal snapshot: validates bounds, reports unknown sessions and line-only sessions', async () => {
+  const tool = createSshTerminalTool({ service: createFakeService() });
+  for (const args of [
+    { action: 'snapshot', limit: 0 },
+    { action: 'snapshot', limit: 501 },
+    { action: 'snapshot', maxRows: 0 },
+    { action: 'snapshot', maxRows: 501 },
+    { action: 'snapshot', maxChars: 0 },
+    { action: 'snapshot', maxChars: 50001 },
+    { action: 'read', mode: 'raw' },
+  ]) {
+    const result = await tool.execute(args);
+    assert.equal(result.ok, false, JSON.stringify(args));
+    assert.equal(result.error.code, 'tool/invalid-arguments', JSON.stringify(args));
+  }
+
+  const missing = await tool.execute({ action: 'snapshot', sessionId: 'ssh-404' });
+  assert.equal(missing.ok, false);
+  assert.equal(missing.error.code, 'ssh/not-found');
+
+  const legacy = new FakeSshSession({ id: 'ssh-legacy' });
+  const legacyTool = createSshTerminalTool({ service: createFakeService({ sessions: [legacy] }) });
+  const unavailable = await legacyTool.execute({ action: 'snapshot' });
+  assert.equal(unavailable.ok, false);
+  assert.equal(unavailable.error.code, 'ssh/screen-unavailable');
+  assert.match(unavailable.error.message, /mode="transcript"/);
+});
+
+test('ssh_terminal read: defaults to the screen and keeps transcript available explicitly', async () => {
+  const session = new FakeTerminalSession({
+    screen: { lines: ['screen-line'], totalLines: 1, cursor: { x: 3, y: 0 } },
+    lines: [{ text: 'transcript-line', hostTime: 1, source: 'device' }],
+  });
+  const tool = createSshTerminalTool({ service: createFakeService({ sessions: [session] }) });
+
+  const screen = await tool.execute({ action: 'read' });
+  assert.equal(screen.ok, true);
+  assert.equal(screen.mode, 'screen');
+  assert.deepEqual(screen.lines, ['screen-line']);
+  assert.deepEqual(screen.cursor, { x: 3, y: 0 });
+
+  const transcript = await tool.execute({ action: 'read', mode: 'transcript' });
+  assert.equal(transcript.ok, true);
+  assert.equal(transcript.mode, 'transcript');
+  assert.deepEqual(transcript.lines.map((line) => line.text), ['transcript-line']);
 });
 
 test('ssh_terminal wait: finds buffered substring and regex matches immediately', async () => {

@@ -69,3 +69,9 @@ test('LogRingBuffer: a single line larger than maxBytes is dropped rather than b
   assert.deepEqual(buffer.snapshot(), { lines: [], droppedLines: 1 });
   assert.deepEqual(buffer.getStats(), { lines: 0, bytes: 0, droppedLines: 1 });
 });
+
+test('LogRingBuffer: preserves the truncated marker in snapshots', () => {
+  const buffer = new LogRingBuffer({ maxLines: 2, maxBytes: 1024 });
+  buffer.append([{ text: 'fragment', hostTime: 1, truncated: true }]);
+  assert.deepEqual(buffer.snapshot().lines, [{ text: 'fragment', hostTime: 1, truncated: true }]);
+});

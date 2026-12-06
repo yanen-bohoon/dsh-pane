@@ -88,9 +88,11 @@ test('settings defaults travel on session/open and the native port keeps auto-re
     defaultBaudRate: 115200,
   });
   assert.equal(logModel.saveSettings().ok, true);
-  const cardId = logModel.getSnapshot().sessionCards[0].cardId;
-  logModel.updateSessionDraft(cardId, { autoReconnect: false });
-  const result = await logModel.toggleSessionConnection(cardId);
+  logModel.newSession();
+  logModel.chooseNewSessionKind('com');
+  logModel.selectNewSessionPort('COM18');
+  logModel.updateNewSessionDraft({ autoReconnect: false });
+  const result = await logModel.submitNewSession();
   assert.equal(result.ok, true);
   const call = booted.calls.filter(item => item.endpoint === 'serialLog/session/open').at(-1);
   const payload = { ...call.payload };
@@ -121,10 +123,8 @@ test('the model restores the last successful bridge port and baud selection', as
   }));
   const booted = await prepare(boot({ storage, router: makeRouter() }));
   const snapshot = booted.logModel.getSnapshot();
-  assert.equal(snapshot.activeCardId, 'port:COM15');
-  assert.equal(snapshot.selectedPort.stableId, 'COM15');
-  assert.equal(snapshot.baudRate, 921600);
-  assert.equal(snapshot.sessionCards.find(card => card.cardId === 'port:COM15').expanded, true);
+  assert.equal(snapshot.sessionCards.length, 0, 'a remembered port does not create a session card');
+  assert.equal(snapshot.activeSessionId, null);
 });
 
 test('raw mode and auto-scroll preferences persist and apply to new sessions', async () => {
@@ -207,13 +207,17 @@ test('parsed and raw modes strip ANSI, show TAG/device time, highlight search an
   const { logModel } = booted;
   const stamp = Date.now();
   emitData(booted, 's1', [
-    { text: 'I (12) wifi: hello \x1b[31mERR\x1b[0m ok \x1b[91mbright\x1b[0m', hostTime: stamp },
+    { text: '\x1b]0;root@host:~\x07I (12) wifi: hello \x1b[31mERR\x1b[0m ok \x1b[91mbright\x1b[0m\x1b[?1034h', hostTime: stamp },
     { text: 'flash: wrote 1 byte', hostTime: stamp + 1, source: 'flash' },
     { text: 'AI workflow', hostTime: stamp + 2, source: 'agent', kind: 'event' },
     { text: 'AT+RST', hostTime: stamp + 3, source: 'human', kind: 'tx', direction: 'tx' },
   ]);
   logModel.setSearch('bright', 's1');
   let tree = panel(booted);
+  assert.doesNotMatch(flattenText(tree), /\d{2}:\d{2}:\d{2}\.\d{3}/, 'timestamps default to hidden');
+  logModel.setShowTimestamps(true);
+  logModel.setShowLevel(true);
+  tree = panel(booted);
   let text = flattenText(tree);
   assert.match(text, /\d{2}:\d{2}:\d{2}\.\d{3}/);
   assert.match(text, /\(12\)/);
@@ -221,6 +225,8 @@ test('parsed and raw modes strip ANSI, show TAG/device time, highlight search an
   assert.match(text, /ERR/);
   assert.match(text, /bright/);
   assert.ok(!text.includes('\x1b'), 'ANSI escape bytes must not leak into rendered text');
+  assert.ok(!text.includes(']0;'), 'OSC title sequences must not leak into rendered text');
+  assert.ok(!text.includes('?1034h'), 'non-SGR CSI sequences must not leak into rendered text');
   assert.equal(byClass(tree, 'dsl-hit').length >= 1, true);
   assert.match(text, /烧录/);
   assert.match(text, /AI/);
@@ -453,7 +459,7 @@ test('stream errors keep logs and expose diagnostics that can be retried', async
   assert.equal(snapshot.sessions[0].state, 'connected');
 });
 
-test('a port discovery error keeps open sessions, their logs and a visible retry', async () => {
+test('a port discovery error keeps open sessions and their logs without empty-state copy', async () => {
   let failPorts = false;
   const router = singleSession({
     'serialLog/ports/list': () => (failPorts
@@ -468,11 +474,9 @@ test('a port discovery error keeps open sessions, their logs and a visible retry
   assert.equal(snapshot.sessions.length, 1);
   assert.equal(snapshot.sessions[0].lines.length, 1);
   const text = flattenText(panel(booted));
-  assert.match(text, /端口列表读取失败/);
-  assert.match(text, /catalog unavailable/);
+  assert.doesNotMatch(text, /端口列表读取失败|catalog unavailable/);
   assert.match(text, /app: kept/);
-  assert.ok(findAll(panel(booted), node => node.type === 'button'
-    && node.props?.['data-dsl-action'] === 'refresh-ports').length >= 1);
+  assert.equal(byClass(panel(booted), 'dsl-error').length, 0);
 });
 
 test('flashing and resuming keep the same session, tab, logs and source markers', async () => {
@@ -519,6 +523,11 @@ test('keyboard shortcuts connect, disconnect, focus search, pause, clear and dis
     return prevented;
   };
 
+  logModel.newSession();
+  logModel.chooseNewSessionKind('com');
+  logModel.selectNewSessionPort('COM18');
+  tree = panel(booted);
+  section = singleton(byClass(tree, 'dsl-panel'), () => true, 'panel');
   press({ key: 'Enter', ctrlKey: true });
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(logModel.getSnapshot().sessions.length, 1);
@@ -569,7 +578,7 @@ test('the settings sheet saves values and reports the saved state', async () => 
   actionButton(tree, 'toggle-settings').props.onClick();
   tree = panel(booted);
   assert.equal(byClass(tree, 'dsl-sheet').length, 1);
-  assert.equal(findAll(tree, node => node.type === 'input').length >= 5, true);
+  assert.equal(findAll(tree, node => node.type === 'input').length >= 4, true);
   logModel.updateSettingsDraft({ maxLines: 5000 });
   actionButton(panel(booted), 'settings-save').props.onClick();
   const snapshot = logModel.getSnapshot();

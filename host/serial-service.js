@@ -1,6 +1,8 @@
 import { SerialSession, SerialSessionError } from './serial-session.js';
 import { ChildProcessSerialTransport } from './serial-transport.js';
 import { SshSession, SshSessionError, normalizeSshOptions } from './ssh-session.js';
+import { SshTerminalSession, SshTerminalError } from './ssh-terminal-session.js';
+import { Ssh2PtyTransport } from './ssh-pty.js';
 
 /**
  * Owns every open serial or SSH session for the Host plugin. Sessions are kept
@@ -9,26 +11,40 @@ import { SshSession, SshSessionError, normalizeSshOptions } from './ssh-session.
  * its meaning; SSH sessions are addressed by id or through
  * `getActiveSshSession()`.
  */
+function normalizeSessionMeta({ origin, dshSessionId, projectKey, createdAt } = {}, now = Date.now()) {
+  const meta = {};
+  if (origin === 'ai' || origin === 'human') meta.origin = origin;
+  if (typeof dshSessionId === 'string' && dshSessionId.trim() !== '') meta.dshSessionId = dshSessionId.trim();
+  if (typeof projectKey === 'string' && projectKey.trim() !== '') meta.projectKey = projectKey.trim();
+  if (Number.isFinite(createdAt)) meta.createdAt = createdAt;
+  return meta;
+}
+
 export class SerialLogService {
   #sessions = new Map();
+  #sessionMeta = new Map();
   #nextId = 0;
   #nextSshId = 0;
   #nextApprovalToken = 0;
   #pendingApprovals = new Map();
   #tokenFactory;
   #now;
+  #sshArchiveStore = null;
 
   constructor({
     createSession,
     sessionFactory,
     createSshSession,
     sshSessionFactory,
+    createSshTerminalSession,
+    sshTerminalSessionFactory,
     idFactory,
     sshIdFactory,
     transportFactory,
     catalog,
     tokenFactory,
     now,
+    sshArchiveStore,
   } = {}) {
     if (createSession !== undefined && typeof createSession !== 'function') {
       throw new TypeError('createSession must be a function');
@@ -42,6 +58,12 @@ export class SerialLogService {
     if (sshSessionFactory !== undefined && typeof sshSessionFactory !== 'function') {
       throw new TypeError('sshSessionFactory must be a function');
     }
+    if (createSshTerminalSession !== undefined && typeof createSshTerminalSession !== 'function') {
+      throw new TypeError('createSshTerminalSession must be a function');
+    }
+    if (sshTerminalSessionFactory !== undefined && typeof sshTerminalSessionFactory !== 'function') {
+      throw new TypeError('sshTerminalSessionFactory must be a function');
+    }
     if (idFactory !== undefined && typeof idFactory !== 'function') {
       throw new TypeError('idFactory must be a function');
     }
@@ -54,6 +76,12 @@ export class SerialLogService {
     if (catalog !== undefined && (catalog === null || typeof catalog.list !== 'function')) {
       throw new TypeError('catalog must provide a list function');
     }
+    if (sshArchiveStore !== undefined && sshArchiveStore !== null
+      && (typeof sshArchiveStore !== 'object'
+        || typeof sshArchiveStore.record !== 'function'
+        || typeof sshArchiveStore.get !== 'function')) {
+      throw new TypeError('sshArchiveStore must provide record() and get()');
+    }
 
     this.catalog = catalog ?? null;
     this.createSession = createSession ?? sessionFactory ?? ((options) => new SerialSession({
@@ -61,10 +89,43 @@ export class SerialLogService {
       transportFactory: transportFactory ?? ((transportOptions) => new ChildProcessSerialTransport(transportOptions)),
     }));
     this.createSshSession = createSshSession ?? sshSessionFactory ?? ((options) => new SshSession(options));
+    this.createSshTerminalSession = createSshTerminalSession
+      ?? sshTerminalSessionFactory
+      ?? ((options) => new SshTerminalSession({
+        ...options,
+        transportFactory: options.transportFactory
+          ?? ((transportOptions) => new Ssh2PtyTransport(transportOptions)),
+      }));
     this.idFactory = idFactory ?? (() => `serial-log-${++this.#nextId}`);
     this.sshIdFactory = sshIdFactory ?? (() => `ssh-${++this.#nextSshId}`);
     this.#tokenFactory = tokenFactory ?? (() => `approval-${++this.#nextApprovalToken}`);
     this.#now = typeof now === 'function' ? now : Date.now;
+    /** Optional `SshProfileService`; wired by the Host plugin after construction. */
+    this.sshProfileService = null;
+    this.#sshArchiveStore = sshArchiveStore ?? null;
+  }
+
+  /** Attach the persistent archive used when a terminal session closes. */
+  setSshArchiveStore(store) {
+    if (store !== null && (typeof store !== 'object'
+      || typeof store.record !== 'function'
+      || typeof store.get !== 'function')) {
+      throw new TypeError('sshArchiveStore must provide record() and get()');
+    }
+    this.#sshArchiveStore = store;
+  }
+
+  /**
+   * Attach the profile/key service used by `profileId` and `managedKey`
+   * connection requests.
+   *
+   * @param {object | null} sshProfileService
+   */
+  setSshProfileService(sshProfileService) {
+    if (sshProfileService !== null && typeof sshProfileService !== 'object') {
+      throw new TypeError('sshProfileService must be an object or null');
+    }
+    this.sshProfileService = sshProfileService;
   }
 
   #isSshSession(session) {
@@ -72,6 +133,18 @@ export class SerialLogService {
     if (session.transport === 'ssh') return true;
     if (typeof session.getInfo !== 'function') return false;
     return session.getInfo()?.transport === 'ssh';
+  }
+
+  #isSshTerminalSession(session) {
+    if (session === null || typeof session !== 'object') return false;
+    if (session.terminal === true) return true;
+    if (typeof session.getInfo !== 'function') return false;
+    return session.getInfo()?.terminal === true;
+  }
+
+  #isProfileSshRequest(options) {
+    return (typeof options.profileId === 'string' && options.profileId.trim() !== '')
+      || options.managedKey === true;
   }
 
   /** The most recently opened SERIAL session, or null when none is open. */
@@ -83,11 +156,11 @@ export class SerialLogService {
     return active;
   }
 
-  /** The most recently opened SSH session, or null when none is open. */
+  /** The most recently opened SSH line-log session, or null when none is open. */
   getActiveSshSession() {
     let active = null;
     for (const session of this.#sessions.values()) {
-      if (this.#isSshSession(session)) active = session;
+      if (this.#isSshSession(session) && !this.#isSshTerminalSession(session)) active = session;
     }
     return active;
   }
@@ -103,17 +176,47 @@ export class SerialLogService {
     for (const session of this.#sessions.values()) {
       const info = typeof session?.getInfo === 'function' ? session.getInfo() : {};
       const state = typeof session?.getState === 'function' ? session.getState() : null;
+      const meta = this.#sessionMeta.get(info.id) ?? {};
       if (this.#isSshSession(session)) {
         sessions.push({
           id: info.id,
+          ...meta,
           transport: 'ssh',
           host: info.host,
           user: info.user,
           port: info.port,
+          ...typeof info.name === 'string' && info.name !== '' ? { name: info.name } : {},
           label: info.label ?? `${info.user}@${info.host}`,
           state: state ?? info.state ?? null,
+          ...info.terminal === true ? { terminal: true } : {},
+          ...info.terminal === true && Number.isInteger(info.cols) ? { cols: info.cols } : {},
+          ...info.terminal === true && Number.isInteger(info.rows) ? { rows: info.rows } : {},
+          ...info.terminal === true && typeof info.altScreen === 'boolean' ? { altScreen: info.altScreen } : {},
+          ...info.terminal === true && typeof info.title === 'string' ? { title: info.title } : {},
+          ...info.terminal === true && info.cursor !== null && typeof info.cursor === 'object'
+            && Number.isInteger(info.cursor.x) && Number.isInteger(info.cursor.y)
+            ? { cursor: { x: info.cursor.x, y: info.cursor.y } }
+            : {},
+          ...info.terminal === true && info.input !== null && typeof info.input === 'object'
+            ? { input: info.input }
+            : {},
+          ...info.terminal === true && (info.inputOwner === 'human' || info.inputOwner === 'agent')
+            ? { inputOwner: info.inputOwner }
+            : {},
+          ...info.terminal === true && Number.isInteger(info.inputWaiting)
+            ? { inputWaiting: info.inputWaiting }
+            : {},
+          // Bounded-buffer evidence is part of the public session description:
+          // replay limits, cumulative replay drops and slow-client drops.
+          ...info.terminal === true && info.stats !== null && typeof info.stats === 'object'
+            ? { stats: { ...info.stats } }
+            : {},
+          ...info.error !== undefined ? { error: info.error } : {},
           ...typeof info.identityFile === 'string' && info.identityFile.length > 0
             ? { identityFile: info.identityFile }
+            : {},
+          ...typeof info.profileId === 'string' && info.profileId.length > 0
+            ? { profileId: info.profileId }
             : {},
         });
         continue;
@@ -121,6 +224,7 @@ export class SerialLogService {
       const kind = info.kind ?? session?.kind ?? 'unknown';
       sessions.push({
         id: info.id,
+        ...meta,
         path: info.path,
         baudRate: info.baudRate,
         kind,
@@ -161,7 +265,27 @@ export class SerialLogService {
    */
   getSshSession(sessionId) {
     const session = this.#sessions.get(sessionId);
-    return session !== undefined && this.#isSshSession(session) ? session : null;
+    return session !== undefined && this.#isSshSession(session) && !this.#isSshTerminalSession(session)
+      ? session
+      : null;
+  }
+
+  /**
+   * @param {string} sessionId
+   * @returns {SshTerminalSession | null}
+   */
+  getSshTerminalSession(sessionId) {
+    const session = this.#sessions.get(sessionId);
+    return session !== undefined && this.#isSshTerminalSession(session) ? session : null;
+  }
+
+  /** The most recently opened SSH terminal session, or null when none is open. */
+  getActiveSshTerminalSession() {
+    let active = null;
+    for (const session of this.#sessions.values()) {
+      if (this.#isSshTerminalSession(session)) active = session;
+    }
+    return active;
   }
 
   #uniqueSessionIdFor(factory) {
@@ -215,6 +339,10 @@ export class SerialLogService {
     absenceTimeoutMs,
     reconnectDelaysMs,
     waitForDeviceMs,
+    origin,
+    dshSessionId,
+    projectKey,
+    createdAt,
   } = {}) {
     if (presencePolicy !== undefined && presencePolicy !== 'strict' && presencePolicy !== 'intermittent') {
       throw new SerialSessionError('session/validation-failed', "presencePolicy must be 'strict' or 'intermittent'");
@@ -304,12 +432,14 @@ export class SerialLogService {
 
     const session = this.createSession(sessionOptions);
     this.#sessions.set(sessionId, session);
+    this.#sessionMeta.set(sessionId, normalizeSessionMeta({ origin, dshSessionId, projectKey, createdAt }, this.#now));
 
     try {
       await session.open();
       return session;
     } catch (error) {
       if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
+      this.#sessionMeta.delete(sessionId);
       throw error;
     }
   }
@@ -367,6 +497,17 @@ export class SerialLogService {
     if (options === null || typeof options !== 'object' || Array.isArray(options)) {
       throw new SshSessionError('ssh/validation-failed', 'ssh open options must be an object');
     }
+    // Profile/managed-key requests always need the real PTY path: the legacy
+    // line-log transport only knows identity files, while managed private keys
+    // exist solely in Host memory and are never written as a temp file.
+    if (this.#isProfileSshRequest(options)) {
+      return this.openSshTerminal(options);
+    }
+    // Compatibility extension: an explicit terminal request uses the real PTY
+    // session, while the default remains the legacy line-log session.
+    if (options.terminal === true) {
+      return this.openSshTerminal(options);
+    }
     const normalized = normalizeSshOptions(options);
     for (const name of ['maxLines', 'maxBytes']) {
       const value = options[name];
@@ -382,14 +523,339 @@ export class SerialLogService {
 
     const session = this.createSshSession(sessionOptions);
     this.#sessions.set(sessionId, session);
+    this.#sessionMeta.set(sessionId, normalizeSessionMeta({
+      origin: options.origin,
+      dshSessionId: options.dshSessionId,
+      projectKey: options.projectKey,
+      createdAt: options.createdAt,
+    }, this.#now));
 
     try {
       await session.open();
       return session;
     } catch (error) {
       if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
+      this.#sessionMeta.delete(sessionId);
       throw error;
     }
+  }
+
+  /**
+   * Open a real SSH terminal session (raw PTY + xterm.js) without changing the
+   * legacy line-log `openSsh` path. Both kinds live in the same session map so
+   * session/list, close, and transcript readers keep one id space.
+   *
+   * @param {{
+   *   host: string,
+   *   user: string,
+   *   port?: number,
+   *   identityFile?: string,
+   *   password?: string,
+   *   connectTimeoutMs?: number,
+   *   cols?: number,
+   *   rows?: number,
+   *   maxLines?: number,
+   *   maxBytes?: number,
+   *   maxRawBytes?: number,
+   *   maxRawChunks?: number,
+   *   origin?: 'human' | 'ai',
+   *   dshSessionId?: string,
+   *   projectKey?: string,
+   * }} options
+   * @returns {Promise<SshTerminalSession>}
+   */
+  async openSshTerminal(options = {}) {
+    if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+      throw new SshTerminalError('ssh/validation-failed', 'ssh terminal open options must be an object');
+    }
+    for (const name of ['maxLines', 'maxBytes', 'maxRawBytes', 'maxRawChunks']) {
+      const value = options[name];
+      if (value !== undefined && (!Number.isInteger(value) || value <= 0)) {
+        throw new SshTerminalError('ssh/validation-failed', `${name} must be a positive integer`);
+      }
+    }
+    if (this.#isProfileSshRequest(options) && options.profileResolved !== true) {
+      if (this.sshProfileService === null) {
+        throw new SshTerminalError('ssh/profile-service-unavailable', 'SSH profile service is unavailable');
+      }
+      if (options.managedKey === true && (typeof options.profileId !== 'string' || options.profileId.trim() === '')) {
+        if (typeof options.password !== 'string' || options.password.length === 0) {
+          throw new SshTerminalError('ssh/bootstrap-blocked', 'First-connection key installation requires a one-time password', {
+            reason: 'password-required',
+            blocked: true,
+          });
+        }
+        const bootstrapped = await this.sshProfileService.bootstrapAndOpen({
+          ...options,
+          origin: options.origin ?? 'human',
+        });
+        if (bootstrapped.session !== null && typeof bootstrapped.session === 'object') {
+          bootstrapped.session.profile = bootstrapped.profile;
+        }
+        return bootstrapped.session;
+      }
+      if (typeof options.password === 'string' && options.password.length > 0 && options.reinstall !== true) {
+        // A profile connection never accepts a password unless the caller
+        // explicitly requested a reinstallation flow.
+        throw new SshTerminalError('ssh/validation-failed', 'profile connections do not accept a password');
+      }
+      if (options.reinstall === true) {
+        const repaired = await this.sshProfileService.repair({
+          ...options,
+          origin: options.origin ?? 'human',
+        });
+        const session = await this.sshProfileService.openTerminal({
+          profileId: options.profileId,
+          projectKey: options.projectKey,
+          origin: options.origin ?? 'human',
+          dshSessionId: options.dshSessionId,
+          cols: options.cols,
+          rows: options.rows,
+          term: options.term,
+          connectTimeoutMs: options.connectTimeoutMs,
+        });
+        session.profile = repaired;
+        return session;
+      }
+      const session = await this.sshProfileService.openTerminal({
+        ...options,
+        origin: options.origin ?? 'human',
+      });
+      return session;
+    }
+    const normalized = normalizeSshOptions(options);
+    const sessionId = this.#uniqueSessionIdFor(this.sshIdFactory);
+    const sessionOptions = { id: sessionId, ...normalized };
+    if (typeof options.name === 'string' && options.name.trim() !== '') {
+      sessionOptions.name = options.name.trim();
+    } else {
+      sessionOptions.name = `${normalized.user}@${normalized.host} · ${sessionId}`;
+    }
+    for (const name of ['maxLines', 'maxBytes', 'maxRawBytes', 'maxRawChunks']) {
+      if (options[name] !== undefined) sessionOptions[name] = options[name];
+    }
+    if (options.privateKey !== undefined) sessionOptions.privateKey = options.privateKey;
+    if (options.hostVerifier !== undefined) sessionOptions.hostVerifier = options.hostVerifier;
+    if (typeof options.profileId === 'string' && options.profileId.length > 0) {
+      sessionOptions.profileId = options.profileId;
+    }
+    const session = this.createSshTerminalSession(sessionOptions);
+    this.#sessions.set(sessionId, session);
+    this.#sessionMeta.set(sessionId, normalizeSessionMeta({
+      origin: options.origin,
+      dshSessionId: options.dshSessionId,
+      projectKey: options.projectKey,
+      createdAt: options.createdAt,
+    }, this.#now));
+
+    try {
+      await session.open();
+      return session;
+    } catch (error) {
+      if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
+      this.#sessionMeta.delete(sessionId);
+      throw error;
+    }
+  }
+
+  /**
+   * Subscribe to the raw terminal output stream of one SSH terminal session.
+   *
+   * @param {string} sessionId
+   * @param {(frame: object) => void} listener
+   * @param {{screen?: boolean}} [options] `screen: true` asks for the
+   *   serialized screen frame before live output and skips raw replay.
+   * @returns {() => void}
+   */
+  subscribeTerminal(sessionId, listener, options = {}) {
+    const session = this.#sessions.get(sessionId);
+    if (session === undefined || !this.#isSshTerminalSession(session)
+      || typeof session.subscribeOutput !== 'function') {
+      throw new SshTerminalError('session/not-found', `No active SSH terminal session ${sessionId}`);
+    }
+    return session.subscribeOutput(listener, options);
+  }
+
+  /**
+   * Read bounded-memory/backpressure counters for one SSH terminal session.
+   * The values are cumulative for the session lifetime and include replay
+   * limits/drops and live output skipped for slow WebSocket consumers.
+   *
+   * @param {string} sessionId
+   * @returns {object}
+   */
+  getTerminalStats(sessionId) {
+    const session = this.#sessions.get(sessionId);
+    if (session === undefined || !this.#isSshTerminalSession(session)) {
+      throw new SshTerminalError('session/not-found', `No active SSH terminal session ${sessionId}`);
+    }
+    return typeof session.getStats === 'function' ? session.getStats() : null;
+  }
+
+  /**
+   * Record live output skipped for one slow terminal WebSocket consumer on the
+   * owning session. Other sessions keep independent counters and buffers.
+   *
+   * @param {string} sessionId
+   * @param {number} bytes
+   * @returns {boolean}
+   */
+  noteTerminalOutputDropped(sessionId, bytes) {
+    const session = this.#sessions.get(sessionId);
+    if (session === undefined || !this.#isSshTerminalSession(session)
+      || typeof session.noteOutputDropped !== 'function') {
+      return false;
+    }
+    return session.noteOutputDropped(bytes);
+  }
+
+  /**
+   * Read a bounded headless-screen snapshot from one SSH terminal session.
+   *
+   * @param {string} sessionId
+   * @param {{maxRows?: number, maxChars?: number}} [options]
+   * @returns {Promise<object>}
+   */
+  async getTerminalSnapshot(sessionId, options = {}) {
+    const session = this.#sessions.get(sessionId);
+    if (session === undefined || !this.#isSshTerminalSession(session)) {
+      throw new SshTerminalError(
+        'session/not-found',
+        `No active SSH terminal session ${String(sessionId)}; a line-log session has no screen snapshot`,
+      );
+    }
+    if (typeof session.getScreenSnapshot !== 'function') {
+      throw new SshTerminalError('ssh/screen-unavailable', `Session ${String(sessionId)} does not expose a terminal screen`);
+    }
+    return session.getScreenSnapshot(options);
+  }
+
+  /**
+   * Write raw input bytes to one SSH terminal session. No marker is added.
+   * Extra options (for example `source`, `actor`, `keys` or `sensitive`) pass
+   * through to `SshTerminalSession.write`; the human RPC path keeps its default
+   * `source: 'human'`.
+   *
+   * @param {string} sessionId
+   * @param {string | Buffer | Uint8Array} data
+   * @param {{source?: string, actor?: string, kind?: string, transcriptText?: string, keys?: string[], sensitive?: boolean}} [options]
+   * @returns {Promise<{bytesWritten: number}>}
+   */
+  async writeTerminalInput(sessionId, data, options = {}) {
+    const session = this.#sessions.get(sessionId);
+    if (session === undefined || !this.#isSshTerminalSession(session)) {
+      throw new SshTerminalError('session/not-found', `No active SSH terminal session ${sessionId}`);
+    }
+    // This service method is the human panel's raw input RPC. It can never be
+    // an AI write, so the actor is always human even if a caller passes stray
+    // options. AI tools call `SshTerminalSession.write` with source:'agent'.
+    const extras = options !== null && typeof options === 'object' ? options : {};
+    return session.write(data, { ...extras, source: 'human', actor: 'human' });
+  }
+
+  /**
+   * Resize one SSH terminal session.
+   *
+   * @param {string} sessionId
+   * @param {number} cols
+   * @param {number} rows
+   * @returns {{cols: number, rows: number, changed: boolean}}
+   */
+  resizeTerminal(sessionId, cols, rows) {
+    const session = this.#sessions.get(sessionId);
+    if (session === undefined || !this.#isSshTerminalSession(session)) {
+      throw new SshTerminalError('session/not-found', `No active SSH terminal session ${sessionId}`);
+    }
+    return session.resize(cols, rows);
+  }
+
+  /**
+   * Build a bounded archive of a terminal session before it is torn down.
+   * A record failure must never keep the connection open.
+   */
+  async #buildSshTerminalArchive(session) {
+    const info = typeof session.getInfo === 'function' ? (session.getInfo() ?? {}) : {};
+    const meta = this.#sessionMeta.get(info.id) ?? {};
+    let snapshot = null;
+    let ansi = '';
+    try {
+      if (typeof session.getScreenSnapshot === 'function') {
+        snapshot = await session.getScreenSnapshot({ maxRows: 2000, maxChars: 200000 });
+      }
+    } catch {
+      snapshot = null;
+    }
+    try {
+      if (typeof session.getSerializedScreen === 'function') {
+        const serialized = await session.getSerializedScreen({ scrollback: 1000 });
+        ansi = typeof serialized === 'string'
+          ? serialized
+          : (typeof serialized?.snapshot === 'string' ? serialized.snapshot : '');
+      }
+    } catch {
+      ansi = '';
+    }
+    let transcriptLines = [];
+    try {
+      if (typeof session.getTranscriptLines === 'function') {
+        transcriptLines = session.getTranscriptLines({ limit: 4000 });
+      }
+    } catch {
+      transcriptLines = [];
+    }
+    let inputEvents = [];
+    try {
+      if (typeof session.getInputEvents === 'function') {
+        inputEvents = session.getInputEvents({ limit: 2000 });
+      }
+    } catch {
+      inputEvents = [];
+    }
+    const lines = Array.isArray(transcriptLines) && transcriptLines.length > 0
+      ? transcriptLines
+      : (Array.isArray(snapshot?.lines) ? snapshot.lines : []);
+    return {
+      sessionId: info.id,
+      host: info.host,
+      user: info.user,
+      port: info.port,
+      name: info.name,
+      label: info.label,
+      profileId: info.profileId,
+      identityFile: info.identityFile,
+      origin: meta.origin ?? info.origin ?? 'human',
+      dshSessionId: meta.dshSessionId,
+      projectKey: meta.projectKey,
+      createdAt: meta.createdAt,
+      closedAt: this.#now(),
+      cols: snapshot?.cols ?? info.cols ?? 80,
+      rows: snapshot?.rows ?? info.rows ?? 24,
+      title: snapshot?.title ?? info.title ?? '',
+      ansi,
+      lines,
+      inputEvents,
+    };
+  }
+
+  /** Archive the current terminal session without closing it. */
+  async archiveSshTerminal(sessionId) {
+    const session = this.#sessions.get(sessionId);
+    if (session === undefined || !this.#isSshTerminalSession(session)) {
+      throw new SshTerminalError('session/not-found', `No active SSH terminal session ${sessionId}`);
+    }
+    const archive = await this.#buildSshTerminalArchive(session);
+    if (this.#sshArchiveStore === null) {
+      throw new SshTerminalError('ssh/archive-unavailable', 'SSH terminal archive storage is unavailable');
+    }
+    await this.#sshArchiveStore.record(archive);
+    return archive;
+  }
+
+  /** Read one closed terminal session record, or null when unavailable. */
+  async getSshTerminalArchive(sessionId) {
+    if (this.#sshArchiveStore === null) return null;
+    if (typeof sessionId !== 'string' || sessionId.trim() === '') return null;
+    return this.#sshArchiveStore.get(sessionId.trim());
   }
 
   /**
@@ -403,9 +869,25 @@ export class SerialLogService {
     const session = this.#sessions.get(sessionId);
     if (session === undefined) return false;
 
+    let archive = null;
+    if (this.#isSshTerminalSession(session)) {
+      try {
+        archive = await this.#buildSshTerminalArchive(session);
+      } catch {
+        archive = null;
+      }
+    }
     this.#cancelPendingApprovals(sessionId, 'cancelled');
     await session.close();
+    if (archive !== null && this.#sshArchiveStore !== null) {
+      try {
+        await this.#sshArchiveStore.record(archive);
+      } catch {
+        // Archiving is best effort; closing the live session must still succeed.
+      }
+    }
     if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
+    this.#sessionMeta.delete(sessionId);
     return true;
   }
 
@@ -550,20 +1032,6 @@ export class SerialLogService {
     }
   }
 
-  /** Suspend the active serial session for a controlled flash operation. */
-  async suspendForFlash() {
-    const session = this.getActiveSession();
-    if (session === null) return null;
-    return session.suspendForFlash();
-  }
-
-  /** Append bounded esptool output to the active session's shared buffer. */
-  appendFlashOutput(text) {
-    const session = this.getActiveSession();
-    if (session === null) return;
-    session.appendFlashOutput(text);
-  }
-
   /** Append an AI workflow event to the active session's shared buffer. */
   appendWorkflowEvent(text, kind) {
     const session = this.getActiveSession();
@@ -571,11 +1039,80 @@ export class SerialLogService {
     session.appendWorkflowEvent(text, kind);
   }
 
-  /** Resume the active serial session after a flash operation. */
-  async resumeAfterFlash() {
+  /**
+   * Run `work` inside an exclusive esptool window on the active serial session.
+   *
+   * The session's transport is released for the duration while its id, log
+   * buffer and subscribers stay intact. It is always resumed afterwards unless
+   * `work` reported device loss, in which case the session is parked instead:
+   * an intermittent one waits for the device to come back, a strict one reports
+   * an error. Timeline events for the window itself (`start` / `resume` /
+   * `offline`) are emitted here so callers never have to remember the ordering;
+   * the caller owns the operation's own `plan`, `success` and `failure` events.
+   *
+   * @param {string} label action name used in the timeline text
+   * @param {(flash: {
+   *   output: (text: string) => void,
+   *   event: (text: string, kind?: string) => void,
+   *   markDeviceLost: (reason?: string) => void,
+   * }) => Promise<any>} work
+   * @returns {Promise<any>} `work`'s result, rewritten to a `flash/resume-failed`
+   *   failure when the work succeeded but the session could not be resumed.
+   */
+  async withFlashSuspended(label, work) {
+    const action = typeof label === 'string' && label.trim() !== '' ? label.trim() : 'flash';
+    if (typeof work !== 'function') throw new TypeError('withFlashSuspended needs a function to run');
+
     const session = this.getActiveSession();
-    if (session === null) return null;
-    return session.resumeAfterFlash();
+    if (session === null) {
+      throw new SerialSessionError('session/not-found', '请先在 Serial Log 面板连接设备');
+    }
+
+    const suspended = await session.suspendForFlash();
+    this.#appendWorkflow(suspended, `${action} started; serial session suspended for esptool.`, 'start');
+
+    let deviceLostReason = null;
+    let resumeError = null;
+    let result;
+    try {
+      result = await work({
+        output: (text) => {
+          suspended.appendFlashOutput(text);
+        },
+        event: (text, kind = 'event') => {
+          this.#appendWorkflow(suspended, text, kind);
+        },
+        markDeviceLost: (reason) => {
+          deviceLostReason = typeof reason === 'string' && reason !== '' ? reason : '烧录期间设备离线';
+        },
+      });
+    } finally {
+      if (deviceLostReason !== null) {
+        try {
+          await suspended.noteDeviceLost(deviceLostReason);
+          this.#appendWorkflow(suspended, deviceLostReason, 'offline');
+        } catch (error) {
+          this.#appendWorkflow(
+            suspended,
+            `Serial session device-loss handling failed: ${error instanceof Error ? error.message : String(error)}`,
+            'failure',
+          );
+        }
+      } else {
+        try {
+          await suspended.resumeAfterFlash();
+          this.#appendWorkflow(suspended, `Serial session resumed after ${action}.`, 'resume');
+        } catch (error) {
+          resumeError = error instanceof Error ? error.message : String(error);
+          this.#appendWorkflow(suspended, `Serial session resume failed: ${resumeError}`, 'failure');
+        }
+      }
+    }
+
+    if (resumeError !== null && result !== null && typeof result === 'object' && result.ok === true) {
+      return { ok: false, error: { code: 'flash/resume-failed', message: resumeError } };
+    }
+    return result;
   }
 
   /** Close every open session during plugin unload. */
@@ -586,9 +1123,11 @@ export class SerialLogService {
     this.#pendingApprovals.clear();
     const sessions = [...this.#sessions.values()];
     this.#sessions.clear();
+    this.#sessionMeta.clear();
     for (const session of sessions) {
       try {
-        await session.close();
+        if (typeof session.dispose === 'function') await session.dispose();
+        else await session.close();
       } catch {
         // Disposal should not reject plugin teardown.
       }

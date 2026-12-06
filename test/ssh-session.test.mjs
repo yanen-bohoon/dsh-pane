@@ -4,6 +4,7 @@ import {
   DEFAULT_SSH_PATH,
   SshSession,
   buildSshArgs,
+  classifySshFailure,
   maskControlCharacters,
   normalizeSshOptions,
 } from '../host/ssh-session.js';
@@ -139,6 +140,28 @@ test('SshSession: buildSshArgs omits -i and falls back to port 22 and a 10 secon
   assert.equal(buildSshArgs({ host: 'h', user: 'u', connectTimeoutMs: 1500 })[8], 'ConnectTimeout=2');
 });
 
+test('SshSession: password auth uses an askpass helper and never puts the secret in argv', async () => {
+  const fake = createFakeSpawn();
+  const session = new SshSession({
+    id: 'ssh-password',
+    host: 'h',
+    user: 'u',
+    password: 'secret-value',
+    spawn: fake.spawn,
+  });
+  await session.open();
+
+  const call = fake.calls[0];
+  assert.equal(call.args.includes('BatchMode=no'), true);
+  assert.equal(call.args.includes('NumberOfPasswordPrompts=1'), true);
+  assert.equal(call.options.env.DSH_SSH_PASSWORD, 'secret-value');
+  assert.equal(typeof call.options.env.SSH_ASKPASS, 'string');
+  assert.equal(call.args.some((arg) => arg.includes('secret-value')), false);
+  assert.equal(Object.prototype.hasOwnProperty.call(session.getInfo(), 'password'), false);
+
+  await session.close();
+});
+
 test('SshSession: stdout and stderr merge into one transcript with source device and ANSI preserved', async () => {
   const fake = createFakeSpawn();
   const session = new SshSession({ id: 'ssh-output', host: 'h', user: 'u', spawn: fake.spawn });
@@ -171,6 +194,18 @@ test('SshSession: stdout and stderr merge into one transcript with source device
   assert.equal(session.getSnapshot().lines.at(-1).source, 'device');
 });
 
+test('SshSession: a bare carriage return redraws the current SSH line', async () => {
+  const fake = createFakeSpawn();
+  const session = new SshSession({ id: 'ssh-redraw', host: 'h', user: 'u', spawn: fake.spawn });
+  await session.open();
+  fake.children[0].emitStdout('old prompt\rupdated prompt\r\n');
+  assert.deepEqual(
+    session.getSnapshot().lines.map((line) => line.text),
+    ['updated prompt'],
+  );
+  await session.close();
+});
+
 test('SshSession: write sends bytes and prepends a masked source marker line', async () => {
   const fake = createFakeSpawn();
   const session = new SshSession({ id: 'ssh-write', host: 'h', user: 'u', spawn: fake.spawn });
@@ -187,14 +222,14 @@ test('SshSession: write sends bytes and prepends a masked source marker line', a
       kind: line.kind,
       direction: line.direction,
     })),
-    [{ text: '[input] echo hello^M^J', source: 'agent', kind: 'input', direction: 'tx' }],
+    [{ text: '[input] echo hello', source: 'agent', kind: 'input', direction: 'tx' }],
   );
 
   child.emitStdout('echo hello\r\n');
   assert.deepEqual(
     session.getSnapshot().lines.map((line) => [line.text, line.source]),
     [
-      ['[input] echo hello^M^J', 'agent'],
+      ['[input] echo hello', 'agent'],
       ['echo hello', 'device'],
     ],
   );
@@ -266,10 +301,26 @@ test('SshSession: nonzero child exit becomes an error state, flushes the partial
   ]);
   const state = frames.findLast((frame) => frame.type === 'state');
   assert.equal(state.state, 'error');
+  assert.equal(state.code, 'ssh/auth-failed');
   assert.match(state.message, /ssh exited with code 255/);
   assert.match(state.message, /Permission denied \(publickey\)/);
+  assert.deepEqual(session.getInfo().error, {
+    code: 'ssh/auth-failed',
+    message: state.message,
+  });
 
   await session.close();
+});
+
+test('classifySshFailure: maps the common OpenSSH failures to stable codes', () => {
+  assert.equal(
+    classifySshFailure('root@host: Permission denied (publickey,gssapi-keyex,gssapi-with-mic,password).'),
+    'ssh/auth-failed',
+  );
+  assert.equal(classifySshFailure('Host key verification failed.'), 'ssh/host-key-failed');
+  assert.equal(classifySshFailure('ssh: Could not resolve hostname hw.invalid'), 'ssh/host-not-found');
+  assert.equal(classifySshFailure('ssh: connect to host h port 22: Connection timed out'), 'ssh/connection-failed');
+  assert.equal(classifySshFailure('unknown failure'), 'ssh/connection-failed');
 });
 
 test('SshSession: child error events set an error state and a zero exit becomes disconnected', async () => {

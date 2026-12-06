@@ -15,6 +15,8 @@ const TRANSIENT_OPEN_CODES = ['port/not-found', 'port/open-failed', 'device/offl
 const DEVICE_REAPPEAR_EVENT_KIND = 'presence';
 const DEVICE_OFFLINE_EVENT = '设备离线，等待重新出现';
 const DEFAULT_STATS_INTERVAL_MS = 1000;
+const DEFAULT_PANEL_SNAPSHOT_MAX_LINES = 2000;
+const DEFAULT_PANEL_SNAPSHOT_MAX_BYTES = 4 * 1024 * 1024;
 const DEFAULT_DATA_BITS = 8;
 const DEFAULT_PARITY = 'none';
 const DEFAULT_STOP_BITS = 1;
@@ -118,6 +120,30 @@ function normalizeReconnectDelays(value) {
 }
 
 /**
+ * Keep the newest panel-facing snapshot small. The panel renders at most 2000
+ * rows and a burst stream can retain thousands of 64 KiB fragments; sending
+ * the whole ring buffer on connect would block the Host in JSON.stringify and
+ * the renderer in JSON.parse before the line cap could help.
+ */
+function tailLinesByBudget(lines, maxLines, maxBytes) {
+  let start = Number.isInteger(maxLines) && maxLines > 0
+    ? Math.max(0, lines.length - maxLines)
+    : 0;
+  if (Number.isFinite(maxBytes) && maxBytes > 0) {
+    let bytes = 0;
+    let first = lines.length;
+    for (let index = lines.length - 1; index >= start; index -= 1) {
+      const lineBytes = Buffer.byteLength(typeof lines[index]?.text === 'string' ? lines[index].text : '', 'utf8');
+      if (bytes + lineBytes > maxBytes && bytes > 0) break;
+      bytes += lineBytes;
+      first = index;
+    }
+    start = first;
+  }
+  return lines.slice(start);
+}
+
+/**
  * One active serial session. The session owns the line assembler, the
  * transport lifecycle, and the frame stream consumed by subscribers.
  *
@@ -133,8 +159,8 @@ export class SerialSession {
   #transportUnsubscribers = [];
   #listeners = new Set();
   #state = 'disconnected';
-  #assembler = new LineAssembler();
-  #flashAssembler = new LineAssembler();
+  #assembler;
+  #flashAssembler;
   #buffer;
   #totalBytes = 0;
   #totalLines = 0;
@@ -188,6 +214,7 @@ export class SerialSession {
     waitForDeviceMs = 0,
     maxLines = 100000,
     maxBytes = 32 * 1024 * 1024,
+    maxLineChars = 64 * 1024,
     statsIntervalMs = DEFAULT_STATS_INTERVAL_MS,
   } = {}) {
     if (typeof id !== 'string' || id.length === 0) {
@@ -222,6 +249,8 @@ export class SerialSession {
     this.rts = rts === true;
     this.dtr = dtr === true;
     this.#buffer = new LogRingBuffer({ maxLines, maxBytes });
+    this.#assembler = new LineAssembler({ maxLineChars });
+    this.#flashAssembler = new LineAssembler({ maxLineChars });
     this.#statsIntervalMs = typeof statsIntervalMs === 'number' && Number.isFinite(statsIntervalMs) && statsIntervalMs > 0
       ? statsIntervalMs
       : DEFAULT_STATS_INTERVAL_MS;
@@ -443,7 +472,10 @@ export class SerialSession {
   subscribe(listener) {
     if (typeof listener !== 'function') throw new TypeError('subscribe requires a function');
     this.#listeners.add(listener);
-    listener(this.#snapshotFrame());
+    listener(this.#snapshotFrame({
+      maxLines: DEFAULT_PANEL_SNAPSHOT_MAX_LINES,
+      maxBytes: DEFAULT_PANEL_SNAPSHOT_MAX_BYTES,
+    }));
     return () => {
       this.#listeners.delete(listener);
     };
@@ -1309,8 +1341,11 @@ export class SerialSession {
     }
   }
 
-  #snapshotFrame() {
+  #snapshotFrame({ maxLines = null, maxBytes = null } = {}) {
     const snapshot = this.#buffer.snapshot();
+    const lines = maxLines !== null || maxBytes !== null
+      ? tailLinesByBudget(snapshot.lines, maxLines, maxBytes)
+      : snapshot.lines;
     const frame = {
       type: 'snapshot',
       session: {
@@ -1318,7 +1353,7 @@ export class SerialSession {
         path: this.path,
         baudRate: this.baudRate,
       },
-      lines: snapshot.lines,
+      lines,
       droppedLines: snapshot.droppedLines,
       pendingApproval: this.getPendingApproval(),
     };

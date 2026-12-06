@@ -71,7 +71,6 @@ const REQUIRED_KEYS = [
   'sessionsHeading',
   'newSession',
   'newTerminal',
-  'hostSharedReadonly',
   'dataBits',
   'parity',
   'stopBits',
@@ -138,9 +137,9 @@ function createMemoryStorage() {
 }
 
 /** Load the real client.js in an isolated browser-shaped VM and capture its entry. */
-function loadEntry() {
+function loadEntry(providedStorage = null) {
   let captured;
-  const storage = createMemoryStorage();
+  const storage = providedStorage ?? createMemoryStorage();
   const clipboard = [];
   const downloads = [];
   const sandbox = {
@@ -471,7 +470,7 @@ function createHarness(options = {}) {
 }
 
 function boot(options = {}) {
-  const loaded = loadEntry();
+  const loaded = loadEntry(options.storage ?? null);
   assert.equal(typeof loaded.entry.factory, 'function');
   const plugin = loaded.entry.factory((id) => {
     assert.equal(id, 'react');
@@ -580,9 +579,17 @@ test('client.js loads the serial-log entry and declares the required inject surf
     return fakeReact;
   });
   assert.deepEqual(Object.keys(plugin).sort(), [
+    'SerialLogHistoryStore',
     'SerialLogSettingsStore',
+    'SshTerminalControls',
+    'SshTerminalModel',
+    'SshTerminalView',
+    'SshTerminalViewport',
     'apply',
+    'createSshTerminalOptions',
+    'eventTargetIsTerminal',
     'inject',
+    'keyEventToBytes',
     'parseEspLog',
     'parseEspLogLine',
   ]);
@@ -613,7 +620,6 @@ test('apply registers complete English and Chinese dictionaries with every workb
     }
   }
   assert.notEqual(registration.dicts.en.limitation, registration.dicts.zh.limitation);
-  assert.equal(registration.dicts.zh.hostSharedReadonly, 'Host 共享 · 只读');
 });
 
 test('slot registrations stay inside slots.inject and keep the main/right-pane/header entry points', () => {
@@ -680,9 +686,32 @@ test('session/list adopts every server session, one tab each, and one stream per
   assert.equal(snapshot.sessionCards.filter(card => card.expanded).length, 1);
 
   const { tree } = renderPanel(booted);
-  assert.equal(byClass(tree, 'dsl-status-pill').length, 1);
-  assert.equal(flattenText(tree).split('Host 共享 · 只读').length - 1, 1);
+  assert.equal(byClass(tree, 'dsl-status-pill').length, 0);
+  assert.equal(flattenText(tree).includes('Host 共享 · 只读'), false);
   assert.equal(byClass(tree, 'dsl-session').length, 2);
+});
+
+test('session cards show origin badges and the rail keeps a reusable history list', async () => {
+  const sessions = sessionList(['s1', 's2']).map((session, index) => ({
+    ...session,
+    origin: index === 0 ? 'ai' : 'human',
+    dshSessionId: index === 0 ? 'dsh-a' : 'dsh-b',
+  }));
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions } },
+  });
+  const booted = await prepare(boot({ router }));
+  const tree = renderPanel(booted).tree;
+  const cards = byClass(tree, 'dsl-session');
+  assert.match(flattenText(cards[0]), /Agent/);
+  assert.match(flattenText(cards[1]), /Human/);
+  const historyTree = renderPanel(booted).tree;
+  assert.equal(byClass(historyTree, 'dsl-history-picker').length, 1);
+  assert.match(flattenText(historyTree), /历史/);
+  assert.equal(byClass(historyTree, 'dsl-reusable-item').length, 2);
+  const firstHistory = byClass(historyTree, 'dsl-reusable-item')[0];
+  assert.ok(firstHistory.props['data-dsl-history-key']);
+  assert.equal(firstHistory.props['data-dsl-action'], 'reusable-open');
 });
 
 test('session/list reconciliation removes sessions the Host no longer reports', async () => {
@@ -760,10 +789,16 @@ test('multiple ports open concurrently without auto-closing the previous session
   const { tree } = renderPanel(booted);
   const cards = byClass(tree, 'dsl-session');
   assert.equal(cards.length, 2);
-  assert.equal(byClass(tree, 'dsl-session-body').length, 1, 'only one accordion is expanded');
-  const expanded = cards.find(card => byClass(card, 'dsl-expanded').length === 1);
-  assert.ok(expanded);
-  assert.ok(byClass(expanded, 'dsl-field').length >= 6, 'expanded card exposes the serial fields');
+  assert.equal(byClass(tree, 'dsl-session-body').length, 0, 'a successful connection collapses the card');
+  assert.equal(cards.filter(card => byClass(card, 'dsl-expanded').length === 1).length, 0);
+  const accordion = findAll(tree, node => node.props?.['data-dsl-action'] === 'toggle-session'
+    && node.props?.['data-dsl-session-card'] === 's2')[0];
+  assert.ok(accordion);
+  accordion.props.onClick();
+  assert.equal(byClass(renderPanel(booted).tree, 'dsl-session-body').length, 1);
+  findAll(renderPanel(booted).tree, node => node.props?.['data-dsl-action'] === 'toggle-session'
+    && node.props?.['data-dsl-session-card'] === 's2')[0].props.onClick();
+  assert.equal(byClass(renderPanel(booted).tree, 'dsl-session-body').length, 0);
 });
 
 test('tab clicks, left accordion and pane activation stay in sync; closing a tab closes that session', async () => {
@@ -812,7 +847,8 @@ test('tab clicks, left accordion and pane activation stay in sync; closing a tab
   assert.deepEqual([...snapshot.sessions], []);
   assert.deepEqual([...snapshot.tabs], []);
   assert.equal(snapshot.activeSessionId, null);
-  assert.match(flattenText(renderPanel(booted).tree), /终端还没有会话/);
+  assert.equal(byClass(renderPanel(booted).tree, 'dsl-session').length, 0);
+  assert.equal(byClass(renderPanel(booted).tree, 'dsl-history-picker').length, 1);
 });
 
 test('vertical and horizontal splits render both panes, mark the participant teal and follow pane clicks', async () => {
@@ -851,6 +887,27 @@ test('vertical and horizontal splits render both panes, mark the participant tea
   snapshot = booted.logModel.getSnapshot();
   assert.equal(snapshot.layout, 'split-h');
   assert.equal(byClass(renderPanel(booted).tree, 'dsl-split-area')[0].props['data-layout'], 'split-h');
+});
+
+test('send mode and layout switches live beside the appbar settings button, not in the terminal tab strip', async () => {
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: sessionList() } },
+  });
+  const booted = await prepare(boot({ router }));
+  const { tree } = renderPanel(booted);
+  const appbar = singleton(byClass(tree, 'dsl-appbar'), () => true, 'appbar');
+  const tabs = singleton(byClass(tree, 'dsl-terminal-tabs'), () => true, 'terminal tabs');
+
+  assert.equal(byClass(appbar, 'dsl-send-mode').length, 1);
+  assert.equal(byClass(appbar, 'dsl-layout-switch').length, 1);
+  assert.equal(byClass(tabs, 'dsl-send-mode').length, 0);
+  assert.equal(byClass(tabs, 'dsl-layout-switch').length, 0);
+
+  const sendMode = singleton(byClass(appbar, 'dsl-send-mode'), () => true, 'send-mode switch');
+  const cli = findAll(sendMode, node => node.type === 'button' && node.props?.['data-dsl-send-mode'] === 'cli')[0];
+  assert.ok(cli, 'appbar must expose the CLI send-mode button');
+  cli.props.onClick();
+  assert.equal(booted.logModel.getSnapshot().sendMode, 'cli');
 });
 
 test('composer mode writes the pane payload with the configured mode, ending and encoding', async () => {
@@ -999,10 +1056,16 @@ test('TX stream frames render with direction/source and stay inside their own se
   assert.equal(sessionById(snapshot, 's2').lines[0].source, 'human');
   assert.equal(sessionById(snapshot, 's2').lines[1].source, 'agent');
 
-  const { tree } = renderPanel(booted);
-  const pane2 = byClass(tree, 'dsl-pane').find(node => node.props['data-dsl-pane'] === 's2');
-  const txRow = byClass(pane2, 'dsl-log-row').find(row => row.props['data-dsl-direction'] === 'tx');
+  let { tree } = renderPanel(booted);
+  let pane2 = byClass(tree, 'dsl-pane').find(node => node.props['data-dsl-pane'] === 's2');
+  let txRow = byClass(pane2, 'dsl-log-row').find(row => row.props['data-dsl-direction'] === 'tx');
   assert.ok(txRow);
+  assert.doesNotMatch(flattenText(txRow), /TX/i, 'direction column defaults to hidden');
+
+  booted.logModel.setShowDirection(true);
+  tree = renderPanel(booted).tree;
+  pane2 = byClass(tree, 'dsl-pane').find(node => node.props['data-dsl-pane'] === 's2');
+  txRow = byClass(pane2, 'dsl-log-row').find(row => row.props['data-dsl-direction'] === 'tx');
   assert.match(flattenText(txRow), /TX/i);
   assert.match(flattenText(txRow), /AT\+RST/);
   assert.ok(hasClass(txRow, 'dsl-log-line-human'));
@@ -1012,6 +1075,41 @@ test('TX stream frames render with direction/source and stay inside their own se
   assert.equal(sysRow.props['data-dsl-source'], 'agent');
   const pane1 = byClass(tree, 'dsl-pane').find(node => node.props['data-dsl-pane'] === 's1');
   assert.equal(byClass(pane1, 'dsl-log-row').length, 0);
+});
+
+test('snapshot frames cap retained lines so a full Host buffer cannot freeze the panel', async () => {
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: sessionList(['s1']) } },
+  });
+  const booted = await prepare(boot({ router }));
+  const socket = booted.sockets.find(item => item.path.includes('sessionId=s1'));
+  const lines = Array.from({ length: 5000 }, (_, index) => ({ text: `line-${index}`, hostTime: index }));
+  socket.message({
+    type: 'snapshot',
+    session: { id: 's1', path: 'COM18', baudRate: 115200 },
+    lines,
+    droppedLines: 0,
+    pendingApproval: null,
+  });
+
+  const session = sessionById(booted.logModel.getSnapshot(), 's1');
+  assert.equal(session.lines.length, 2000);
+  assert.equal(session.lines[0].text, 'line-3000');
+  assert.equal(session.lines.at(-1).text, 'line-4999');
+});
+
+test('oversized log lines render only a bounded prefix', async () => {
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: sessionList(['s1']) } },
+  });
+  const booted = await prepare(boot({ router }));
+  emitData(booted, 's1', [{ text: 'x'.repeat(100000), hostTime: Date.now() }]);
+
+  const { tree } = renderPanel(booted);
+  const row = byClass(tree, 'dsl-log-row')[0];
+  assert.ok(row);
+  assert.ok(row.props.title.length <= 4096);
+  assert.ok(textOf(row).length < 10000, `rendered ${textOf(row).length} chars`);
 });
 
 test('each pane action bar owns its RX/rows/search/filter/pause/clear/save/AI actions', async () => {
@@ -1029,7 +1127,8 @@ test('each pane action bar owns its RX/rows/search/filter/pause/clear/save/AI ac
   for (const id of ['s1', 's2']) {
     const bar = bars.find(node => node.props['data-dsl-pane-actions'] === id);
     assert.ok(bar);
-    for (const action of ['search', 'filter', 'pause', 'clear', 'save', 'ai-summary']) {
+    assert.equal(findAll(bar, node => node.props?.['data-dsl-search'] === 'true').length, 1);
+    for (const action of ['filter', 'copy-visible', 'pause', 'clear', 'save', 'ai-summary']) {
       assert.equal(
         findAll(bar, node => node.type === 'button' && node.props?.['data-dsl-action'] === action).length,
         1,
@@ -1037,6 +1136,8 @@ test('each pane action bar owns its RX/rows/search/filter/pause/clear/save/AI ac
       );
     }
   }
+
+  assert.equal(byClass(tree, 'dsl-terminal-subbar').length, 0, 'the separate subbar is removed');
 
   actionButton(tree, 'pause', 's2').props.onClick();
   let snapshot = booted.logModel.getSnapshot();
@@ -1138,7 +1239,7 @@ test('the top-left chevron collapses and restores the session rail', async () =>
   assert.equal(byClass(tree, 'dsl-session').length, 2, 'rail content stays mounted for the CSS transition');
 });
 
-test('the appbar has one title, one status pill, settings, and no duplicate refresh/AI/baud controls', async () => {
+test('the appbar has one title, send/layout switches, settings, and no duplicate status/refresh/AI/baud controls', async () => {
   const router = makeRouter({
     'serialLog/session/list': { ok: true, value: { sessions: sessionList() } },
   });
@@ -1146,21 +1247,47 @@ test('the appbar has one title, one status pill, settings, and no duplicate refr
   const { tree } = renderPanel(booted);
   const appbar = singleton(byClass(tree, 'dsl-appbar'), () => true, 'appbar');
   assert.match(flattenText(appbar), /IO 工作台/);
-  assert.equal(byClass(appbar, 'dsl-status-pill').length, 1);
+  assert.equal(byClass(appbar, 'dsl-status-pill').length, 0);
+  assert.equal(byClass(appbar, 'dsl-direction-button').length, 0);
+  assert.equal(byClass(appbar, 'dsl-level-button').length, 0);
+  assert.equal(byClass(appbar, 'dsl-autoscroll-button').length, 0);
+  assert.equal(byClass(appbar, 'dsl-timestamp-button').length, 0);
   assert.equal(byClass(appbar, 'dsl-settings-button').length, 1);
   const buttons = findAll(appbar, node => node.type === 'button');
-  assert.equal(buttons.length, 2, 'only the rail toggle and settings live in the appbar');
+  assert.equal(buttons.length, 7, 'rail toggle, send-mode pair, layout trio, and settings live in the appbar');
   assert.equal(findAll(appbar, node => node.type === 'select').length, 0);
   assert.equal(findAll(appbar, node => node.props?.['data-dsl-action'] === 'ai-summary').length, 0);
+  assert.equal(byClass(tree, 'dsl-log-time').length, 0, 'timestamps default to hidden');
+  assert.equal(byClass(tree, 'dsl-log-dir').length, 0, 'direction column defaults to hidden');
+  assert.equal(byClass(tree, 'dsl-log-level').length, 0, 'level column defaults to hidden');
 
   actionButton(tree, 'toggle-settings').props.onClick();
   assert.equal(booted.logModel.getSnapshot().settingsOpen, true);
   const withSettings = renderPanel(booted).tree;
   const dialog = singleton(byClass(withSettings, 'dsl-sheet'), () => true, 'settings sheet');
   assert.equal(dialog.props.role, 'dialog');
-  const save = actionButton(withSettings, 'settings-save');
+  const parsed = findAll(withSettings, node => node.props?.id === 'dsl-settings-parsed')[0];
+  const autoScroll = findAll(withSettings, node => node.props?.id === 'dsl-settings-auto-scroll')[0];
+  const timestamps = findAll(withSettings, node => node.props?.id === 'dsl-settings-timestamps')[0];
+  const direction = findAll(withSettings, node => node.props?.id === 'dsl-settings-direction')[0];
+  const level = findAll(withSettings, node => node.props?.id === 'dsl-settings-level')[0];
+  assert.equal(parsed.props.checked, true);
+  assert.equal(autoScroll.props.checked, true);
+  assert.equal(timestamps.props.checked, false);
+  assert.equal(direction.props.checked, false);
+  assert.equal(level.props.checked, false);
+  parsed.props.onChange({ target: { checked: false } });
+  timestamps.props.onChange({ target: { checked: true } });
+  direction.props.onChange({ target: { checked: true } });
+  level.props.onChange({ target: { checked: true } });
+  const save = actionButton(renderPanel(booted).tree, 'settings-save');
   save.props.onClick();
   assert.equal(booted.logModel.getSnapshot().settingsStatus.type, 'saved');
+  assert.equal(booted.logModel.getSnapshot().settings.showTimestamps, true);
+  assert.equal(booted.logModel.getSnapshot().settings.showDirection, true);
+  assert.equal(booted.logModel.getSnapshot().settings.showLevel, true);
+  assert.equal(booted.logModel.getSnapshot().settings.defaultRawMode, true);
+  assert.equal(booted.logModel.getSnapshot().sessions.every(session => session.rawMode === true), true);
   booted.logModel.updateSettingsDraft({ maxLines: 5000 });
   actionButton(renderPanel(booted).tree, 'settings-save').props.onClick();
   assert.equal(booted.logModel.getSnapshot().settings.maxLines, 5000);
@@ -1218,9 +1345,11 @@ test('open errors stay on the failing rail card and a retry can open the session
     },
   });
   const booted = await prepare(boot({ router }));
-  const cardId = booted.logModel.getSnapshot().sessionCards[0].cardId;
-  let result = await booted.logModel.toggleSessionConnection(cardId);
+  let result = await booted.logModel.openPort({
+    path: 'COM18', baudRate: 115200, kind: 'native', stableId: 'COM18', name: 'ESP32-S3',
+  });
   assert.equal(result.ok, false);
+  const cardId = booted.logModel.getSnapshot().sessionCards[0].cardId;
   let snapshot = booted.logModel.getSnapshot();
   assert.equal(snapshot.sessions.length, 0);
   assert.equal(snapshot.sessionCards[0].state, 'error');
@@ -1317,6 +1446,8 @@ test('the panel CSS is theme-token driven, responsive and keeps the fixed action
     '.dsl-session',
     '.dsl-term-tab',
     '.dsl-term-tab-split',
+    '.dsl-tab-picker',
+    '.dsl-tab-picker-item',
     '.dsl-split-area',
     '.dsl-pane',
     '.dsl-pane-actions',
@@ -1334,6 +1465,8 @@ test('the panel CSS is theme-token driven, responsive and keeps the fixed action
   assert.match(css, /\.dsl-log\s*\{[^}]*overflow:\s*auto/);
   assert.match(css, /\.dsl-pane-actions\s*\{[^}]*flex:\s*none/);
   assert.match(css, /\.dsl-term-tab\.dsl-term-tab-split\s*\{[^}]*var\(--dsl-accent\)/);
+  assert.match(css, /\.dsl-tab-picker\s*\{[^}]*display:\s*none/);
+  assert.match(css, /\.dsl-tab-picker:not\(\[open\]\)\s+\.dsl-tab-picker-menu\s*\{[^}]*display:\s*none/);
   assert.match(css, /\.dsl-pane\.dsl-pane-active\s*\{[^}]*border-color:\s*var\(--dsl-primary\)/);
   assert.doesNotMatch(css, /\.dsl-statusbar\s*\{/);
   assert.doesNotMatch(css, /\.dsl-log-head\s*\{/);
@@ -1391,6 +1524,23 @@ test('tabs/panes carry accessible roles and the header entry still opens the rig
   });
 });
 
+test('three or more tabs collapse into a stacked picker instead of growing the tab strip', async () => {
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: mixedSessionList() } },
+  });
+  const booted = await prepare(boot({ router }));
+  const { tree } = renderPanel(booted);
+  const picker = singleton(byClass(tree, 'dsl-tab-picker'), () => true, 'tab picker');
+  assert.equal(picker.props['data-dsl-tab-picker'], 'true');
+  const items = byClass(tree, 'dsl-tab-picker-item');
+  assert.deepEqual(items.map(item => item.props['data-dsl-tab']), ['s1', 's2', 'ssh-1']);
+  assert.equal(items[0].props['aria-current'], 'true');
+  let closed = false;
+  items[1].props.onClick({ currentTarget: { closest: () => ({ removeAttribute: () => { closed = true; } }) } });
+  assert.equal(booted.logModel.getSnapshot().activeSessionId, 's2');
+  assert.equal(closed, true);
+});
+
 test('SSH sessions adopt into the same session list, tabs, cards and one stream map', async () => {
   const router = makeRouter({
     'serialLog/session/list': { ok: true, value: { sessions: mixedSessionList() } },
@@ -1418,7 +1568,7 @@ test('SSH sessions adopt into the same session list, tabs, cards and one stream 
   assert.equal(sshNode.props['data-dsl-transport'], 'ssh');
   assert.match(flattenText(sshNode), /dev@buildbox\.example/);
   assert.match(flattenText(sshNode), /2222/);
-  assert.match(flattenText(sshNode), /已连接/);
+  assert.equal(byClass(sshNode, 'dsl-dot').length, 1);
   assert.equal(byClass(tree, 'dsl-session-body').length, 1, 'only one accordion is expanded');
 
   emitData(booted, 'ssh-1', [
@@ -1432,6 +1582,73 @@ test('SSH sessions adopt into the same session list, tabs, cards and one stream 
   assert.equal(booted.sockets.length, 3, 'poll/list sync does not open a second stream');
 });
 
+test('SSH authentication failures render a specific localized error', async () => {
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: mixedSessionList() } },
+  });
+  const booted = await prepare(boot({ router }));
+  const socket = booted.sockets.find(item => item.path.includes('sessionId=ssh-1'));
+  socket.message({
+    type: 'state',
+    state: 'error',
+    code: 'ssh/auth-failed',
+    message: 'ssh exited with code 255: root@hw.rail6c.net: Permission denied (publickey).',
+  });
+
+  const session = sessionById(booted.logModel.getSnapshot(), 'ssh-1');
+  assert.equal(session.error.code, 'ssh/auth-failed');
+  booted.logModel.activateSession('ssh-1');
+  const { tree } = renderPanel(booted, 'zh');
+  const text = flattenText(tree);
+  assert.match(text, /SSH 认证失败/);
+  assert.match(text, /检查身份文件和密码/);
+
+  await booted.logModel.retrySession('ssh-1');
+  const retrySnapshot = booted.logModel.getSnapshot();
+  assert.equal(retrySnapshot.sshFormOpen, true);
+  assert.equal(retrySnapshot.sshForm.host, 'buildbox.example');
+  assert.equal(retrySnapshot.sshForm.user, 'dev');
+  assert.equal(retrySnapshot.sshForm.password, '');
+  assert.equal(retrySnapshot.sessions.some(item => item.id === 'ssh-1'), false);
+});
+
+test('an unfinished SSH draft survives a client model reload without the password', () => {
+  const storage = createMemoryStorage();
+  const first = boot({ storage });
+  first.logModel.openSshLogin();
+  first.logModel.updateSshForm({
+    host: 'hw.example.net',
+    user: 'root',
+    port: '2222',
+    identityFile: 'C:\\keys\\id_ed25519',
+    password: 'secret',
+  });
+  assert.ok(storage.getItem('dsh.serial-log.ssh-draft.v1'));
+
+  const second = boot({ storage });
+  const snapshot = second.logModel.getSnapshot();
+  assert.equal(snapshot.sshFormOpen, true);
+  assert.equal(snapshot.sshForm.host, 'hw.example.net');
+  assert.equal(snapshot.sshForm.user, 'root');
+  assert.equal(snapshot.sshForm.port, '2222');
+  assert.equal(snapshot.sshForm.identityFile, 'C:\\keys\\id_ed25519');
+  assert.equal(snapshot.sshForm.password, '');
+  assert.equal(storage.getItem('dsh.serial-log.ssh-draft.v1').includes('secret'), false);
+});
+
+test('an SSH draft survives the 2-second session-list refresh', async () => {
+  const booted = await prepare(boot());
+  booted.logModel.openSshLogin();
+  booted.logModel.updateSshForm({ host: 'hw.example.net', user: 'root', port: '2222', password: 'secret' });
+  await booted.logModel.refreshSessions();
+  const snapshot = booted.logModel.getSnapshot();
+  assert.equal(snapshot.sshFormOpen, true);
+  assert.equal(snapshot.sshForm.host, 'hw.example.net');
+  assert.equal(snapshot.sshForm.user, 'root');
+  assert.equal(snapshot.sshForm.port, '2222');
+  assert.equal(snapshot.sshForm.password, 'secret');
+});
+
 test('the SSH login action opens a draft card in the same list and ssh/open carries host/user/port/identity', async () => {
   const booted = await prepare(boot({
     router: makeRouter({
@@ -1439,7 +1656,9 @@ test('the SSH login action opens a draft card in the same list and ssh/open carr
     }),
   }));
   let { tree } = renderPanel(booted);
-  actionButton(tree, 'ssh-login').props.onClick();
+  actionButton(tree, 'new-session').props.onClick();
+  tree = renderPanel(booted).tree;
+  actionButton(tree, 'new-session-ssh').props.onClick();
   let snapshot = booted.logModel.getSnapshot();
   assert.equal(snapshot.sshFormOpen, true);
   assert.equal(snapshot.sessionCards.length, 3, 'two serial sessions plus one SSH draft share the list');
@@ -1457,7 +1676,7 @@ test('the SSH login action opens a draft card in the same list and ssh/open carr
   const fields = findAll(draftNode, node => node.type === 'input' && node.props?.['data-dsl-ssh-field']);
   assert.deepEqual(
     fields.map(field => field.props['data-dsl-ssh-field']),
-    ['host', 'user', 'port', 'identityFile'],
+    ['name', 'host', 'user', 'port', 'identityFile', 'password'],
   );
 
   booted.logModel.updateSshForm({
@@ -1465,6 +1684,7 @@ test('the SSH login action opens a draft card in the same list and ssh/open carr
     user: 'dev',
     port: '2222',
     identityFile: '~/.ssh/id_ed25519',
+    password: 'secret',
   });
   tree = renderPanel(booted).tree;
   actionButton(tree, 'ssh-login-submit').props.onClick();
@@ -1477,6 +1697,8 @@ test('the SSH login action opens a draft card in the same list and ssh/open carr
     user: 'dev',
     port: 2222,
     identityFile: '~/.ssh/id_ed25519',
+    password: 'secret',
+    origin: 'human',
   });
 
   snapshot = booted.logModel.getSnapshot();
@@ -1492,6 +1714,11 @@ test('the SSH login action opens a draft card in the same list and ssh/open carr
   assert.ok(booted.sockets.some(socket => socket.path.includes('sessionId=ssh1')));
 
   tree = renderPanel(booted).tree;
+  const sshToggle = findAll(tree, node => node.props?.['data-dsl-action'] === 'toggle-session'
+    && node.props?.['data-dsl-session-card'] === 'ssh1')[0];
+  assert.ok(sshToggle);
+  sshToggle.props.onClick();
+  tree = renderPanel(booted).tree;
   const connected = singleton(byClass(tree, 'dsl-ssh-session'), () => true, 'connected SSH card');
   assert.equal(connected.props['data-dsl-transport'], 'ssh');
   assert.equal(byClass(connected, 'dsl-ssh-body').length, 1);
@@ -1503,6 +1730,58 @@ test('the SSH login action opens a draft card in the same list and ssh/open carr
     );
   }
   assert.equal(actionButton(tree, 'ssh-disconnect', 'ssh1').props.type, 'button');
+});
+
+test('the new-session card chooses COM/SSH and only offers detected COM ports', async () => {
+  const booted = await prepare(boot({
+    router: makeRouter({
+      'serialLog/session/list': { ok: true, value: { sessions: [] } },
+    }),
+  }));
+  let { tree } = renderPanel(booted);
+  assert.equal(findAll(tree, node => node.props?.['data-dsl-action'] === 'ssh-login').length, 0, 'SSH login is in the plus flow, not a separate rail button');
+  actionButton(tree, 'new-session').props.onClick();
+  tree = renderPanel(booted).tree;
+  assert.equal(actionButton(tree, 'new-session-com').props.type, 'button');
+  assert.equal(actionButton(tree, 'new-session-ssh').props.type, 'button');
+
+  actionButton(tree, 'new-session-com').props.onClick();
+  tree = renderPanel(booted).tree;
+  const portSelect = findAll(tree, node => node.props?.['data-dsl-new-port-select'])?.[0];
+  assert.ok(portSelect, 'new-session COM card has a port selector');
+  assert.equal(portSelect.props.children.some(option => option.props?.value === '__custom__'), false);
+  assert.equal(findAll(tree, node => node.props?.['data-dsl-new-port-input']).length, 0);
+  portSelect.props.onChange({ target: { value: 'COM18' } });
+  tree = renderPanel(booted).tree;
+  actionButton(tree, 'new-session-create').props.onClick();
+  await new Promise(resolve => setTimeout(resolve, 10));
+
+  const openCall = booted.calls.filter(call => call.endpoint === 'serialLog/session/open').at(-1);
+  assert.equal(openCall.payload.path, 'COM18');
+  assert.equal(openCall.payload.stableId, 'COM18');
+  assert.equal(booted.logModel.getSnapshot().sessionCards.some(card => card.cardId === 'new-session'), false);
+});
+
+test('a new COM session still requires selecting a detected port', async () => {
+  const booted = await prepare(boot({
+    router: makeRouter({
+      'serialLog/session/list': { ok: true, value: { sessions: [] } },
+    }),
+  }));
+  let { tree } = renderPanel(booted);
+  actionButton(tree, 'new-session').props.onClick();
+  tree = renderPanel(booted).tree;
+  actionButton(tree, 'new-session-com').props.onClick();
+  tree = renderPanel(booted).tree;
+  actionButton(tree, 'new-session-create').props.onClick();
+  await new Promise(resolve => setTimeout(resolve, 10));
+
+  assert.equal(
+    booted.calls.filter(call => call.endpoint === 'serialLog/session/open').length,
+    0,
+    'a new COM card cannot submit without a selected port',
+  );
+  assert.match(flattenText(renderPanel(booted).tree), /COM port path is required/);
 });
 
 test('SSH login validates host/user/port and feature-detects an unavailable route', async () => {
@@ -1682,7 +1961,8 @@ test('SSH panes always use the inline CLI, send text with CRLF and never duplica
   assert.doesNotMatch(flattenText(deviceRow), /人工|AI/);
 
   const sshBar = singleton(byClass(pane, 'dsl-pane-actions'), () => true, 'SSH pane actions');
-  for (const action of ['search', 'filter', 'pause', 'clear', 'save', 'ai-summary']) {
+  assert.equal(findAll(sshBar, node => node.props?.['data-dsl-search'] === 'true').length, 1);
+  for (const action of ['filter', 'copy-visible', 'pause', 'clear', 'save', 'ai-summary']) {
     assert.equal(
       findAll(sshBar, node => node.type === 'button' && node.props?.['data-dsl-action'] === action).length,
       1,
@@ -1771,7 +2051,7 @@ test('the UI contains no local shell, PTY, local command entry or virtual loopba
   const fields = findAll(form, node => node.type === 'input' && node.props?.['data-dsl-ssh-field']);
   assert.deepEqual(
     fields.map(field => field.props['data-dsl-ssh-field']),
-    ['host', 'user', 'port', 'identityFile'],
+    ['name', 'host', 'user', 'port', 'identityFile', 'password'],
     'the SSH login form exposes only remote-login fields',
   );
   assert.equal(findAll(form, node => node.type === 'input' && /shell|command|pty/i.test(String(node.props?.['data-dsl-ssh-field'] ?? ''))).length, 0);

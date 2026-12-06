@@ -65,6 +65,7 @@ test('serial_session open/close/status use the shared service without a human ga
     kind: 'native',
     stableId: 'stable-7',
     autoReconnect: true,
+    origin: 'ai',
   }]);
 
   const status = await tool.execute({ action: 'status' }, {});

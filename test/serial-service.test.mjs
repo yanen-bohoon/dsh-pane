@@ -90,6 +90,12 @@ class FakeSession {
     this.events.push(`resume:${this.options.id}`);
     return this;
   }
+
+  async noteDeviceLost(reason) {
+    this.events.push(`device-lost:${reason}`);
+    this.state = 'waiting-device';
+    return this.state;
+  }
 }
 
 test('SerialLogService: open assigns unique ids and makes the newest session active', async () => {
@@ -528,25 +534,97 @@ test('SerialLogService: open rethrows normalized port errors instead of swallowi
   assert.equal(service.getActiveSession(), null);
 });
 
-test('SerialLogService: exposes suspend, flash output, workflow events, and resume for the active session', async () => {
+test('SerialLogService: withFlashSuspended owns suspend, output, workflow events and resume', async () => {
   const events = [];
   const service = new SerialLogService({
     createSession: (options) => new FakeSession(options, events),
   });
   await service.open({ path: 'COM1', baudRate: 115200 });
 
-  await service.suspendForFlash();
-  service.appendFlashOutput('esptool output');
-  service.appendWorkflowEvent('started', 'start');
-  await service.resumeAfterFlash();
+  const result = await service.withFlashSuspended('flash', async (flash) => {
+    flash.output('esptool output');
+    flash.event('plan ready', 'plan');
+    return { ok: true, action: 'flash' };
+  });
 
+  assert.deepEqual(result, { ok: true, action: 'flash' });
   assert.deepEqual(events, [
     'open:serial-log-1',
     'suspend:serial-log-1',
+    'workflow:start:flash started; serial session suspended for esptool.',
     'flash-output:esptool output',
-    'workflow:start:started',
+    'workflow:plan:plan ready',
     'resume:serial-log-1',
+    'workflow:resume:Serial session resumed after flash.',
   ]);
+});
+
+test('SerialLogService: withFlashSuspended resumes when the work throws', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+  await service.open({ path: 'COM1', baudRate: 115200 });
+
+  await assert.rejects(
+    service.withFlashSuspended('flash', async () => {
+      throw new Error('esptool exploded');
+    }),
+    /esptool exploded/,
+  );
+  assert.ok(events.includes('suspend:serial-log-1'));
+  assert.ok(events.includes('resume:serial-log-1'));
+});
+
+test('SerialLogService: withFlashSuspended parks a lost device instead of resuming it', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+  await service.open({ path: 'COM1', baudRate: 115200 });
+
+  await service.withFlashSuspended('flash', async (flash) => {
+    flash.markDeviceLost('烧录期间设备离线');
+    return { ok: false, error: { code: 'flash/device-lost', message: 'lost' } };
+  });
+
+  assert.equal(events.includes('resume:serial-log-1'), false, 'a lost device must not be resumed');
+  assert.ok(events.includes('device-lost:烧录期间设备离线'));
+  assert.ok(events.includes('workflow:offline:烧录期间设备离线'));
+});
+
+test('SerialLogService: withFlashSuspended rewrites a successful result when resume fails', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+  const session = await service.open({ path: 'COM1', baudRate: 115200 });
+  session.resumeAfterFlash = async () => {
+    throw new Error('COM7 disappeared');
+  };
+
+  const result = await service.withFlashSuspended('flash', async () => ({ ok: true, action: 'flash' }));
+
+  assert.deepEqual(result, {
+    ok: false,
+    error: { code: 'flash/resume-failed', message: 'COM7 disappeared' },
+  });
+});
+
+test('SerialLogService: withFlashSuspended fails fast without an active session', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+
+  await assert.rejects(
+    service.withFlashSuspended('flash', async () => ({ ok: true })),
+    (error) => {
+      assert.equal(error.code, 'session/not-found');
+      return true;
+    },
+  );
+  assert.equal(events.length, 0);
 });
 
 test('SerialLogService: panel approval is one-time for allow-once and reject', async () => {
@@ -793,6 +871,7 @@ test('SerialLogService: openSsh applies defaults, forwards limits, and rejects i
     host: ' h ',
     user: ' u ',
     identityFile: 'C:\\keys\\id',
+    password: 'secret',
     maxLines: 500,
     maxBytes: 65536,
   });
@@ -805,6 +884,7 @@ test('SerialLogService: openSsh applies defaults, forwards limits, and rejects i
     cols: 120,
     rows: 30,
     identityFile: 'C:\\keys\\id',
+    password: 'secret',
     maxLines: 500,
     maxBytes: 65536,
   });

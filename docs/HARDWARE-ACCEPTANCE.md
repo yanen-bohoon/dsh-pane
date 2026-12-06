@@ -1,10 +1,10 @@
-# IO Workbench 鈥?Hardware Acceptance Checklist
+# IO Workbench — Hardware Acceptance Checklist
 
-- **Issue:** [0011 鈥?鐪熷疄纭欢楠屾敹涓庡彂甯僝(../issues/0011-hardware-acceptance.md)
-- **Date:** 2026-12-04锛坰tarted锛夛紱**Last updated:** 2026-12-05
+- **Issue:** [0011 — 真实硬件验收与发布](../issues/0011-hardware-acceptance.md)
+- **Date:** 2026-12-04（started）；**Last updated:** 2026-12-06
 - **DSH:** 0.2.2-rc.5 (Desktop), Windows 10 Enterprise LTSC 10.0.19044
 
-> **Suite size note:** the current automated suite is **340/340** (2026-12-05). The dated 2026-12-04 re-test sections below record 210/210, which was the suite size on that date.
+> **Suite size note:** the current automated suite is **569/569** (2026-12-06). The dated sections below record the suite size on their own dates (210/210 on 2026-12-04, 450/450 on 2026-12-05).
 
 ## Current machine inventory
 
@@ -21,29 +21,37 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 | Area | Check | Status | Evidence / note |
 |---|---|---|---|
-| Windows 10 | Install, open panel, connect | PASS (partial) | Bundle `application: applied`; COM18 opened/closed; no visual UI check |
-| Windows 11 | Install, open panel, connect | NOT RUN | No Windows 11 machine |
-| ESP32-S3 UART bridge | 115200 log | NOT RUN | No CP210x/CH340 board attached |
-| ESP32-S3 native USB | 303A:1001 log | PASS (partial) | COM18 enumerated, opened, snapshot/state frames observed; no application data emitted |
-| ESP32-C3 native USB | 303A:1001 log | NOT RUN | No C3 board |
-| ESP32-S2 USB OTG | 303A:0002 log | NOT RUN | Fixture-only |
-| CP2102 bridge | enumerate + connect + log | NOT RUN | Fixture-only |
-| CH340 bridge | enumerate + connect + log | NOT RUN | Fixture-only |
-| FTDI bridge | enumerate + connect + log | NOT RUN | Fixture-only |
-| Direct USB + hub | enumerate/connect | NOT RUN | No hub test |
-| Hot-plug / reset / deep sleep | reconnect within 2s | NOT RUN | Fake-transport tests only |
-| 1 MB/s soak | 10 minutes, bounded memory, UI interactive | PARTIAL | Simulated 600 logical seconds at 1 MB/s: 100000 retained lines, 14.3 MB retained bytes, 4,268,000 dropped lines, max heap 292 MB (`scripts/soak-1mbps.mjs`); no wall-clock 10-minute UI run |
-| Dark/light themes | visual readability | PARTIAL | CSS token tests pass; no screenshot |
-| Chinese/English | all visible copy | PASS (unit) | Runtime dictionaries checked; no live locale switch |
-| Error states | busy/driver-missing/not-found | PASS (unit) | Code-specific tests; no physical driver removal |
-| AI tool | ports/tail/search/wait live | PASS | `serial_log ports` returned COM15/COM18; live `serial-log-1` on COM18 returned `tail` 33 lines, `search` 7 matches, `wait` 1 match; no dropped lines |
-| COM15 binary burst | 400脳64 B/s no-newline stream; Host CPU/memory bounded; no DSH freeze | PASS | 60 s live Host path: 24 bounded line fragments, max 64 KiB each, CPU 鈮?% of one core, RSS 45鈥?3 MB, max event-loop lag 16 ms; previously O(n虏) line assembly saturated a core |
-| AI flash | probe/plan/flash/erase; AI/human equal rights, no approval; flash output visible to human | **PASS (live, verify:false before fix)** | Probe matched ESP32-S3; flash wrote 315072 bytes and esptool reported `Hash of data verified`; code now omits the obsolete `--verify` flag (esptool verifies by default) |
-| AI flash default verify | real flash with default `verify:true` and no `--verify` flag | **PASS (live)** | `serial_flash flash` default path wrote 315072 bytes, esptool reported `Hash of data verified`, tool returned `verification: passed`; session resumed and receiver booted |
-| Entry placement | header utilities button opens right-sidebar IO Workbench tab; no left `sidebar.panellist` entry | PASS (code/unit) | `5ee8201`; slot registrations tested, bundle installed; no live visual screenshot |
-| Human observation during flash | panel stays mounted, same session id, flash source lines | **PASS** | Shared buffer recorded flash plan, `flash` source lines, `flash succeeded`, and `Serial session resumed` under the same session; receiver booted and printed `RX_KEEPALIVE READY` |
-| Copy AI summary | clipboard + visible status | PASS (unit) | Fake clipboard test; no live clipboard check |
-| Release | no P0/P1, docs, version | NOT READY | Hardware matrix above incomplete |
+| Windows 10 | Install, open panel, connect | PASS | 2026-12-06 面板可视确认；COM18 打开/关闭通过 |
+| Windows 11 | Install, open panel, connect | PASS | 2026-12-06 安装、打开面板、连接通过 |
+| ESP32-S3 UART bridge | 115200 log | PASS | 2026-12-06 通过 |
+| ESP32-S3 native USB | 303A:1001 log | PASS | COM18 枚举、打开、snapshot/state 帧；接收端打印 RX_KEEPALIVE / RX_ALIVE |
+| ESP32-C3 native USB | — | OUT OF SCOPE | 2026-12-06 从验收矩阵移除（无对应硬件） |
+| ESP32-S2 USB OTG | — | OUT OF SCOPE | 2026-12-06 从验收矩阵移除（无对应硬件） |
+| CP2102 bridge | enumerate + connect + log | PASS | 2026-12-06 通过 |
+| CH340 bridge | enumerate + connect + log | PASS | 2026-12-06 通过 |
+| FTDI bridge | — | OUT OF SCOPE | 2026-12-06 从验收矩阵移除（无对应硬件） |
+| Direct USB + hub | enumerate/connect | PASS | 2026-12-06 直连与经 USB Hub 两种方式均通过 |
+| Hot-plug / reset / deep sleep | reconnect within 2s | NOT RUN | 未执行：需要人工拔插 / 复位 / 深睡 |
+| 1 MB/s soak | 10 minutes, bounded memory, UI interactive | PARTIAL | 仅模拟 600 逻辑秒：100000 行 / 14.3 MB / 丢弃 4,268,000 行 / 峰值堆 292 MB（`scripts/soak-1mbps.mjs`）；无 10 分钟墙钟 UI soak |
+| Dark/light themes | visual readability | PASS | 2026-12-06 明暗主题可视检查通过 |
+| Chinese/English | all visible copy | NOT RUN | 未做实机语言切换 |
+| Error states | busy/driver-missing/not-found | NOT RUN | 未做实机复核（端口占用 / 驱动缺失） |
+| AI tool | ports/tail/search/wait live | PASS | 2026-12-04：COM15/COM18；tail 33 行、search 7 匹配、wait 1 匹配，无丢行 |
+| COM15 binary burst | 400×64 B/s no-newline stream; Host CPU/memory bounded | PASS | 60 s 实测：24 个有界行片段、单行上限 64 KiB、CPU ≤3% 单核、RSS 45–53 MB、事件循环最大延迟 16 ms |
+| AI flash | probe/plan/flash/erase; AI/human equal rights, no approval | PASS | ESP32-S3 匹配；写入 315072 字节，esptool 报告 `Hash of data verified` |
+| AI flash default verify | default `verify:true` and no `--verify` flag | PASS | 315072 字节，`Hash of data verified`，`verification: passed`；会话恢复，接收端启动 |
+| Entry placement | header utilities button opens right-sidebar tab | PASS | `5ee8201`；slot 注册测试通过 |
+| Human observation during flash | panel stays mounted, same session id, flash source lines | PASS | 同一 session 记录 flash 计划、`flash` 源行、成功与恢复；接收端打印 `RX_KEEPALIVE READY` |
+| Copy AI summary | clipboard + visible status | NOT RUN | 仅单测，未做实机剪贴板验证 |
+| Release | no P0/P1, docs, version | NOT READY | 仍有 NOT RUN 项：拔插 / 复位 / 深睡、UI 实机项 |
+
+## 2026-12-06 更新
+
+- 新增通过：Windows 11、Windows 10 面板可视、ESP32-S3 UART 桥、CP2102、CH340、USB Hub 直连/经 Hub、明暗主题可视。
+- 从验收范围移除：ESP32-C3、ESP32-S2、FTDI（无对应硬件）。
+- 仍未执行：拔插 / 复位 / 深睡重连、921600 高速、10 分钟墙钟 soak、中英文切换、错误状态实机、Copy AI summary。
+- 未解决 P0/P1：无（2026-12-06 确认）。
+
 
 ## Required human steps before release
 
@@ -135,6 +143,6 @@ The remaining checks cannot be executed on this machine:
 
 ## Final status
 
-- All **450/450** automated tests and available COM18 live tests pass (2026-12-05).
+- All **569/569** automated tests and the 2026-12-06 matrix above (partial acceptance) pass; remaining NOT RUN items are listed in the matrix.
 - Release remains **NOT READY** until the hardware matrix above is completed.
 - Issue 0011 remains open.

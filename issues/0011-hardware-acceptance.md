@@ -1,18 +1,42 @@
-# 0011 鈥?鐪熷疄纭欢楠屾敹涓庡彂甯?
+# 0011 — 真实硬件验收与发布
+
 - **Parent:** [PRD](../PRD.md)
 - **Type:** HITL
-- **Triage:** in-progress锛堝緟鐪熷疄纭欢楠屾敹锛?
+- **Triage:** in-progress（部分通过，待补测）
+
 ## What to build
 
-鍦ㄧ湡瀹?Windows + DSH 鐜涓畬鎴?v0.4.0 楠屾敹锛氬畨瑁呮彃浠讹紝浣跨敤 ESP32-S3 鍙?USB 鍙ｃ€丒SP32-C3銆丆P2102銆丆H340 鍜?FTDI 璁惧楠岃瘉 UART 妗ヤ笌鍘熺敓 USB 涓ゆ潯閾捐矾锛涜鐩栨嫈鎻掋€佸浣嶃€佹繁鐫°€丠ub銆乄indows 10/11 鍜岄珮鏃ュ織閫熺巼銆備慨澶嶉獙鏀朵腑鍙戠幇鐨?P0/P1 闂锛屾洿鏂版彃浠惰鎯呮枃妗ｅ拰鍙戝竷璇存槑銆?
-杩欐槸鍞竴闇€瑕佷汉宸ュ弬涓庣殑 slice锛屽洜涓洪渶瑕佺湡瀹炲紑鍙戞澘鍜岀墿鐞嗘嫈鎻掓搷浣溿€?
+在真实 Windows + DSH 环境完成 v0.4.0 验收：安装插件，使用 ESP32-S3、ESP32 原生 USB、CP2102、CH340
+设备验证 UART 桥与原生 USB 两条链路；覆盖拔插、复位、深睡、USB Hub、Windows 10/11 和高速日志。
+修复验收中发现的 P0/P1 问题，更新插件详情文档和发布说明。
+
+这是唯一需要人工参与的 slice，因为需要真实开发板和物理拔插操作。
+
+> **2026-12-06 范围调整**：ESP32-C3、ESP32-S2、FTDI 三项从验收矩阵移除（无对应硬件）。
+> 详见 [HARDWARE-ACCEPTANCE](../docs/HARDWARE-ACCEPTANCE.md)。
+
 ## User stories
 
-Covers 9鈥?3, 29鈥?4, 43.
+Covers 9–13, 29–34, 43.
 
 ## Acceptance criteria
 
-- [ ] 鍦?Windows 10 鍜?Windows 11 涓婇兘鑳藉畨瑁呭苟鎵撳紑 IO 宸ヤ綔鍙伴潰鏉裤€?- [ ] ESP32-S3 鐨?UART 妗ュ彛鍜屽師鐢?USB 鍙ｉ兘鑳藉湪 DSH 鍐呯湅鍒板疄鏃舵棩蹇椼€?- [ ] ESP32-C3 鍘熺敓 USB Serial/JTAG 鑳借繛鎺ュ苟鏄剧ず鏃ュ織銆?- [ ] CP2102銆丆H340銆丗TDI 杞帴鏉块兘鑳借繛鎺ュ苟鏄剧ず鏃ュ織銆?- [ ] 鍘熺敓 USB 鎷旀彃銆佸浣嶃€佹繁鐫″悗 2 绉掑唴鑷姩鎭㈠锛涙墜鍔ㄦ柇寮€涓嶉噸杩炪€?- [ ] 鐩磋繛 USB 鍜岀粡杩?USB Hub 涓ょ鏂瑰紡閮介€氳繃銆?- [ ] 1 MB/s 鎸佺画鏃ュ織 10 鍒嗛挓涓嶅穿婧冦€佷笉鏃犻檺澧為暱鍐呭瓨锛孶I 鍙氦浜掋€?- [ ] 鏄庢殫涓婚銆佷腑鑻辨枃銆佺┖鐘舵€併€侀敊璇姸鎬佸拰閿洏鎿嶄綔鍏ㄩ儴浜哄伐澶嶆牳銆?- [ ] 鎻掍欢璇︽儏鏂囨。鍐欐槑涓插彛璁块棶鑼冨洿銆侀┍鍔ㄤ緷璧栧拰宸茬煡闄愬埗銆?- [ ] 鍏ュ彛浣嶄簬浼氳瘽鏍囬鏍忓彸渚ф爮鎺т欢鏃侊紙`conversation.session.header.utilities`锛夛紝鐐瑰嚮鎵撳紑鍙充晶鏍忋€孖O 宸ヤ綔鍙般€峵ab锛涘乏渚ф爮銆屾洿澶氥€嶄笉鍐嶅嚭鐜?Serial Log 鍏ュ彛銆?- [ ] AI `serial_session` 浠庡共鍑€鐘舵€佸彲杩炵画 open/close/open 涓夎疆锛宑lose 鍚庢棤娈嬬暀 `serial-worker` 杩涚▼锛岄潰鏉挎樉绀哄悓涓€ session銆?- [ ] `serial_flash` 浣跨敤榛樿 `verify:true`锛堜笉浼犲凡搴熷純鐨?`--verify`锛夊畬鎴愮湡瀹?probe/flash 澶嶆祴锛屽苟璁板綍 esptool 楠岃瘉杈撳嚭銆?- [ ] 鍙戝竷鍓嶆病鏈夋湭瑙ｅ喅鐨?P0/P1 缂洪櫡锛岄獙鏀惰褰曞綊妗ｅ湪浠撳簱涓€?
+- [ ] 在 Windows 10 和 Windows 11 上都能安装并打开 IO 工作台面板。
+- [ ] ESP32-S3 的 UART 桥口和原生 USB 口都能在 DSH 内看到实时日志。
+- [ ] CP2102、CH340 转接板都能连接并显示日志。
+- [ ] 原生 USB 拔插、复位、深睡后 2 秒内自动恢复；手动断开不重连。
+- [ ] 直连 USB 和经过 USB Hub 两种方式都通过。
+- [ ] 1 MB/s 持续日志 10 分钟不崩溃、不无限增长内存，UI 可交互。
+- [ ] 明暗主题、中英文、空状态、错误状态和键盘操作全部人工复核。
+- [ ] 插件详情文档写明串口访问范围、驱动依赖和已知限制。
+- [ ] 入口位于会话标题栏右侧栏控件旁（`conversation.session.header.utilities`），点击打开右侧栏
+      「IO 工作台」tab；左侧栏「更多」不再出现 Serial Log 入口。
+- [ ] AI `serial_session` 从干净状态可连续 open/close/open 三轮，close 后无残留 `serial-worker`
+      进程，面板显示同一 session。
+- [ ] `serial_flash` 使用默认 `verify:true`（不传已废弃的 `--verify`）完成真实 probe/flash 复测，
+      并记录 esptool 验证输出。
+- [ ] 发布前没有未解决的 P0/P1 缺陷，验收记录归档在仓库中。
+
 ## Blocked by
 
 - [0001](0001-plugin-shell.md)
@@ -30,5 +54,11 @@ Covers 9鈥?3, 29鈥?4, 43.
 
 ## Implementation status
 
-Code for all prior issues is complete and installed. Current-machine partial acceptance: Windows 10, COM18 native ESP32-S3 open/close, three-cycle AI session lifecycle, real probe and receiver firmware flash (verify:false), right-sidebar entry implementation, and **450 automated tests pass**. Windows 11, CP210x/CH340/FTDI, C3/S2, hub, hot-plug/deep-sleep, default `verify:true` flash re-test, and 10-minute wall-clock soak remain **pending human hardware acceptance**. See [HARDWARE-ACCEPTANCE.md](../docs/HARDWARE-ACCEPTANCE.md). Do not release until the matrix is complete.
+2026-12-06 **部分验收**：Windows 10 / Windows 11、ESP32-S3 UART 桥与原生 USB、CP2102、CH340、
+USB Hub（直连 + 经 Hub）、明暗主题均通过；无未解决 P0/P1。
 
+仍未执行：拔插 / 复位 / 深睡重连、921600 高速日志、10 分钟墙钟 soak、中英文切换、
+错误状态实机复核、Copy AI summary。
+
+ESP32-C3 / ESP32-S2 / FTDI 已从验收范围移除。发布门禁**未解除**。
+详见 [HARDWARE-ACCEPTANCE](../docs/HARDWARE-ACCEPTANCE.md)。

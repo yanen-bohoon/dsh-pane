@@ -2,7 +2,7 @@
 
 Parent plan: [PRD](../PRD.md)
 
-Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) remains open. **0014** is the SSH terminal-interaction PRD with slices **0015–0024**, all implemented. **0025** is the SSH profile/managed-key lifecycle PRD and supersedes 0021's host-key-change policy; its implementation **0026** (key/profile store) and **0027** (bootstrap/integration) is complete. **0028** deepens the flash path: `SerialLogService.withFlashSuspended` now owns the suspend/resume protocol, removing two hand-written copies from `flash-tool.js`. **0029** makes `host/esp-log.js` the single ESP-IDF parser, generated into `client.js` with a drift test. `npm test` passes 548/548.
+Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) remains open. **0014** is the SSH terminal-interaction PRD with slices **0015–0024**, all implemented. **0025** is the SSH profile/managed-key lifecycle PRD and supersedes 0021's host-key-change policy; its implementation **0026** (key/profile store) and **0027** (bootstrap/integration) is complete. **0028** deepens the flash path: `SerialLogService.withFlashSuspended` now owns the suspend/resume protocol, removing two hand-written copies from `flash-tool.js`. **0029** makes `host/esp-log.js` the single ESP-IDF parser, generated into `client.js` with a drift test. **0030** starts the Client state-layer split: `client-src/` sources are generated into `client.js`, beginning with `SshTerminalViewport`. `npm test` passes 554/554.
 
 | # | Issue | Type | Blocked by |
 |---|---|---|---|
@@ -35,6 +35,7 @@ Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) rem
 | 0027 | [SSH 首次连接引导与托管密钥集成](0027-ssh-key-lifecycle-integration.md) | AFK | 0015, 0021, 0026 |
 | 0028 | [烧录窗口：把 suspend/resume 协议收进门面](0028-flash-window-module.md) | AFK | 0013 |
 | 0029 | [ESP-IDF 解析单一源：Host 与 Client 共用一份实现](0029-esp-log-single-source.md) | AFK | 0008 |
+| 0030 | [Client 状态层拆分（S1：管线 + SshTerminalViewport）](0030-client-state-module-seam.md) | AFK | — |
 
 ## Dependency order
 
@@ -72,6 +73,8 @@ Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) rem
   └─ 0027 (needs 0015, 0021, 0026)
 
 0029 (needs 0008)
+
+0030 (Client state layer; independent)
 ```
 
 ## Parallelization
@@ -84,6 +87,7 @@ Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) rem
 - **0011** hardware acceptance is independent of 0025 and can run in parallel.
 - **0028** rewrites the flash path in `flash-tool.js` and `serial-service.js`. Land it before any other slice that touches the flash or active-session surface, so two suspend/resume protocols are never in flight.
 - **0029** touches `host/esp-log.js`, the generated block in `client.js`, and `scripts/sync-esp-log.mjs`. Any change to ESP-IDF parsing goes through it first; rerun `node scripts/sync-esp-log.mjs` after editing the Host parser.
+- **0030** moves Client state classes into `client-src/`. Edit the source modules, never the generated regions in `client.js`, and rerun `node scripts/build-client.mjs`. S2 (the three stores and `SerialLogModel`) continues on the same pipeline and must land before any other work touches those classes.
 
 ## Notes
 

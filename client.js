@@ -873,11 +873,12 @@ window.__ModuleLoader__.load({
     const SSH_TERMINAL_MODES = Object.freeze(['terminal', 'legacy']);
     const DEFAULT_SSH_TERMINAL_MODE = 'terminal';
     const SSH_TERMINAL_SCROLLBACK = 10000;
+    // @client-src:lib/ssh-terminal-viewport-constants
+    // Shared ssh terminal geometry/search constants.
+
     const SSH_TERMINAL_FIT_MIN_WIDTH = 40;
     const SSH_TERMINAL_FIT_MIN_HEIGHT = 32;
     const SSH_TERMINAL_FIT_DELAY_MS = 16;
-    const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
-    const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
     const SSH_TERMINAL_SEARCH_DECORATIONS = Object.freeze({
       matchBackground: '#7a6a2a',
       matchBorder: '#b8a04a',
@@ -886,6 +887,9 @@ window.__ModuleLoader__.load({
       activeMatchBorder: '#f6c453',
       activeMatchColorOverviewRuler: '#f6c453',
     });
+    // @client-src:end
+    const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
+    const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
     const SETTINGS_DEFAULTS = Object.freeze({
       defaultBaudRate: DEFAULT_BAUD_RATE,
       maxLines: 100000,
@@ -8991,6 +8995,7 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
       return xtermModulePromise;
     }
 
+    // @client-src:model/ssh-terminal-viewport
     const EMPTY_TERMINAL_VIEW_STATE = Object.freeze({
       searchOpen: false,
       query: '',
@@ -9676,6 +9681,7 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         }
       }
     }
+    // @client-src:end
 
     /** Human-readable owner/waiting label for the terminal status bar. */
     function terminalInputStatusLabel(t, input) {

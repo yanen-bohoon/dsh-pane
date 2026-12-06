@@ -1,0 +1,46 @@
+# Verification — Issue 0030
+
+- **Issue:** [0030 — Client 状态层拆分（S1：管线 + SshTerminalViewport）](../issues/0030-client-state-module-seam.md)
+- **Date:** 2026-12-06
+- **Environment:** DSH Desktop, Windows 10/11 x64, Node.js v24.15.0
+
+## Automated checks
+
+`npm test` passed 554/554（此前 548），新增 6 条：
+
+- `test/client-src-drift.test.mjs`（1 条）：对每个 `CLIENT_REGIONS` 重新渲染源模块并与 `client.js`
+  生成区逐行比较；不一致即失败并提示 `node scripts/build-client.mjs`。
+- `test/ssh-terminal-viewport-unit.test.mjs`（5 条）：直接 `import` `client-src/model/ssh-terminal-viewport.js`
+  - 构造校验：缺 terminal / 缺可 resize 的 model 抛 `TypeError`。
+  - 搜索：`openSearch()` 改状态；`setQuery('boom')` 调注入的 search adapter；清空查询清装饰。
+  - 快捷键策略：Ctrl+F 不被吞；Ctrl+Shift+F 打开搜索并 `preventDefault`；Tab 不被吞。
+  - 复制：走注入的 clipboard，状态置 `copied`。
+  - dispose 后不再消费按键、复制返回 false。
+
+`node scripts/build-client.mjs` 连续运行两次，第二次输出 `client.js generated regions already up to date`。
+
+## Real environment
+
+不涉及硬件。Client 侧改动只做自动化验证，未在 DSH 内做人工点击验收。
+
+## DSH activation
+
+纯 Client 源组织方式的变化，构建产物仍是单个 `client.js`；无 manifest、路由或权限变化。
+重载插件即生效。本轮未做安装包升级验证。
+
+## Human observation guarantee
+
+不适用：本切片不触碰会话、缓冲或烧录路径，`SshTerminalViewport` 只负责 xterm 视口的 resize、
+搜索、复制粘贴与快捷键策略；人类可见行为与改动前一致（由既有 `client.test.mjs` 覆盖）。
+
+## Behaviour preserved
+
+- `client.js` 仍是单文件 bundle，`window.__ModuleLoader__.load({ id, factory })` 入口不变。
+- 生成区内容与搬迁前逐字等价（仅去掉 `export`、加回工厂缩进）。
+- 常量仍只有一份：原 876–888 行的 4 个常量已由 `client-src/lib/ssh-terminal-viewport-constants.js` 生成。
+
+## Caveats
+
+- S1 只覆盖 704 行（`SshTerminalViewport` 及其依赖）。`SerialLogModel`（4,017 行）等五个单元仍在
+  `client.js` 内，按 issue 的分阶段计划留到 S2 / S3。
+- `client.js` 行数没有下降（12,881 → 12,886）：搬移不是删代码，收益是「源模块可直接 import 测试」。

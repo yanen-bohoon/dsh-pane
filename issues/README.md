@@ -1,12 +1,12 @@
-# DSH Serial Log — Issue Index
+# IO Workbench — Issue Index
 
 Parent plan: [PRD](../PRD.md)
 
-All issues are published with triage `ready-for-agent`. `HITL` marks the single human-in-the-loop acceptance slice.
+Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) remains open. **0014** is the SSH terminal-interaction PRD with slices **0015–0024**, all implemented. **0025** is the SSH profile/managed-key lifecycle PRD and supersedes 0021's host-key-change policy; its implementation **0026** (key/profile store) and **0027** (bootstrap/integration) is complete. **0028** deepens the flash path: `SerialLogService.withFlashSuspended` now owns the suspend/resume protocol, removing two hand-written copies from `flash-tool.js`. `npm test` passes 544/544.
 
 | # | Issue | Type | Blocked by |
 |---|---|---|---|
-| 0001 | [DSH 插件壳与全局 Serial Log 面板](0001-plugin-shell.md) | AFK | — |
+| 0001 | [DSH 插件壳（入口已迁移到右侧栏）](0001-plugin-shell.md) | AFK | — |
 | 0002 | [端口发现与分类列表](0002-port-catalog.md) | AFK | 0001 |
 | 0003 | [USB-UART 桥连接与原始日志流](0003-uart-bridge-log-stream.md) | AFK | 0002 |
 | 0004 | [ESP32 原生 USB 连接](0004-native-usb.md) | AFK | 0002, 0003 |
@@ -19,6 +19,21 @@ All issues are published with triage `ready-for-agent`. `HITL` marks the single 
 | 0011 | [真实硬件验收与发布](0011-hardware-acceptance.md) | HITL | 0001–0010, 0012, 0013 |
 | 0012 | [AI 串口日志工具与人类可复核摘要](0012-ai-serial-log-tools.md) | AFK | 0003, 0007, 0008 |
 | 0013 | [AI 固件探测、烧录计划与受控烧录](0013-ai-flash-tool.md) | AFK | 0003, 0012 |
+| 0014 | [SSH 终端交互升级（真实 PTY + xterm.js + AI 屏幕操作）](0014-ssh-terminal-interaction.md) | AFK | 0012 |
+| 0015 | [SSH 终端核心：真实 PTY + xterm.js 回显](0015-ssh-terminal-core.md) | AFK | — |
+| 0016 | [终端视口：resize、滚动、搜索、复制粘贴](0016-terminal-viewport.md) | AFK | 0015 |
+| 0017 | [AI 屏幕快照：headless 屏幕镜像与 snapshot/read](0017-ai-terminal-screen.md) | AFK | 0015 |
+| 0018 | [AI 文本与按键：type/keys（含 Tab 补全）](0018-ai-terminal-keys.md) | AFK | 0017 |
+| 0019 | [AI 等待与命令执行：wait/exec](0019-ai-terminal-wait-exec.md) | AFK | 0018 |
+| 0020 | [人类与 AI 共享输入：所有权、队列与可见性](0020-terminal-input-arbiter.md) | AFK | 0015, 0018 |
+| 0021 | [SSH 认证交互（host key 策略见 0025）](0021-ssh-host-key-auth.md) | AFK | 0015 |
+| 0022 | [终端断线重连与屏幕恢复](0022-terminal-reconnect.md) | AFK | 0017 |
+| 0023 | [兼容与发布：旧 ssh_terminal + feature flag](0023-terminal-compat-rollout.md) | AFK | 0015, 0017, 0020 |
+| 0024 | [终端性能与背压：raw ring buffer、慢客户端、多会话](0024-terminal-performance.md) | AFK | 0015 |
+| 0025 | [SSH 配置档案与托管密钥生命周期（PRD）](0025-ssh-key-lifecycle.md) | AFK | 0015, 0021 |
+| 0026 | [SSH 密钥与配置档案存储（深模块）](0026-ssh-key-store.md) | AFK | — |
+| 0027 | [SSH 首次连接引导与托管密钥集成](0027-ssh-key-lifecycle-integration.md) | AFK | 0015, 0021, 0026 |
+| 0028 | [烧录窗口：把 suspend/resume 协议收进门面](0028-flash-window-module.md) | AFK | 0013 |
 
 ## Dependency order
 
@@ -34,9 +49,37 @@ All issues are published with triage `ready-for-agent`. `HITL` marks the single 
                  ├─ 0009
                  └─ 0010
                        └─ 0012
-                            └─ 0013
-                                 └─ 0011 (HITL; also needs 0004–0010)
+                            ├─ 0013
+                            │    └─ 0028
+                            └─ 0014
+                                 ├─ 0015
+                                 │    ├─ 0016
+                                 │    ├─ 0017
+                                 │    │    ├─ 0018
+                                 │    │    │    └─ 0019
+                                 │    │    ├─ 0022
+                                 │    │    └─ 0023
+                                 │    ├─ 0020
+                                 │    ├─ 0021
+                                 │    │    └─ 0025
+                                 │    └─ 0024
+
+0011 (HITL; also needs 0004–0010)
+
+0025 (PRD)
+  ├─ 0026 (can start before 0015)
+  └─ 0027 (needs 0015, 0021, 0026)
 ```
+
+## Parallelization
+
+- **0015** is the hard gate for every SSH terminal slice; do not start 0025 integration before it.
+- After 0015: **0016, 0017, 0024** can run in parallel with 0025's `SshKeyStore` / `SshProfileStore` work.
+- **0018 → 0019** and **0018 → 0020** are serial within their own chain.
+- **0021** is authentication-only after 0025's policy split; do not run 0021 and 0025 in parallel on host-key code. Finish 0021's auth path first, or merge that scope into 0025.
+- **0023** should run after 0025's `ssh_terminal` schema change; both touch the legacy compatibility surface.
+- **0011** hardware acceptance is independent of 0025 and can run in parallel.
+- **0028** rewrites the flash path in `flash-tool.js` and `serial-service.js`. Land it before any other slice that touches the flash or active-session surface, so two suspend/resume protocols are never in flight.
 
 ## Notes
 

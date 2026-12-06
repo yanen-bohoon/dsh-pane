@@ -6,7 +6,7 @@
 - 目标：Mac 生产机（别名 `mac-production`）
 
 ```text
-pluginVersion: 0.3.0
+pluginVersion: 0.4.0
 dshVersion: unknown
 windows: yes
 targetAlias: mac-production

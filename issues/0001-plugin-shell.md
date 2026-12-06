@@ -4,6 +4,8 @@
 - **Type:** AFK
 - **Triage:** ready-for-agent
 
+> **入口已被取代（v0.3）**：本 slice 的左侧栏入口/主区域全局面板已改为右侧栏「IO 工作台」tab + 会话标题栏按钮；保留此 issue 作为插件壳与元数据的历史记录。
+
 ## What to build
 
 交付一个可安装的 DSH bundle 插件壳：Host 半提供插件生命周期，Client 半在左侧栏注册 Serial Log 入口，并在主区域注册同名全局面板。面板先显示空状态和连接指引，不包含真实串口访问。插件需要带中英文标题、描述、图标和详情文档，安装后在 Plugins 页面可见。

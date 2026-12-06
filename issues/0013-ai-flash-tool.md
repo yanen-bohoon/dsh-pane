@@ -1,4 +1,4 @@
-# 0013 — AI 固件探测、烧录计划与同权烧录
+# 0013 鈥?AI 鍥轰欢鎺㈡祴銆佺儳褰曡鍒掍笌鍚屾潈鐑у綍
 
 - **Parent:** [PRD](../PRD.md)
 - **Type:** AFK
@@ -6,48 +6,18 @@
 
 ## What to build
 
-为 AI 增加与人类同权的 `serial_flash` 工具，使用 ESP32 串口下载能力，同时保持人类可观察的同一 Host 会话：
+涓?AI 澧炲姞涓庝汉绫诲悓鏉冪殑 `serial_flash` 宸ュ叿锛屼娇鐢?ESP32 涓插彛涓嬭浇鑳藉姏锛屽悓鏃朵繚鎸佷汉绫诲彲瑙傚療鐨勫悓涓€ Host 浼氳瘽锛?
+- `probe`锛氳皟鐢?`esptool` 鎺㈡祴鑺墖鍨嬪彿銆丮AC銆丗lash 淇℃伅銆?- `plan`锛氳鍙栫敤鎴锋槑纭粰鍑虹殑鍥轰欢鏂囦欢锛岃绠?SHA-256/澶у皬锛岀敓鎴愮鍙ｃ€佽姱鐗囥€佹尝鐗圭巼銆佸亸绉诲拰瀹屾暣鍙傛暟缁勬垚鐨勭儳褰曡鍒掞紝涓嶆墽琛屽啓鎿嶄綔銆?- `flash`锛氭牎楠岄€氳繃鍚庣洿鎺ユ墽琛?`esptool write_flash`锛屼笉闇€瑕佸鎵广€傛墽琛屽墠璋冪敤 `SerialSession.suspendForFlash()` 鏆傚仠鐗╃悊涓插彛璇诲彇浣嗕繚鐣欏悓涓€ session id/缂撳啿/WebSocket 璁㈤槄锛沞sptool stdout/stderr 閫愯鍐欏洖鍚屼竴 `LogRingBuffer`锛岃甯?`source:'flash'`锛涚粨鏉熷悗 `resumeAfterFlash()` 閲嶆柊鎵撳紑鍘熺鍙ｅ苟缁х画鏃ュ織銆?- `erase`锛氱嫭绔?action锛岀洿鎺ユ墽琛?`esptool erase_flash`锛屼笉浼氫綔涓?`flash` 鐨勯粯璁ゅ壇浣滅敤銆?- 鐑у綍鍚庢姤鍛婃湁闄愯緭鍑恒€侀€€鍑虹爜銆佽€楁椂鍜屾牎楠岀粨鏋滐紱浜虹被闈㈡澘鍜?AI `serial_log` 宸ュ叿濮嬬粓璇诲彇鍚屼竴涓€昏緫浼氳瘽鍜岀紦鍐插尯銆?- 娌℃湁娲诲姩 Serial Log 浼氳瘽鏃惰繑鍥炩€滆鍏堢敤 `serial_session` 鎴栭潰鏉胯繛鎺ヨ澶団€濓紝涓嶈嚜鍔ㄦ墦寮€鏂颁細璇濓紱涓嶈兘鍑虹幇 AI/esptool 鍗曠嫭鍗犵敤 COM 鍙ｅ鑷翠汉绫诲け鍘昏瀵熸潈銆?
+宸ュ叿鍙傛暟鍜岃竟鐣岋細
 
-- `probe`：调用 `esptool` 探测芯片型号、MAC、Flash 信息。
-- `plan`：读取用户明确给出的固件文件，计算 SHA-256/大小，生成端口、芯片、波特率、偏移和完整参数组成的烧录计划，不执行写操作。
-- `flash`：校验通过后直接执行 `esptool write_flash`，不需要审批。执行前调用 `SerialSession.suspendForFlash()` 暂停物理串口读取但保留同一 session id/缓冲/WebSocket 订阅；esptool stdout/stderr 逐行写回同一 `LogRingBuffer`，行带 `source:'flash'`；结束后 `resumeAfterFlash()` 重新打开原端口并继续日志。
-- `erase`：独立 action，直接执行 `esptool erase_flash`，不会作为 `flash` 的默认副作用。
-- 烧录后报告有限输出、退出码、耗时和校验结果；人类面板和 AI `serial_log` 工具始终读取同一个逻辑会话和缓冲区。
-- 没有活动 Serial Log 会话时返回“请先用 `serial_session` 或面板连接设备”，不自动打开新会话；不能出现 AI/esptool 单独占用 COM 口导致人类失去观察权。
-
-工具参数和边界：
-
-- 参数包括 `action`、`firmwarePath`、`portStableId/path`、`expectedChip`、`baudRate`、`offset`（或明确的写 flash 参数列表）、`eraseAfter`/`verify` 等。
-- `firmwarePath` 必须是用户明确提供或构建产物路径；未知路径/目录/空文件拒绝。
-- 不猜测 Flash 偏移；缺失或非法偏移返回 `flash/invalid-plan`。
-- 期望芯片与实际探测不一致时中止，返回 `flash/chip-mismatch`。
-- esptool 缺失返回 `flash/esptool-missing`，并给出安装/配置提示。
-- 所有命令以参数数组传给子进程，不经过 shell 拼接；超时和取消必须终止子进程。
-- 无审批门槛；AI 与人类同权，只要校验通过就直接写 Flash。
-- 工具结果有界，不把完整 esptool 输出塞入模型上下文；保留关键错误和尾部。
-
+- 鍙傛暟鍖呮嫭 `action`銆乣firmwarePath`銆乣portStableId/path`銆乣expectedChip`銆乣baudRate`銆乣offset`锛堟垨鏄庣‘鐨勫啓 flash 鍙傛暟鍒楄〃锛夈€乣eraseAfter`/`verify` 绛夈€?- `firmwarePath` 蹇呴』鏄敤鎴锋槑纭彁渚涙垨鏋勫缓浜х墿璺緞锛涙湭鐭ヨ矾寰?鐩綍/绌烘枃浠舵嫆缁濄€?- 涓嶇寽娴?Flash 鍋忕Щ锛涚己澶辨垨闈炴硶鍋忕Щ杩斿洖 `flash/invalid-plan`銆?- 鏈熸湜鑺墖涓庡疄闄呮帰娴嬩笉涓€鑷存椂涓锛岃繑鍥?`flash/chip-mismatch`銆?- esptool 缂哄け杩斿洖 `flash/esptool-missing`锛屽苟缁欏嚭瀹夎/閰嶇疆鎻愮ず銆?- 鎵€鏈夊懡浠や互鍙傛暟鏁扮粍浼犵粰瀛愯繘绋嬶紝涓嶇粡杩?shell 鎷兼帴锛涜秴鏃跺拰鍙栨秷蹇呴』缁堟瀛愯繘绋嬨€?- 鏃犲鎵归棬妲涳紱AI 涓庝汉绫诲悓鏉冿紝鍙鏍￠獙閫氳繃灏辩洿鎺ュ啓 Flash銆?- 宸ュ叿缁撴灉鏈夌晫锛屼笉鎶婂畬鏁?esptool 杈撳嚭濉炲叆妯″瀷涓婁笅鏂囷紱淇濈暀鍏抽敭閿欒鍜屽熬閮ㄣ€?
 ## User stories
 
-Covers 57–70 and 73.
+Covers 57鈥?0 and 73.
 
 ## Acceptance criteria
 
-- [ ] `probe` 返回芯片、MAC、Flash 信息；无 esptool 时返回明确错误。
-- [ ] `plan` 返回固件哈希、大小、端口、芯片、偏移和完整命令预览，且不访问串口。
-- [ ] `flash` 不需要审批、不需要 `exec.agent`、不调用 `service.requestApproval`；校验通过后直接执行。
-- [ ] Host 在同一个逻辑会话内 `suspendForFlash()`，esptool 输出实时写回同一缓冲区（`source:'flash'`），人类面板和 AI `serial_log` 都能读到。
-- [ ] `resumeAfterFlash()` 重新打开原端口并继续串口日志；人类全程保持面板观察，不出现 COM 被 AI 独占的空窗。
-- [ ] AI 的 plan/start/success/failure/resume 事件以 `source:'agent'` 时间线写入同一缓冲区，人类面板和 `serial_log` 都可读。
-- [ ] `SerialSession` 的 id、缓冲和 WebSocket 订阅在 suspend/resume 前后保持不变；AI 工具不能绕过 Host 另开串口/esptool 进程。
-- [ ] AI 工具超时、异常或会话断开时仍执行 `resumeAfterFlash()`（finally 路径），人类看到恢复或明确错误。
-- [ ] 面板在 `flashing`/`resuming` 状态保持日志视口和会话，不自动卸载、不清空已有日志。
-- [ ] `erase` 是独立 action，不能由 `flash` 隐式触发。
-- [ ] 芯片不匹配、偏移非法、固件不存在、esptool 缺失、端口占用都有独立错误码。
-- [ ] 烧录后自动恢复串口并抓取启动日志，失败时保留可诊断信息。
-- [ ] 工具描述明确“AI 与人类同权，无审批；烧录输出对人类和 AI 可读”。
-- [ ] 单元测试覆盖四个 action、直接执行、无审批调用、suspend/resume、flash 输出写回、命令参数、错误码、超时清理。
-- [ ] 不把固件内容或完整烧录日志写入 Session log；只返回有界摘要。
-
+- [ ] `probe` 杩斿洖鑺墖銆丮AC銆丗lash 淇℃伅锛涙棤 esptool 鏃惰繑鍥炴槑纭敊璇€?- [ ] `plan` 杩斿洖鍥轰欢鍝堝笇銆佸ぇ灏忋€佺鍙ｃ€佽姱鐗囥€佸亸绉诲拰瀹屾暣鍛戒护棰勮锛屼笖涓嶈闂覆鍙ｃ€?- [ ] `flash` 涓嶉渶瑕佸鎵广€佷笉闇€瑕?`exec.agent`銆佷笉璋冪敤 `service.requestApproval`锛涙牎楠岄€氳繃鍚庣洿鎺ユ墽琛屻€?- [ ] Host 鍦ㄥ悓涓€涓€昏緫浼氳瘽鍐?`suspendForFlash()`锛宔sptool 杈撳嚭瀹炴椂鍐欏洖鍚屼竴缂撳啿鍖猴紙`source:'flash'`锛夛紝浜虹被闈㈡澘鍜?AI `serial_log` 閮借兘璇诲埌銆?- [ ] `resumeAfterFlash()` 閲嶆柊鎵撳紑鍘熺鍙ｅ苟缁х画涓插彛鏃ュ織锛涗汉绫诲叏绋嬩繚鎸侀潰鏉胯瀵燂紝涓嶅嚭鐜?COM 琚?AI 鐙崰鐨勭┖绐椼€?- [ ] AI 鐨?plan/start/success/failure/resume 浜嬩欢浠?`source:'agent'` 鏃堕棿绾垮啓鍏ュ悓涓€缂撳啿鍖猴紝浜虹被闈㈡澘鍜?`serial_log` 閮藉彲璇汇€?- [ ] `SerialSession` 鐨?id銆佺紦鍐插拰 WebSocket 璁㈤槄鍦?suspend/resume 鍓嶅悗淇濇寔涓嶅彉锛汚I 宸ュ叿涓嶈兘缁曡繃 Host 鍙﹀紑涓插彛/esptool 杩涚▼銆?- [ ] AI 宸ュ叿瓒呮椂銆佸紓甯告垨浼氳瘽鏂紑鏃朵粛鎵ц `resumeAfterFlash()`锛坒inally 璺緞锛夛紝浜虹被鐪嬪埌鎭㈠鎴栨槑纭敊璇€?- [ ] 闈㈡澘鍦?`flashing`/`resuming` 鐘舵€佷繚鎸佹棩蹇楄鍙ｅ拰浼氳瘽锛屼笉鑷姩鍗歌浇銆佷笉娓呯┖宸叉湁鏃ュ織銆?- [ ] `erase` 鏄嫭绔?action锛屼笉鑳界敱 `flash` 闅愬紡瑙﹀彂銆?- [ ] 鑺墖涓嶅尮閰嶃€佸亸绉婚潪娉曘€佸浐浠朵笉瀛樺湪銆乪sptool 缂哄け銆佺鍙ｅ崰鐢ㄩ兘鏈夌嫭绔嬮敊璇爜銆?- [ ] 鐑у綍鍚庤嚜鍔ㄦ仮澶嶄覆鍙ｅ苟鎶撳彇鍚姩鏃ュ織锛屽け璐ユ椂淇濈暀鍙瘖鏂俊鎭€?- [ ] 宸ュ叿鎻忚堪鏄庣‘鈥淎I 涓庝汉绫诲悓鏉冿紝鏃犲鎵癸紱鐑у綍杈撳嚭瀵逛汉绫诲拰 AI 鍙鈥濄€?- [ ] 鍗曞厓娴嬭瘯瑕嗙洊鍥涗釜 action銆佺洿鎺ユ墽琛屻€佹棤瀹℃壒璋冪敤銆乻uspend/resume銆乫lash 杈撳嚭鍐欏洖銆佸懡浠ゅ弬鏁般€侀敊璇爜銆佽秴鏃舵竻鐞嗐€?- [ ] 涓嶆妸鍥轰欢鍐呭鎴栧畬鏁寸儳褰曟棩蹇楀啓鍏?Session log锛涘彧杩斿洖鏈夌晫鎽樿銆?
 ## Blocked by
 
 - [0003](0003-uart-bridge-log-stream.md)
@@ -55,4 +25,4 @@ Covers 57–70 and 73.
 
 ## Implementation status
 
-Implemented with the host-owned observation model and human-equal privileges: `serial_flash` plan/probe/flash/erase, direct execution with no approval gate, suspend/resume of the same SerialSession, esptool output and AI timeline events written to the shared buffer with `source` markers, and `finally` resume. Production serial I/O now runs through a forked worker process so native USB handles are released on close; COM18 three-cycle open/close lifecycle and real probe/flash passed live. `npm test` passes 210/210. See [verification](../docs/VERIFICATION-0013.md). Broader hardware matrix remains for issue 0011.
+Implemented with the host-owned observation model and human-equal privileges: `serial_flash` plan/probe/flash/erase, direct execution with no approval gate, suspend/resume of the same SerialSession, esptool output and AI timeline events written to the shared buffer with `source` markers, and `finally` resume. Production serial I/O now runs through a forked worker process so native USB handles are released on close; COM18 three-cycle open/close lifecycle and real probe/flash passed live. `npm test` passed 210/210 at slice completion (current suite: 450/450). See [verification](../docs/VERIFICATION-0013.md). Broader hardware matrix remains for issue 0011.

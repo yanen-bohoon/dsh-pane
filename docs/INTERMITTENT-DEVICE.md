@@ -1,5 +1,7 @@
 # 间歇在线串口设备适配方案
 
+**Status:** implemented in v0.4.0. This document remains the design/rationale reference.
+
 **对象**：发送机等“大部分时间深睡、定期唤醒、USB 原生串口随之消失/重新枚举”的设备。  
 **目标**：设备离线是正常状态，不是错误；面板和 AI 会话应跨离线保持，设备重新出现后自动恢复。
 

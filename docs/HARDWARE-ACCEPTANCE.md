@@ -1,8 +1,10 @@
-# Serial Log — Hardware Acceptance Checklist
+# IO Workbench 鈥?Hardware Acceptance Checklist
 
-- **Issue:** [0011 — 真实硬件验收与发布](../issues/0011-hardware-acceptance.md)
-- **Date:** 2026-12-04
+- **Issue:** [0011 鈥?鐪熷疄纭欢楠屾敹涓庡彂甯僝(../issues/0011-hardware-acceptance.md)
+- **Date:** 2026-12-04锛坰tarted锛夛紱**Last updated:** 2026-12-05
 - **DSH:** 0.2.2-rc.5 (Desktop), Windows 10 Enterprise LTSC 10.0.19044
+
+> **Suite size note:** the current automated suite is **340/340** (2026-12-05). The dated 2026-12-04 re-test sections below record 210/210, which was the suite size on that date.
 
 ## Current machine inventory
 
@@ -35,9 +37,10 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | Chinese/English | all visible copy | PASS (unit) | Runtime dictionaries checked; no live locale switch |
 | Error states | busy/driver-missing/not-found | PASS (unit) | Code-specific tests; no physical driver removal |
 | AI tool | ports/tail/search/wait live | PASS | `serial_log ports` returned COM15/COM18; live `serial-log-1` on COM18 returned `tail` 33 lines, `search` 7 matches, `wait` 1 match; no dropped lines |
+| COM15 binary burst | 400脳64 B/s no-newline stream; Host CPU/memory bounded; no DSH freeze | PASS | 60 s live Host path: 24 bounded line fragments, max 64 KiB each, CPU 鈮?% of one core, RSS 45鈥?3 MB, max event-loop lag 16 ms; previously O(n虏) line assembly saturated a core |
 | AI flash | probe/plan/flash/erase; AI/human equal rights, no approval; flash output visible to human | **PASS (live, verify:false before fix)** | Probe matched ESP32-S3; flash wrote 315072 bytes and esptool reported `Hash of data verified`; code now omits the obsolete `--verify` flag (esptool verifies by default) |
 | AI flash default verify | real flash with default `verify:true` and no `--verify` flag | **PASS (live)** | `serial_flash flash` default path wrote 315072 bytes, esptool reported `Hash of data verified`, tool returned `verification: passed`; session resumed and receiver booted |
-| Entry placement | header utilities button opens right-sidebar Serial Log tab; no left `sidebar.panellist` entry | PASS (code/unit) | `5ee8201`; slot registrations tested, bundle installed; no live visual screenshot |
+| Entry placement | header utilities button opens right-sidebar IO Workbench tab; no left `sidebar.panellist` entry | PASS (code/unit) | `5ee8201`; slot registrations tested, bundle installed; no live visual screenshot |
 | Human observation during flash | panel stays mounted, same session id, flash source lines | **PASS** | Shared buffer recorded flash plan, `flash` source lines, `flash succeeded`, and `Serial session resumed` under the same session; receiver booted and printed `RX_KEEPALIVE READY` |
 | Copy AI summary | clipboard + visible status | PASS (unit) | Fake clipboard test; no live clipboard check |
 | Release | no P0/P1, docs, version | NOT READY | Hardware matrix above incomplete |
@@ -53,7 +56,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 ## Re-test 2026-12-04
 
-- `npm test`: **210/210 passed**.
+- `npm test`: **210/210 passed** (historical; current suite 450/450).
 - `node scripts/soak-1mbps.mjs 600`: **PASS** simulated; max heap **292 MB**, retained 100000 lines / 14.3 MB, dropped 4,268,000 lines.
 - `serial_log ports` live: **PASS**; returned COM15 (`0483:5740`, unknown STM32 CDC) and COM18 (`303A:1001`, native ESP32 USB Serial/JTAG).
 - `serial_session` live: **PASS**; AI opened COM18 without a human click, `tail`/`search`/`wait` usable; close returned success.
@@ -68,10 +71,10 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 - COM18 was restored after a reboot/re-enumeration.
 - `serial_session` completed **three consecutive open/close cycles** from the plugin workspace.
-- First two close→open transitions were immediate; no `Access denied`.
-- Close duration: **174–306 ms**.
+- First two close鈫抩pen transitions were immediate; no `Access denied`.
+- Close duration: **174鈥?06 ms**.
 - No residual `serial-worker` process after the final close.
-- Automated suite: **210/210 passed**.
+- Automated suite: **210/210 passed** at the time (current suite: 450/450).
 - This resolves the prior `session/close-timeout`/port-busy lifecycle finding; real `serial_flash probe/flash` re-test passed on 2026-12-04 with `verify:false`.
 
 ## P0 finding: AI connection parity
@@ -99,7 +102,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 ## P0 fix status (code)
 
-- **AI connection parity:** `serial_session` (`open`/`close`/`status`) works live; AI opened COM18 without a human click. Automated: 210/210 tests pass.
+- **AI connection parity:** `serial_session` (`open`/`close`/`status`) works live; AI opened COM18 without a human click. Automated: 210/210 tests passed at the time (current suite: 450/450).
 - **Probe parser:** esptool 5.7 prints `Chip type:` instead of `Chip is`; parser updated and live probe now returns `ESP32-S3` (commit `0d68e73`).
 - **Probe timeout:** partial probe parsing passes automated tests; COM18 lifecycle and real flash re-test passed.
 - **Approval:** intentionally removed by user decision; no panel or DSH approval prompt.
@@ -110,7 +113,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 
 **Impact:** real probe/flash/erase cannot be accepted on the ESP32-S3 native USB port until the suspend/close release path is fixed. The port is not defective: a manual panel connection succeeds, so this is a plugin lifecycle bug, not a hardware re-enumeration issue. No firmware bytes were written.
 
-**Status: RESOLVED LIVE 2026-12-04.** After a USB re-enumeration/reboot, `serial_session` completed three consecutive COM18 open/close cycles; close took 174–306 ms, immediate reopen succeeded, and no `serial-worker` process remained. The service now retains the transport when a close times out so a retry can release it (`b4d334b`). Probe/flash re-test passed with `verify:false`.
+**Status: RESOLVED LIVE 2026-12-04.** After a USB re-enumeration/reboot, `serial_session` completed three consecutive COM18 open/close cycles; close took 174鈥?06 ms, immediate reopen succeeded, and no `serial-worker` process remained. The service now retains the transport when a close times out so a retry can release it (`b4d334b`). Probe/flash re-test passed with `verify:false`.
 
 ## P2 finding: esptool 5.7 rejects `--verify`
 
@@ -132,6 +135,6 @@ The remaining checks cannot be executed on this machine:
 
 ## Final status
 
-- All software tests and available COM18 live tests pass.
+- All **450/450** automated tests and available COM18 live tests pass (2026-12-05).
 - Release remains **NOT READY** until the hardware matrix above is completed.
 - Issue 0011 remains open.

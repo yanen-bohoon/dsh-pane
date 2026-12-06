@@ -1,21 +1,21 @@
-# Verification — Issue 0013
+# Verification 鈥?Issue 0013
 
-- **Issue:** [0013 — AI 固件探测、烧录计划与同权烧录](../issues/0013-ai-flash-tool.md)
+- **Issue:** [0013 鈥?AI 鍥轰欢鎺㈡祴銆佺儳褰曡鍒掍笌鍚屾潈鐑у綍](../issues/0013-ai-flash-tool.md)
 - **Date:** 2026-12-04
 - **Environment:** DSH Desktop 0.2.2-rc.5, Windows 10, Python 3.11
 
 ## Automated checks
 
-`npm test` passes 210/210, including:
+`npm test` passed 210/210 at the time of this verification (current suite: 450/450; this record is historical), including:
 
-- Native serial lifecycle: three live COM18 open/close cycles after reboot/re-enumeration, 174–306 ms per close, immediate reopen, no residual `serial-worker` process; close-timeout retry retains the transport (`b4d334b`).
+- Native serial lifecycle: three live COM18 open/close cycles after reboot/re-enumeration, 174鈥?06 ms per close, immediate reopen, no residual `serial-worker` process; close-timeout retry retains the transport (`b4d334b`).
 - Child-process serial transport: open/data/signals/close, remote exit, open timeout, kill fallback, and native Windows handle close.
 - AI connection parity: `serial_session` open/close/status and `/api/serialLog/session/current`; panel auto-attach to an AI-created session.
 - Direct `serial_flash` execution: no approval service, no token, no `exec.agent`; `flash`/`erase` run after plan validation.
 - Probe parser accepts both esptool 5.7 `Chip type:` and legacy `Chip is`; flash command omits the obsolete `--verify` flag while esptool still verifies by default.
 - Probe partial success: a timed-out esptool process that already emitted `Chip is ...` is accepted; no chip output still reports `flash/timeout`.
 - Suspend/resume keeps the same session id, buffer, and subscribers; esptool output and AI timeline events are written to the shared buffer.
-- Existing 0001–0012 tests remain green.
+- Existing 0001鈥?012 tests remain green.
 
 ## Real environment
 

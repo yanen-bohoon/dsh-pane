@@ -4,9 +4,11 @@ A Windows-first DeepSeek Harness (DSH) bundle for local serial ports and SSH rem
 
 ## Status
 
-The serial workbench and the SSH shared-terminal path are implemented: plugin shell, port discovery, multiple concurrent serial sessions, native USB reconnect, error diagnostics, bounded buffering and controls, ESP-IDF parsing/filters, settings persistence, keyboard/accessibility polish, the read-only AI `serial_log` tool, AI `serial_session` connection parity, AI/human-equal `serial_flash`, serial TX with text/HEX + inline CLI input, and SSH remote sessions shared between human and AI through the `ssh_terminal` tool.
+The serial workbench and the SSH shared-terminal path are implemented: plugin shell, port discovery, multiple concurrent serial sessions, native USB reconnect, error diagnostics, bounded buffering and controls, ESP-IDF parsing/filters, settings persistence, keyboard/accessibility polish, the read-only AI `serial_log` tool, AI `serial_session` connection parity, AI/human-equal `serial_flash`, serial TX with text/HEX + inline CLI input, intermittent-device presence handling, and SSH remote sessions shared between human and AI through the `ssh_terminal` tool.
 
-The visible product is **IO 工作台 / IO Workbench**. The internal package id remains `@local/dsh-serial-log` for link-install compatibility; it is not the product name.
+**Current version:** v0.4.0. Current automated suite: **472/472 passing**.
+
+The visible product is **IO 宸ヤ綔鍙?/ IO Workbench**. The internal package id remains `@local/dsh-serial-log` for link-install compatibility; it is not the product name.
 
 Issue 0011 remains the real-hardware acceptance/release gate for the serial matrix.
 
@@ -24,7 +26,18 @@ Install the local bundle from DSH's Plugins page using **Add plugin**, or point 
 
 The panel is the human-facing view; the `serial_log` Agent tool provides bounded read-only `ports`, `tail`, `search`, and `wait` access to the same serial buffer. `serial_session` lets AI open/close the same Host serial session as a human, and the panel auto-attaches to an AI-created session. `serial_flash` can probe/plan and directly flash or erase without approval, same as a human, while the Host suspends and resumes the same session so human and AI keep seeing the same live output. Hardware connection, flashing, and disconnect use the same service for both.
 
-SSH is a separate, explicitly remote-only terminal path: `ssh_terminal` lets AI open/list/write/read/wait/interrupt/close a persistent `ssh.exe` session, and the same session appears in the human IO Workbench rail/tabs. The transcript is shared and tagged human/agent/device. Authentication is key/agent only (`BatchMode=yes`), and there is no local shell, local PTY, or ConPTY path.
+SSH is a separate, explicitly remote-only terminal path: `ssh_terminal` lets AI open/list/snapshot/write/read/wait/interrupt/close a persistent SSH session, and the same session appears in the human IO Workbench rail/tabs. A headless `@xterm/headless` screen mirrors the exact PTY bytes behind the human xterm.js view: `snapshot` and `read` (default `mode:"screen"`) return bounded visible rows, cursor, dimensions, `altScreen`, and `title` with ANSI/OSC sequences stripped; `read` with `mode:"transcript"` keeps the legacy bounded line log. AI snapshots never open a second SSH connection. The transcript is shared and tagged human/agent/device. The human panel supports key/agent authentication and an optional in-memory password (used only for that live session, never persisted); the AI `ssh_terminal` path remains key/agent only (`BatchMode=yes`). There is no local shell, local PTY, or ConPTY path.
+
+### SSH terminal modes
+
+The human SSH login path has a runtime rollout switch persisted with the other settings (`sshTerminalMode` in `dsh.serial-log.settings.v1`). Change it in **Settings → SSH terminal mode**; no DSH restart or profile edit is required.
+
+- **`terminal`** (default): SSH login opens a real remote terminal session. The pane uses the xterm.js view, and the `ssh_terminal` tool can attach to the same session for `snapshot`/`type`/`keys`/`wait`/`exec`, while `read` with `mode:"transcript"` still returns the shared bounded line log.
+- **`legacy`**: SSH login uses the pre-terminal `serialLog/ssh/open` line-log path. The pane keeps the legacy transcript view and the original `ssh_terminal` `open/list/write/read/wait(query)/interrupt/close` semantics. `snapshot`/`type`/`keys`/screen-`wait`/`exec` are unavailable on a line-log session and return `ssh/screen-unavailable`.
+
+`terminal` is the shipped default; `legacy` is the explicit rollback for hosts or workflows that still depend on the old line log.
+
+The mode is evaluated for the next new SSH login. Open sessions are never converted: a terminal session stays on xterm.js and a legacy session stays on the line log until it is closed, and both remain visible and closable in the same rail, tabs, and split panes. Reconnecting an existing card keeps that card's original transport. If the Host predates the terminal route, terminal mode falls back to the legacy route automatically.
 
 `serial_flash` execution needs `esptool` available to the DSH Host (`python -m esptool`); `plan` works without it. The flashing workflow never lets AI open a separate COM port; AI and human have the same flash/erase rights with no approval prompt. Production serial I/O runs in a forked worker process so a native USB COM handle is released when the session is closed or suspended for esptool.
 
@@ -40,7 +53,7 @@ A sender that sleeps for minutes and lets native USB disappear is supported as a
 | `reconnectDelaysMs` | Discovery backoff, defaults to `[250,500,1000,2000,5000,10000]`. |
 | `waitForDeviceMs` | For open/flash only: `0` returns a pending session, a positive budget waits for discovery. |
 
-An intermittent session keeps its id, buffered lines, subscribers, and log filters while in `waiting-device`; `serial_log` `tail`/`search` keep reading the buffer, and `serial_session wait-online` waits for the next wake-up instead of repeatedly calling `open`. When the device reappears the session path is migrated (for example `COM18 → COM21`), a workflow event is written into the shared buffer, and the session reconnects. Multiple matching devices produce `ambiguous` rather than a guess. `serial_flash` returns `device/offline` immediately for an offline session (unless `waitForDeviceMs` is given) and `flash/device-lost` if the device disappears during a write.
+An intermittent session keeps its id, buffered lines, subscribers, and log filters while in `waiting-device`; `serial_log` `tail`/`search` keep reading the buffer, and `serial_session wait-online` waits for the next wake-up instead of repeatedly calling `open`. When the device reappears the session path is migrated (for example `COM18 鈫?COM21`), a workflow event is written into the shared buffer, and the session reconnects. Multiple matching devices produce `ambiguous` rather than a guess. `serial_flash` returns `device/offline` immediately for an offline session (unless `waitForDeviceMs` is given) and `flash/device-lost` if the device disappears during a write.
 
 ## Firmware Flashing
 
@@ -61,17 +74,19 @@ An intermittent session keeps its id, buffered lines, subscribers, and log filte
 ## Documents
 
 - [Product Requirements Document](PRD.md)
+- [Implementation detail](docs/DETAIL.md)
+- [Hardware acceptance checklist](docs/HARDWARE-ACCEPTANCE.md)
 - [Agent SSH acceptance tests](docs/AGENT-SSH-ACCEPTANCE.md)
 - [Issue Index](issues/README.md)
 
-## Planned Shape
+## Architecture
 
 - A DSH bundle with a Host half that owns serial-port and SSH terminal access.
 - A Client half that registers an **IO Workbench** tab in the right sidebar and a header utility button in the conversation title bar; the left-sidebar "more" entry is not used.
-- Multiple concurrent serial sessions plus SSH remote-login sessions in one shared session list, tab strip, and single / side-by-side / stacked pane layout.
+- Multiple concurrent serial sessions plus SSH remote-login sessions in one shared session list, tab strip, and single / side-by-side / stacked pane layout; cards show Agent/Human origin, collapse after connecting, and reuse past sessions from the history button beside **+**.
 - Raw serial log capture, host timestamps, filters, ESP-IDF parsing, serial transmit from a one-row composer or inline CLI, and a shared SSH transcript.
 - SSH only: no local shell, local PTY, or ConPTY.
 
 ## Next Step
 
-Complete the [issue 0011](issues/0011-hardware-acceptance.md) hardware acceptance matrix (ESP32-S3 dual USB, C3, CP2102, CH340, FTDI, Windows 10/11, hot-plug, 1 MB/s soak) and release v0.1.
+Complete the [issue 0011](issues/0011-hardware-acceptance.md) hardware acceptance matrix (ESP32-S3 dual USB, C3, CP2102, CH340, FTDI, Windows 10/11, hot-plug, 1 MB/s soak) and release v0.4.0.

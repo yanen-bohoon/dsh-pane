@@ -4,6 +4,8 @@
 - **Type:** AFK
 - **Triage:** ready-for-agent
 
+> **基线已扩展（v0.3）**：当前支持多个并发串口会话；本 slice 的单活动会话实现是历史基线。
+
 ## What to build
 
 打通第一条完整串口链路：Host 半通过串口传输抽象打开 CP210x/CH340 等 UART 桥端口，默认不拉 DTR/RTS；读取字节流，组装成行并批量推送到 Client。Client 半提供端口选择、波特率、连接/断开按钮和实时日志视口，显示主机时间戳、ANSI 颜色，并正确处理 CR/LF 和跨读取块 UTF-8。

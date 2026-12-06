@@ -1,6 +1,6 @@
 # IO 工作台 SSH Agent 验收测试
 
-版本：`0.3.0`  
+版本：`0.4.0`
 性质：**只由 AI Agent 执行的验收脚本**。不包含人类点击 UI、截图或手工输入步骤。  
 目标：在实际嵌入式 Linux 项目中，由 Agent 用 `ssh_terminal` 建立真实 SSH 远程会话，验证共享 transcript、连续命令、来源标记、中断、长输出、多会话隔离和错误处理。
 
@@ -425,7 +425,7 @@ verdict: PASS / FAIL / BLOCKED
 
 这些不是 Agent 测试失败项：
 
-- 只支持 key/agent 认证，不支持密码
+- AI `ssh_terminal` 只支持 key/agent 认证；人工面板支持可选的内存密码（不持久化）
 - 首次 host key 为 `accept-new`
 - 行转录，不是完整 xterm 屏幕
 - `vim`、`htop`、`less` 不保证显示

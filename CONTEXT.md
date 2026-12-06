@@ -9,6 +9,7 @@ IO Workbench（IO 工作台）的领域词汇。工程类技能在写 issue、�
 - **端口目录（PortCatalog）** — 枚举本机 COM 口并分类为原生 USB / UART 桥 / 未知串口，提供稳定身份 `stableId`。
 - **行装配（LineAssembler）** — 把字节流切成逻辑行，处理 CR/LF、跨块 UTF-8 与 ANSI 转义。
 - **环形缓冲（LogRingBuffer）** — 按行数与字节数双上限保存最近的日志，满了丢最旧行并累计丢弃数。
+- **ESP-IDF 解析（EspLogParser）** — 把一行日志拆成级别、设备时间、TAG 与消息；无法识别时原样返回。唯一实现在 `host/esp-log.js`，由 `scripts/sync-esp-log.mjs` 内联进 Client；改完必须重跑脚本并让漂移测试通过。
 - **来源标记（source）** — 每条日志行的归属：`serial`/`device`（设备）、`flash`（esptool）、`agent`（AI 时间线）、`human`（人工输入）。
 - **存在策略（presencePolicy）** — `strict`：设备消失即错误；`intermittent`：会话跨离线保留，进入 `waiting-device` 等待设备重新出现。
 

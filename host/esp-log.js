@@ -76,7 +76,7 @@ export function parseEspLogLine(text) {
  * Parse an array of line objects or strings.
  *
  * @param {unknown} lines
- * @returns {Array<ReturnType<typeof parseEspLogLine>>}
+ * @returns {object[]}
  */
 export function parseEspLog(lines) {
   if (typeof lines === 'string') return [parseEspLogLine(lines)];

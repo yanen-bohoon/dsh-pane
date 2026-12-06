@@ -69,16 +69,16 @@ Agent `ssh_terminal` was accepted separately on 2026-12-05, before this matrix c
 
 | Area | Check | Status |
 |---|---|---|
-| xterm.js view | real SSH session renders, resizes, scrolls | NOT RUN |
-| Tabs / split panes | single/split switch keeps sessions alive | NOT RUN |
-| Terminal search | open, match count, next/previous | NOT RUN |
-| Copy / paste | selection copy, bracketed paste, no implicit Enter | NOT RUN |
-| Themes | terminal colours readable in light and dark | NOT RUN |
-| SSH profiles | create / edit / delete | NOT RUN |
-| Managed key bootstrap | generate Ed25519, install `authorized_keys`, verify | NOT RUN |
-| askpass password | in-memory only, never written to settings or logs | NOT RUN |
-| Terminal archive | list, restore/delete, retention limit | NOT RUN |
-| Terminal shortcuts | Ctrl+Shift+C / V / F | NOT RUN |
+| xterm.js view | real SSH session renders, resizes, scrolls | PASS (2026-12-06) | real session rendered; resize reflowed; `seq 1 200` scrollback OK |
+| Tabs / split panes | single/split switch keeps sessions alive | FAIL (2026-12-06) | sessions survive the switch, but the orange/purple agent/human input colouring is lost and reverts to plain text |
+| Terminal search | open, match count, next/previous | FAIL (2026-12-06) | Ctrl+Shift+F opens no search box in either the serial log view or the SSH terminal |
+| Copy / paste | selection copy, bracketed paste, no implicit Enter | PASS (2026-12-06) | selection copy and bracketed paste verified; no implicit Enter |
+| Themes | terminal colours readable in light and dark | PASS (2026-12-06) | light/dark switch recolours the terminal; text stays readable |
+| SSH profiles | create / edit / delete | PARTIAL (2026-12-06) | create works; no entry point found for edit or delete |
+| Managed key bootstrap | generate Ed25519, install `authorized_keys`, verify | PASS (2026-12-06) | first-connect bootstrap completed and the session connected |
+| askpass password | in-memory only, never written to settings or logs | PASS (2026-12-06) | password used once for the session; not present in settings or logs |
+| Terminal archive | list, restore/delete, retention limit | FAIL (2026-12-06) | no archive entry point found; a session just closed during the test could not be located in history |
+| Terminal shortcuts | Ctrl+Shift+C / V / F | FAIL (2026-12-06) | C and V work; F opens no search |
 
 ## Required human steps before release
 

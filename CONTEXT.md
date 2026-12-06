@@ -22,6 +22,7 @@ IO Workbench（IO 工作台）的领域词汇。工程类技能在写 issue、�
 - **dev-auto** — 全局 host key 策略：指纹变化时自动更新并留下审计事件，不阻断连接。
 - **headless 屏幕（TerminalScreen）** — 终端会话维护的可见屏幕镜像（可见行、光标、尺寸、altScreen、title），同时支撑人类 xterm.js 视图与 AI `snapshot`。
 - **输入仲裁（TerminalInputArbiter）** — 人类与 agent 对同一终端的输入所有权、租约与队列。
+- **按键编码（terminal keys）** — 命名键到 xterm 字节的唯一映射表，源文件 `host/terminal-keys.js`，由构建脚本生成进 Client；`keysToBytes`（Buffer）留在 Host，`keyEventToBytes`（KeyboardEvent）两侧共用。
 
 ## 烧录
 

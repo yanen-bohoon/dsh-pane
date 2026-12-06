@@ -68,6 +68,10 @@ export const CLIENT_REGIONS = Object.freeze([
     file: 'client-src/model/port-list-model.js',
   }),
   Object.freeze({
+    id: 'host/terminal-keys',
+    file: 'host/terminal-keys.js',
+  }),
+  Object.freeze({
     id: 'model/serial-log-model',
     file: 'client-src/model/serial-log-model.js',
   }),

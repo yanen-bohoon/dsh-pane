@@ -2,7 +2,7 @@
 
 Parent plan: [PRD](../PRD.md)
 
-Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) remains open. **0014** is the SSH terminal-interaction PRD with slices **0015–0024**, all implemented. **0025** is the SSH profile/managed-key lifecycle PRD and supersedes 0021's host-key-change policy; its implementation **0026** (key/profile store) and **0027** (bootstrap/integration) is complete. **0028** deepens the flash path: `SerialLogService.withFlashSuspended` now owns the suspend/resume protocol, removing two hand-written copies from `flash-tool.js`. **0029** makes `host/esp-log.js` the single ESP-IDF parser, generated into `client.js` with a drift test. **0030** splits the Client state layer into `client-src/` sources generated into `client.js`: all six state classes (viewport, stores, `SerialLogModel`, `SshTerminalModel`) now live in real modules with direct-import tests. `npm test` passes 565/565.
+Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) remains open. **0014** is the SSH terminal-interaction PRD with slices **0015–0024**, all implemented. **0025** is the SSH profile/managed-key lifecycle PRD and supersedes 0021's host-key-change policy; its implementation **0026** (key/profile store) and **0027** (bootstrap/integration) is complete. **0028** deepens the flash path: `SerialLogService.withFlashSuspended` now owns the suspend/resume protocol, removing two hand-written copies from `flash-tool.js`. **0029** makes `host/esp-log.js` the single ESP-IDF parser, generated into `client.js` with a drift test. **0030** splits the Client state layer into `client-src/` sources generated into `client.js`: all six state classes (viewport, stores, `SerialLogModel`, `SshTerminalModel`) now live in real modules with direct-import tests. **0031** makes `host/terminal-keys.js` the single key table, generated into `client.js`. `npm test` passes 569/569.
 
 | # | Issue | Type | Blocked by |
 |---|---|---|---|
@@ -36,6 +36,7 @@ Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) rem
 | 0028 | [烧录窗口：把 suspend/resume 协议收进门面](0028-flash-window-module.md) | AFK | 0013 |
 | 0029 | [ESP-IDF 解析单一源：Host 与 Client 共用一份实现](0029-esp-log-single-source.md) | AFK | 0008 |
 | 0030 | [Client 状态层拆分（S1：管线 + SshTerminalViewport）](0030-client-state-module-seam.md) | AFK | — |
+| 0031 | [按键编码单一源：Host 与 Client 共用一张键表](0031-terminal-keys-single-source.md) | AFK | — |
 
 ## Dependency order
 
@@ -75,6 +76,8 @@ Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) rem
 0029 (needs 0008)
 
 0030 (Client state layer; independent)
+
+0031 (terminal key table; independent)
 ```
 
 ## Parallelization
@@ -88,6 +91,7 @@ Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) rem
 - **0028** rewrites the flash path in `flash-tool.js` and `serial-service.js`. Land it before any other slice that touches the flash or active-session surface, so two suspend/resume protocols are never in flight.
 - **0029** touches `host/esp-log.js`, the generated block in `client.js`, and `scripts/sync-esp-log.mjs`. Any change to ESP-IDF parsing goes through it first; rerun `node scripts/sync-esp-log.mjs` after editing the Host parser.
 - **0030** moves Client state classes into `client-src/`. Edit the source modules, never the generated regions in `client.js`, and rerun `node scripts/build-client.mjs`. S2 (the three stores and `SerialLogModel`) continues on the same pipeline and must land before any other work touches those classes.
+- **0031** makes `host/terminal-keys.js` the only key table. Edit it there, rerun `node scripts/build-client.mjs`, and keep `keysToBytes` (Buffer-specific) in `ssh-tool.js`.
 
 ## Notes
 

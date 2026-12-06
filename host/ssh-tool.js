@@ -1,5 +1,6 @@
 import { boundTerminalLines, sanitizeTerminalText, sanitizeTerminalTitle } from './terminal-text.js';
 import { execCommand, isValidRegexSource, waitForTerminal } from './terminal-wait.js';
+import { KEY_NAMES, normalizeKeyName } from './terminal-keys.js';
 
 const ACTIONS = ['open', 'list', 'snapshot', 'type', 'keys', 'write', 'read', 'wait', 'exec', 'interrupt', 'archive', 'close'];
 const READ_MODES = ['screen', 'transcript'];
@@ -17,38 +18,6 @@ const MAX_IDLE_MS = 600000;
 const MAX_REGEX_CHARS = 512;
 const MAX_COMMAND_CHARS = 8000;
 
-/**
- * Stable, terminal-independent key names understood by `ssh_terminal keys`.
- * The bytes are the standard xterm key encodings that a local terminal sends
- * to the remote shell; there is no shell-specific completion logic here.
- */
-const KEY_DEFINITIONS = Object.freeze([
-  ['Tab', '\t'],
-  ['Enter', '\r'],
-  ['Escape', '\x1b'],
-  ['Up', '\x1b[A'],
-  ['Down', '\x1b[B'],
-  ['Left', '\x1b[D'],
-  ['Right', '\x1b[C'],
-  ['Home', '\x1b[H'],
-  ['End', '\x1b[F'],
-  ['PageUp', '\x1b[5~'],
-  ['PageDown', '\x1b[6~'],
-  ['Delete', '\x1b[3~'],
-  ['Backspace', '\x7f'],
-  ['Ctrl+C', '\x03'],
-  ['Ctrl+D', '\x04'],
-  ['Ctrl+Z', '\x1a'],
-  ['Ctrl+L', '\x0c'],
-]);
-const KEY_BY_LOWER = new Map(KEY_DEFINITIONS.map(([name, bytes]) => [name.toLowerCase(), { name, bytes }]));
-const KEY_NAMES = KEY_DEFINITIONS.map(([name]) => name);
-
-function normalizeKeyName(value) {
-  if (typeof value !== 'string') return null;
-  const entry = KEY_BY_LOWER.get(value.trim().toLowerCase());
-  return entry === undefined ? null : entry;
-}
 
 const TOOL_DESCRIPTION = 'Open or use an SSH remote-login terminal shared by the human panel and AI. `open` always creates a real interactive terminal; the legacy line-log path has been removed. Scope is SSH remote login only: the tool never starts a local shell, local PTY, ConPTY, or local command. `open` accepts either host/user/identityFile or a `profileId` for a managed SSH profile; with `profileId` the Host resolves and decrypts the managed key internally, so no private key, password, or encrypted key blob ever appears in tool arguments, results, or transcripts. Authentication is key/agent only because Host spawns ssh.exe or ssh2 with BatchMode=yes; password prompts never appear. `snapshot` and `read` with mode="screen" (the default) return a bounded headless-screen view with rows, cursor, terminal dimensions, altScreen, title, and visible text with ANSI/OSC control sequences removed. `read` with mode="transcript" returns the bounded line transcript tee. `type` sends UTF-8 text to the same PTY with an optional Enter (`submit`); `keys` sends stable key names such as Tab, Enter, arrows, PageUp/PageDown, Delete and Ctrl combinations. Neither adds a local [input] marker: remote echo appears on the human terminal and every agent command/key event is recorded in the transcript as source="agent". `wait` supports screenRegex (visible screen text), prompt (shell-integration prompt or promptRegex), idleMs (output quiet) and timeoutMs, and returns the bounded screen snapshot at match time. `exec` sends one command to the same remote shell and waits for shell-integration prompt markers when available, otherwise for a POSIX sentinel carrying the exit code or an explicit promptRegex; it returns exitCode, screen and elapsedMs. Timeouts, Ctrl+C and SSH disconnects end the tool call with explicit error codes instead of hanging. This means full-screen TUI applications are visible through the same headless screen used by the human terminal. AI and the human share one SSH session: no second connection and no hidden terminal. Human and AI input is arbitrated: human keystrokes take priority, agent type/keys/exec operations execute one at a time, and an agent write attempted while the human is actively typing returns terminal/busy instead of inserting bytes into the human command line. AI and the human have the same rights: no DSH approval is required.';
 

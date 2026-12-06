@@ -2,7 +2,7 @@
 
 Parent plan: [PRD](../PRD.md)
 
-Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) remains open. **0014** is the SSH terminal-interaction PRD with slices **0015–0024**, all implemented. **0025** is the SSH profile/managed-key lifecycle PRD and supersedes 0021's host-key-change policy; its implementation **0026** (key/profile store) and **0027** (bootstrap/integration) is complete. **0028** deepens the flash path: `SerialLogService.withFlashSuspended` now owns the suspend/resume protocol, removing two hand-written copies from `flash-tool.js`. **0029** makes `host/esp-log.js` the single ESP-IDF parser, generated into `client.js` with a drift test. **0030** starts the Client state-layer split: `client-src/` sources are generated into `client.js`, beginning with `SshTerminalViewport`. `npm test` passes 554/554.
+Issues 0001–0013 are implemented; only **0011** (HITL hardware acceptance) remains open. **0014** is the SSH terminal-interaction PRD with slices **0015–0024**, all implemented. **0025** is the SSH profile/managed-key lifecycle PRD and supersedes 0021's host-key-change policy; its implementation **0026** (key/profile store) and **0027** (bootstrap/integration) is complete. **0028** deepens the flash path: `SerialLogService.withFlashSuspended` now owns the suspend/resume protocol, removing two hand-written copies from `flash-tool.js`. **0029** makes `host/esp-log.js` the single ESP-IDF parser, generated into `client.js` with a drift test. **0030** starts the Client state-layer split: `client-src/` sources are generated into `client.js`, covering `SshTerminalViewport` and the settings/history/port-list stores. `npm test` passes 559/559.
 
 | # | Issue | Type | Blocked by |
 |---|---|---|---|

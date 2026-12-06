@@ -850,13 +850,65 @@ window.__ModuleLoader__.load({
       profileId: '',
       alias: '',
     });
+    // @client-src:lib/settings-constants
+    // Defaults and enumerations shared by the Client settings stores.
+
     const DEFAULT_BAUD_RATE = 115200;
+
+    const SETTINGS_STORAGE_KEY = 'dsh.serial-log.settings.v1';
+
+    const SESSION_HISTORY_STORAGE_KEY = 'dsh.serial-log.session-history.v1';
+
+    const SESSION_HISTORY_LIMIT = 30;
+
+    const SSH_TERMINAL_MODES = Object.freeze(['terminal', 'legacy']);
+
+    const DEFAULT_SSH_TERMINAL_MODE = 'terminal';
+
+    const SSH_TERMINAL_SCROLLBACK = 10000;
+
+    const SETTINGS_DEFAULTS = Object.freeze({
+          defaultBaudRate: DEFAULT_BAUD_RATE,
+          maxLines: 100000,
+          maxBytes: 33554432,
+          autoReconnect: true,
+          defaultRawMode: false,
+          autoScroll: true,
+          showTimestamps: false,
+          showDirection: false,
+          showLevel: false,
+          sessionScope: 'all',
+          sendMode: 'composer',
+          sshTerminalMode: DEFAULT_SSH_TERMINAL_MODE,
+          lastPortStableId: null,
+          lastBaudRate: null,
+        });
+
+    const SETTINGS_KEYS = Object.freeze([
+          'defaultBaudRate',
+          'maxLines',
+          'maxBytes',
+          'autoReconnect',
+          'defaultRawMode',
+          'autoScroll',
+          'showTimestamps',
+          'showDirection',
+          'showLevel',
+          'sessionScope',
+          'sendMode',
+          'sshTerminalMode',
+          'lastPortStableId',
+          'lastBaudRate',
+        ]);
+
+    const EMPTY_LINES = Object.freeze([]);
+    // @client-src:end
     const BAUD_RATES = Object.freeze([9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]);
     const MAX_LOG_LINES = 2000;
     const MAX_RENDER_LINE_CHARS = 4096;
-    const SETTINGS_STORAGE_KEY = 'dsh.serial-log.settings.v1';
-    const SESSION_HISTORY_STORAGE_KEY = 'dsh.serial-log.session-history.v1';
-    const SESSION_HISTORY_LIMIT = 30;
+
+
+
     const SSH_DRAFT_STORAGE_KEY = 'dsh.serial-log.ssh-draft.v1';
     const SSH_TERMINAL_STREAM_PATH = '/serialLog/ssh/terminal/stream';
     const XTERM_MODULE_PATH = '/serialLog/vendor/xterm.mjs';
@@ -870,9 +922,9 @@ window.__ModuleLoader__.load({
     // line-log route. It is read on every login/reconnect, so switching modes
     // needs no DSH restart and never rewrites the view of a session that is
     // already open.
-    const SSH_TERMINAL_MODES = Object.freeze(['terminal', 'legacy']);
-    const DEFAULT_SSH_TERMINAL_MODE = 'terminal';
-    const SSH_TERMINAL_SCROLLBACK = 10000;
+
+
+
     // @client-src:lib/ssh-terminal-viewport-constants
     // Shared ssh terminal geometry/search constants.
 
@@ -890,39 +942,7 @@ window.__ModuleLoader__.load({
     // @client-src:end
     const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
     const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
-    const SETTINGS_DEFAULTS = Object.freeze({
-      defaultBaudRate: DEFAULT_BAUD_RATE,
-      maxLines: 100000,
-      maxBytes: 33554432,
-      autoReconnect: true,
-      defaultRawMode: false,
-      autoScroll: true,
-      showTimestamps: false,
-      showDirection: false,
-      showLevel: false,
-      sessionScope: 'all',
-      sendMode: 'composer',
-      sshTerminalMode: DEFAULT_SSH_TERMINAL_MODE,
-      lastPortStableId: null,
-      lastBaudRate: null,
-    });
-    const SETTINGS_KEYS = Object.freeze([
-      'defaultBaudRate',
-      'maxLines',
-      'maxBytes',
-      'autoReconnect',
-      'defaultRawMode',
-      'autoScroll',
-      'showTimestamps',
-      'showDirection',
-      'showLevel',
-      'sessionScope',
-      'sendMode',
-      'sshTerminalMode',
-      'lastPortStableId',
-      'lastBaudRate',
-    ]);
-    const EMPTY_LINES = Object.freeze([]);
+
 
     const CONNECTION_ERROR_INFO = Object.freeze({
       'port/busy': { title: 'errorPortBusyTitle', body: 'errorPortBusyBody', action: 'retry' },
@@ -966,13 +986,17 @@ window.__ModuleLoader__.load({
       action: 'retry',
     });
 
+    // @client-src:lib/snapshots
+    // Empty snapshot used as the initial state of Client models.
+
     const EMPTY_SNAPSHOT = Object.freeze({
-      status: 'idle',
-      ports: Object.freeze([]),
-      error: null,
-      selectedStableId: null,
-      lastUpdated: null,
-    });
+          status: 'idle',
+          ports: Object.freeze([]),
+          error: null,
+          selectedStableId: null,
+          lastUpdated: null,
+        });
+    // @client-src:end
 
     const NO_MODEL_SNAPSHOT = Object.freeze({ ...EMPTY_SNAPSHOT, status: 'ready' });
 
@@ -1113,11 +1137,15 @@ window.__ModuleLoader__.load({
       dispose: () => {},
     });
 
+    // @client-src:lib/values
+    // Primitive normalisation shared by the Client state modules.
+
     function textValue(value) {
-      if (typeof value === 'string') return value.trim();
-      if (value === null || value === undefined) return '';
-      return String(value).trim();
-    }
+          if (typeof value === 'string') return value.trim();
+          if (value === null || value === undefined) return '';
+          return String(value).trim();
+        }
+    // @client-src:end
 
     function isAsciiText(value) {
       const text = typeof value === 'string' ? value : String(value ?? '');
@@ -1127,59 +1155,64 @@ window.__ModuleLoader__.load({
       return true;
     }
 
+    // @client-src:lib/errors
+    // Port and RPC error normalisation shared by the Client state modules.
+
+
     function normalizePort(port) {
-      if (port === null || typeof port !== 'object') return null;
-      const path = textValue(port.path);
-      if (path === '') return null;
-      const serialNumber = textValue(port.serialNumber);
-      const pnpId = textValue(port.pnpId);
-      const stableId = textValue(port.stableId) || serialNumber || pnpId || path;
-      return Object.freeze({
-        path,
-        name: textValue(port.name) || path,
-        manufacturer: textValue(port.manufacturer),
-        serialNumber,
-        pnpId,
-        vendorId: textValue(port.vendorId),
-        productId: textValue(port.productId),
-        kind: port.kind === 'native' || port.kind === 'bridge' ? port.kind : 'unknown',
-        chip: textValue(port.chip),
-        stableId,
-      });
-    }
+          if (port === null || typeof port !== 'object') return null;
+          const path = textValue(port.path);
+          if (path === '') return null;
+          const serialNumber = textValue(port.serialNumber);
+          const pnpId = textValue(port.pnpId);
+          const stableId = textValue(port.stableId) || serialNumber || pnpId || path;
+          return Object.freeze({
+            path,
+            name: textValue(port.name) || path,
+            manufacturer: textValue(port.manufacturer),
+            serialNumber,
+            pnpId,
+            vendorId: textValue(port.vendorId),
+            productId: textValue(port.productId),
+            kind: port.kind === 'native' || port.kind === 'bridge' ? port.kind : 'unknown',
+            chip: textValue(port.chip),
+            stableId,
+          });
+        }
 
     function normalizePorts(value) {
-      if (value === null || typeof value !== 'object' || !Array.isArray(value.ports)) return null;
-      const ports = [];
-      for (const port of value.ports) {
-        const normalized = normalizePort(port);
-        if (normalized) ports.push(normalized);
-      }
-      return Object.freeze(ports);
-    }
+          if (value === null || typeof value !== 'object' || !Array.isArray(value.ports)) return null;
+          const ports = [];
+          for (const port of value.ports) {
+            const normalized = normalizePort(port);
+            if (normalized) ports.push(normalized);
+          }
+          return Object.freeze(ports);
+        }
 
     function normalizeError(value, fallbackCode) {
-      const source = value !== null && typeof value === 'object' ? value : {};
-      return Object.freeze({
-        code: typeof source.code === 'string' && source.code !== '' ? source.code : fallbackCode,
-        message: typeof source.message === 'string' ? source.message : '',
-        details: source.details !== null && typeof source.details === 'object' ? source.details : {},
-      });
-    }
+          const source = value !== null && typeof value === 'object' ? value : {};
+          return Object.freeze({
+            code: typeof source.code === 'string' && source.code !== '' ? source.code : fallbackCode,
+            message: typeof source.message === 'string' ? source.message : '',
+            details: source.details !== null && typeof source.details === 'object' ? source.details : {},
+          });
+        }
 
     function errorFromResult(result, fallbackCode = 'port/list-failed') {
-      if (result !== null && typeof result === 'object' && result.ok === false) {
-        return normalizeError(result.error, fallbackCode);
-      }
-      return normalizeError({}, fallbackCode);
-    }
+          if (result !== null && typeof result === 'object' && result.ok === false) {
+            return normalizeError(result.error, fallbackCode);
+          }
+          return normalizeError({}, fallbackCode);
+        }
 
     function errorFromThrow(error) {
-      const message = error !== null && typeof error === 'object' && typeof error.message === 'string'
-        ? error.message
-        : String(error);
-      return normalizeError({ code: 'connection/rpc-failed', message }, 'connection/rpc-failed');
-    }
+          const message = error !== null && typeof error === 'object' && typeof error.message === 'string'
+            ? error.message
+            : String(error);
+          return normalizeError({ code: 'connection/rpc-failed', message }, 'connection/rpc-failed');
+        }
+    // @client-src:end
 
     // A Host that predates the terminal route answers an unknown endpoint or an
     // unavailable method. Those are the only failures that should transparently
@@ -1560,481 +1593,493 @@ window.__ModuleLoader__.load({
       });
     }
 
+    // @client-src:lib/settings-helpers
+
     function errorMessage(error) {
-      if (error && typeof error === 'object' && typeof error.message === 'string') return error.message;
-      return String(error ?? 'unknown error');
-    }
+          if (error && typeof error === 'object' && typeof error.message === 'string') return error.message;
+          return String(error ?? 'unknown error');
+        }
 
     function defaultSettingsStorage() {
-      try {
-        return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
-      } catch {
-        return null;
-      }
-    }
+          try {
+            return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
+          } catch {
+            return null;
+          }
+        }
 
     function defaultSshDraftStorage() {
-      try {
-        if (typeof window === 'undefined') return null;
-        return window.sessionStorage ?? window.localStorage ?? null;
-      } catch {
-        return null;
-      }
-    }
+          try {
+            if (typeof window === 'undefined') return null;
+            return window.sessionStorage ?? window.localStorage ?? null;
+          } catch {
+            return null;
+          }
+        }
 
     function settingsFieldError(field, message, value) {
-      const error = { field, message };
-      if (arguments.length >= 3) error.value = value;
-      return Object.freeze(error);
-    }
+          const error = { field, message };
+          if (arguments.length >= 3) error.value = value;
+          return Object.freeze(error);
+        }
 
     function settingsFailure(code, message, fields) {
-      const error = { code, message };
-      if (Array.isArray(fields) && fields.length > 0) error.fields = Object.freeze(fields);
-      return { ok: false, error };
-    }
+          const error = { code, message };
+          if (Array.isArray(fields) && fields.length > 0) error.fields = Object.freeze(fields);
+          return { ok: false, error };
+        }
 
     function settingsFieldErrorReason(key, value) {
-      switch (key) {
-        case 'defaultBaudRate':
-          return Number.isInteger(value) && value > 0 ? null : 'must be a positive integer';
-        case 'maxLines':
-          return Number.isInteger(value) && value >= 1000 && value <= 1000000
-            ? null
-            : 'must be an integer between 1000 and 1000000';
-        case 'maxBytes':
-          return Number.isInteger(value) && value >= 1048576 && value <= 268435456
-            ? null
-            : 'must be an integer between 1048576 and 268435456 bytes';
-        case 'autoReconnect':
-        case 'defaultRawMode':
-        case 'autoScroll':
-        case 'showTimestamps':
-        case 'showDirection':
-        case 'showLevel':
-          return typeof value === 'boolean' ? null : 'must be a boolean';
-        case 'sessionScope':
-          return value === 'all' || value === 'project'
-            ? null
-            : "must be 'all' or 'project'";
-        case 'sendMode':
-          return value === 'composer' || value === 'cli'
-            ? null
-            : 'must be composer or cli';
-        case 'sshTerminalMode': {
-          const mode = typeof value === 'string' ? value.trim().toLowerCase() : '';
-          return SSH_TERMINAL_MODES.includes(mode)
-            ? null
-            : "must be 'terminal' or 'legacy'";
+          switch (key) {
+            case 'defaultBaudRate':
+              return Number.isInteger(value) && value > 0 ? null : 'must be a positive integer';
+            case 'maxLines':
+              return Number.isInteger(value) && value >= 1000 && value <= 1000000
+                ? null
+                : 'must be an integer between 1000 and 1000000';
+            case 'maxBytes':
+              return Number.isInteger(value) && value >= 1048576 && value <= 268435456
+                ? null
+                : 'must be an integer between 1048576 and 268435456 bytes';
+            case 'autoReconnect':
+            case 'defaultRawMode':
+            case 'autoScroll':
+            case 'showTimestamps':
+            case 'showDirection':
+            case 'showLevel':
+              return typeof value === 'boolean' ? null : 'must be a boolean';
+            case 'sessionScope':
+              return value === 'all' || value === 'project'
+                ? null
+                : "must be 'all' or 'project'";
+            case 'sendMode':
+              return value === 'composer' || value === 'cli'
+                ? null
+                : 'must be composer or cli';
+            case 'sshTerminalMode': {
+              const mode = typeof value === 'string' ? value.trim().toLowerCase() : '';
+              return SSH_TERMINAL_MODES.includes(mode)
+                ? null
+                : "must be 'terminal' or 'legacy'";
+            }
+            case 'lastPortStableId':
+              return value === null || (typeof value === 'string' && value.trim() !== '')
+                ? null
+                : 'must be a non-empty string or null';
+            case 'lastBaudRate':
+              return value === null || (Number.isInteger(value) && value > 0)
+                ? null
+                : 'must be a positive integer or null';
+            default:
+              return null;
+          }
         }
-        case 'lastPortStableId':
-          return value === null || (typeof value === 'string' && value.trim() !== '')
-            ? null
-            : 'must be a non-empty string or null';
-        case 'lastBaudRate':
-          return value === null || (Number.isInteger(value) && value > 0)
-            ? null
-            : 'must be a positive integer or null';
-        default:
-          return null;
-      }
-    }
 
     function normalizeSettingsValue(key, value) {
-      if (key === 'lastPortStableId') {
-        if (typeof value !== 'string') return value;
-        const trimmed = value.trim();
-        return trimmed === '' ? null : trimmed;
-      }
-      if (key === 'sshTerminalMode') {
-        return typeof value === 'string' ? value.trim().toLowerCase() : value;
-      }
-      return value;
-    }
+          if (key === 'lastPortStableId') {
+            if (typeof value !== 'string') return value;
+            const trimmed = value.trim();
+            return trimmed === '' ? null : trimmed;
+          }
+          if (key === 'sshTerminalMode') {
+            return typeof value === 'string' ? value.trim().toLowerCase() : value;
+          }
+          return value;
+        }
+    // @client-src:end
 
     /** Pure persisted settings store; injectable storage keeps it testable. */
+    // @client-src:model/serial-log-settings-store
+
     class SerialLogSettingsStore {
-      #storage;
-      #settings = SETTINGS_DEFAULTS;
-      #errors = EMPTY_LINES;
+          #storage;
+          #settings = SETTINGS_DEFAULTS;
+          #errors = EMPTY_LINES;
 
-      constructor(storage = defaultSettingsStorage()) {
-        this.#storage = storage ?? null;
-      }
-
-      get = () => this.#settings;
-
-      getSettings = () => this.#settings;
-
-      getErrors = () => this.#errors;
-
-      get errors() {
-        return this.#errors;
-      }
-
-      loadSettings = () => this.load();
-
-      #commit(settings, errors) {
-        const value = { ...settings };
-        Object.defineProperty(value, 'errors', {
-          value: Object.freeze([...errors]),
-          enumerable: false,
-          configurable: false,
-        });
-        this.#settings = Object.freeze(value);
-        this.#errors = Object.freeze([...errors]);
-        return this.#settings;
-      }
-
-      load = () => {
-        const defaults = { ...SETTINGS_DEFAULTS };
-        const errors = [];
-        const storage = this.#storage;
-        if (storage === null || typeof storage.getItem !== 'function') {
-          return this.#commit(defaults, errors);
-        }
-
-        let raw;
-        try {
-          raw = storage.getItem(SETTINGS_STORAGE_KEY);
-        } catch (error) {
-          errors.push(settingsFieldError('storage', errorMessage(error)));
-          return this.#commit(defaults, errors);
-        }
-        if (raw === null || raw === undefined || raw === '') {
-          return this.#commit(defaults, errors);
-        }
-
-        let parsed;
-        try {
-          parsed = JSON.parse(raw);
-        } catch (error) {
-          errors.push(settingsFieldError('root', `stored JSON could not be parsed: ${errorMessage(error)}`));
-          return this.#commit(defaults, errors);
-        }
-        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-          errors.push(settingsFieldError('root', 'stored settings must be a JSON object'));
-          return this.#commit(defaults, errors);
-        }
-
-        const next = { ...SETTINGS_DEFAULTS };
-        for (const key of SETTINGS_KEYS) {
-          if (!Object.prototype.hasOwnProperty.call(parsed, key)) continue;
-          const value = parsed[key];
-          const reason = settingsFieldErrorReason(key, value);
-          if (reason !== null) {
-            errors.push(settingsFieldError(key, reason, value));
-            continue;
+          constructor(storage = defaultSettingsStorage()) {
+            this.#storage = storage ?? null;
           }
-          next[key] = normalizeSettingsValue(key, value);
-        }
-        return this.#commit(next, errors);
-      };
 
-      save = (patch) => {
-        if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
-          return settingsFailure('serialLog/settings-invalid', 'settings patch must be an object');
-        }
-        const next = { ...this.#settings };
-        const errors = [];
-        for (const key of SETTINGS_KEYS) {
-          if (!Object.prototype.hasOwnProperty.call(patch, key)) continue;
-          const value = patch[key];
-          const reason = settingsFieldErrorReason(key, value);
-          if (reason !== null) {
-            errors.push(settingsFieldError(key, reason, value));
-            continue;
+          get = () => this.#settings;
+
+          getSettings = () => this.#settings;
+
+          getErrors = () => this.#errors;
+
+          get errors() {
+            return this.#errors;
           }
-          next[key] = normalizeSettingsValue(key, value);
-        }
-        if (errors.length > 0) {
-          return settingsFailure(
-            'serialLog/settings-invalid',
-            `Invalid settings: ${errors.map(error => `${error.field}: ${error.message}`).join('; ')}`,
-            errors,
-          );
-        }
-        const storage = this.#storage;
-        if (storage === null || typeof storage.setItem !== 'function') {
-          return settingsFailure('serialLog/settings-storage-unavailable', 'localStorage is unavailable');
-        }
-        try {
-          storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
-        } catch (error) {
-          return settingsFailure('serialLog/settings-write-failed', errorMessage(error));
-        }
-        this.#settings = Object.freeze(next);
-        this.#errors = EMPTY_LINES;
-        return { ok: true, value: this.#commit(next, []) };
-      };
 
-      saveSettings = (patch) => this.save(patch);
-    }
+          loadSettings = () => this.load();
+
+          #commit(settings, errors) {
+            const value = { ...settings };
+            Object.defineProperty(value, 'errors', {
+              value: Object.freeze([...errors]),
+              enumerable: false,
+              configurable: false,
+            });
+            this.#settings = Object.freeze(value);
+            this.#errors = Object.freeze([...errors]);
+            return this.#settings;
+          }
+
+          load = () => {
+            const defaults = { ...SETTINGS_DEFAULTS };
+            const errors = [];
+            const storage = this.#storage;
+            if (storage === null || typeof storage.getItem !== 'function') {
+              return this.#commit(defaults, errors);
+            }
+
+            let raw;
+            try {
+              raw = storage.getItem(SETTINGS_STORAGE_KEY);
+            } catch (error) {
+              errors.push(settingsFieldError('storage', errorMessage(error)));
+              return this.#commit(defaults, errors);
+            }
+            if (raw === null || raw === undefined || raw === '') {
+              return this.#commit(defaults, errors);
+            }
+
+            let parsed;
+            try {
+              parsed = JSON.parse(raw);
+            } catch (error) {
+              errors.push(settingsFieldError('root', `stored JSON could not be parsed: ${errorMessage(error)}`));
+              return this.#commit(defaults, errors);
+            }
+            if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+              errors.push(settingsFieldError('root', 'stored settings must be a JSON object'));
+              return this.#commit(defaults, errors);
+            }
+
+            const next = { ...SETTINGS_DEFAULTS };
+            for (const key of SETTINGS_KEYS) {
+              if (!Object.prototype.hasOwnProperty.call(parsed, key)) continue;
+              const value = parsed[key];
+              const reason = settingsFieldErrorReason(key, value);
+              if (reason !== null) {
+                errors.push(settingsFieldError(key, reason, value));
+                continue;
+              }
+              next[key] = normalizeSettingsValue(key, value);
+            }
+            return this.#commit(next, errors);
+          };
+
+          save = (patch) => {
+            if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) {
+              return settingsFailure('serialLog/settings-invalid', 'settings patch must be an object');
+            }
+            const next = { ...this.#settings };
+            const errors = [];
+            for (const key of SETTINGS_KEYS) {
+              if (!Object.prototype.hasOwnProperty.call(patch, key)) continue;
+              const value = patch[key];
+              const reason = settingsFieldErrorReason(key, value);
+              if (reason !== null) {
+                errors.push(settingsFieldError(key, reason, value));
+                continue;
+              }
+              next[key] = normalizeSettingsValue(key, value);
+            }
+            if (errors.length > 0) {
+              return settingsFailure(
+                'serialLog/settings-invalid',
+                `Invalid settings: ${errors.map(error => `${error.field}: ${error.message}`).join('; ')}`,
+                errors,
+              );
+            }
+            const storage = this.#storage;
+            if (storage === null || typeof storage.setItem !== 'function') {
+              return settingsFailure('serialLog/settings-storage-unavailable', 'localStorage is unavailable');
+            }
+            try {
+              storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+            } catch (error) {
+              return settingsFailure('serialLog/settings-write-failed', errorMessage(error));
+            }
+            this.#settings = Object.freeze(next);
+            this.#errors = EMPTY_LINES;
+            return { ok: true, value: this.#commit(next, []) };
+          };
+
+          saveSettings = (patch) => this.save(patch);
+        }
+    // @client-src:end
 
     SerialLogSettingsStore.KEY = SETTINGS_STORAGE_KEY;
     SerialLogSettingsStore.STORAGE_KEY = SETTINGS_STORAGE_KEY;
     SerialLogSettingsStore.DEFAULTS = SETTINGS_DEFAULTS;
     SerialLogSettingsStore.DEFAULT_SETTINGS = SETTINGS_DEFAULTS;
 
+    // @client-src:model/serial-log-history-store
+
     function normalizeHistoryEntry(value) {
-      if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
-      const key = textValue(value.key);
-      if (key === '') return null;
-      const transport = value.transport === 'ssh' ? 'ssh' : 'serial';
-      const origin = value.origin === 'ai' ? 'ai' : (value.origin === 'human' ? 'human' : 'unknown');
-      const entry = {
-        key,
-        transport,
-        origin,
-        label: textValue(value.label),
-        name: textValue(value.name),
-        deviceLabel: textValue(value.deviceLabel),
-        dshSessionId: textValue(value.dshSessionId),
-        projectKey: textValue(value.projectKey),
-        lastSessionId: textValue(value.lastSessionId),
-        createdAt: Number.isFinite(value.createdAt) ? value.createdAt : null,
-        lastUsedAt: Number.isFinite(value.lastUsedAt) ? value.lastUsedAt : null,
-        archivedAt: Number.isFinite(value.archivedAt) ? value.archivedAt : null,
-      };
-      if (transport === 'ssh') {
-        entry.host = textValue(value.host);
-        entry.user = textValue(value.user);
-        entry.port = Number.isInteger(value.port) ? value.port : 22;
-        entry.identityFile = textValue(value.identityFile);
-        entry.profileId = textValue(value.profileId);
-        entry.authMode = value.authMode === 'external'
-          ? 'external'
-          : (value.authMode === 'managed' || entry.profileId !== '' ? 'managed' : 'legacy');
-        entry.terminal = value.terminal === true;
-      } else {
-        entry.path = textValue(value.path);
-        entry.stableId = textValue(value.stableId);
-        entry.baudRate = Number.isInteger(value.baudRate) && value.baudRate > 0 ? value.baudRate : DEFAULT_BAUD_RATE;
-        entry.kind = value.kind === 'native' || value.kind === 'bridge' ? value.kind : 'unknown';
-        entry.presencePolicy = value.presencePolicy === 'intermittent' ? 'intermittent' : 'strict';
-        entry.dataBits = [5, 6, 7, 8].includes(value.dataBits) ? value.dataBits : 8;
-        entry.parity = value.parity === 'even' || value.parity === 'odd' ? value.parity : 'none';
-        entry.stopBits = value.stopBits === 2 ? 2 : 1;
-        entry.flow = value.flow === 'rtscts' ? 'rtscts' : 'none';
-        entry.rts = value.rts === true;
-        entry.dtr = value.dtr === true;
-        entry.autoReconnect = value.autoReconnect === true;
-      }
-      return Object.freeze(entry);
-    }
+          if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+          const key = textValue(value.key);
+          if (key === '') return null;
+          const transport = value.transport === 'ssh' ? 'ssh' : 'serial';
+          const origin = value.origin === 'ai' ? 'ai' : (value.origin === 'human' ? 'human' : 'unknown');
+          const entry = {
+            key,
+            transport,
+            origin,
+            label: textValue(value.label),
+            name: textValue(value.name),
+            deviceLabel: textValue(value.deviceLabel),
+            dshSessionId: textValue(value.dshSessionId),
+            projectKey: textValue(value.projectKey),
+            lastSessionId: textValue(value.lastSessionId),
+            createdAt: Number.isFinite(value.createdAt) ? value.createdAt : null,
+            lastUsedAt: Number.isFinite(value.lastUsedAt) ? value.lastUsedAt : null,
+            archivedAt: Number.isFinite(value.archivedAt) ? value.archivedAt : null,
+          };
+          if (transport === 'ssh') {
+            entry.host = textValue(value.host);
+            entry.user = textValue(value.user);
+            entry.port = Number.isInteger(value.port) ? value.port : 22;
+            entry.identityFile = textValue(value.identityFile);
+            entry.profileId = textValue(value.profileId);
+            entry.authMode = value.authMode === 'external'
+              ? 'external'
+              : (value.authMode === 'managed' || entry.profileId !== '' ? 'managed' : 'legacy');
+            entry.terminal = value.terminal === true;
+          } else {
+            entry.path = textValue(value.path);
+            entry.stableId = textValue(value.stableId);
+            entry.baudRate = Number.isInteger(value.baudRate) && value.baudRate > 0 ? value.baudRate : DEFAULT_BAUD_RATE;
+            entry.kind = value.kind === 'native' || value.kind === 'bridge' ? value.kind : 'unknown';
+            entry.presencePolicy = value.presencePolicy === 'intermittent' ? 'intermittent' : 'strict';
+            entry.dataBits = [5, 6, 7, 8].includes(value.dataBits) ? value.dataBits : 8;
+            entry.parity = value.parity === 'even' || value.parity === 'odd' ? value.parity : 'none';
+            entry.stopBits = value.stopBits === 2 ? 2 : 1;
+            entry.flow = value.flow === 'rtscts' ? 'rtscts' : 'none';
+            entry.rts = value.rts === true;
+            entry.dtr = value.dtr === true;
+            entry.autoReconnect = value.autoReconnect === true;
+          }
+          return Object.freeze(entry);
+        }
+
+    class SerialLogHistoryStore {
+          #storage;
+          #entries = [];
+
+          constructor(storage = defaultSettingsStorage()) {
+            this.#storage = storage ?? null;
+            this.load();
+          }
+
+          load = () => {
+            const storage = this.#storage;
+            if (storage === null || typeof storage.getItem !== 'function') {
+              this.#entries = [];
+              return this.#entries;
+            }
+            let raw;
+            try {
+              raw = storage.getItem(SESSION_HISTORY_STORAGE_KEY);
+            } catch {
+              this.#entries = [];
+              return this.#entries;
+            }
+            if (raw === null || raw === undefined || raw === '') {
+              this.#entries = [];
+              return this.#entries;
+            }
+            try {
+              const parsed = JSON.parse(raw);
+              const list = Array.isArray(parsed) ? parsed : [];
+              this.#entries = list.map(normalizeHistoryEntry).filter(Boolean).slice(0, SESSION_HISTORY_LIMIT);
+            } catch {
+              this.#entries = [];
+            }
+            return this.#entries;
+          };
+
+          list = () => this.#entries.slice();
+
+          remember = (value) => {
+            const entry = normalizeHistoryEntry(value);
+            if (entry === null) return null;
+            const next = [entry, ...this.#entries.filter(item => item.key !== entry.key)]
+              .slice(0, SESSION_HISTORY_LIMIT);
+            this.#entries = next;
+            this.#persist();
+            return entry;
+          };
+
+          clear = () => {
+            this.#entries = [];
+            this.#persist();
+          };
+
+          markArchived = (key, at = Date.now()) => {
+            if (typeof key !== 'string' || key === '') return null;
+            let changed = false;
+            this.#entries = this.#entries.map((entry) => {
+              if (entry.key !== key) return entry;
+              changed = true;
+              return Object.freeze({ ...entry, archivedAt: Number.isFinite(at) ? at : Date.now() });
+            });
+            if (changed) this.#persist();
+            return this.#entries.find(entry => entry.key === key) ?? null;
+          };
+
+          #persist() {
+            const storage = this.#storage;
+            if (storage === null || typeof storage.setItem !== 'function') return;
+            try {
+              storage.setItem(SESSION_HISTORY_STORAGE_KEY, JSON.stringify(this.#entries));
+            } catch {
+              // History is best-effort; a full localStorage must not break the panel.
+            }
+          }
+        }
+    // @client-src:end
 
     /** Persisted recent-session list, scoped by origin/session/project metadata. */
-    class SerialLogHistoryStore {
-      #storage;
-      #entries = [];
-
-      constructor(storage = defaultSettingsStorage()) {
-        this.#storage = storage ?? null;
-        this.load();
-      }
-
-      load = () => {
-        const storage = this.#storage;
-        if (storage === null || typeof storage.getItem !== 'function') {
-          this.#entries = [];
-          return this.#entries;
-        }
-        let raw;
-        try {
-          raw = storage.getItem(SESSION_HISTORY_STORAGE_KEY);
-        } catch {
-          this.#entries = [];
-          return this.#entries;
-        }
-        if (raw === null || raw === undefined || raw === '') {
-          this.#entries = [];
-          return this.#entries;
-        }
-        try {
-          const parsed = JSON.parse(raw);
-          const list = Array.isArray(parsed) ? parsed : [];
-          this.#entries = list.map(normalizeHistoryEntry).filter(Boolean).slice(0, SESSION_HISTORY_LIMIT);
-        } catch {
-          this.#entries = [];
-        }
-        return this.#entries;
-      };
-
-      list = () => this.#entries.slice();
-
-      remember = (value) => {
-        const entry = normalizeHistoryEntry(value);
-        if (entry === null) return null;
-        const next = [entry, ...this.#entries.filter(item => item.key !== entry.key)]
-          .slice(0, SESSION_HISTORY_LIMIT);
-        this.#entries = next;
-        this.#persist();
-        return entry;
-      };
-
-      clear = () => {
-        this.#entries = [];
-        this.#persist();
-      };
-
-      markArchived = (key, at = Date.now()) => {
-        if (typeof key !== 'string' || key === '') return null;
-        let changed = false;
-        this.#entries = this.#entries.map((entry) => {
-          if (entry.key !== key) return entry;
-          changed = true;
-          return Object.freeze({ ...entry, archivedAt: Number.isFinite(at) ? at : Date.now() });
-        });
-        if (changed) this.#persist();
-        return this.#entries.find(entry => entry.key === key) ?? null;
-      };
-
-      #persist() {
-        const storage = this.#storage;
-        if (storage === null || typeof storage.setItem !== 'function') return;
-        try {
-          storage.setItem(SESSION_HISTORY_STORAGE_KEY, JSON.stringify(this.#entries));
-        } catch {
-          // History is best-effort; a full localStorage must not break the panel.
-        }
-      }
-    }
-
     SerialLogHistoryStore.KEY = SESSION_HISTORY_STORAGE_KEY;
     SerialLogHistoryStore.LIMIT = SESSION_HISTORY_LIMIT;
 
     /** Pure port-list state store; the panel owns one instance. */
+    // @client-src:model/port-list-model
+
     class PortListModel {
-      #request = null;
-      #controller = null;
-      #requestId = 0;
-      #disposed = false;
-      #listeners = new Set();
-      #snapshot = EMPTY_SNAPSHOT;
-      #loadPorts;
-      #now;
+          #request = null;
+          #controller = null;
+          #requestId = 0;
+          #disposed = false;
+          #listeners = new Set();
+          #snapshot = EMPTY_SNAPSHOT;
+          #loadPorts;
+          #now;
 
-      constructor(loadPorts, now = () => Date.now()) {
-        if (typeof loadPorts !== 'function') throw new TypeError('PortListModel needs a load function');
-        this.#loadPorts = loadPorts;
-        this.#now = now;
-      }
-
-      getSnapshot = () => this.#snapshot;
-
-      subscribe = (listener) => {
-        if (this.#disposed || typeof listener !== 'function') return () => {};
-        this.#listeners.add(listener);
-        if (this.#snapshot.status === 'idle') void this.refresh();
-        return () => {
-          this.#listeners.delete(listener);
-        };
-      };
-
-      refresh = () => {
-        if (this.#disposed) return Promise.resolve();
-        if (this.#request !== null) return this.#request;
-
-        const requestId = this.#requestId + 1;
-        this.#requestId = requestId;
-        const controller = new AbortController();
-        this.#controller = controller;
-
-        let resolveRequest;
-        let rejectRequest;
-        const request = new Promise((resolve, reject) => {
-          resolveRequest = resolve;
-          rejectRequest = reject;
-        });
-        this.#request = request;
-        request.then(
-          () => {
-            if (this.#request === request && this.#requestId === requestId) {
-              this.#request = null;
-              this.#controller = null;
-            }
-          },
-          () => {
-            if (this.#request === request && this.#requestId === requestId) {
-              this.#request = null;
-              this.#controller = null;
-            }
-          },
-        );
-
-        this.#publish({ ...this.#snapshot, status: 'loading', error: null });
-        this.#load(requestId, controller).then(resolveRequest, rejectRequest);
-        return request;
-      };
-
-      select = (stableId) => {
-        if (this.#disposed) return;
-        let next = null;
-        if (typeof stableId === 'string' && stableId !== '') {
-          next = this.#snapshot.ports.some(port => port.stableId === stableId)
-            ? stableId
-            : this.#snapshot.selectedStableId;
-        }
-        if (next === this.#snapshot.selectedStableId) return;
-        this.#publish({ ...this.#snapshot, selectedStableId: next });
-      };
-
-      dispose = () => {
-        if (this.#disposed) return;
-        this.#disposed = true;
-        this.#requestId += 1;
-        this.#controller?.abort();
-        this.#controller = null;
-        this.#request = null;
-        this.#listeners.clear();
-      };
-
-      async #load(requestId, controller) {
-        try {
-          const result = await this.#loadPorts(controller.signal);
-          if (this.#disposed || requestId !== this.#requestId) return;
-          if (result === null || typeof result !== 'object' || result.ok !== true) {
-            this.#publish({ ...this.#snapshot, status: 'error', error: errorFromResult(result) });
-            return;
+          constructor(loadPorts, now = () => Date.now()) {
+            if (typeof loadPorts !== 'function') throw new TypeError('PortListModel needs a load function');
+            this.#loadPorts = loadPorts;
+            this.#now = now;
           }
-          const ports = normalizePorts(result.value);
-          if (ports === null) {
-            this.#publish({
-              ...this.#snapshot,
-              status: 'error',
-              error: normalizeError({ code: 'serialLog/invalid-response' }, 'serialLog/invalid-response'),
+
+          getSnapshot = () => this.#snapshot;
+
+          subscribe = (listener) => {
+            if (this.#disposed || typeof listener !== 'function') return () => {};
+            this.#listeners.add(listener);
+            if (this.#snapshot.status === 'idle') void this.refresh();
+            return () => {
+              this.#listeners.delete(listener);
+            };
+          };
+
+          refresh = () => {
+            if (this.#disposed) return Promise.resolve();
+            if (this.#request !== null) return this.#request;
+
+            const requestId = this.#requestId + 1;
+            this.#requestId = requestId;
+            const controller = new AbortController();
+            this.#controller = controller;
+
+            let resolveRequest;
+            let rejectRequest;
+            const request = new Promise((resolve, reject) => {
+              resolveRequest = resolve;
+              rejectRequest = reject;
             });
-            return;
-          }
-          const selectedStableId = this.#snapshot.selectedStableId !== null
-            && ports.some(port => port.stableId === this.#snapshot.selectedStableId)
-            ? this.#snapshot.selectedStableId
-            : null;
-          this.#publish({
-            status: 'ready',
-            ports,
-            error: null,
-            selectedStableId,
-            lastUpdated: this.#now(),
-          });
-        } catch (error) {
-          if (this.#disposed || requestId !== this.#requestId || controller.signal.aborted) return;
-          this.#publish({ ...this.#snapshot, status: 'error', error: errorFromThrow(error) });
-        }
-      }
+            this.#request = request;
+            request.then(
+              () => {
+                if (this.#request === request && this.#requestId === requestId) {
+                  this.#request = null;
+                  this.#controller = null;
+                }
+              },
+              () => {
+                if (this.#request === request && this.#requestId === requestId) {
+                  this.#request = null;
+                  this.#controller = null;
+                }
+              },
+            );
 
-      #publish(snapshot) {
-        if (this.#disposed) return;
-        this.#snapshot = Object.freeze(snapshot);
-        for (const listener of [...this.#listeners]) {
-          try {
-            listener();
-          } catch {
-            // A bad subscriber must not break the next refresh.
+            this.#publish({ ...this.#snapshot, status: 'loading', error: null });
+            this.#load(requestId, controller).then(resolveRequest, rejectRequest);
+            return request;
+          };
+
+          select = (stableId) => {
+            if (this.#disposed) return;
+            let next = null;
+            if (typeof stableId === 'string' && stableId !== '') {
+              next = this.#snapshot.ports.some(port => port.stableId === stableId)
+                ? stableId
+                : this.#snapshot.selectedStableId;
+            }
+            if (next === this.#snapshot.selectedStableId) return;
+            this.#publish({ ...this.#snapshot, selectedStableId: next });
+          };
+
+          dispose = () => {
+            if (this.#disposed) return;
+            this.#disposed = true;
+            this.#requestId += 1;
+            this.#controller?.abort();
+            this.#controller = null;
+            this.#request = null;
+            this.#listeners.clear();
+          };
+
+          async #load(requestId, controller) {
+            try {
+              const result = await this.#loadPorts(controller.signal);
+              if (this.#disposed || requestId !== this.#requestId) return;
+              if (result === null || typeof result !== 'object' || result.ok !== true) {
+                this.#publish({ ...this.#snapshot, status: 'error', error: errorFromResult(result) });
+                return;
+              }
+              const ports = normalizePorts(result.value);
+              if (ports === null) {
+                this.#publish({
+                  ...this.#snapshot,
+                  status: 'error',
+                  error: normalizeError({ code: 'serialLog/invalid-response' }, 'serialLog/invalid-response'),
+                });
+                return;
+              }
+              const selectedStableId = this.#snapshot.selectedStableId !== null
+                && ports.some(port => port.stableId === this.#snapshot.selectedStableId)
+                ? this.#snapshot.selectedStableId
+                : null;
+              this.#publish({
+                status: 'ready',
+                ports,
+                error: null,
+                selectedStableId,
+                lastUpdated: this.#now(),
+              });
+            } catch (error) {
+              if (this.#disposed || requestId !== this.#requestId || controller.signal.aborted) return;
+              this.#publish({ ...this.#snapshot, status: 'error', error: errorFromThrow(error) });
+            }
+          }
+
+          #publish(snapshot) {
+            if (this.#disposed) return;
+            this.#snapshot = Object.freeze(snapshot);
+            for (const listener of [...this.#listeners]) {
+              try {
+                listener();
+              } catch {
+                // A bad subscriber must not break the next refresh.
+              }
+            }
           }
         }
-      }
-    }
+    // @client-src:end
 
 
 const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);

@@ -12,12 +12,44 @@ const clientPath = path.join(root, 'client.js');
  */
 export const CLIENT_REGIONS = Object.freeze([
   Object.freeze({
+    id: 'lib/settings-constants',
+    file: 'client-src/lib/settings-constants.js',
+  }),
+  Object.freeze({
+    id: 'lib/errors',
+    file: 'client-src/lib/errors.js',
+  }),
+  Object.freeze({
+    id: 'lib/values',
+    file: 'client-src/lib/values.js',
+  }),
+  Object.freeze({
+    id: 'lib/snapshots',
+    file: 'client-src/lib/snapshots.js',
+  }),
+  Object.freeze({
+    id: 'lib/settings-helpers',
+    file: 'client-src/lib/settings-helpers.js',
+  }),
+  Object.freeze({
     id: 'lib/ssh-terminal-viewport-constants',
     file: 'client-src/lib/ssh-terminal-viewport-constants.js',
   }),
   Object.freeze({
     id: 'model/ssh-terminal-viewport',
     file: 'client-src/model/ssh-terminal-viewport.js',
+  }),
+  Object.freeze({
+    id: 'model/serial-log-settings-store',
+    file: 'client-src/model/serial-log-settings-store.js',
+  }),
+  Object.freeze({
+    id: 'model/serial-log-history-store',
+    file: 'client-src/model/serial-log-history-store.js',
+  }),
+  Object.freeze({
+    id: 'model/port-list-model',
+    file: 'client-src/model/port-list-model.js',
   }),
 ]);
 

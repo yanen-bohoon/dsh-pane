@@ -6,7 +6,7 @@
 
 ## Automated checks
 
-`npm test` passed 554/554（此前 548），新增 6 条：
+`npm test` passed 559/559（此前 554），S1a + S1b 共新增 11 条：
 
 - `test/client-src-drift.test.mjs`（1 条）：对每个 `CLIENT_REGIONS` 重新渲染源模块并与 `client.js`
   生成区逐行比较；不一致即失败并提示 `node scripts/build-client.mjs`。
@@ -16,6 +16,10 @@
   - 快捷键策略：Ctrl+F 不被吞；Ctrl+Shift+F 打开搜索并 `preventDefault`；Tab 不被吞。
   - 复制：走注入的 clipboard，状态置 `copied`。
   - dispose 后不再消费按键、复制返回 false。
+- `test/client-state-stores-unit.test.mjs`（5 条）：直接 `import` 三个 store 模块
+  - `SerialLogSettingsStore`：无存储时加载默认值；非法 `maxLines` 回退并产生 field error。
+  - `SerialLogHistoryStore`：最新在前、按 key 去重、上限 30；`clear()` 持久化空数组。
+  - `PortListModel`：`refresh()` 发布端口、`select()` 记住 stableId。
 
 `node scripts/build-client.mjs` 连续运行两次，第二次输出 `client.js generated regions already up to date`。
 
@@ -41,6 +45,6 @@
 
 ## Caveats
 
-- S1 只覆盖 704 行（`SshTerminalViewport` 及其依赖）。`SerialLogModel`（4,017 行）等五个单元仍在
-  `client.js` 内，按 issue 的分阶段计划留到 S2 / S3。
-- `client.js` 行数没有下降（12,881 → 12,886）：搬移不是删代码，收益是「源模块可直接 import 测试」。
+- S1a/S1b 覆盖 `SshTerminalViewport`、三个 store 及其常量/helper 依赖（client-src 下约 1,270 行）。
+  `SerialLogModel`（4,017 行）与 `SshTerminalModel`（477 行）仍在 `client.js` 内，属 S2。
+- `client.js` 行数没有下降（12,886 → 12,930 左右）：搬移不是删代码，收益是「源模块可直接 import 测试」。

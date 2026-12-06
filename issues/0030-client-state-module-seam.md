@@ -21,9 +21,11 @@
 
 ## 明确不在本切片
 
-- `SerialLogSettingsStore` / `SerialLogHistoryStore` / `PortListModel`：依赖 `SETTINGS_DEFAULTS`、
-  `EMPTY_LINES`、`SSH_TERMINAL_MODES` 常量簇，需先把设置层抽成 lib，属 S2。
-- `SerialLogModel`（4,017 行、依赖 19 个 helper）与 `SshTerminalModel`：S2 / S3。
+- S1a（已交付）：管线 + `SshTerminalViewport`。
+- S1b（已交付）：常量簇（`SETTINGS_DEFAULTS` / `SETTINGS_KEYS` / `EMPTY_LINES` / 存储键）、
+  `values` / `snapshots` / `errors` / `settings-helpers` 四个 lib，以及 `SerialLogSettingsStore`、
+  `SerialLogHistoryStore`、`PortListModel` 三个状态模块。
+- S2（未做）：`SerialLogModel`（4,017 行、依赖 19 个 helper）与 `SshTerminalModel`（477 行）。
 - 渲染层（`render*` / `SshTerminalView`）不拆：它们本质上依赖 React 与 DSH 上下文。
 
 ## Acceptance criteria
@@ -41,7 +43,7 @@ None — 复用 0029 的生成式内联先例，但不依赖它。
 
 ## Implementation status
 
-已实现 S1。`client.js` 12,881 → 12,886 行（生成标记各占一行，源模块本身即 704 行），
-`SshTerminalViewport` 与其依赖已移入 `client-src/`，`scripts/build-client.mjs` 负责生成且幂等。
-新增 6 条测试（1 条漂移守卫 + 5 条 viewport 单元测试），`npm test` 554/554 通过。
-见 [verification](../docs/VERIFICATION-0030.md)。
+已实现 S1a + S1b。`client.js` 中的 `SshTerminalViewport`、`SerialLogSettingsStore`、
+`SerialLogHistoryStore`、`PortListModel` 及其常量/helper 依赖已移入 `client-src/`，
+`scripts/build-client.mjs` 负责生成且幂等。新增 11 条测试（1 条漂移守卫 + 5 条 viewport +
+5 条 store 单元测试），`npm test` 559/559 通过。见 [verification](../docs/VERIFICATION-0030.md)。

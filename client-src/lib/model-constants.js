@@ -46,3 +46,5 @@ export const NEW_SESSION_CARD_ID = 'new-session';
 export const LINE_ENDINGS = Object.freeze({ CRLF: '\r\n', LF: '\n', CR: '\r', none: '' });
 
 export const COPY_TTL_MS = 2500;
+
+export const MAX_LOG_LINES = 2000;

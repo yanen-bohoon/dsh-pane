@@ -40,6 +40,15 @@
 
 `SerialLogModel` 类本身仍在 `client.js`；本轮只清依赖面。两个新模块可独立 `import`（12 / 17 个导出）。
 
+## S2b — SerialLogModel 本体
+
+`SerialLogModel`（4,017 行）移入 `client-src/model/serial-log-model.js`。它额外依赖的 13 个派生视图
+helper 与 presence / terminal / SSH 归一化函数（`normalizeSessionState` … `approvalCountdown`，357 行）
+拆入 `client-src/lib/model-normalizers.js`；`MAX_LOG_LINES` 补进 `model-constants.js`。
+
+`test/serial-log-model-unit.test.mjs` 3 条直接导入测试：构造校验、初始快照（`sendMode` / `layout` /
+`sessions` / `settings`）、`subscribe` 首帧 + 退订。`npm test` 562/562。
+
 ## Real environment
 
 不涉及硬件。Client 侧改动只做自动化验证，未在 DSH 内做人工点击验收。
@@ -62,6 +71,6 @@
 
 ## Caveats
 
-- S1a/S1b 覆盖 `SshTerminalViewport`、三个 store 及其常量/helper 依赖（client-src 下约 1,270 行）。
-  `SerialLogModel`（4,017 行）与 `SshTerminalModel`（477 行）仍在 `client.js` 内，属 S2。
+- S1a/S1b/S2 覆盖 `SshTerminalViewport`、三个 store、`SerialLogModel` 及其常量/helper 依赖
+  （client-src 下约 5,600 行）。`SshTerminalModel`（477 行）仍在 `client.js`，属后续切片。
 - `client.js` 行数没有下降（12,886 → 12,930 左右）：搬移不是删代码，收益是「源模块可直接 import 测试」。

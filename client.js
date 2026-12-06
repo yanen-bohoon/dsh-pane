@@ -885,6 +885,8 @@ window.__ModuleLoader__.load({
     const LINE_ENDINGS = Object.freeze({ CRLF: '\r\n', LF: '\n', CR: '\r', none: '' });
 
     const COPY_TTL_MS = 2500;
+
+    const MAX_LOG_LINES = 2000;
     // @client-src:end
 
 
@@ -944,7 +946,6 @@ window.__ModuleLoader__.load({
     const EMPTY_LINES = Object.freeze([]);
     // @client-src:end
     const BAUD_RATES = Object.freeze([9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]);
-    const MAX_LOG_LINES = 2000;
     const MAX_RENDER_LINE_CHARS = 4096;
 
 
@@ -2154,6 +2155,8 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       'resuming',
       'disconnecting',
     ]);
+    // @client-src:lib/model-normalizers
+
     const PRESENCE_POLICIES = Object.freeze(['strict', 'intermittent']);
 
     const PRESENCE_STATES = Object.freeze(['waiting-device', 'ambiguous']);
@@ -2508,6 +2511,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       const remaining = expiry - Date.now();
       return { seconds: Math.max(0, Math.ceil(remaining / 1000)), expired: remaining <= 0 };
     }
+    // @client-src:end
 
     function tagKeyForState(state) {
       switch (state) {
@@ -2537,6 +2541,8 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
     }
 
     /** Multi-session serial workbench store; every pane owns its own view state. */
+    // @client-src:model/serial-log-model
+
     class SerialLogModel {
       #portModel;
       #openSession;
@@ -4803,7 +4809,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           stableId: draft.stableId,
         });
       }
-toggleSession = (cardId) => {
+    toggleSession = (cardId) => {
         if (this.#disposed) return;
         const card = this.#cards().find(item => item.cardId === cardId);
         if (card === undefined) return;
@@ -6554,6 +6560,7 @@ toggleSession = (cardId) => {
         }
       }
     }
+    // @client-src:end
 const PANEL_CSS = `.dsl-panel {
   --dsl-bg: var(--dsw-alias-bg-base);
   --dsl-surface: var(--dsw-alias-bg-primary);

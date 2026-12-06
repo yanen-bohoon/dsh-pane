@@ -44,6 +44,10 @@ export const CLIENT_REGIONS = Object.freeze([
     file: 'client-src/lib/model-helpers.js',
   }),
   Object.freeze({
+    id: 'lib/model-normalizers',
+    file: 'client-src/lib/model-normalizers.js',
+  }),
+  Object.freeze({
     id: 'lib/ssh-terminal-viewport-constants',
     file: 'client-src/lib/ssh-terminal-viewport-constants.js',
   }),
@@ -62,6 +66,10 @@ export const CLIENT_REGIONS = Object.freeze([
   Object.freeze({
     id: 'model/port-list-model',
     file: 'client-src/model/port-list-model.js',
+  }),
+  Object.freeze({
+    id: 'model/serial-log-model',
+    file: 'client-src/model/serial-log-model.js',
   }),
 ]);
 

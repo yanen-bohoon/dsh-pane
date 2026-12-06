@@ -1,4 +1,7 @@
 import { textValue } from './values.js';
+import { normalizeLevel, parseEspLogLine, ESP_LEVELS } from '../../host/esp-log.js';
+import { DEFAULT_SSH_TERMINAL_MODE, SSH_TERMINAL_MODES } from './settings-constants.js';
+import { LINE_ENDINGS, MAX_LOG_LINES } from './model-constants.js';
 
 export function isAsciiText(value) {
       const text = typeof value === 'string' ? value : String(value ?? '');

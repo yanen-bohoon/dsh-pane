@@ -303,7 +303,7 @@ UI 对每类错误显示不同提示，而不是统一显示“连接失败”�
 - **v0.2（已交付）**：右侧栏 IO 工作台 tab、多并发串口会话、串口发送（text/HEX + CLI）、UI 重构；AI 工具 `serial_log`/`serial_session`/无审批 `serial_flash` 早期形态。
 - **v0.3（已交付）**：SSH 共享终端（`ssh_terminal` + `serialLog/ssh/open`）。
 - **v0.4（当前）**：间歇在线设备（`presencePolicy`/`stableId`）、AI/human session 生命周期一致、worker 串口隔离与原生句柄释放。
-- **发布门禁**：完成 issue 0011 的真实硬件矩阵后发布 v0.4.0。
+- **发布门禁**：完成 issue 0011 的串口硬件矩阵与 SSH 验收（Agent 工具链 + 人类 UI）后发布 v0.4.0。
 
 ## Testing Decisions
 

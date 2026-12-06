@@ -1,4 +1,4 @@
-# IO Workbench — Hardware Acceptance Checklist
+# IO Workbench — Acceptance Checklist (Hardware + SSH)
 
 - **Issue:** [0011 — 真实硬件验收与发布](../issues/0011-hardware-acceptance.md)
 - **Date:** 2026-12-04（started）；**Last updated:** 2026-12-06
@@ -53,6 +53,33 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 - 未解决 P0/P1：无（2026-12-06 确认）。
 
 
+## SSH acceptance
+
+Agent `ssh_terminal` was accepted separately on 2026-12-05, before this matrix covered it.
+
+| Scope | Report | Result |
+|---|---|---|
+| T0–T8: open, real output, system info, transcript continuity, interrupt, large output, two-session isolation, errors, cleanup | [AGENT-SSH-ACCEPTANCE-REPORT-20261205.md](AGENT-SSH-ACCEPTANCE-REPORT-20261205.md) | PASS, failures: none (Mac production host) |
+| T9–T13: abnormal disconnect/reconnect, multi-target credentials, controlled changes, long stream / UTF-8 / exit code, scope check | [AGENT-SSH-ACCEPTANCE-REPORT-EXTENDED-20261205.md](AGENT-SSH-ACCEPTANCE-REPORT-EXTENDED-20261205.md) | PASS, extended scope (Mac + VPS) |
+
+> Both reports were executed by an **AI agent only** and explicitly record no human UI clicks,
+> screenshots, or manual input. The human-facing half is therefore a separate checklist.
+
+### Human UI acceptance (pending)
+
+| Area | Check | Status |
+|---|---|---|
+| xterm.js view | real SSH session renders, resizes, scrolls | NOT RUN |
+| Tabs / split panes | single/split switch keeps sessions alive | NOT RUN |
+| Terminal search | open, match count, next/previous | NOT RUN |
+| Copy / paste | selection copy, bracketed paste, no implicit Enter | NOT RUN |
+| Themes | terminal colours readable in light and dark | NOT RUN |
+| SSH profiles | create / edit / delete | NOT RUN |
+| Managed key bootstrap | generate Ed25519, install `authorized_keys`, verify | NOT RUN |
+| askpass password | in-memory only, never written to settings or logs | NOT RUN |
+| Terminal archive | list, restore/delete, retention limit | NOT RUN |
+| Terminal shortcuts | Ctrl+Shift+C / V / F | NOT RUN |
+
 ## Required human steps before release
 
 1. Attach a CP2102/CH340/FTDI ESP32 board and verify 115200 and 921600 logs.
@@ -61,6 +88,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 4. Run a 10-minute 1 MB/s log stream (or highest achievable) and confirm UI responsiveness, memory stability, and dropped counters.
 5. Review light/dark themes, Chinese/English copy, keyboard shortcuts, Copy AI summary, and the Agent `serial_log` tool in the live DSH UI.
 6. Record results here and close issue 0011 only after all P0/P1 items pass.
+7. Human SSH UI: open a real terminal session and verify the xterm view, split panes, search, copy/paste, themes, SSH profiles, managed-key bootstrap, askpass password, terminal archive and shortcuts.
 
 ## Re-test 2026-12-04
 

@@ -12,6 +12,10 @@
 
 这是唯一需要人工参与的 slice，因为需要真实开发板和物理拔插操作。
 
+SSH 远程登录在本 slice 之外独立开发（0014–0027），其验收也并入本 issue：Agent `ssh_terminal`
+工具链已由两份 2026-12-05 报告覆盖；人类侧视图（xterm.js、分栏、搜索、复制粘贴、配置档案、
+首次引导、归档）仍需人工复核。
+
 > **2026-12-06 范围调整**：ESP32-C3、ESP32-S2、FTDI 三项从验收矩阵移除（无对应硬件）。
 > 详见 [HARDWARE-ACCEPTANCE](../docs/HARDWARE-ACCEPTANCE.md)。
 
@@ -37,6 +41,31 @@ Covers 9–13, 29–34, 43.
       并记录 esptool 验证输出。
 - [ ] 发布前没有未解决的 P0/P1 缺陷，验收记录归档在仓库中。
 
+## SSH 验收
+
+### Agent 工具链（已完成，2026-12-05）
+
+| 范围 | 报告 | 结果 |
+|---|---|---|
+| T0–T8：open、真实输出、系统信息、transcript 连续性、中断、大输出、双会话隔离、错误、清理 | [AGENT-SSH-ACCEPTANCE-REPORT-20261205.md](../docs/AGENT-SSH-ACCEPTANCE-REPORT-20261205.md) | PASS，failures: none（Mac 生产机） |
+| T9–T13：异常断线重连、多目标/不同凭据、受控变更、长流/中文/退出码、范围检查 | [AGENT-SSH-ACCEPTANCE-REPORT-EXTENDED-20261205.md](../docs/AGENT-SSH-ACCEPTANCE-REPORT-EXTENDED-20261205.md) | PASS，extended scope（Mac + VPS） |
+
+> 两份报告均为**仅 AI Agent** 执行，明确写明「无人工 UI 点击、截图或手工输入」。
+> 人类侧能力因此单列在下。
+
+### 人类 UI（待验收）
+
+- [ ] xterm.js 终端视图：真实 SSH 会话渲染、resize、滚动。
+- [ ] 标签与分栏：single / split 切换不丢会话。
+- [ ] 终端搜索：打开、匹配计数、上一个 / 下一个。
+- [ ] 复制 / 粘贴：选区复制、bracketed paste、无隐式回车。
+- [ ] 明暗主题下的终端配色可读。
+- [ ] SSH 配置档案：新建 / 编辑 / 删除。
+- [ ] 托管密钥首次引导：生成 Ed25519、安装 `authorized_keys`、连接验证。
+- [ ] askpass 内存密码：不写入设置或日志。
+- [ ] 终端归档：归档列表、恢复 / 删除、保留上限。
+- [ ] 终端快捷键：Ctrl+Shift+C / V / F。
+
 ## Blocked by
 
 - [0001](0001-plugin-shell.md)
@@ -61,4 +90,9 @@ USB Hub（直连 + 经 Hub）、明暗主题均通过；无未解决 P0/P1。
 错误状态实机复核、Copy AI summary。
 
 ESP32-C3 / ESP32-S2 / FTDI 已从验收范围移除。发布门禁**未解除**。
+
+SSH 部分：Agent `ssh_terminal` 的 T0–T8 与 T9–T13 已 PASS（2026-12-05，Mac 生产机 + VPS）；
+人类 UI 的 10 项（xterm 视图、分栏、搜索、剪贴板、主题、配置档案、托管密钥引导、askpass、
+终端归档、快捷键）尚未验收。
+
 详见 [HARDWARE-ACCEPTANCE](../docs/HARDWARE-ACCEPTANCE.md)。

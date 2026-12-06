@@ -1,0 +1,28 @@
+# CONTEXT
+
+IO Workbench（IO 工作台）的领域词汇。工程类技能在写 issue、重构提案、假设或测试名时，用这里的词，不要另造同义词。
+
+## 系统
+
+- **Host 半 / Client 半** — 插件分两半。Host 半运行在 DSH 本机 Node 进程里，拥有串口与 SSH 能力；Client 半是右侧栏的界面，只能通过 RPC 与 WebSocket 与 Host 通信。
+- **会话（Session）** — 一个受 Host 管理的资源生命周期，带 id、有界缓冲和订阅者。分三种：串口会话、SSH 行日志会话、SSH 终端会话。
+- **端口目录（PortCatalog）** — 枚举本机 COM 口并分类为原生 USB / UART 桥 / 未知串口，提供稳定身份 `stableId`。
+- **行装配（LineAssembler）** — 把字节流切成逻辑行，处理 CR/LF、跨块 UTF-8 与 ANSI 转义。
+- **环形缓冲（LogRingBuffer）** — 按行数与字节数双上限保存最近的日志，满了丢最旧行并累计丢弃数。
+- **来源标记（source）** — 每条日志行的归属：`serial`/`device`（设备）、`flash`（esptool）、`agent`（AI 时间线）、`human`（人工输入）。
+- **存在策略（presencePolicy）** — `strict`：设备消失即错误；`intermittent`：会话跨离线保留，进入 `waiting-device` 等待设备重新出现。
+
+## SSH
+
+- **配置档案（profile）** — 一套可复用的 SSH 连接参数：host、port、user、认证方式、密钥。
+- **托管密钥（managed key）** — 插件生成并加密保管的 Ed25519 私钥；任何接口都不返回明文。
+- **host key 指纹** — 目标机主机密钥的 SHA256；首次连接按 TOFU 记录。
+- **dev-auto** — 全局 host key 策略：指纹变化时自动更新并留下审计事件，不阻断连接。
+- **headless 屏幕（TerminalScreen）** — 终端会话维护的可见屏幕镜像（可见行、光标、尺寸、altScreen、title），同时支撑人类 xterm.js 视图与 AI `snapshot`。
+- **输入仲裁（TerminalInputArbiter）** — 人类与 agent 对同一终端的输入所有权、租约与队列。
+
+## 烧录
+
+- **烧录窗口（flash window）** — 独占串口的一段区间：物理 transport 被释放，但会话 id、日志缓冲与订阅者保持不变；区间结束后恢复，或按设备丢失处理。唯一入口是 `SerialLogService.withFlashSuspended`。
+- **设备丢失（device loss）** — 烧录或探测期间物理设备消失。走 `noteDeviceLost` 而不是 `resumeAfterFlash`：间歇会话进入 `waiting-device` 保留，严格会话置错误。两者语义不同，不可互相替代。
+- **烧录计划（flash plan）** — 固件路径、SHA-256、大小、偏移、芯片与完整命令。`flash` 必须使用已校验的计划；偏移不得猜测。

@@ -71,6 +71,10 @@ export const CLIENT_REGIONS = Object.freeze([
     id: 'model/serial-log-model',
     file: 'client-src/model/serial-log-model.js',
   }),
+  Object.freeze({
+    id: 'model/ssh-terminal-model',
+    file: 'client-src/model/ssh-terminal-model.js',
+  }),
 ]);
 
 const OPEN = id => `    // @client-src:${id}`;

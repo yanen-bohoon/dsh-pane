@@ -30,7 +30,9 @@
   （4,017 行）本身移入 `client-src/model/serial-log-model.js`，另将 13 个派生视图 helper 与
   presence/terminal/SSH 归一化函数拆入 `client-src/lib/model-normalizers.js`（357 行），
   并加 3 条直接导入测试。
-- `SshTerminalModel`（477 行）仍在 `client.js`，属后续切片。
+- S3（已交付）：`SshTerminalModel`（477 行）移入 `client-src/model/ssh-terminal-model.js`；
+  `SSH_TERMINAL_RECONNECT_DELAY_MS` / `_MAX_ATTEMPTS` 补进 `model-constants.js`，3 条直接导入测试。
+- **Client 状态层至此全部迁出**：`client.js` 内不再有状态类，只剩渲染、注册与 locale。
 - 渲染层（`render*` / `SshTerminalView`）不拆：它们本质上依赖 React 与 DSH 上下文。
 
 ## Acceptance criteria
@@ -48,8 +50,7 @@ None — 复用 0029 的生成式内联先例，但不依赖它。
 
 ## Implementation status
 
-已实现 S1a + S1b + S2a + S2b。`client.js` 中的 `SshTerminalViewport`、`SerialLogSettingsStore`、
-`SerialLogHistoryStore`、`PortListModel`、`SerialLogModel` 及其全部依赖已移入 `client-src/`，
-`scripts/build-client.mjs` 负责生成且幂等。新增 14 条测试（1 条漂移守卫 + 5 条 viewport +
-5 条 store + 3 条 model 单元测试），`npm test` 562/562 通过。`SshTerminalModel` 仍待后续切片。
+已实现 S1a + S1b + S2a + S2b + S3。六个状态类全部移入 `client-src/`，`client.js` 只剩渲染、
+注册与 locale。`scripts/build-client.mjs` 负责生成且幂等。新增 17 条测试（1 条漂移守卫 +
+5 条 viewport + 5 条 store + 3 条 SerialLogModel + 3 条 SshTerminalModel），`npm test` 565/565 通过。
 见 [verification](../docs/VERIFICATION-0030.md)。

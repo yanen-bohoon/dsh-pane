@@ -887,6 +887,9 @@ window.__ModuleLoader__.load({
     const COPY_TTL_MS = 2500;
 
     const MAX_LOG_LINES = 2000;
+
+    const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
+    const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
     // @client-src:end
 
 
@@ -981,8 +984,6 @@ window.__ModuleLoader__.load({
       activeMatchColorOverviewRuler: '#f6c453',
     });
     // @client-src:end
-    const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
-    const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
 
 
     const CONNECTION_ERROR_INFO = Object.freeze({
@@ -10019,6 +10020,8 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
      * retried against the same Host session id, so reconnect restores the
      * existing terminal screen instead of opening a second SSH connection.
      */
+    // @client-src:model/ssh-terminal-model
+
     class SshTerminalModel {
       #sessionId;
       #openSocket;
@@ -10496,6 +10499,7 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         }
       }
     }
+    // @client-src:end
 
     /** Raw-key fallback used only when the xterm.js module cannot load. */
     function SshRawKeyInput({ t, model }) {

@@ -49,6 +49,14 @@ helper 与 presence / terminal / SSH 归一化函数（`normalizeSessionState` �
 `test/serial-log-model-unit.test.mjs` 3 条直接导入测试：构造校验、初始快照（`sendMode` / `layout` /
 `sessions` / `settings`）、`subscribe` 首帧 + 退订。`npm test` 562/562。
 
+## S3 — SshTerminalModel
+
+`SshTerminalModel`（477 行）移入 `client-src/model/ssh-terminal-model.js`；`SSH_TERMINAL_RECONNECT_DELAY_MS`
+与 `SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS` 补进 `model-constants.js`。`test/ssh-terminal-model-unit.test.mjs`
+3 条直接导入测试：构造校验、初始 `loading` 快照与默认 120×30、显式几何与 `subscribe`。
+
+至此六个状态类全部移出 `client.js`；`client.js` 只剩渲染、注册与 locale。`npm test` 565/565。
+
 ## Real environment
 
 不涉及硬件。Client 侧改动只做自动化验证，未在 DSH 内做人工点击验收。
@@ -71,6 +79,5 @@ helper 与 presence / terminal / SSH 归一化函数（`normalizeSessionState` �
 
 ## Caveats
 
-- S1a/S1b/S2 覆盖 `SshTerminalViewport`、三个 store、`SerialLogModel` 及其常量/helper 依赖
-  （client-src 下约 5,600 行）。`SshTerminalModel`（477 行）仍在 `client.js`，属后续切片。
+- 六个状态类全部在 `client-src/`（约 6,400 行）；`client.js` 约 12,984 行，只剩渲染、注册与 locale。
 - `client.js` 行数没有下降（12,886 → 12,930 左右）：搬移不是删代码，收益是「源模块可直接 import 测试」。

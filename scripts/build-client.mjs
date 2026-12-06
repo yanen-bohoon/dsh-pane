@@ -12,6 +12,10 @@ const clientPath = path.join(root, 'client.js');
  */
 export const CLIENT_REGIONS = Object.freeze([
   Object.freeze({
+    id: 'lib/model-constants-early',
+    file: 'client-src/lib/model-constants-early.js',
+  }),
+  Object.freeze({
     id: 'lib/settings-constants',
     file: 'client-src/lib/settings-constants.js',
   }),
@@ -30,6 +34,14 @@ export const CLIENT_REGIONS = Object.freeze([
   Object.freeze({
     id: 'lib/settings-helpers',
     file: 'client-src/lib/settings-helpers.js',
+  }),
+  Object.freeze({
+    id: 'lib/model-constants',
+    file: 'client-src/lib/model-constants.js',
+  }),
+  Object.freeze({
+    id: 'lib/model-helpers',
+    file: 'client-src/lib/model-helpers.js',
   }),
   Object.freeze({
     id: 'lib/ssh-terminal-viewport-constants',

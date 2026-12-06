@@ -25,7 +25,10 @@
 - S1b（已交付）：常量簇（`SETTINGS_DEFAULTS` / `SETTINGS_KEYS` / `EMPTY_LINES` / 存储键）、
   `values` / `snapshots` / `errors` / `settings-helpers` 四个 lib，以及 `SerialLogSettingsStore`、
   `SerialLogHistoryStore`、`PortListModel` 三个状态模块。
-- S2（未做）：`SerialLogModel`（4,017 行、依赖 19 个 helper）与 `SshTerminalModel`（477 行）。
+- S2（进行中）：**S2a 已交付**——`KIND`、17 个 session/SSH 常量、12 个 helper 已移入
+  `client-src/lib/model-constants-early.js`、`model-constants.js`、`model-helpers.js`；
+  `EMPTY_SERIAL_SNAPSHOT` 并入 `snapshots.js`。`SerialLogModel` 仍在 `client.js`，但依赖面已清空。
+  **S2b 未做**：搬 `SerialLogModel`（4,017 行）本身并加直接导入测试。
 - 渲染层（`render*` / `SshTerminalView`）不拆：它们本质上依赖 React 与 DSH 上下文。
 
 ## Acceptance criteria
@@ -43,7 +46,8 @@ None — 复用 0029 的生成式内联先例，但不依赖它。
 
 ## Implementation status
 
-已实现 S1a + S1b。`client.js` 中的 `SshTerminalViewport`、`SerialLogSettingsStore`、
-`SerialLogHistoryStore`、`PortListModel` 及其常量/helper 依赖已移入 `client-src/`，
+已实现 S1a + S1b + S2a。`client.js` 中的 `SshTerminalViewport`、`SerialLogSettingsStore`、
+`SerialLogHistoryStore`、`PortListModel` 及全部 `SerialLogModel` 依赖（常量/helper）已移入 `client-src/`，
 `scripts/build-client.mjs` 负责生成且幂等。新增 11 条测试（1 条漂移守卫 + 5 条 viewport +
-5 条 store 单元测试），`npm test` 559/559 通过。见 [verification](../docs/VERIFICATION-0030.md)。
+5 条 store 单元测试），`npm test` 559/559 通过。S2b（搬 `SerialLogModel` 类本身）未完成。
+见 [verification](../docs/VERIFICATION-0030.md)。

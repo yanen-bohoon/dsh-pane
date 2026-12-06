@@ -23,6 +23,23 @@
 
 `node scripts/build-client.mjs` 连续运行两次，第二次输出 `client.js generated regions already up to date`。
 
+## S2a — SerialLogModel dependency surface
+
+`SerialLogModel` 依赖的 19 个常量与 12 个 helper 已全部移入 `client-src/lib`：
+
+- `model-constants-early.js`：`KIND`（必须在工厂最前，第 9 行位置生成）。
+- `model-constants.js`：`SSH_DEFAULT_PORT`、`SSH_PORT_MIN/MAX`、`SSH_AUTH_MODES`、`SSH_LOGIN_DRAFT`、
+  `SSH_DRAFT_STORAGE_KEY`、`SSH_TERMINAL_STREAM_PATH`、`SSH_TERMINAL_DEFAULT_COLS/ROWS`、
+  `SEND_MODES`、`DEFAULT_PRESENCE_POLICY`、`DEFAULT_RECONNECT_DELAYS_MS`、`DRAFT_CARD_PREFIX`、
+  `SSH_DRAFT_CARD_ID`、`NEW_SESSION_CARD_ID`、`LINE_ENDINGS`、`COPY_TTL_MS`。
+- `model-helpers.js`：`isAsciiText`、`terminalRouteUnavailable`、`normalizeSshTerminalMode`、
+  `normalizeApproval`、`normalizeLine`、`normalizeLines`、`capLines`、`hostTimeDate`、`formatHostTime`、
+  `parseAnsiSegments`、`plainText`、`filterLogLines`。
+- `snapshots.js`：追加 `EMPTY_SERIAL_SNAPSHOT`（依赖 `DEFAULT_BAUD_RATE`、`EMPTY_LINES`、
+  `SETTINGS_DEFAULTS`、`DEFAULT_SSH_TERMINAL_MODE`、`SSH_LOGIN_DRAFT`，已补 import）。
+
+`SerialLogModel` 类本身仍在 `client.js`；本轮只清依赖面。两个新模块可独立 `import`（12 / 17 个导出）。
+
 ## Real environment
 
 不涉及硬件。Client 侧改动只做自动化验证，未在 DSH 内做人工点击验收。

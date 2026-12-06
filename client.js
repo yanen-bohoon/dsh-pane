@@ -6,7 +6,11 @@ window.__ModuleLoader__.load({
 
     const NS = 'serialLog';
     const TAB_ID = '@local/dsh-serial-log/serial-log';
+    // @client-src:lib/model-constants-early
+    // Plugin identity constants that must exist before any other factory code.
+
     const KIND = 'serial-log';
+    // @client-src:end
 
     const zh = {
       panel: 'IO 工作台',
@@ -832,24 +836,60 @@ window.__ModuleLoader__.load({
       ssh: 'sshSession',
       unknown: 'kindUnknown',
     };
+    // @client-src:lib/model-constants
+    // Session, SSH and card constants consumed by the Client state models.
+
     const SSH_DEFAULT_PORT = 22;
+
     const SSH_PORT_MIN = 1;
+
     const SSH_PORT_MAX = 65535;
+
     const SSH_AUTH_MODES = Object.freeze(['legacy', 'external', 'managed']);
+
     const SSH_LOGIN_DRAFT = Object.freeze({
-      host: '',
-      name: '',
-      user: '',
-      port: String(SSH_DEFAULT_PORT),
-      identityFile: '',
-      password: '',
-      // `legacy` keeps the pre-profile temporary-password/key-file flow as the
-      // default so existing scripts and tests never change behavior implicitly.
-      // The new card offers managed and external-key modes explicitly.
-      authMode: 'legacy',
-      profileId: '',
-      alias: '',
-    });
+          host: '',
+          name: '',
+          user: '',
+          port: String(SSH_DEFAULT_PORT),
+          identityFile: '',
+          password: '',
+          // `legacy` keeps the pre-profile temporary-password/key-file flow as the
+          // default so existing scripts and tests never change behavior implicitly.
+          // The new card offers managed and external-key modes explicitly.
+          authMode: 'legacy',
+          profileId: '',
+          alias: '',
+        });
+
+    const SSH_DRAFT_STORAGE_KEY = 'dsh.serial-log.ssh-draft.v1';
+
+    const SSH_TERMINAL_STREAM_PATH = '/serialLog/ssh/terminal/stream';
+
+    const SSH_TERMINAL_DEFAULT_COLS = 120;
+
+    const SSH_TERMINAL_DEFAULT_ROWS = 30;
+
+    const SEND_MODES = Object.freeze(['composer', 'cli']);
+
+    const DEFAULT_PRESENCE_POLICY = 'strict';
+
+    const DEFAULT_RECONNECT_DELAYS_MS = Object.freeze([250, 500, 1000, 2000, 5000, 10000]);
+
+    const DRAFT_CARD_PREFIX = 'port:';
+
+    const SSH_DRAFT_CARD_ID = 'ssh-draft';
+
+    const NEW_SESSION_CARD_ID = 'new-session';
+
+    const LINE_ENDINGS = Object.freeze({ CRLF: '\r\n', LF: '\n', CR: '\r', none: '' });
+
+    const COPY_TTL_MS = 2500;
+    // @client-src:end
+
+
+
+
     // @client-src:lib/settings-constants
     // Defaults and enumerations shared by the Client settings stores.
 
@@ -909,14 +949,14 @@ window.__ModuleLoader__.load({
 
 
 
-    const SSH_DRAFT_STORAGE_KEY = 'dsh.serial-log.ssh-draft.v1';
-    const SSH_TERMINAL_STREAM_PATH = '/serialLog/ssh/terminal/stream';
+
+
     const XTERM_MODULE_PATH = '/serialLog/vendor/xterm.mjs';
     const XTERM_FIT_MODULE_PATH = '/serialLog/vendor/addon-fit.mjs';
     const XTERM_SEARCH_MODULE_PATH = '/serialLog/vendor/addon-search.mjs';
     const XTERM_STYLESHEET_PATH = '/serialLog/vendor/xterm.css';
-    const SSH_TERMINAL_DEFAULT_COLS = 120;
-    const SSH_TERMINAL_DEFAULT_ROWS = 30;
+
+
     // Rollout switch for the human SSH login path. `terminal` uses the real
     // remote terminal + xterm.js session; `legacy` keeps the pre-terminal
     // line-log route. It is read on every login/reconnect, so switching modes
@@ -989,12 +1029,81 @@ window.__ModuleLoader__.load({
     // @client-src:lib/snapshots
     // Empty snapshot used as the initial state of Client models.
 
+
     const EMPTY_SNAPSHOT = Object.freeze({
           status: 'idle',
           ports: Object.freeze([]),
           error: null,
           selectedStableId: null,
           lastUpdated: null,
+        });
+
+    const EMPTY_SERIAL_SNAPSHOT = Object.freeze({
+          status: 'idle',
+          session: null,
+          selectedPort: null,
+          baudRate: DEFAULT_BAUD_RATE,
+          lines: EMPTY_LINES,
+          visibleLines: EMPTY_LINES,
+          filteredCount: 0,
+          lineCount: 0,
+          pendingLines: 0,
+          paused: false,
+          autoScroll: true,
+          droppedLines: 0,
+          bytesPerSecond: 0,
+          linesPerSecond: 0,
+          rawMode: false,
+          parsedMode: true,
+          levelFilter: EMPTY_LINES,
+          levels: EMPTY_LINES,
+          tagFilter: '',
+          tagMode: 'prefix',
+          includeFilter: '',
+          excludeFilter: '',
+          search: '',
+          selectedLineIds: EMPTY_LINES,
+          selectedCount: 0,
+          copyStatus: '',
+          externalSessionAttached: false,
+          pendingApproval: null,
+          approvalError: '',
+          approvalResolving: false,
+          approvalSecondsRemaining: null,
+          approvalExpired: false,
+          settings: SETTINGS_DEFAULTS,
+          settingsDraft: SETTINGS_DEFAULTS,
+          sshTerminalMode: DEFAULT_SSH_TERMINAL_MODE,
+          settingsStatus: Object.freeze({ type: 'idle', message: '' }),
+          settingsError: '',
+          settingsLoadErrors: EMPTY_LINES,
+          autoReconnect: true,
+          maxLines: 100000,
+          maxBytes: 33554432,
+          error: null,
+          statusMessage: '',
+          presencePolicy: 'strict',
+          stableId: '',
+          lastSeen: null,
+          offlineSince: null,
+          reconnectAttempt: null,
+          offlineDurationMs: 0,
+          restoredAt: null,
+          restoredFromPath: '',
+          offlineExpected: false,
+          sendDisabled: false,
+          flashDisabled: false,
+          transport: 'serial',
+          host: '',
+          user: '',
+          port: 0,
+          label: '',
+          identityFile: '',
+          sshFormOpen: false,
+          sshForm: SSH_LOGIN_DRAFT,
+          sshStatus: 'idle',
+          sshError: null,
+          sshAvailable: null,
         });
     // @client-src:end
 
@@ -1006,74 +1115,6 @@ window.__ModuleLoader__.load({
       select: () => {},
       refresh: () => Promise.resolve(),
       dispose: () => {},
-    });
-
-    const EMPTY_SERIAL_SNAPSHOT = Object.freeze({
-      status: 'idle',
-      session: null,
-      selectedPort: null,
-      baudRate: DEFAULT_BAUD_RATE,
-      lines: EMPTY_LINES,
-      visibleLines: EMPTY_LINES,
-      filteredCount: 0,
-      lineCount: 0,
-      pendingLines: 0,
-      paused: false,
-      autoScroll: true,
-      droppedLines: 0,
-      bytesPerSecond: 0,
-      linesPerSecond: 0,
-      rawMode: false,
-      parsedMode: true,
-      levelFilter: EMPTY_LINES,
-      levels: EMPTY_LINES,
-      tagFilter: '',
-      tagMode: 'prefix',
-      includeFilter: '',
-      excludeFilter: '',
-      search: '',
-      selectedLineIds: EMPTY_LINES,
-      selectedCount: 0,
-      copyStatus: '',
-      externalSessionAttached: false,
-      pendingApproval: null,
-      approvalError: '',
-      approvalResolving: false,
-      approvalSecondsRemaining: null,
-      approvalExpired: false,
-      settings: SETTINGS_DEFAULTS,
-      settingsDraft: SETTINGS_DEFAULTS,
-      sshTerminalMode: DEFAULT_SSH_TERMINAL_MODE,
-      settingsStatus: Object.freeze({ type: 'idle', message: '' }),
-      settingsError: '',
-      settingsLoadErrors: EMPTY_LINES,
-      autoReconnect: true,
-      maxLines: 100000,
-      maxBytes: 33554432,
-      error: null,
-      statusMessage: '',
-      presencePolicy: 'strict',
-      stableId: '',
-      lastSeen: null,
-      offlineSince: null,
-      reconnectAttempt: null,
-      offlineDurationMs: 0,
-      restoredAt: null,
-      restoredFromPath: '',
-      offlineExpected: false,
-      sendDisabled: false,
-      flashDisabled: false,
-      transport: 'serial',
-      host: '',
-      user: '',
-      port: 0,
-      label: '',
-      identityFile: '',
-      sshFormOpen: false,
-      sshForm: SSH_LOGIN_DRAFT,
-      sshStatus: 'idle',
-      sshError: null,
-      sshAvailable: null,
     });
 
     const NO_LOG_MODEL = Object.freeze({
@@ -1147,13 +1188,227 @@ window.__ModuleLoader__.load({
         }
     // @client-src:end
 
+    // @client-src:lib/model-helpers
+
     function isAsciiText(value) {
-      const text = typeof value === 'string' ? value : String(value ?? '');
-      for (let index = 0; index < text.length; index += 1) {
-        if (text.charCodeAt(index) > 0x7F) return false;
-      }
-      return true;
-    }
+          const text = typeof value === 'string' ? value : String(value ?? '');
+          for (let index = 0; index < text.length; index += 1) {
+            if (text.charCodeAt(index) > 0x7F) return false;
+          }
+          return true;
+        }
+
+    function terminalRouteUnavailable(result) {
+          if (result !== null && typeof result === 'object' && result.ok === true) return false;
+          const code = result !== null && typeof result === 'object' && typeof result.error?.code === 'string'
+            ? result.error.code
+            : '';
+          return /unknown|unsupported|not-impl|unavailable|no-route|method-not-found/i.test(code);
+        }
+
+    function normalizeSshTerminalMode(value) {
+          return value === 'legacy' ? 'legacy' : DEFAULT_SSH_TERMINAL_MODE;
+        }
+
+    function normalizeApproval(value) {
+          if (value === null || typeof value !== 'object') return null;
+          const token = textValue(value.token);
+          if (token === '') return null;
+          return Object.freeze({
+            token,
+            action: textValue(value.action),
+            reason: textValue(value.reason),
+            expiresAt: value.expiresAt === undefined ? null : value.expiresAt,
+          });
+        }
+
+    function normalizeLine(value) {
+          if (value === null || typeof value !== 'object') return null;
+          const line = {
+            text: typeof value.text === 'string' ? value.text : String(value.text ?? ''),
+            hostTime: value.hostTime === undefined ? null : value.hostTime,
+          };
+          if (value.direction === 'tx' || value.direction === 'rx') {
+            Object.defineProperty(line, 'direction', {
+              value: value.direction,
+              enumerable: true,
+              configurable: false,
+              writable: false,
+            });
+          }
+          if (typeof value.kind === 'string' && value.kind !== '') {
+            Object.defineProperty(line, 'kind', {
+              value: value.kind,
+              enumerable: true,
+              configurable: false,
+              writable: false,
+            });
+          }
+          for (const key of ['event', 'fromPath', 'toPath']) {
+            if (typeof value[key] === 'string' && value[key] !== '') line[key] = value[key];
+          }
+          if (value.truncated === true) line.truncated = true;
+          const source = normalizeSource(value.source)
+            || normalizeSource(value.kind)
+            || (value.direction === 'tx' ? 'human' : null);
+          if (source !== null) {
+            Object.defineProperty(line, 'source', {
+              value: source,
+              enumerable: false,
+              configurable: false,
+              writable: false,
+            });
+          }
+          return Object.freeze(line);
+        }
+
+    function normalizeLines(value) {
+          if (!Array.isArray(value)) return EMPTY_LINES;
+          const lines = [];
+          for (const line of value) {
+            const normalized = normalizeLine(line);
+            if (normalized) lines.push(normalized);
+          }
+          return Object.freeze(lines);
+        }
+
+    function capLines(lines) {
+          if (lines.length <= MAX_LOG_LINES) return lines;
+          return lines.slice(lines.length - MAX_LOG_LINES);
+        }
+
+    function hostTimeDate(value) {
+          if (typeof value === 'number' && Number.isFinite(value)) return new Date(value);
+          if (typeof value === 'string') {
+            const text = value.trim();
+            if (text === '') return null;
+            if (/^\d+$/.test(text)) return new Date(Number(text));
+            const date = new Date(text);
+            return Number.isNaN(date.getTime()) ? null : date;
+          }
+          return null;
+        }
+
+    function formatHostTime(value, fallback) {
+          const date = hostTimeDate(value);
+          if (date === null || Number.isNaN(date.getTime())) return fallback;
+          const pad = (number, length = 2) => String(number).padStart(length, '0');
+          return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
+        }
+
+    function parseAnsiSegments(text) {
+          const source = typeof text === 'string' ? text : String(text ?? '');
+          const segments = [];
+          let color = null;
+          let plain = '';
+          const flush = () => {
+            if (plain.length > 0) {
+              segments.push({ text: plain, color });
+              plain = '';
+            }
+          };
+          const applySgr = (rawCodes) => {
+            const codes = rawCodes === '' ? [0] : rawCodes.split(';').map(code => code === '' ? 0 : Number(code));
+            for (const code of codes) {
+              if (!Number.isInteger(code)) continue;
+              if (code === 0 || code === 39) color = null;
+              else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) color = code;
+            }
+          };
+
+          for (let index = 0; index < source.length;) {
+            const code = source.charCodeAt(index);
+            if (code === 0x1b) {
+              const next = source[index + 1];
+              if (next === '[') {
+                // CSI: ESC [ parameters intermediates final-byte. Only SGR (m)
+                // carries color; cursor/title/mode changes are terminal noise.
+                let end = index + 2;
+                while (end < source.length && source.charCodeAt(end) < 0x40) end += 1;
+                if (end >= source.length) break;
+                if (source[end] === 'm') {
+                  flush();
+                  applySgr(source.slice(index + 2, end));
+                }
+                index = end + 1;
+                continue;
+              }
+              if (next === ']') {
+                // OSC title/hyperlink: terminated by BEL or ST.
+                let end = index + 2;
+                while (end < source.length
+                  && source.charCodeAt(end) !== 0x07
+                  && !(source[end] === '\x1b' && source[end + 1] === '\\')) {
+                  end += 1;
+                }
+                if (end >= source.length) break;
+                index = source.charCodeAt(end) === 0x07 ? end + 1 : end + 2;
+                continue;
+              }
+              if (next === 'P' || next === '^' || next === '_') {
+                // DCS/PM/APC: skip until ST.
+                let end = index + 2;
+                while (end < source.length && !(source[end] === '\x1b' && source[end + 1] === '\\')) end += 1;
+                index = Math.min(source.length, end + 2);
+                continue;
+              }
+              index += 2;
+              continue;
+            }
+            if (code === 0x08) {
+              if (plain.length > 0) plain = plain.slice(0, -1);
+              index += 1;
+              continue;
+            }
+            if (code < 0x20 && code !== 0x09 && code !== 0x0a) {
+              index += 1;
+              continue;
+            }
+            plain += source[index];
+            index += 1;
+          }
+          flush();
+          return segments.filter(segment => segment.text.length > 0);
+        }
+
+    function plainText(value) {
+          if (typeof value !== 'string') return '';
+          return parseAnsiSegments(value).map(segment => segment.text).join('');
+        }
+
+    function filterLogLines(lines, options = {}) {
+          if (!Array.isArray(lines)) return [];
+          const levels = new Set(
+            (Array.isArray(options.levelFilter) ? options.levelFilter : [])
+              .map(normalizeLevel)
+              .filter(level => level !== null),
+          );
+          const levelActive = levels.size > 0 && levels.size < ESP_LEVELS.length;
+          const tagFilter = typeof options.tagFilter === 'string' ? options.tagFilter.trim().toLowerCase() : '';
+          const tagMode = options.tagMode === 'exact' ? 'exact' : 'prefix';
+          const includeTerms = splitFilterTerms(options.includeFilter);
+          const excludeTerms = splitFilterTerms(options.excludeFilter);
+          const needsText = includeTerms.length > 0 || excludeTerms.length > 0;
+
+          return lines.filter(line => {
+            const raw = typeof line?.text === 'string' ? line.text : String(line?.text ?? '');
+            if (needsText) {
+              const lower = plainText(raw).toLowerCase();
+              if (includeTerms.some(term => !lower.includes(term))) return false;
+              if (excludeTerms.some(term => lower.includes(term))) return false;
+            }
+            if (!levelActive && tagFilter === '') return true;
+            const parsed = parseEspLogLine(raw);
+            if (!parsed.parsed) return false;
+            if (levelActive && !levels.has(parsed.level)) return false;
+            if (tagFilter !== '') {
+              const candidate = parsed.tag.toLowerCase();
+              if (tagMode === 'exact' ? candidate !== tagFilter : !candidate.startsWith(tagFilter)) return false;
+            }
+            return true;
+          });
+        }
+    // @client-src:end
 
     // @client-src:lib/errors
     // Port and RPC error normalisation shared by the Client state modules.
@@ -1218,18 +1473,6 @@ window.__ModuleLoader__.load({
     // unavailable method. Those are the only failures that should transparently
     // fall back to the legacy line-log `ssh/open`; authentication and transport
     // errors must surface unchanged.
-    function terminalRouteUnavailable(result) {
-      if (result !== null && typeof result === 'object' && result.ok === true) return false;
-      const code = result !== null && typeof result === 'object' && typeof result.error?.code === 'string'
-        ? result.error.code
-        : '';
-      return /unknown|unsupported|not-impl|unavailable|no-route|method-not-found/i.test(code);
-    }
-
-    function normalizeSshTerminalMode(value) {
-      return value === 'legacy' ? 'legacy' : DEFAULT_SSH_TERMINAL_MODE;
-    }
-
     function normalizeSession(value) {
       if (value === null || typeof value !== 'object') return null;
       const id = textValue(value.id);
@@ -1242,18 +1485,6 @@ window.__ModuleLoader__.load({
           ? value.baudRate
           : DEFAULT_BAUD_RATE,
         kind,
-      });
-    }
-
-    function normalizeApproval(value) {
-      if (value === null || typeof value !== 'object') return null;
-      const token = textValue(value.token);
-      if (token === '') return null;
-      return Object.freeze({
-        token,
-        action: textValue(value.action),
-        reason: textValue(value.reason),
-        expiresAt: value.expiresAt === undefined ? null : value.expiresAt,
       });
     }
 
@@ -1277,155 +1508,6 @@ window.__ModuleLoader__.load({
       if (value === 'flash' || value === 'agent' || value === 'human' || value === 'device') return value;
       if (value === 'user') return 'human';
       return null;
-    }
-
-    function normalizeLine(value) {
-      if (value === null || typeof value !== 'object') return null;
-      const line = {
-        text: typeof value.text === 'string' ? value.text : String(value.text ?? ''),
-        hostTime: value.hostTime === undefined ? null : value.hostTime,
-      };
-      if (value.direction === 'tx' || value.direction === 'rx') {
-        Object.defineProperty(line, 'direction', {
-          value: value.direction,
-          enumerable: true,
-          configurable: false,
-          writable: false,
-        });
-      }
-      if (typeof value.kind === 'string' && value.kind !== '') {
-        Object.defineProperty(line, 'kind', {
-          value: value.kind,
-          enumerable: true,
-          configurable: false,
-          writable: false,
-        });
-      }
-      for (const key of ['event', 'fromPath', 'toPath']) {
-        if (typeof value[key] === 'string' && value[key] !== '') line[key] = value[key];
-      }
-      if (value.truncated === true) line.truncated = true;
-      const source = normalizeSource(value.source)
-        || normalizeSource(value.kind)
-        || (value.direction === 'tx' ? 'human' : null);
-      if (source !== null) {
-        Object.defineProperty(line, 'source', {
-          value: source,
-          enumerable: false,
-          configurable: false,
-          writable: false,
-        });
-      }
-      return Object.freeze(line);
-    }
-
-    function normalizeLines(value) {
-      if (!Array.isArray(value)) return EMPTY_LINES;
-      const lines = [];
-      for (const line of value) {
-        const normalized = normalizeLine(line);
-        if (normalized) lines.push(normalized);
-      }
-      return Object.freeze(lines);
-    }
-
-    function capLines(lines) {
-      if (lines.length <= MAX_LOG_LINES) return lines;
-      return lines.slice(lines.length - MAX_LOG_LINES);
-    }
-
-    function hostTimeDate(value) {
-      if (typeof value === 'number' && Number.isFinite(value)) return new Date(value);
-      if (typeof value === 'string') {
-        const text = value.trim();
-        if (text === '') return null;
-        if (/^\d+$/.test(text)) return new Date(Number(text));
-        const date = new Date(text);
-        return Number.isNaN(date.getTime()) ? null : date;
-      }
-      return null;
-    }
-
-    function formatHostTime(value, fallback) {
-      const date = hostTimeDate(value);
-      if (date === null || Number.isNaN(date.getTime())) return fallback;
-      const pad = (number, length = 2) => String(number).padStart(length, '0');
-      return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`;
-    }
-
-    function parseAnsiSegments(text) {
-      const source = typeof text === 'string' ? text : String(text ?? '');
-      const segments = [];
-      let color = null;
-      let plain = '';
-      const flush = () => {
-        if (plain.length > 0) {
-          segments.push({ text: plain, color });
-          plain = '';
-        }
-      };
-      const applySgr = (rawCodes) => {
-        const codes = rawCodes === '' ? [0] : rawCodes.split(';').map(code => code === '' ? 0 : Number(code));
-        for (const code of codes) {
-          if (!Number.isInteger(code)) continue;
-          if (code === 0 || code === 39) color = null;
-          else if ((code >= 30 && code <= 37) || (code >= 90 && code <= 97)) color = code;
-        }
-      };
-
-      for (let index = 0; index < source.length;) {
-        const code = source.charCodeAt(index);
-        if (code === 0x1b) {
-          const next = source[index + 1];
-          if (next === '[') {
-            // CSI: ESC [ parameters intermediates final-byte. Only SGR (m)
-            // carries color; cursor/title/mode changes are terminal noise.
-            let end = index + 2;
-            while (end < source.length && source.charCodeAt(end) < 0x40) end += 1;
-            if (end >= source.length) break;
-            if (source[end] === 'm') {
-              flush();
-              applySgr(source.slice(index + 2, end));
-            }
-            index = end + 1;
-            continue;
-          }
-          if (next === ']') {
-            // OSC title/hyperlink: terminated by BEL or ST.
-            let end = index + 2;
-            while (end < source.length
-              && source.charCodeAt(end) !== 0x07
-              && !(source[end] === '\x1b' && source[end + 1] === '\\')) {
-              end += 1;
-            }
-            if (end >= source.length) break;
-            index = source.charCodeAt(end) === 0x07 ? end + 1 : end + 2;
-            continue;
-          }
-          if (next === 'P' || next === '^' || next === '_') {
-            // DCS/PM/APC: skip until ST.
-            let end = index + 2;
-            while (end < source.length && !(source[end] === '\x1b' && source[end + 1] === '\\')) end += 1;
-            index = Math.min(source.length, end + 2);
-            continue;
-          }
-          index += 2;
-          continue;
-        }
-        if (code === 0x08) {
-          if (plain.length > 0) plain = plain.slice(0, -1);
-          index += 1;
-          continue;
-        }
-        if (code < 0x20 && code !== 0x09 && code !== 0x0a) {
-          index += 1;
-          continue;
-        }
-        plain += source[index];
-        index += 1;
-      }
-      flush();
-      return segments.filter(segment => segment.text.length > 0);
     }
 
     const ESP_LEVEL_LABEL_KEY = Object.freeze({
@@ -1529,11 +1611,6 @@ window.__ModuleLoader__.load({
     }
     // @esp-log:end
 
-    function plainText(value) {
-      if (typeof value !== 'string') return '';
-      return parseAnsiSegments(value).map(segment => segment.text).join('');
-    }
-
     function splitFilterTerms(value) {
       if (typeof value !== 'string') return [];
       return value.split(',')
@@ -1558,39 +1635,6 @@ window.__ModuleLoader__.load({
       }
       if (start < source.length) parts.push({ text: source.slice(start), hit: false });
       return parts;
-    }
-
-    function filterLogLines(lines, options = {}) {
-      if (!Array.isArray(lines)) return [];
-      const levels = new Set(
-        (Array.isArray(options.levelFilter) ? options.levelFilter : [])
-          .map(normalizeLevel)
-          .filter(level => level !== null),
-      );
-      const levelActive = levels.size > 0 && levels.size < ESP_LEVELS.length;
-      const tagFilter = typeof options.tagFilter === 'string' ? options.tagFilter.trim().toLowerCase() : '';
-      const tagMode = options.tagMode === 'exact' ? 'exact' : 'prefix';
-      const includeTerms = splitFilterTerms(options.includeFilter);
-      const excludeTerms = splitFilterTerms(options.excludeFilter);
-      const needsText = includeTerms.length > 0 || excludeTerms.length > 0;
-
-      return lines.filter(line => {
-        const raw = typeof line?.text === 'string' ? line.text : String(line?.text ?? '');
-        if (needsText) {
-          const lower = plainText(raw).toLowerCase();
-          if (includeTerms.some(term => !lower.includes(term))) return false;
-          if (excludeTerms.some(term => lower.includes(term))) return false;
-        }
-        if (!levelActive && tagFilter === '') return true;
-        const parsed = parseEspLogLine(raw);
-        if (!parsed.parsed) return false;
-        if (levelActive && !levels.has(parsed.level)) return false;
-        if (tagFilter !== '') {
-          const candidate = parsed.tag.toLowerCase();
-          if (tagMode === 'exact' ? candidate !== tagFilter : !candidate.startsWith(tagFilter)) return false;
-        }
-        return true;
-      });
     }
 
     // @client-src:lib/settings-helpers
@@ -2083,7 +2127,7 @@ window.__ModuleLoader__.load({
 
 
 const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
-    const SEND_MODES = Object.freeze(['composer', 'cli']);
+
     const SESSION_STATES = Object.freeze([
       'idle',
       'connecting',
@@ -2111,18 +2155,16 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       'disconnecting',
     ]);
     const PRESENCE_POLICIES = Object.freeze(['strict', 'intermittent']);
-    const DEFAULT_PRESENCE_POLICY = 'strict';
+
     const PRESENCE_STATES = Object.freeze(['waiting-device', 'ambiguous']);
     const PRESENCE_STATE_SET = new Set(PRESENCE_STATES);
-    const DEFAULT_RECONNECT_DELAYS_MS = Object.freeze([250, 500, 1000, 2000, 5000, 10000]);
+
     const ABSENCE_TIMEOUT_CHOICES_MS = Object.freeze([0, 300000, 1800000]);
     const PRESENCE_RESTORED_BADGE_MS = 120000;
-    const DRAFT_CARD_PREFIX = 'port:';
-    const SSH_DRAFT_CARD_ID = 'ssh-draft';
-    const NEW_SESSION_CARD_ID = 'new-session';
+
+
+
     const DEFAULT_CHARSET = 'UTF-8';
-    const LINE_ENDINGS = Object.freeze({ CRLF: '\r\n', LF: '\n', CR: '\r', none: '' });
-    const COPY_TTL_MS = 2500;
 
     function normalizeSessionState(value) {
       if (typeof value !== 'string') return null;

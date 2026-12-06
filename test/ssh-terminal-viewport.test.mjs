@@ -433,7 +433,7 @@ test('SshTerminalViewport: search walks scrollback results, focuses the search i
   assert.deepEqual(inputs, [], 'searching must never write to the PTY');
 });
 
-test('SshTerminalViewport: Ctrl+Shift+C copies selection and Ctrl+Shift+V pastes without Enter; Tab/Ctrl+C pass through', async () => {
+test('SshTerminalViewport: selection copies on mouseup and right-click pastes without Enter; C/V shortcuts stay raw', async () => {
   const { plugin } = loadPlugin();
   const adapter = new FakeXtermAdapter();
   adapter.selection = 'prompt$ ls -la';
@@ -449,26 +449,32 @@ test('SshTerminalViewport: Ctrl+Shift+C copies selection and Ctrl+Shift+V pastes
     },
     readClipboard: () => Promise.resolve('echo hi'),
   });
-
-  let prevented = false;
-  const copyEvent = {
-    key: 'c',
-    ctrlKey: true,
-    shiftKey: true,
-    preventDefault() { prevented = true; },
+  const listeners = {};
+  const container = {
+    addEventListener(name, handler) {
+      listeners[name] = handler;
+    },
+    removeEventListener() {},
   };
-  assert.equal(viewport.handleKeyDown(copyEvent), true);
-  assert.equal(prevented, true);
+  viewport.attachContainer(container, { ResizeObserver: null });
+
+  assert.equal(
+    viewport.handleKeyDown({ key: 'c', ctrlKey: true, shiftKey: true, preventDefault() {} }),
+    false,
+    'Ctrl+Shift+C is no longer a copy shortcut',
+  );
+  assert.equal(
+    viewport.handleKeyDown({ key: 'v', ctrlKey: true, shiftKey: true, preventDefault() {} }),
+    false,
+    'Ctrl+Shift+V is no longer a paste shortcut',
+  );
+  assert.deepEqual(clipboardWrites, []);
+
+  listeners.mouseup();
   assert.deepEqual(clipboardWrites, ['prompt$ ls -la']);
   assert.equal(viewport.getSnapshot().copyStatus, 'copied');
 
-  const pasteEvent = {
-    key: 'v',
-    ctrlKey: true,
-    shiftKey: true,
-    preventDefault() {},
-  };
-  assert.equal(viewport.handleKeyDown(pasteEvent), true);
+  await listeners.contextmenu({ preventDefault() {} });
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(adapter.pasted, ['echo hi']);
   assert.deepEqual(inputs, [{ sessionId: 'ssh-viewport-1', data: 'echo hi', encoding: 'utf8' }]);

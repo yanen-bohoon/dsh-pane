@@ -70,15 +70,15 @@ Agent `ssh_terminal` was accepted separately on 2026-12-05, before this matrix c
 | Area | Check | Status |
 |---|---|---|
 | xterm.js view | real SSH session renders, resizes, scrolls | PASS (2026-12-06) | real session rendered; resize reflowed; `seq 1 200` scrollback OK |
-| Tabs / split panes | single/split switch keeps sessions alive | FIXED (pending re-test) | session survival OK; the lost agent/human colouring is fixed by keeping a per-session attribution history and replaying it on remount |
-| Terminal search | open, match count, next/previous | FIXED (pending re-test) | SSH terminal now binds Ctrl+Shift+F in the capture phase, so the host shell no longer swallows it; the serial log view keeps Ctrl+F for filters |
-| Copy / paste | selection copy, bracketed paste, no implicit Enter | PASS (2026-12-06) | selection copy and bracketed paste verified; no implicit Enter |
+| Tabs / split panes | single/split switch keeps sessions alive | PARTIAL (re-test 2026-12-07) | sessions survive; the first fix left only the first letter highlighted, and replay now coalesces per-keystroke events into one input |
+| Terminal search | open, match count, next/previous | PASS (2026-12-07) | Ctrl+Shift+F opens the search box with match navigation |
+| Copy / paste | selection copy, bracketed paste, no implicit Enter | CHANGED (pending re-test) | per user request the Ctrl+Shift+C/V shortcuts are removed: selecting text copies on mouseup and right-click pastes |
 | Themes | terminal colours readable in light and dark | PASS (2026-12-06) | light/dark switch recolours the terminal; text stays readable |
 | SSH profiles | create / edit / delete | FIXED (pending re-test) | create works; update and delete buttons added next to the profile picker |
 | Managed key bootstrap | generate Ed25519, install `authorized_keys`, verify | PASS (2026-12-06) | first-connect bootstrap completed and the session connected |
 | askpass password | in-memory only, never written to settings or logs | PASS (2026-12-06) | password used once for the session; not present in settings or logs |
 | Terminal archive | list, restore/delete, retention limit | FIXED (pending re-test) | the rail history picker now lists every recent session, not only archived ones, so a just-closed session stays visible |
-| Terminal shortcuts | Ctrl+Shift+C / V / F | FIXED (pending re-test) | C and V work; F is now bound in the capture phase |
+| Terminal shortcuts | Ctrl+Shift+C / V / F | CHANGED (pending re-test) | only Ctrl+Shift+F remains; copy/paste moved to selection-copy and right-click paste |
 
 ## Required human steps before release
 

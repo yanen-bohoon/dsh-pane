@@ -9243,6 +9243,8 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
       #model;
       #container = null;
       #resizeObserver = null;
+      #onMouseUp = null;
+      #onContextMenu = null;
       #fitTimer = null;
       #searchInput = null;
       #disposed = false;
@@ -9343,6 +9345,24 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         }
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
           window.addEventListener('resize', this.#onWindowResize);
+        }
+        if (this.#container !== null && typeof this.#container.addEventListener === 'function') {
+          // Terminal-standard clipboard: selecting text copies it, right-click pastes.
+          this.#onMouseUp = () => {
+            const terminal = this.#terminal;
+            const selected = typeof terminal?.hasSelection === 'function' ? terminal.hasSelection() : true;
+            if (selected) this.copySelection();
+          };
+          this.#onContextMenu = (event) => {
+            try {
+              event.preventDefault();
+            } catch {
+              // Some hosts freeze the event object.
+            }
+            void this.pasteFromClipboard();
+          };
+          this.#container.addEventListener('mouseup', this.#onMouseUp);
+          this.#container.addEventListener('contextmenu', this.#onContextMenu);
         }
         if (typeof document !== 'undefined'
           && document.fonts !== null
@@ -9746,16 +9766,6 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
           return true;
         }
         if (ctrl && shift) {
-          if (key === 'c') {
-            prevent();
-            this.copySelection();
-            return true;
-          }
-          if (key === 'v') {
-            prevent();
-            void this.pasteFromClipboard();
-            return true;
-          }
           if (key === 'f') {
             prevent();
             this.openSearch();
@@ -9764,16 +9774,6 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
           return false;
         }
         if (meta && !ctrl && !shift) {
-          if (key === 'c') {
-            prevent();
-            this.copySelection();
-            return true;
-          }
-          if (key === 'v') {
-            prevent();
-            void this.pasteFromClipboard();
-            return true;
-          }
           if (key === 'f') {
             prevent();
             this.openSearch();
@@ -9845,6 +9845,12 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         this.#attributionKeys.clear();
         this.#clearSearchDecorations();
         this.#searchInput = null;
+        if (this.#container !== null && typeof this.#container.removeEventListener === 'function') {
+          if (this.#onMouseUp !== null) this.#container.removeEventListener('mouseup', this.#onMouseUp);
+          if (this.#onContextMenu !== null) this.#container.removeEventListener('contextmenu', this.#onContextMenu);
+        }
+        this.#onMouseUp = null;
+        this.#onContextMenu = null;
         this.#container = null;
         this.#listeners.clear();
       }
@@ -10629,6 +10635,29 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
       sshTerminalAttributionHistory.set(sessionId, list);
     }
 
+    function coalesceTerminalAttribution(events) {
+      const merged = [];
+      for (const event of events) {
+        if (event === null || typeof event !== 'object') continue;
+        const raw = typeof event.inputText === 'string' && event.inputText.length > 0 ? event.inputText : event.text;
+        const text = typeof raw === 'string' ? raw : '';
+        if (text.length === 0) continue;
+        const previous = merged[merged.length - 1];
+        const close = previous !== undefined
+          && previous.actor === event.actor
+          && Math.abs((event.at ?? 0) - (previous.at ?? 0)) < 2000
+          && !/[\r\n]/u.test(text);
+        if (close) {
+          previous.text += text;
+          previous.inputText = previous.text;
+          previous.at = event.at ?? previous.at;
+        } else {
+          merged.push({ ...event, text, inputText: text });
+        }
+      }
+      return merged;
+    }
+
     function SshTerminalView({ t, session, logModel, loadXterm = defaultLoadXterm }) {
       const containerRef = useRefSafe(null);
       const modelRef = useRefSafe(null);
@@ -10729,7 +10758,7 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
               controller.highlightHumanInput(data);
             });
             // Replay attribution captured before this view was (re)mounted.
-            const attribution = sshTerminalAttributionHistory.get(session.id) ?? [];
+            const attribution = coalesceTerminalAttribution(sshTerminalAttributionHistory.get(session.id) ?? []);
             if (attribution.length > 0) controller.highlightInputEvents(attribution, { fromTop: true });
             if (typeof terminal.attachCustomKeyEventHandler === 'function') {
               terminal.attachCustomKeyEventHandler((event) => !controller.handleKeyDown(event));

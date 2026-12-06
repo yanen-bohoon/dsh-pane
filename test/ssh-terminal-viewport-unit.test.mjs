@@ -16,8 +16,10 @@ function createHarness() {
     registerMarker: () => ({ line: 0, dispose() {} }),
     registerDecoration: () => ({ dispose() {} }),
     getSelection: () => 'picked',
+    hasSelection: () => true,
     clearSelection: () => calls.push('clearSelection'),
     write: (text) => calls.push(`write:${text}`),
+    paste: (text) => calls.push(`paste:${text}`),
     focus: () => calls.push('focus'),
   };
   const fitAddon = { fit: () => calls.push('fit') };
@@ -103,6 +105,25 @@ test('SshTerminalViewport: copy goes through the injected clipboard', () => {
   assert.equal(viewport.copySelection(), true);
   assert.deepEqual(clipboard.written, ['picked']);
   assert.equal(viewport.getSnapshot().copyStatus, 'copied');
+});
+
+test('SshTerminalViewport: selecting copies on mouseup and right-click pastes', async () => {
+  const listeners = {};
+  const container = {
+    addEventListener: (name, handler) => {
+      listeners[name] = handler;
+    },
+    removeEventListener: () => {},
+  };
+  const { viewport, clipboard, calls } = createHarness();
+  viewport.attachContainer(container);
+
+  listeners.mouseup();
+  assert.deepEqual(clipboard.written, ['picked'], 'mouseup on a selection must copy it');
+
+  await listeners.contextmenu({ preventDefault() {} });
+  await Promise.resolve();
+  assert.ok(calls.some((call) => call === 'paste:pasted'), 'right-click must paste');
 });
 
 test('SshTerminalViewport: dispose unsubscribes and stops state updates', () => {

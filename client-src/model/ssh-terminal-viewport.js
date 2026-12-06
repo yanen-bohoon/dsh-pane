@@ -71,6 +71,8 @@ export class SshTerminalViewport {
   #model;
   #container = null;
   #resizeObserver = null;
+  #onMouseUp = null;
+  #onContextMenu = null;
   #fitTimer = null;
   #searchInput = null;
   #disposed = false;
@@ -171,6 +173,24 @@ export class SshTerminalViewport {
     }
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('resize', this.#onWindowResize);
+    }
+    if (this.#container !== null && typeof this.#container.addEventListener === 'function') {
+      // Terminal-standard clipboard: selecting text copies it, right-click pastes.
+      this.#onMouseUp = () => {
+        const terminal = this.#terminal;
+        const selected = typeof terminal?.hasSelection === 'function' ? terminal.hasSelection() : true;
+        if (selected) this.copySelection();
+      };
+      this.#onContextMenu = (event) => {
+        try {
+          event.preventDefault();
+        } catch {
+          // Some hosts freeze the event object.
+        }
+        void this.pasteFromClipboard();
+      };
+      this.#container.addEventListener('mouseup', this.#onMouseUp);
+      this.#container.addEventListener('contextmenu', this.#onContextMenu);
     }
     if (typeof document !== 'undefined'
       && document.fonts !== null
@@ -574,16 +594,6 @@ export class SshTerminalViewport {
       return true;
     }
     if (ctrl && shift) {
-      if (key === 'c') {
-        prevent();
-        this.copySelection();
-        return true;
-      }
-      if (key === 'v') {
-        prevent();
-        void this.pasteFromClipboard();
-        return true;
-      }
       if (key === 'f') {
         prevent();
         this.openSearch();
@@ -592,16 +602,6 @@ export class SshTerminalViewport {
       return false;
     }
     if (meta && !ctrl && !shift) {
-      if (key === 'c') {
-        prevent();
-        this.copySelection();
-        return true;
-      }
-      if (key === 'v') {
-        prevent();
-        void this.pasteFromClipboard();
-        return true;
-      }
       if (key === 'f') {
         prevent();
         this.openSearch();
@@ -673,6 +673,12 @@ export class SshTerminalViewport {
     this.#attributionKeys.clear();
     this.#clearSearchDecorations();
     this.#searchInput = null;
+    if (this.#container !== null && typeof this.#container.removeEventListener === 'function') {
+      if (this.#onMouseUp !== null) this.#container.removeEventListener('mouseup', this.#onMouseUp);
+      if (this.#onContextMenu !== null) this.#container.removeEventListener('contextmenu', this.#onContextMenu);
+    }
+    this.#onMouseUp = null;
+    this.#onContextMenu = null;
     this.#container = null;
     this.#listeners.clear();
   }

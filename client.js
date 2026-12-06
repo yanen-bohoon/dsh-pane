@@ -209,6 +209,8 @@ window.__ModuleLoader__.load({
       sshAuthManaged: '托管密钥',
       sshProfile: '配置档案',
       sshProfileNew: '新建托管密钥',
+      sshProfileUpdate: '更新档案',
+      sshProfileDelete: '删除档案',
       sshProfilePlaceholder: '选择配置档案',
       sshManagedKey: '托管密钥',
       sshExternalKey: '外部密钥',
@@ -614,6 +616,8 @@ window.__ModuleLoader__.load({
       sshAuthManaged: 'Managed key',
       sshProfile: 'Profile',
       sshProfileNew: 'New managed key',
+      sshProfileUpdate: 'Update profile',
+      sshProfileDelete: 'Delete profile',
       sshProfilePlaceholder: 'Select a profile',
       sshManagedKey: 'Managed key',
       sshExternalKey: 'External key',
@@ -2604,6 +2608,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       #sshProfilesList = null;
       #sshProfileRepair = null;
       #sshProfileRotate = null;
+      #sshProfileUpdate = null;
       #sshProfileDelete = null;
       #draftStorage = null;
       #dshSessionId = null;
@@ -2652,6 +2657,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         this.#sshProfilesList = typeof options.sshProfilesList === 'function' ? options.sshProfilesList : null;
         this.#sshProfileRepair = typeof options.sshProfileRepair === 'function' ? options.sshProfileRepair : null;
         this.#sshProfileRotate = typeof options.sshProfileRotate === 'function' ? options.sshProfileRotate : null;
+        this.#sshProfileUpdate = typeof options.sshProfileUpdate === 'function' ? options.sshProfileUpdate : null;
         this.#sshProfileDelete = typeof options.sshProfileDelete === 'function' ? options.sshProfileDelete : null;
         this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
         this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
@@ -3660,6 +3666,23 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           projectKey: this.#projectKey,
           profileId,
           password,
+        }));
+        if (result?.ok === true && result.value?.profile !== undefined) {
+          this.#mergeSshProfile(result.value.profile);
+          this.#publish();
+        }
+        return result;
+      };
+
+      updateSshProfile = async (profileId, patch) => {
+        if (this.#disposed) return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
+        if (this.#sshProfileUpdate === null) {
+          return { ok: false, error: { code: 'serialLog/ssh-profiles-unavailable', message: 'SSH profile service is unavailable' } };
+        }
+        const result = await Promise.resolve().then(() => this.#sshProfileUpdate({
+          projectKey: this.#projectKey,
+          profileId,
+          patch,
         }));
         if (result?.ok === true && result.value?.profile !== undefined) {
           this.#mergeSshProfile(result.value.profile);
@@ -6508,6 +6531,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           sessionCards: Object.freeze(cards),
           history: Object.freeze(this.#visibleArchivedHistory()),
           archivedHistory: Object.freeze(this.#visibleArchivedHistory()),
+          recentHistory: Object.freeze(this.#visibleHistory()),
           reusableDevices: Object.freeze(this.#reusableDevices()),
           historyOpen: this.#historyOpen,
           archiveView: this.#archiveView,
@@ -10594,6 +10618,17 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
      * static routes, attaches a fit addon once, and delegates all input to the
      * model without intercepting Tab, arrows, Enter or Ctrl combinations.
      */
+    const SSH_TERMINAL_ATTRIBUTION_LIMIT = 200;
+    const sshTerminalAttributionHistory = new Map();
+    function rememberTerminalAttribution(sessionId, event) {
+      if (typeof sessionId !== 'string' || sessionId === '') return;
+      if (event === null || typeof event !== 'object') return;
+      const list = sshTerminalAttributionHistory.get(sessionId) ?? [];
+      list.push(event);
+      if (list.length > SSH_TERMINAL_ATTRIBUTION_LIMIT) list.splice(0, list.length - SSH_TERMINAL_ATTRIBUTION_LIMIT);
+      sshTerminalAttributionHistory.set(sessionId, list);
+    }
+
     function SshTerminalView({ t, session, logModel, loadXterm = defaultLoadXterm }) {
       const containerRef = useRefSafe(null);
       const modelRef = useRefSafe(null);
@@ -10619,6 +10654,7 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         let cancelled = false;
         let terminal = null;
         let themeObserver = null;
+        let documentKeyDownCleanup = null;
         Promise.resolve()
           .then(() => loadXterm())
           .then(({ Terminal, FitAddon, SearchAddon = null }) => {
@@ -10683,11 +10719,34 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
               model,
             });
             viewportRef.current = controller;
-            model.setInputEventHandler?.((event) => controller.highlightInputEvent(event));
-            model.setHumanInputHandler?.((data) => controller.highlightHumanInput(data));
+            model.setInputEventHandler?.((event) => {
+              rememberTerminalAttribution(session.id, event);
+              controller.highlightInputEvent(event);
+            });
+            model.setHumanInputHandler?.((data) => {
+              const event = { actor: 'human', text: data, inputText: data, at: Date.now() };
+              rememberTerminalAttribution(session.id, event);
+              controller.highlightHumanInput(data);
+            });
+            // Replay attribution captured before this view was (re)mounted.
+            const attribution = sshTerminalAttributionHistory.get(session.id) ?? [];
+            if (attribution.length > 0) controller.highlightInputEvents(attribution, { fromTop: true });
             if (typeof terminal.attachCustomKeyEventHandler === 'function') {
               terminal.attachCustomKeyEventHandler((event) => !controller.handleKeyDown(event));
             }
+            // Capture-phase listener so Ctrl+Shift+F/C/V still work when the
+            // host shell or DSH chrome swallows the key before xterm sees it.
+            const onDocumentKeyDown = (event) => {
+              const container = containerRef.current;
+              if (container === null || event === null) return;
+              const active = typeof document === 'undefined' ? null : document.activeElement;
+              if (active !== container && !(container.contains && active !== null && container.contains(active))) return;
+              if (controller.handleKeyDown(event)) {
+                event.stopPropagation();
+              }
+            };
+            if (typeof document !== 'undefined') document.addEventListener('keydown', onDocumentKeyDown, true);
+            documentKeyDownCleanup = () => document.removeEventListener('keydown', onDocumentKeyDown, true);
             if (containerRef.current !== null) controller.attachContainer(containerRef.current);
             // Fit synchronously once the DOM container exists, then let the
             // ResizeObserver/retry timer pick up later layout and font changes.
@@ -10699,6 +10758,12 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
           });
         return () => {
           cancelled = true;
+          try {
+            documentKeyDownCleanup?.();
+          } catch {
+            // Key listener cleanup is best effort.
+          }
+          documentKeyDownCleanup = null;
           try {
             viewportRef.current?.dispose();
           } catch {
@@ -11898,6 +11963,28 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           ], event => logModel.updateSshForm({ authMode: event.target.value, profileId: '' })),
           draftSelect('profileId', t('sshProfile'), card.profileId ?? '', profileChoices,
             event => logModel.selectSshProfile(event.target.value)),
+          card.profileId ? h('div', { className: 'dsl-ssh-form-actions dsl-ssh-profile-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn',
+              'data-dsl-action': 'ssh-profile-update',
+              onClick: () => {
+                void logModel.updateSshProfile(card.profileId, {
+                  host: card.host,
+                  user: card.user,
+                  port: Number(card.port),
+                  identityFile: card.identityFile,
+                  name: card.name,
+                });
+              },
+            }, t('sshProfileUpdate')),
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn',
+              'data-dsl-action': 'ssh-profile-delete',
+              onClick: () => { void logModel.deleteSshProfile(card.profileId); },
+            }, t('sshProfileDelete')),
+          ) : null,
           draftField('name', t('sessionName'), 'text', t('sessionNamePlaceholder')),
           draftField('host', t('sshHost'), 'text', t('sshHost')),
           draftField('user', t('sshUser'), 'text', t('sshUser')),
@@ -12498,7 +12585,9 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
 
     function renderRail(t, snapshot, portSnapshot, logModel) {
       const cards = snapshot.sessionCards;
-      const history = Array.isArray(snapshot.archivedHistory) ? snapshot.archivedHistory : [];
+      const history = Array.isArray(snapshot.recentHistory)
+        ? snapshot.recentHistory
+        : (Array.isArray(snapshot.archivedHistory) ? snapshot.archivedHistory : []);
       const reusableDevices = Array.isArray(snapshot.reusableDevices) ? snapshot.reusableDevices : [];
       return h('aside', { className: 'dsl-rail', 'aria-label': t('sessionsHeading') },
         h('div', { className: 'dsl-rail-head' },
@@ -12980,6 +13069,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           openSsh: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/open', request, signal),
           sshTerminalOpen: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/open', request, signal),
           sshProfilesList: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/list', request, signal),
+          sshProfileUpdate: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/update', request, signal),
           sshProfileRepair: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/repair', request, signal),
           sshProfileRotate: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/rotate', request, signal),
           sshProfileDelete: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/delete', request, signal),

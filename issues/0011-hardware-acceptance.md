@@ -92,8 +92,8 @@ USB Hub（直连 + 经 Hub）、明暗主题均通过；无未解决 P0/P1。
 ESP32-C3 / ESP32-S2 / FTDI 已从验收范围移除。发布门禁**未解除**。
 
 SSH 部分：Agent `ssh_terminal` 的 T0–T8 与 T9–T13 已 PASS（2026-12-05，Mac 生产机 + VPS）。
-人类 UI 10 项中 **5 项通过**（xterm 视图、复制/粘贴、主题、托管密钥引导、askpass）、
-**1 项部分通过**（配置档案：新建可用，编辑/删除无入口）、**4 项失败**（切换 tab 后输入归属着色丢失、
-Ctrl+Shift+F 搜索打不开、终端归档入口缺失、快捷键 F 不可用）。
+人类 UI 10 项中 **5 项通过**（xterm 视图、复制/粘贴、主题、托管密钥引导、askpass）；
+**5 项已修复待复测**：切换 tab 后输入归属着色丢失、Ctrl+Shift+F 搜索打不开、
+配置档案缺编辑/删除入口、终端归档查不到刚关闭的会话、快捷键 F 不可用。
 
 详见 [HARDWARE-ACCEPTANCE](../docs/HARDWARE-ACCEPTANCE.md)。

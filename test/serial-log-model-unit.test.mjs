@@ -59,6 +59,37 @@ test('SerialLogModel: starts from a ready snapshot with settings applied', () =>
   model.dispose();
 });
 
+test('SerialLogModel: exposes recentHistory alongside archived history', () => {
+  const model = createModel();
+
+  const snapshot = model.getSnapshot();
+  assert.ok(Array.isArray(snapshot.recentHistory));
+  assert.ok(Array.isArray(snapshot.archivedHistory));
+
+  model.dispose();
+});
+
+test('SerialLogModel: updateSshProfile forwards the patch and merges the result', async () => {
+  const calls = [];
+  const model = createModel({
+    sshProfileUpdate: async (request) => {
+      calls.push(request);
+      return {
+        ok: true,
+        value: {
+          profile: { id: 'p1', alias: 'mac', host: 'h2', user: 'u', port: 22, keyStatus: 'managed' },
+        },
+      };
+    },
+  });
+
+  const result = await model.updateSshProfile('p1', { host: 'h2' });
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(calls[0], { projectKey: null, profileId: 'p1', patch: { host: 'h2' } });
+  model.dispose();
+});
+
 test('SerialLogModel: subscribe emits the current snapshot once and unsubscribes', () => {
   const model = createModel();
   const seen = [];

@@ -80,6 +80,7 @@ export class SerialLogModel {
   #sshProfilesList = null;
   #sshProfileRepair = null;
   #sshProfileRotate = null;
+  #sshProfileUpdate = null;
   #sshProfileDelete = null;
   #draftStorage = null;
   #dshSessionId = null;
@@ -128,6 +129,7 @@ export class SerialLogModel {
     this.#sshProfilesList = typeof options.sshProfilesList === 'function' ? options.sshProfilesList : null;
     this.#sshProfileRepair = typeof options.sshProfileRepair === 'function' ? options.sshProfileRepair : null;
     this.#sshProfileRotate = typeof options.sshProfileRotate === 'function' ? options.sshProfileRotate : null;
+    this.#sshProfileUpdate = typeof options.sshProfileUpdate === 'function' ? options.sshProfileUpdate : null;
     this.#sshProfileDelete = typeof options.sshProfileDelete === 'function' ? options.sshProfileDelete : null;
     this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
     this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
@@ -1136,6 +1138,23 @@ export class SerialLogModel {
       projectKey: this.#projectKey,
       profileId,
       password,
+    }));
+    if (result?.ok === true && result.value?.profile !== undefined) {
+      this.#mergeSshProfile(result.value.profile);
+      this.#publish();
+    }
+    return result;
+  };
+
+  updateSshProfile = async (profileId, patch) => {
+    if (this.#disposed) return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
+    if (this.#sshProfileUpdate === null) {
+      return { ok: false, error: { code: 'serialLog/ssh-profiles-unavailable', message: 'SSH profile service is unavailable' } };
+    }
+    const result = await Promise.resolve().then(() => this.#sshProfileUpdate({
+      projectKey: this.#projectKey,
+      profileId,
+      patch,
     }));
     if (result?.ok === true && result.value?.profile !== undefined) {
       this.#mergeSshProfile(result.value.profile);
@@ -3984,6 +4003,7 @@ toggleSession = (cardId) => {
       sessionCards: Object.freeze(cards),
       history: Object.freeze(this.#visibleArchivedHistory()),
       archivedHistory: Object.freeze(this.#visibleArchivedHistory()),
+      recentHistory: Object.freeze(this.#visibleHistory()),
       reusableDevices: Object.freeze(this.#reusableDevices()),
       historyOpen: this.#historyOpen,
       archiveView: this.#archiveView,

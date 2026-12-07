@@ -8772,6 +8772,12 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
         ref: attachLog,
         onMouseUp: handleMouseUp,
         onContextMenu: handleContextMenu,
+        onScroll: event => {
+          const element = event !== null && typeof event === 'object' ? event.currentTarget : null;
+          if (element === null || typeof element !== 'object') return;
+          const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+          element.dataset.dslFollow = distance <= 24 ? 'true' : 'false';
+        },
       },
         lineCount === 0
           ? emptyNode
@@ -13166,7 +13172,12 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         for (const session of logSnapshot.sessions) {
           if (!session.autoScroll || session.paused) continue;
           const element = logRefs.current.get(session.id);
-          if (element) element.scrollTop = element.scrollHeight;
+          if (element) {
+            // Scrolling up means the human is reading history; keep the view
+            // where it is until they return to the bottom.
+            if (element.dataset && element.dataset.dslFollow === 'false') continue;
+            element.scrollTop = element.scrollHeight;
+          }
         }
         return undefined;
       }, [logSnapshot.sessions, logSnapshot.panes, logSnapshot.activeSessionId]);

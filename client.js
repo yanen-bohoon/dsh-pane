@@ -8103,6 +8103,7 @@ const PANEL_CSS = `.dsl-panel {
   background: var(--dsl-surface);
 }
 .dsl-history-viewport .dsl-archive-body { border: 0; min-height: 0; max-height: none; }
+.dsl-history-log { padding: 8px; max-height: none; }
 .dsl-archive-sheet { width: min(920px, calc(100vw - 40px)); max-height: min(760px, calc(100vh - 80px)); }
 .dsl-archive-meta { color: var(--dsl-muted); font-size: 11px; margin: 2px 0 8px; }
 .dsl-archive-body {
@@ -12049,6 +12050,20 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
       );
     }
 
+    function renderHistorySerialLog(entry, t) {
+      const lines = Array.isArray(entry.lines) ? entry.lines : [];
+      if (lines.length === 0) return h('div', { className: 'dsl-history-empty' }, t('recordEmpty'));
+      return h('div', { className: 'dsl-log dsl-history-log', 'data-dsl-history-log': 'true' },
+        lines.map((line, index) => {
+          const source = line.source === 'agent' || line.source === 'human' ? line.source : null;
+          const classes = ['dsl-log-row'];
+          if (source !== null) classes.push(`dsl-source-${source}`);
+          return h('div', { key: `history-${index}`, className: classes.join(' ') },
+            h('span', { className: 'dsl-log-msg' }, typeof line.text === 'string' ? line.text : ''));
+        }),
+      );
+    }
+
     function renderHistoryBrowser(t, snapshot, logModel) {
       const browser = snapshot.historyBrowser;
       if (browser === null || typeof browser !== 'object' || browser.open !== true) return null;
@@ -12074,7 +12089,7 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
               ? h(SshTerminalArchiveView, { archive: browser.archive, t })
               : h('div', { className: 'dsl-history-empty' }, browser.error || t('recordEmpty'))))
           : (transcript !== ''
-            ? h('pre', { className: 'dsl-history-content' }, transcript)
+            ? renderHistorySerialLog(selected, t)
             : h('div', { className: 'dsl-history-empty' }, t('recordEmpty')));
       return h('div', {
         className: 'dsl-scrim',

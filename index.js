@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { SerialPort } from 'serialport';
 import { WebSocketServer } from 'ws';
 import { listPorts } from './host/port-catalog.js';
@@ -27,7 +28,7 @@ import {
 } from './host/rpc.js';
 
 /** Host half of the IO Workbench bundle; the Client module owns the sidebar entry and panel UI. */
-export const inject = ['connection', 'webServer', 'credentials'];
+export const inject = ['connection', 'webServer', 'credentials', 'agents'];
 
 export function apply(ctx) {
   const catalog = {
@@ -69,7 +70,26 @@ export function apply(ctx) {
   });
   service.setSshProfileService(sshProfileService);
 
-  const watchService = new SerialWatchService({ serial: service });
+  const watchService = new SerialWatchService({
+    serial: service,
+    notify: ({ watch, kind }) => {
+      const dshSessionId = watch.dshSessionId;
+      if (typeof dshSessionId !== 'string' || dshSessionId === '') return false;
+      const agent = ctx.agents?.get?.(dshSessionId);
+      if (agent === null || agent === undefined || typeof agent.followup !== 'function') return false;
+      const prefix = `[IO Workbench ${watch.sessionId}]`;
+      const text = kind === 'timeout'
+        ? `${prefix} watch timeout after ${watch.timeoutMs}ms; last: ${watch.lastMatch ?? '(none)'}`
+        : `${prefix} ${watch.lastMatch ?? watch.pattern}`;
+      agent.followup({
+        id: randomUUID(),
+        role: 'user',
+        content: [{ type: 'text', text }],
+        source: { kind: 'user' },
+      });
+      return true;
+    },
+  });
 
   const handler = createSerialLogRpcHandler({ catalog, service, sshProfileService });
 

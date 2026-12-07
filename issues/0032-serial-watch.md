@@ -1,4 +1,4 @@
-# 0032 — serial_watch：可持续的串口模式监视（阶段 A）
+# 0032 — serial_watch：可持续的串口模式监视
 
 - **Parent:** [PRD](../PRD.md)
 - **Type:** AFK
@@ -14,14 +14,13 @@ Agent 目前只能用 `serial_log wait` **阻塞式**等待一个模式；等待
   - `timeoutMs`（0 = 不超时）、`maxMatches`、`cooldownMs`
   - 超时只发一次 timeout，不伪装成匹配
   - 串口会话关闭时自动 cancel
-  - `notify` 是注入缝，阶段 B 用于接 DSH followup
+  - `notify` 接入 DSH followup：`ctx.agents.get(dshSessionId).followup(message)`
 - `serial_watch` 工具：`action: create | cancel | list | wait`。
   - `create` 立即返回 `watchId` 与 `state: "watching"`
-  - `wait` 作为同步兜底：等到匹配、watch 超时或自身等待超时
+  - `wait` 默认**不超时**，等到匹配、watch 超时或取消；可用 `waitTimeoutMs` 限制单次等待
 
 ## 明确不在本切片
 
-- **阶段 B**：接入 `Agent.followup` 主动唤醒 DSH 会话。需要先核实 `ctx.agents.get(dshSessionId)`、`exec.dshSessionId` 与 `createUserMessage` 的真实 API。
 - **SSH 终端 watch**：同一套服务后续可复用于 `ssh_terminal`。
 - 真正的操作系统虚拟 COM 驱动（com0com 类方案）不在范围内。
 
@@ -34,7 +33,8 @@ Agent 目前只能用 `serial_log wait` **阻塞式**等待一个模式；等待
 - [ ] `cooldownMs` 抑制窗口内的重复匹配。
 - [ ] `maxMatches` 达成后 watch 进入 `matched` 并停止匹配。
 - [ ] 会话关闭时该会话的 watch 自动 cancel，其他会话不受影响。
-- [ ] `wait` 能在匹配、超时或自身等待超时时返回。
+- [ ] `wait` 默认不超时；`waitTimeoutMs` 可限制单次等待。
+- [ ] `notify: 'followup'` 通过 `ctx.agents.get(dshSessionId).followup()` 通知创建 watch 的会话。
 - [ ] `npm test` 全绿。
 
 ## Blocked by
@@ -43,7 +43,8 @@ Agent 目前只能用 `serial_log wait` **阻塞式**等待一个模式；等待
 
 ## Implementation status
 
-已实现阶段 A。新增 `host/serial-watch-service.js`、`host/serial-watch-tool.js`，`SerialLogService` 增加
-`onLine` / `onSessionEnd`；`serial_watch` 工具已注册。9 条测试覆盖行事件（忽略 snapshot）、匹配、
-非法 regex、超时、cooldown、maxMatches、会话关闭取消、未知 watchId。`npm test` 582/582 通过。
-阶段 B（followup 通知）未做。见 [verification](../docs/VERIFICATION-0032.md)。
+已实现阶段 A + B。新增 `host/serial-watch-service.js`、`host/serial-watch-tool.js`；`SerialLogService`
+增加 `onLine` / `onSessionEnd`；插件 `inject` 增加 `agents`，`notify` 通过
+`ctx.agents.get(dshSessionId).followup()` 发送消息（message 形状与 `createUserMessage` 一致）。
+`wait` 默认不超时。10 条测试覆盖行事件、匹配、非法 regex、超时、cooldown、maxMatches、会话关闭取消、
+未知 watchId、notify 载荷。`npm test` 584/584 通过。见 [verification](../docs/VERIFICATION-0032.md)。

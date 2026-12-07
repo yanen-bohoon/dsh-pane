@@ -148,3 +148,45 @@ test('serial_watch: cancel rejects unknown ids', () => {
   );
   service.dispose();
 });
+
+test('serial_watch: wait without waitTimeoutMs blocks until a match (no 30s cap)', async () => {
+  const { serial, service } = createService();
+  const created = service.create({ sessionId: 'serial-log-1', pattern: 'DONE' });
+
+  let settled = false;
+  const waiting = service.wait(created.watchId).then((value) => {
+    settled = true;
+    return value;
+  });
+
+  await Promise.resolve();
+  assert.equal(settled, false, 'wait must not settle without a match');
+
+  serial.emitLine('serial-log-1', { text: 'DONE ok', hostTime: 3 });
+  const result = await waiting;
+  assert.equal(result.matchCount, 1);
+
+  service.dispose();
+});
+
+test('serial_watch: followup notify payload carries the DSH session id', () => {
+  const clock = createClock();
+  const serial = createFakeSerial();
+  const notifications = [];
+  const service = new SerialWatchService({
+    serial,
+    now: clock.now,
+    setTimer: clock.setTimer,
+    clearTimer: clock.clearTimer,
+    notify: (payload) => notifications.push(payload),
+  });
+
+  service.create({ sessionId: 'serial-log-1', pattern: 'RX', notify: 'followup', dshSessionId: 'dsh-1' });
+  serial.emitLine('serial-log-1', { text: 'RX ready', hostTime: 1 });
+
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0].kind, 'match');
+  assert.equal(notifications[0].watch.dshSessionId, 'dsh-1');
+
+  service.dispose();
+});

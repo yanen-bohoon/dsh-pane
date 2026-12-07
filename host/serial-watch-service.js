@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 const DEFAULT_COOLDOWN_MS = 5000;
 const DEFAULT_MAX_MATCHES = 10;
-const DEFAULT_WAIT_TIMEOUT_MS = 30000;
+const DEFAULT_WAIT_TIMEOUT_MS = 0;
 const MATCH_BUFFER_LIMIT = 50;
 
 /** Error type with a stable code for tool-level error mapping. */
@@ -260,6 +260,7 @@ export class SerialWatchService {
       maxMatches: watch.maxMatches,
       cooldownMs: watch.cooldownMs,
       createdAt: watch.createdAt,
+      dshSessionId: watch.dshSessionId ?? null,
     };
   }
 }

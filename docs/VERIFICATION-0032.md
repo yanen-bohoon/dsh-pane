@@ -22,6 +22,15 @@
 `serial_watch` 工具层：`create/cancel/list/wait` 的入参校验与错误码映射由 `serial-watch-tool.js` 完成，
 工具注册复用现有 `ctx.inject(['tools'])` 模式。
 
+## Phase B — DSH follow-up
+
+- 插件 `inject` 增加 `agents`；`AgentRegistry` 的服务名确认为 `agents`，`get(id)` 返回 live Agent。
+- `notify` 回调用 `ctx.agents.get(watch.dshSessionId).followup(message)` 通知；消息形状与
+  `createUserMessage` 一致（`role: 'user'`、`content: [{type:'text'}]`、`source:{kind:'user'}`、`id`），
+  不额外引入 DSH 内部包。
+- `watch.dshSessionId` 来源优先级：`exec.dshSessionId` → `exec.sessionId` → 工具参数 `dshSessionId`。
+  三者都缺失时 `notify` 返回 `false`，agent 仍可用 `wait`。
+
 ## Real environment
 
 未接真实串口做人工验证；行事件来自 `SerialSession.subscribe` 的 `data` 帧，已在单测中用假会话覆盖。
@@ -41,6 +50,7 @@
 
 ## Caveats
 
-- **阶段 B 未做**：`notify: 'followup'` 目前只把事件交给注入的 `notify` 回调；插件还未接入
-  `Agent.followup`。在阶段 B 完成前，agent 应使用 `serial_watch action=wait` 长轮询。
+- **follow-up 未在真实 DSH 会话中验证**：`ctx.agents.get().followup()` 的调用路径按当前源码实现，
+  但 `exec.dshSessionId` 是否真由工具运行时注入尚未在 live 会话确认；未注入时可显式传
+  `dshSessionId` 参数，或使用 `wait`。
 - `watch` 记录在取消/完成后仍保留在 `list` 中（便于查询结果），插件卸载时统一清理。

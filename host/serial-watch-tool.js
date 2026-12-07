@@ -12,7 +12,15 @@ const PARAMETERS = {
     cooldownMs: { type: 'integer', minimum: 0 },
     notify: { type: 'string', enum: ['followup', 'none'] },
     watchId: { type: 'string' },
-    waitTimeoutMs: { type: 'integer', minimum: 0 },
+    dshSessionId: {
+      type: 'string',
+      description: 'Optional DSH session to notify; defaults to the calling session when available',
+    },
+    waitTimeoutMs: {
+      type: 'integer',
+      minimum: 0,
+      description: '0 (default) waits until the watch is matched, times out or is cancelled; a positive value caps this wait call',
+    },
   },
   required: ['action'],
 };
@@ -47,7 +55,8 @@ export function createSerialWatchTool({ watchService = null } = {}) {
     name: 'serial_watch',
     description:
       'Watch a serial session for a pattern or timeout. create returns a watchId immediately; '
-      + 'the watch keeps matching in the background and can be polled with wait. cancel/list manage watches.',
+      + 'the watch keeps matching in the background. wait blocks until the watch settles unless '
+      + 'waitTimeoutMs is set. cancel/list manage watches.',
     parameters: PARAMETERS,
     output: {
       schema: OUTPUT_SCHEMA,
@@ -73,7 +82,11 @@ export function createSerialWatchTool({ watchService = null } = {}) {
               maxMatches: args.maxMatches,
               cooldownMs: args.cooldownMs,
               notify: args.notify,
-              dshSessionId: typeof exec?.dshSessionId === 'string' ? exec.dshSessionId : null,
+              dshSessionId: typeof exec?.dshSessionId === 'string'
+                ? exec.dshSessionId
+                : (typeof exec?.sessionId === 'string'
+                  ? exec.sessionId
+                  : (typeof args.dshSessionId === 'string' ? args.dshSessionId : null)),
             }),
           };
         }

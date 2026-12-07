@@ -8064,16 +8064,17 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-sheet-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .dsl-sheet-actions .dsl-spacer { flex: 1; }
 .dsl-sheet-actions .dsl-btn { width: auto; }
-.dsl-history-sheet { width: min(860px, 100%); }
+.dsl-history-sheet { width: min(860px, 100%); max-height: min(760px, calc(100vh - 80px)); }
 .dsl-history-layout {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr);
   gap: 10px;
+  height: min(60vh, 600px);
   min-height: 320px;
-  max-height: 60vh;
 }
 .dsl-history-list {
   overflow: auto;
+  min-height: 0;
   border: 1px solid var(--dsl-line);
   border-radius: 8px;
 }
@@ -8113,6 +8114,7 @@ const PANEL_CSS = `.dsl-panel {
 }
 .dsl-history-viewport {
   min-width: 0;
+  min-height: 0;
   overflow: auto;
   border: 1px solid var(--dsl-line);
   border-radius: 8px;

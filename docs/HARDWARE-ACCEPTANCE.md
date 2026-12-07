@@ -66,7 +66,7 @@ Agent `ssh_terminal` was accepted separately on 2026-12-05, before this matrix c
 > Both reports were executed by an **AI agent only** and explicitly record no human UI clicks,
 > screenshots, or manual input. The human-facing half is therefore a separate checklist.
 
-### Human UI acceptance (pending)
+### Human UI acceptance (all passed 2026-12-07)
 
 | Area | Check | Status |
 |---|---|---|

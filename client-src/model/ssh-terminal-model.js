@@ -287,10 +287,12 @@ export class SshTerminalModel {
       if (frame.type === 'exit') {
         this.#exitReceived = true;
         this.#cancelReconnect();
-        // A shell exit usually carries no exit code on Windows OpenSSH; only a
-        // non-zero code or an explicit error message is a failure.
-        const failed = typeof frame.message === 'string'
-          || (Number.isInteger(frame.code) && frame.code !== 0);
+        // A shell exit is a normal end of the terminal session. Windows OpenSSH
+        // reports 127 for a bare `exit`, so 0 and 127 are both treated as a
+        // clean close; other codes and explicit transport messages stay errors.
+        const code = Number.isInteger(frame.code) ? frame.code : null;
+        const failed = (typeof frame.message === 'string' && frame.message !== '')
+          || (code !== null && code !== 0 && code !== 127);
         this.#update({
           status: failed ? 'error' : 'disconnected',
           connected: false,

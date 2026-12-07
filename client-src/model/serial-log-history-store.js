@@ -102,6 +102,15 @@ export class SerialLogHistoryStore {
         this.#persist();
       };
 
+      remove = (key) => {
+        if (typeof key !== 'string' || key === '') return false;
+        const next = this.#entries.filter((entry) => entry.key !== key);
+        if (next.length === this.#entries.length) return false;
+        this.#entries = next;
+        this.#persist();
+        return true;
+      };
+
       markArchived = (key, at = Date.now()) => {
         if (typeof key !== 'string' || key === '') return null;
         let changed = false;

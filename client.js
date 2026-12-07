@@ -165,6 +165,7 @@ window.__ModuleLoader__.load({
       historyShort: '历史',
       reusableDevices: '设备管理',
       deleteDevice: '删除设备',
+      connectDevice: '连接',
       noArchivedSessions: '暂无已归档会话',
       newSession: '新建会话',
       newSessionShort: '新建',
@@ -573,6 +574,7 @@ window.__ModuleLoader__.load({
       historyShort: 'History',
       reusableDevices: 'Device management',
       deleteDevice: 'Delete device',
+      connectDevice: 'Connect',
       noArchivedSessions: 'No archived sessions',
       newSession: 'New session',
       newSessionShort: 'New',
@@ -1967,6 +1969,15 @@ window.__ModuleLoader__.load({
           clear = () => {
             this.#entries = [];
             this.#persist();
+          };
+
+          remove = (key) => {
+            if (typeof key !== 'string' || key === '') return false;
+            const next = this.#entries.filter((entry) => entry.key !== key);
+            if (next.length === this.#entries.length) return false;
+            this.#entries = next;
+            this.#persist();
+            return true;
           };
 
           markArchived = (key, at = Date.now()) => {
@@ -3691,6 +3702,28 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           this.#publish();
         }
         return result;
+      };
+
+      deleteDeviceRecord = async (historyKey) => {
+        const entry = this.#history.find((item) => item.key === historyKey) ?? null;
+        if (entry === null) {
+          return { ok: false, error: { code: 'serialLog/history-not-found', message: 'device record not found' } };
+        }
+        if (entry.transport === 'ssh' && entry.profileId !== '') {
+          const result = await this.deleteSshProfile(entry.profileId);
+          if (result?.ok === true && this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
+            this.#historyStore.remove(historyKey);
+            this.#history = this.#historyStore.list();
+            this.#publish();
+          }
+          return result;
+        }
+        if (this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
+          this.#historyStore.remove(historyKey);
+          this.#history = this.#historyStore.list();
+          this.#publish();
+        }
+        return { ok: true };
       };
 
       deleteSshProfile = async (profileId) => {
@@ -10397,10 +10430,12 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
           if (frame.type === 'exit') {
             this.#exitReceived = true;
             this.#cancelReconnect();
-            // A shell exit usually carries no exit code on Windows OpenSSH; only a
-            // non-zero code or an explicit error message is a failure.
-            const failed = typeof frame.message === 'string'
-              || (Number.isInteger(frame.code) && frame.code !== 0);
+            // A shell exit is a normal end of the terminal session. Windows OpenSSH
+            // reports 127 for a bare `exit`, so 0 and 127 are both treated as a
+            // clean close; other codes and explicit transport messages stay errors.
+            const code = Number.isInteger(frame.code) ? frame.code : null;
+            const failed = (typeof frame.message === 'string' && frame.message !== '')
+              || (code !== null && code !== 0 && code !== 127);
             this.#update({
               status: failed ? 'error' : 'disconnected',
               connected: false,
@@ -12693,29 +12728,25 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                   className: 'dsl-reusable-item',
                   'data-dsl-reusable-key': entry.key,
                   'data-dsl-history-key': entry.key,
-                  'data-dsl-action': 'reusable-open',
                 },
-                  h('button', {
-                    type: 'button',
-                    className: 'dsl-reusable-main',
-                    'data-dsl-action': 'reusable-open',
-                    onClick: () => { void logModel.startHistorySession(entry.key); },
-                  },
+                  h('div', { className: 'dsl-reusable-main' },
                     h('b', null, deviceTitle),
                     h('span', null, entry.transport === 'ssh'
                       ? (deviceTitle === endpoint ? 'SSH' : endpoint)
                       : endpoint),
                   ),
-                  entry.transport === 'ssh' && entry.profileId
-                    ? h('button', {
-                      type: 'button',
-                      className: 'dsl-icon-btn',
-                      title: t('deleteDevice'),
-                      'aria-label': t('deleteDevice'),
-                      'data-dsl-action': 'reusable-delete',
-                      onClick: () => { void logModel.deleteSshProfile(entry.profileId); },
-                    }, CloseGlyph({ size: 12 }))
-                    : null,
+                  h('button', {
+                    type: 'button',
+                    className: 'dsl-btn dsl-btn-small',
+                    'data-dsl-action': 'reusable-connect',
+                    onClick: () => { void logModel.startHistorySession(entry.key); },
+                  }, t('connectDevice')),
+                  h('button', {
+                    type: 'button',
+                    className: 'dsl-btn dsl-btn-small',
+                    'data-dsl-action': 'reusable-delete',
+                    onClick: () => { void logModel.deleteDeviceRecord(entry.key); },
+                  }, t('deleteDevice')),
                 );
               }),
             ),

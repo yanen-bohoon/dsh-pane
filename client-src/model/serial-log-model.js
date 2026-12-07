@@ -1163,6 +1163,28 @@ export class SerialLogModel {
     return result;
   };
 
+  deleteDeviceRecord = async (historyKey) => {
+    const entry = this.#history.find((item) => item.key === historyKey) ?? null;
+    if (entry === null) {
+      return { ok: false, error: { code: 'serialLog/history-not-found', message: 'device record not found' } };
+    }
+    if (entry.transport === 'ssh' && entry.profileId !== '') {
+      const result = await this.deleteSshProfile(entry.profileId);
+      if (result?.ok === true && this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
+        this.#historyStore.remove(historyKey);
+        this.#history = this.#historyStore.list();
+        this.#publish();
+      }
+      return result;
+    }
+    if (this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
+      this.#historyStore.remove(historyKey);
+      this.#history = this.#historyStore.list();
+      this.#publish();
+    }
+    return { ok: true };
+  };
+
   deleteSshProfile = async (profileId) => {
     if (this.#disposed) return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
     if (this.#sshProfileDelete === null) {

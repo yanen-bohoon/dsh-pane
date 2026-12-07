@@ -711,7 +711,9 @@ test('session cards show origin badges and the rail keeps a reusable history lis
   assert.equal(byClass(historyTree, 'dsl-reusable-item').length, 2);
   const firstHistory = byClass(historyTree, 'dsl-reusable-item')[0];
   assert.ok(firstHistory.props['data-dsl-history-key']);
-  assert.equal(firstHistory.props['data-dsl-action'], 'reusable-open');
+  assert.equal(firstHistory.props['data-dsl-action'], undefined);
+  assert.match(flattenText(firstHistory), /连接/);
+  assert.match(flattenText(firstHistory), /删除/);
 });
 
 test('session/list reconciliation removes sessions the Host no longer reports', async () => {

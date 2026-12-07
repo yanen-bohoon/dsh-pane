@@ -1,4 +1,5 @@
 import { normalizeLevel, parseEspLogLine } from './esp-log.js';
+import { sessionInfo, sessionState, sessionStats, snapshotOf } from './operation-result.js';
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
@@ -75,19 +76,6 @@ function noSession() {
 
 function invalidArguments(message) {
   return failure('tool/invalid-arguments', message);
-}
-
-function sessionInfo(session) {
-  return typeof session?.getInfo === 'function' ? session.getInfo() : null;
-}
-
-function sessionStats(session) {
-  return typeof session?.getStats === 'function' ? session.getStats() : null;
-}
-
-function snapshotOf(session) {
-  if (typeof session?.getSnapshot !== 'function') return null;
-  return session.getSnapshot();
 }
 
 function normalizePort(port) {
@@ -197,10 +185,6 @@ function matchedLine(line, index) {
     ...line.source === undefined ? {} : { source: line.source },
     ...line.kind === undefined ? {} : { kind: line.kind },
   };
-}
-
-function sessionState(session) {
-  return typeof session?.getState === 'function' ? session.getState() : null;
 }
 
 function resultBase(session, snapshot) {

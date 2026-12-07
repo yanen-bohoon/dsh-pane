@@ -1,4 +1,5 @@
 import { normalizeSshOptions } from './ssh-session.js';
+import { errorMessage, serviceErrorCode, sessionInfo } from './operation-result.js';
 
 const LIST_FAILED = 'port/list-failed';
 const OPEN_FAILED = 'session/open-failed';
@@ -21,10 +22,8 @@ const DATA_BITS_VALUES = [5, 6, 7, 8];
 const PARITY_VALUES = ['none', 'even', 'odd'];
 const FLOW_VALUES = ['none', 'rtscts'];
 const PRESENCE_POLICIES = ['strict', 'intermittent'];
-
-function isDeviceErrorCode(code) {
-  return typeof code === 'string' && (code.startsWith('session/') || code.startsWith('port/') || code.startsWith('device/'));
-}
+/** Profile endpoints speak only `ssh/`; anything else becomes a profile failure. */
+const SSH_PROFILE_ERROR_PREFIXES = Object.freeze(['ssh/']);
 
 export const SERIAL_LOG_ROUTE_PATH = '/api/serialLog/ports/list';
 export const SERIAL_LOG_METHOD = 'serialLog/ports/list';
@@ -156,13 +155,8 @@ function invalidRequestResponse(rpcId) {
   }, { status: 400 });
 }
 
-function errorMessage(error) {
-  return error instanceof Error ? error.message : String(error);
-}
-
 function profileServiceErrorCode(error) {
-  const code = typeof error?.code === 'string' ? error.code : '';
-  return code.startsWith('ssh/') ? code : 'ssh/profile-operation-failed';
+  return serviceErrorCode(error, 'ssh/profile-operation-failed', SSH_PROFILE_ERROR_PREFIXES);
 }
 
 function sessionMetaOf(payload) {
@@ -660,13 +654,6 @@ function validateApprovalPayload(payload) {
   };
 }
 
-function sessionInfo(session) {
-  if (session !== null && typeof session === 'object' && typeof session.getInfo === 'function') {
-    return session.getInfo();
-  }
-  return session;
-}
-
 /**
  * Create the Host-side RPC dispatcher for all Serial Log endpoints.
  * `ports/list` is read-only; session endpoints delegate to the multi-session
@@ -732,7 +719,7 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
           const session = await service.open(validation.value);
           return { ok: true, value: { session: sessionInfo(session) } };
         } catch (error) {
-          return failure(isDeviceErrorCode(error?.code) ? error.code : OPEN_FAILED, errorMessage(error));
+          return failure(serviceErrorCode(error, OPEN_FAILED), errorMessage(error));
         }
       }
 
@@ -876,7 +863,7 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
           }
           return { ok: true, value: { closed: true } };
         } catch (error) {
-          return failure(isDeviceErrorCode(error?.code) ? error.code : CLOSE_FAILED, errorMessage(error));
+          return failure(serviceErrorCode(error, CLOSE_FAILED), errorMessage(error));
         }
       }
 
@@ -916,7 +903,7 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
             : validation.value.data.length;
           return { ok: true, value: { bytesWritten } };
         } catch (error) {
-          return failure(isDeviceErrorCode(error?.code) ? error.code : WRITE_FAILED, errorMessage(error));
+          return failure(serviceErrorCode(error, WRITE_FAILED), errorMessage(error));
         }
       }
 

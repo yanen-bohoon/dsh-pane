@@ -1,3 +1,10 @@
+import {
+  executionSessionMeta,
+  serviceErrorCode,
+  sessionInfo,
+  sessionState,
+} from './operation-result.js';
+
 const DEFAULT_BAUD_RATE = 115200;
 const ACTIONS = ['open', 'close', 'status', 'list', 'wait-online', 'write'];
 const KINDS = ['native', 'bridge', 'unknown'];
@@ -91,14 +98,6 @@ const OUTPUT_SCHEMA = {
 
 function failure(code, message, extra = {}) {
   return { ok: false, error: { code, message }, ...extra };
-}
-
-function sessionInfo(session) {
-  return session !== null && typeof session?.getInfo === 'function' ? session.getInfo() : null;
-}
-
-function sessionState(session) {
-  return typeof session?.getState === 'function' ? session.getState() : null;
 }
 
 function normalizeReconnectDelays(value) {
@@ -214,13 +213,6 @@ function parseArgs(args = {}) {
   };
 }
 
-function serviceErrorCode(error, fallback) {
-  return typeof error?.code === 'string'
-    && (error.code.startsWith('session/') || error.code.startsWith('port/') || error.code.startsWith('device/'))
-    ? error.code
-    : fallback;
-}
-
 function openOptionsOf(values) {
   return {
     ...values.portPath.length === 0 ? {} : { path: values.portPath },
@@ -232,28 +224,6 @@ function openOptionsOf(values) {
     ...values.absenceTimeoutMs === undefined ? {} : { absenceTimeoutMs: values.absenceTimeoutMs },
     ...values.reconnectDelaysMs === undefined ? {} : { reconnectDelaysMs: values.reconnectDelaysMs },
     ...values.waitForDeviceMs === undefined ? {} : { waitForDeviceMs: values.waitForDeviceMs },
-  };
-}
-
-function executionSessionMeta(exec = {}) {
-  const source = exec !== null && typeof exec === 'object' ? exec : {};
-  const nested = source.session !== null && typeof source.session === 'object' ? source.session : {};
-  const dshSessionId = [
-    source.sessionId,
-    source.agentSessionId,
-    nested.id,
-  ].find(value => typeof value === 'string' && value.trim() !== '');
-  const projectKey = [
-    source.projectKey,
-    source.workspace,
-    source.cwd,
-    nested.projectKey,
-    nested.workspace,
-  ].find(value => typeof value === 'string' && value.trim() !== '');
-  return {
-    origin: 'ai',
-    ...dshSessionId === undefined ? {} : { dshSessionId: dshSessionId.trim() },
-    ...projectKey === undefined ? {} : { projectKey: projectKey.trim() },
   };
 }
 

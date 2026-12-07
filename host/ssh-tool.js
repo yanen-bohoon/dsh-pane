@@ -1,6 +1,14 @@
 import { boundTerminalLines, sanitizeTerminalText, sanitizeTerminalTitle } from './terminal-text.js';
 import { execCommand, isValidRegexSource, waitForTerminal } from './terminal-wait.js';
 import { KEY_NAMES, normalizeKeyName } from './terminal-keys.js';
+import {
+  executionSessionMeta,
+  serviceErrorCode,
+  sessionInfo,
+  sessionState,
+  sessionStats,
+  snapshotOf,
+} from './operation-result.js';
 
 const ACTIONS = ['open', 'list', 'snapshot', 'type', 'keys', 'write', 'read', 'wait', 'exec', 'interrupt', 'archive', 'close'];
 const READ_MODES = ['screen', 'transcript'];
@@ -174,33 +182,8 @@ function invalidArguments(message) {
   return failure('tool/invalid-arguments', message);
 }
 
-function sessionInfo(session) {
-  return typeof session?.getInfo === 'function' ? session.getInfo() : null;
-}
-
-function sessionState(session) {
-  return typeof session?.getState === 'function' ? session.getState() : null;
-}
-
-function sessionStats(session) {
-  return typeof session?.getStats === 'function' ? session.getStats() : null;
-}
-
-function snapshotOf(session) {
-  return typeof session?.getSnapshot === 'function' ? session.getSnapshot() : null;
-}
-
 function noSession() {
   return failure('ssh/not-found', 'No SSH session is open');
-}
-
-function serviceErrorCode(error, fallback) {
-  const code = error?.code;
-  return typeof code === 'string'
-    && (code.startsWith('ssh/') || code.startsWith('session/') || code.startsWith('port/')
-      || code.startsWith('terminal/') || code.startsWith('tool/'))
-    ? code
-    : fallback;
 }
 
 function normalizeLines(lines) {
@@ -724,28 +707,6 @@ function keysToBytes(keys) {
     const entry = normalizeKeyName(name);
     return Buffer.from(entry?.bytes ?? '', 'utf8');
   }));
-}
-
-function executionSessionMeta(exec = {}) {
-  const source = exec !== null && typeof exec === 'object' ? exec : {};
-  const nested = source.session !== null && typeof source.session === 'object' ? source.session : {};
-  const dshSessionId = [
-    source.sessionId,
-    source.agentSessionId,
-    nested.id,
-  ].find(value => typeof value === 'string' && value.trim() !== '');
-  const projectKey = [
-    source.projectKey,
-    source.workspace,
-    source.cwd,
-    nested.projectKey,
-    nested.workspace,
-  ].find(value => typeof value === 'string' && value.trim() !== '');
-  return {
-    origin: 'ai',
-    ...dshSessionId === undefined ? {} : { dshSessionId: dshSessionId.trim() },
-    ...projectKey === undefined ? {} : { projectKey: projectKey.trim() },
-  };
 }
 
 function waitForMatch({ session, values, matcher, baseLines, signal }) {

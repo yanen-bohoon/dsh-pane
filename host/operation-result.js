@@ -1,0 +1,110 @@
+/**
+ * The parts of an operation result that every surface shares.
+ *
+ * Three surfaces expose `SerialLogService`: the Client RPC handler
+ * (`host/rpc.js`), the four agent tools (`agent-tool`, `session-tool`,
+ * `ssh-tool`, `flash-tool`), and the serial CLI bridge
+ * (`host/serial-cli-bridge.js`, CONTEXT.md: 串口操作代理). Each one had grown
+ * its own copy of the same predicates and projections, and the copies had
+ * drifted: three different error-code allowlists meant the same service error
+ * kept its code on one surface and lost it on another.
+ *
+ * Argument parsing and action dispatch stay in each surface — those genuinely
+ * differ. Only the shared vocabulary lives here.
+ */
+
+/**
+ * Error-code prefixes the Host owns.
+ *
+ * A code carrying one of these came from the service layer (or from the tool
+ * layer below it) and is worth surfacing verbatim. Anything else — a Node
+ * `ENOENT`, a library-specific code — must not reach a caller as if it were a
+ * domain error, so `serviceErrorCode` replaces it with the caller's fallback.
+ */
+export const SERVICE_ERROR_PREFIXES = Object.freeze([
+  'session/',
+  'port/',
+  'device/',
+  'ssh/',
+  'terminal/',
+  'flash/',
+  'tool/',
+]);
+
+/** The message of a thrown value, without assuming it is an `Error`. */
+export function errorMessage(error) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * The error's own domain code when it has one, otherwise `fallback`.
+ *
+ * @param {{ code?: unknown } | null | undefined} error
+ * @param {string} fallback
+ * @param {readonly string[]} [prefixes] Narrow the accepted prefixes when a
+ *   surface has a smaller vocabulary than the whole Host (the profile
+ *   endpoints only speak `ssh/`).
+ * @returns {string}
+ */
+export function serviceErrorCode(error, fallback, prefixes = SERVICE_ERROR_PREFIXES) {
+  const code = error?.code;
+  if (typeof code !== 'string') return fallback;
+  return prefixes.some(prefix => code.startsWith(prefix)) ? code : fallback;
+}
+
+/**
+ * The session's own description, or null when it cannot describe itself.
+ *
+ * @param {unknown} session
+ * @returns {object | null}
+ */
+export function sessionInfo(session) {
+  return typeof session?.getInfo === 'function' ? session.getInfo() : null;
+}
+
+/** @param {unknown} session @returns {string | null} */
+export function sessionState(session) {
+  return typeof session?.getState === 'function' ? session.getState() : null;
+}
+
+/** @param {unknown} session @returns {object | null} */
+export function sessionStats(session) {
+  return typeof session?.getStats === 'function' ? session.getStats() : null;
+}
+
+/** @param {unknown} session @returns {object | null} */
+export function snapshotOf(session) {
+  return typeof session?.getSnapshot === 'function' ? session.getSnapshot() : null;
+}
+
+/**
+ * Provenance for a session the Agent opened.
+ *
+ * The DSH execution context has used several field names for the same two
+ * facts, so this accepts all of them and keeps the first non-empty one. Human
+ * opens do not go through here; they carry their own meta.
+ *
+ * @param {object} [exec] DSH execution context.
+ * @returns {{ origin: 'ai', dshSessionId?: string, projectKey?: string }}
+ */
+export function executionSessionMeta(exec = {}) {
+  const source = exec !== null && typeof exec === 'object' ? exec : {};
+  const nested = source.session !== null && typeof source.session === 'object' ? source.session : {};
+  const dshSessionId = [
+    source.sessionId,
+    source.agentSessionId,
+    nested.id,
+  ].find(value => typeof value === 'string' && value.trim() !== '');
+  const projectKey = [
+    source.projectKey,
+    source.workspace,
+    source.cwd,
+    nested.projectKey,
+    nested.workspace,
+  ].find(value => typeof value === 'string' && value.trim() !== '');
+  return {
+    origin: 'ai',
+    ...dshSessionId === undefined ? {} : { dshSessionId: dshSessionId.trim() },
+    ...projectKey === undefined ? {} : { projectKey: projectKey.trim() },
+  };
+}

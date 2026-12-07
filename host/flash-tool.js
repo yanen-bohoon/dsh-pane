@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
+import { sessionState } from './operation-result.js';
 
 const DEFAULT_BAUD_RATE = 115200;
 const DEFAULT_TIMEOUT_MS = 60000;
@@ -156,10 +157,6 @@ function parseArgs(args = {}) {
       waitForDeviceMs: args.waitForDeviceMs ?? 0,
     },
   };
-}
-
-function sessionState(session) {
-  return typeof session?.getState === 'function' ? session.getState() : null;
 }
 
 /**

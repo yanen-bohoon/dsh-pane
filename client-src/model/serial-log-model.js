@@ -474,12 +474,19 @@ export class SerialLogModel {
   #rememberRecord(record) {
     if (record === null || typeof record !== 'object' || this.#historyStore === null) return;
     const historyLines = Array.isArray(record.lines)
-      ? record.lines.slice(-HISTORY_LINES_PER_SESSION).map(line => ({
-        text: String(line.text ?? '').slice(0, 512),
-        hostTime: Number.isFinite(line.hostTime) ? line.hostTime : null,
-        source: typeof line.source === 'string' ? line.source : null,
-        kind: typeof line.kind === 'string' ? line.kind : null,
-      }))
+      ? record.lines.slice(-HISTORY_LINES_PER_SESSION).map(line => {
+        const text = String(line.text ?? '')
+          .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
+          .replace(/\[[0-9;?]*[A-Za-z]/g, '')
+          .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+          .replace(/[\r\n]/g, ' ');
+        return {
+          text: text.slice(0, 512),
+          hostTime: Number.isFinite(line.hostTime) ? line.hostTime : null,
+          source: typeof line.source === 'string' ? line.source : null,
+          kind: typeof line.kind === 'string' ? line.kind : null,
+        };
+      })
       : [];
     const entry = {
       key: this.#historyKeyOf(record),

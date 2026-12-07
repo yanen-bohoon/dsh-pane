@@ -12793,6 +12793,10 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       element.classList.add('dsl-dragging-card');
       const grabOffsetX = startX - rect.left;
       const grabOffsetY = startY - rect.top;
+      const baseTop = (containerRect === null ? rect.top : containerRect.top - (container.scrollTop || 0))
+        + element.offsetTop;
+      const baseLeft = (containerRect === null ? rect.left : containerRect.left - (container.scrollLeft || 0))
+        + element.offsetLeft;
       let slot = others.length;
       const applyShift = (item, shift) => {
         item.node.style.transition = 'transform 170ms ease';
@@ -12801,18 +12805,16 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       const onMove = (moveEvent) => {
         const pointerX = moveEvent.clientX;
         const pointerY = moveEvent.clientY;
-        style.transform = '';
-        const current = element.getBoundingClientRect();
         if (horizontal) {
           const min = containerRect === null ? -Infinity : containerRect.left;
           const max = containerRect === null ? Infinity : containerRect.right - rect.width;
           const desired = Math.min(max, Math.max(min, pointerX - grabOffsetX));
-          style.transform = `translateX(${desired - current.left}px)`;
+          style.transform = `translateX(${desired - baseLeft}px)`;
         } else {
           const min = containerRect === null ? -Infinity : containerRect.top;
           const max = containerRect === null ? Infinity : containerRect.bottom - rect.height;
           const desired = Math.min(max, Math.max(min, pointerY - grabOffsetY));
-          style.transform = `translateY(${desired - current.top}px)`;
+          style.transform = `translateY(${desired - baseTop}px)`;
         }
         const pointer = horizontal ? pointerX : pointerY;
         let nextSlot = others.length;

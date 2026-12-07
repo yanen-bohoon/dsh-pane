@@ -13438,7 +13438,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       );
     }
 
-    function renderTabs(t, snapshot, logModel, overflowIds = []) {
+    function renderTabs(t, snapshot, logModel, overflowIds = [], tabScrollRef = null) {
       const sessions = snapshot.sessions;
       if (sessions.length === 0) return null;
       const tabs = snapshot.tabs
@@ -13493,7 +13493,12 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         ),
       ) : null;
       return h('div', { className: 'dsl-terminal-tabs', role: 'tablist', 'aria-label': t('title') },
-        h('div', { className: 'dsl-tab-scroll' },
+        h('div', {
+          className: 'dsl-tab-scroll',
+          ref: node => {
+            if (tabScrollRef !== null && tabScrollRef !== undefined) tabScrollRef.current = node;
+          },
+        },
           tabs.map(session => {
             const active = session.id === activeId;
             const split = session.id === splitId;
@@ -13587,7 +13592,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       );
     }
 
-    function renderTerminal(t, snapshot, portSnapshot, logModel, focusSearch, refs, overflowIds) {
+    function renderTerminal(t, snapshot, portSnapshot, logModel, focusSearch, refs, overflowIds, tabScrollRef) {
       const sessions = snapshot.panes
         .map(id => snapshot.sessions.find(session => session.id === id) ?? null)
         .filter(session => session !== null);
@@ -13620,7 +13625,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           .map(session => renderTerminalPane(paneProps(session))),
       ];
       return h('main', { className: 'dsl-terminal-card' },
-        renderTabs(t, snapshot, logModel, overflowIds),
+        renderTabs(t, snapshot, logModel, overflowIds, tabScrollRef),
         sessions.length === 0
           ? renderTerminalEmpty(t, snapshot, logModel)
           : h('div', {
@@ -13736,6 +13741,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       const logRefs = useRefSafe(null);
       const cliRefs = useRefSafe(null);
       const composerRefs = useRefSafe(null);
+      const tabScrollRef = useRefSafe(null);
       if (!(logRefs.current instanceof Map)) logRefs.current = new Map();
       if (!(cliRefs.current instanceof Map)) cliRefs.current = new Map();
       if (!(composerRefs.current instanceof Map)) composerRefs.current = new Map();
@@ -13767,7 +13773,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       useEffectSafe(() => {
         if (typeof document === 'undefined') return undefined;
         const measure = () => {
-          const container = document.querySelector('.dsl-tab-scroll');
+          const container = tabScrollRef.current;
           if (container === null) {
             logModel.setOverflowTabIds([]);
             return;
@@ -13784,11 +13790,22 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           logModel.setOverflowTabIds(next);
         };
         measure();
+        let observer = null;
+        if (typeof ResizeObserver === 'function') {
+          const container = tabScrollRef.current;
+          if (container !== null) {
+            observer = new ResizeObserver(() => measure());
+            observer.observe(container);
+          }
+        }
         if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
           window.addEventListener('resize', measure);
-          return () => window.removeEventListener('resize', measure);
+          return () => {
+            window.removeEventListener('resize', measure);
+            observer?.disconnect?.();
+          };
         }
-        return undefined;
+        return () => observer?.disconnect?.();
       }, [logSnapshot.tabs, logSnapshot.layout, logSnapshot.activeSessionId]);
       const focusSearch = () => {
         setTimeout(() => {
@@ -13817,7 +13834,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               logRefs: logRefs.current,
               cliRefs: cliRefs.current,
               composerRefs: composerRefs.current,
-            }, logSnapshot.overflowTabIds ?? []),
+            }, logSnapshot.overflowTabIds ?? [], tabScrollRef),
           ),
           renderSettingsSheet(t, logSnapshot, logModel),
           renderFilterSheet(t, logSnapshot, logModel),

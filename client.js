@@ -12786,37 +12786,9 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       style.zIndex = '10000';
       style.pointerEvents = 'none';
       style.willChange = 'transform';
-      const parseColor = (value) => {
-        const match = typeof value === 'string' ? value.match(/rgba?\(([^)]+)\)/) : null;
-        if (match === null) return null;
-        const parts = match[1].split(',').map(part => Number(part.trim()));
-        if (parts.length < 3 || parts.some(part => !Number.isFinite(part))) return null;
-        return [parts[0], parts[1], parts[2], parts.length > 3 ? parts[3] : 1];
-      };
-      const resolveOpaqueBackground = (node) => {
-        const layers = [];
-        let current = node;
-        while (current !== null && current !== undefined && layers.length < 8) {
-          const color = parseColor(window.getComputedStyle(current).backgroundColor);
-          if (color !== null) layers.push(color);
-          current = current.parentElement;
-        }
-        let result = [0, 0, 0, 0];
-        for (const color of layers.reverse()) {
-          const alpha = color[3];
-          const outAlpha = alpha + result[3] * (1 - alpha);
-          if (outAlpha <= 0) { result = color; continue; }
-          result = [
-            (color[0] * alpha + result[0] * result[3] * (1 - alpha)) / outAlpha,
-            (color[1] * alpha + result[1] * result[3] * (1 - alpha)) / outAlpha,
-            (color[2] * alpha + result[2] * result[3] * (1 - alpha)) / outAlpha,
-            outAlpha,
-          ];
-          if (outAlpha > 0.99) break;
-        }
-        return `rgb(${Math.round(result[0])} ${Math.round(result[1])} ${Math.round(result[2])})`;
-      };
-      style.setProperty('background-color', resolveOpaqueBackground(element), 'important');
+      // Simple opaque base: the theme's translucent card token was showing
+      // neighbours through the lifted card.
+      style.setProperty('background-color', isDshDarkTheme() ? '#1c1c1e' : '#ffffff', 'important');
       element.classList.add('dsl-dragging-card');
       const snapshotRects = () => {
         const rects = new Map();

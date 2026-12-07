@@ -31,12 +31,13 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | CH340 bridge | enumerate + connect + log | PASS | 2026-12-06 通过 |
 | FTDI bridge | — | OUT OF SCOPE | 2026-12-06 从验收矩阵移除（无对应硬件） |
 | Direct USB + hub | enumerate/connect | PASS | 2026-12-06 直连与经 USB Hub 两种方式均通过 |
+| 921600 high speed | open + log at 921600 | NOT RUN (deferred 2026-12-07) | 无 UART 桥/高速数据源，用户决定暂不测 |
 | Serial new session | create from 新建会话 with a selected port | PASS (2026-12-07) | COM18 从「新建会话」创建成功；空 stableId 不再触发 `session/validation-failed` |
 | Hot-plug / reset / deep sleep | reconnect within 2s | PASS (2026-12-07) | 拔插、复位、深睡唤醒均自动恢复；COM 路径变化由 stableId 处理，无需重建会话 |
-| 1 MB/s soak | 10 minutes, bounded memory, UI interactive | PARTIAL | 仅模拟 600 逻辑秒：100000 行 / 14.3 MB / 丢弃 4,268,000 行 / 峰值堆 292 MB（`scripts/soak-1mbps.mjs`）；无 10 分钟墙钟 UI soak |
+| 1 MB/s soak | 10 minutes, bounded memory, UI interactive | PARTIAL (deferred 2026-12-07) | 仅模拟 600 逻辑秒：100000 行 / 14.3 MB / 丢弃 4,268,000 行 / 峰值堆 292 MB（`scripts/soak-1mbps.mjs`）；无 1MB/s 数据源，墙钟 soak 暂不测 |
 | Dark/light themes | visual readability | PASS | 2026-12-06 明暗主题可视检查通过 |
 | Chinese/English | all visible copy | PASS (2026-12-07) | 实机切换语言，面板文案完整跟随，无漏译 |
-| Error states | busy/driver-missing/not-found | PARTIAL (2026-12-07) | `session/already-active`（同端口重复打开）、`port/not-found`（COM99）已实测；端口被外部进程占用时 `port/busy: Access denied` 已观测；驱动缺失未测 |
+| Error states | busy/driver-missing/not-found | PARTIAL (deferred 2026-12-07) | `session/already-active`、`port/not-found`、`port/busy: Access denied` 已实测；驱动缺失需卸载驱动，暂不测 |
 | AI tool | ports/tail/search/wait live | PASS | 2026-12-04：COM15/COM18；tail 33 行、search 7 匹配、wait 1 匹配，无丢行 |
 | COM15 binary burst | 400×64 B/s no-newline stream; Host CPU/memory bounded | PASS | 60 s 实测：24 个有界行片段、单行上限 64 KiB、CPU ≤3% 单核、RSS 45–53 MB、事件循环最大延迟 16 ms |
 | AI flash | probe/plan/flash/erase; AI/human equal rights, no approval | PASS | ESP32-S3 匹配；写入 315072 字节，esptool 报告 `Hash of data verified` |
@@ -44,13 +45,13 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | Entry placement | header utilities button opens right-sidebar tab | PASS | `5ee8201`；slot 注册测试通过 |
 | Human observation during flash | panel stays mounted, same session id, flash source lines | PASS | 同一 session 记录 flash 计划、`flash` 源行、成功与恢复；接收端打印 `RX_KEEPALIVE READY` |
 | Copy log | clipboard + visible status, timestamps included | PASS (2026-12-07) | 「复制日志」复制可见/选中日志，每行带 HH:mm:ss.SSS；状态提示正常 |
-| Release | no P0/P1, docs, version | NOT READY | 仍有 NOT RUN 项：拔插 / 复位 / 深睡、UI 实机项 |
+| Release | no P0/P1, docs, version | READY (3 hardware checks deferred 2026-12-07) | 无 P0/P1；921600、1MB/s 墙钟 soak、驱动缺失三项用户决定暂不测 |
 
 ## 2026-12-06 更新
 
 - 新增通过：Windows 11、Windows 10 面板可视、ESP32-S3 UART 桥、CP2102、CH340、USB Hub 直连/经 Hub、明暗主题可视。
 - 从验收范围移除：ESP32-C3、ESP32-S2、FTDI（无对应硬件）。
-- 仍未执行：拔插 / 复位 / 深睡重连、921600 高速、10 分钟墙钟 soak、中英文切换、错误状态实机、Copy AI summary。
+- 2026-12-07：中英文切换、Copy log、拔插 / 复位 / 深睡重连均通过；921600、10 分钟墙钟 soak、驱动缺失由用户决定暂不测。
 - 未解决 P0/P1：无（2026-12-06 确认）。
 
 

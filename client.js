@@ -2610,6 +2610,66 @@ window.__ModuleLoader__.load({
     }
 
     /** Multi-session serial workbench store; every pane owns its own view state. */
+    // @client-src:model/card-layout-state
+    /**
+     * Which workbench card is expanded, and whether the user has ever chosen.
+     *
+     * This is a value object rather than a store: it has no subscription and no
+     * snapshot of its own, because every reader already runs inside a
+     * `SerialLogModel` publish cycle. It exists so that state which several
+     * domains write — the session list, the SSH login form, the history browser —
+     * has one owner instead of living as two private fields on the workbench.
+     *
+     * `touched` separates "the user picked a card" from "nobody has chosen yet":
+     * automatic selection may move `expandedId` only while `touched` is false, and
+     * once the user collapses everything the default must not come back.
+     */
+    class CardLayoutState {
+      #expandedId = null;
+      #touched = false;
+
+      get expandedId() {
+        return this.#expandedId;
+      }
+
+      get touched() {
+        return this.#touched;
+      }
+
+      set expandedId(value) {
+        this.#expandedId = typeof value === 'string' && value !== '' ? value : null;
+      }
+
+      set touched(value) {
+        this.#touched = value === true;
+      }
+
+      /** Expand a card because something asked for it (a link, a button, a reply). */
+      requestExpand(cardId) {
+        this.expandedId = cardId;
+        this.#touched = true;
+      }
+
+      /** Expand only if the user has never picked a card. */
+      requestDefault(cardId) {
+        if (this.#touched) return false;
+        this.expandedId = cardId;
+        return true;
+      }
+
+      /** Replace the expanded card when the named card goes away. */
+      releaseIfExpanded(cardId, fallback = null) {
+        if (this.#expandedId !== cardId) return false;
+        this.expandedId = fallback;
+        this.#touched = this.#expandedId !== null;
+        return true;
+      }
+
+      isExpanded(cardId) {
+        return this.#expandedId === cardId;
+      }
+    }
+    // @client-src:end
     // @client-src:model/ssh-profile-model
 
     const EMPTY_PROFILE_SNAPSHOT = Object.freeze({
@@ -2884,15 +2944,16 @@ window.__ModuleLoader__.load({
      *
      *   Ports and drafts      #portModel, #drafts, #draftStates, #newSessionDraft
      *   Session records       #sessions, #tabs, #closedTabIds, #openSocket, #handleFrame
-     *   Cards and layout      #activeCardId, #expandedCardId, #layout, #splitSessionId
+     *   Cards and layout      #activeCardId, #cardLayout, #layout, #splitSessionId
      *   SSH login form        #sshForm, #sshStatus, #sshError, #sshAvailable, #sshController
      *   History and archive   #history, #historyOpen, #historyBrowser, #archiveView
      *   Log view              #filterSessionId, selection, search, copy, export
      *   Settings and approval #settings, #settingsDraft, #pendingApprovals
      *
-     * Two boundaries are honest but not free: opening a card moves the layout, and
-     * opening a session writes a history record. Any slice that cuts these must
-     * first decide who owns `#expandedCardId` and `#history`.
+     * `#cardLayout` is already a value object, so a domain that wants to expand a
+     * card can be handed it instead of owning the field. The remaining shared
+     * boundary is `#history`, which the card projection, the history browser and
+     * the device list all read.
      */
     class SerialLogModel {
       #portModel;
@@ -2930,8 +2991,7 @@ window.__ModuleLoader__.load({
       #closedTabIds = new Set();
       #activeSessionId = null;
       #activeCardId = null;
-      #expandedCardId = null;
-      #expandedTouched = false;
+      #cardLayout = null;
       #layout = 'single';
       #splitSessionId = null;
       #sendMode = 'composer';
@@ -3015,6 +3075,7 @@ window.__ModuleLoader__.load({
           projectKey: this.#projectKey,
         });
         this.#sshProfileModel.subscribe(() => this.#publish());
+        this.#cardLayout = new CardLayoutState();
         this.#historyStore = options.historyStore ?? new SerialLogHistoryStore(null);
         this.#history = typeof this.#historyStore.list === 'function' ? this.#historyStore.list() : [];
         if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
@@ -3437,13 +3498,13 @@ window.__ModuleLoader__.load({
           || (options.activateOnFirst === true && this.#activeSessionId === null)) {
           this.#activeSessionId = record.id;
           this.#activeCardId = record.id;
-          this.#expandedCardId = record.id;
-          this.#expandedTouched = true;
+          this.#cardLayout.expandedId = record.id;
+          this.#cardLayout.touched = true;
         }
         // Auto-expand only the first card of a fresh model. Once the user has
         // touched the rail, stream frames must never re-open a collapsed card.
-        if (created && !this.#expandedTouched && this.#expandedCardId === null) {
-          this.#expandedCardId = record.id;
+        if (created && !this.#cardLayout.touched && this.#cardLayout.expandedId === null) {
+          this.#cardLayout.expandedId = record.id;
         }
         this.#recomputeSplit();
         if (record.socket === null) this.#openSocket(record);
@@ -4025,8 +4086,8 @@ window.__ModuleLoader__.load({
           this.#sshError = null;
         }
         this.#sshFormOpen = true;
-        this.#expandedCardId = SSH_DRAFT_CARD_ID;
-        this.#expandedTouched = true;
+        this.#cardLayout.expandedId = SSH_DRAFT_CARD_ID;
+        this.#cardLayout.touched = true;
         this.#saveSshDraft();
         this.#publish();
         return this.#sshForm;
@@ -4042,21 +4103,21 @@ window.__ModuleLoader__.load({
         this.#sshStatus = 'idle';
         this.#sshForm = Object.freeze({ ...this.#sshForm, password: '' });
         this.#clearSshDraft();
-        if (this.#expandedCardId === SSH_DRAFT_CARD_ID) {
-          this.#expandedCardId = this.#activeSessionId ?? this.#firstCardId();
-          this.#expandedTouched = this.#expandedCardId !== null;
+        if (this.#cardLayout.expandedId === SSH_DRAFT_CARD_ID) {
+          this.#cardLayout.expandedId = this.#activeSessionId ?? this.#firstCardId();
+          this.#cardLayout.touched = this.#cardLayout.expandedId !== null;
         }
         this.#publish();
       };
 
       toggleSshLogin = () => {
-        if (this.#sshFormOpen && this.#expandedCardId === SSH_DRAFT_CARD_ID) {
+        if (this.#sshFormOpen && this.#cardLayout.expandedId === SSH_DRAFT_CARD_ID) {
           this.closeSshLogin();
           return;
         }
         if (this.#sshFormOpen) {
-          this.#expandedCardId = SSH_DRAFT_CARD_ID;
-          this.#expandedTouched = true;
+          this.#cardLayout.expandedId = SSH_DRAFT_CARD_ID;
+          this.#cardLayout.touched = true;
           this.#publish();
         } else {
           this.openSshLogin();
@@ -4109,8 +4170,8 @@ window.__ModuleLoader__.load({
           this.#sshAvailable = false;
           this.#sshStatus = 'error';
           this.#sshError = error;
-          this.#expandedCardId = SSH_DRAFT_CARD_ID;
-          this.#expandedTouched = true;
+          this.#cardLayout.expandedId = SSH_DRAFT_CARD_ID;
+          this.#cardLayout.touched = true;
           this.#publish();
           return Promise.resolve({ ok: false, error });
         }
@@ -4193,8 +4254,8 @@ window.__ModuleLoader__.load({
             alias: textValue(value.alias),
           });
           this.#sshFormOpen = true;
-          this.#expandedCardId = SSH_DRAFT_CARD_ID;
-          this.#expandedTouched = true;
+          this.#cardLayout.expandedId = SSH_DRAFT_CARD_ID;
+          this.#cardLayout.touched = true;
         } catch {
           // Corrupt or unavailable draft storage must not block the panel.
         }
@@ -4243,8 +4304,8 @@ window.__ModuleLoader__.load({
         const error = normalizeError({ code: 'serialLog/ssh-invalid', message }, 'serialLog/ssh-invalid');
         this.#sshStatus = 'error';
         this.#sshError = error;
-        this.#expandedCardId = SSH_DRAFT_CARD_ID;
-        this.#expandedTouched = true;
+        this.#cardLayout.expandedId = SSH_DRAFT_CARD_ID;
+        this.#cardLayout.touched = true;
         this.#publish();
         return Promise.resolve({ ok: false, error });
       }
@@ -4280,8 +4341,8 @@ window.__ModuleLoader__.load({
           this.#sshAvailable = false;
           this.#sshStatus = 'error';
           this.#sshError = error;
-          this.#expandedCardId = SSH_DRAFT_CARD_ID;
-          this.#expandedTouched = true;
+          this.#cardLayout.expandedId = SSH_DRAFT_CARD_ID;
+          this.#cardLayout.touched = true;
           this.#publish();
           return Promise.resolve({ ok: false, error });
         }
@@ -4299,8 +4360,8 @@ window.__ModuleLoader__.load({
         this.#sshController = controller;
         this.#sshStatus = 'connecting';
         this.#sshError = null;
-        this.#expandedCardId = SSH_DRAFT_CARD_ID;
-        this.#expandedTouched = true;
+        this.#cardLayout.expandedId = SSH_DRAFT_CARD_ID;
+        this.#cardLayout.touched = true;
         this.#publish();
         const promise = (async () => {
           try {
@@ -4370,8 +4431,8 @@ window.__ModuleLoader__.load({
               record.dshSessionId = record.dshSessionId || this.#dshSessionId || '';
               record.projectKey = record.projectKey || this.#projectKey || '';
               this.#rememberRecord(record);
-              this.#expandedCardId = null;
-              this.#expandedTouched = true;
+              this.#cardLayout.expandedId = null;
+              this.#cardLayout.touched = true;
               this.#activeCardId = record.id;
             }
             this.#sshAvailable = true;
@@ -4405,7 +4466,7 @@ window.__ModuleLoader__.load({
         if (this.#disposed) return Promise.resolve(null);
         const id = typeof cardId === 'string' && cardId !== ''
           ? cardId
-          : (this.#activeCardId ?? this.#expandedCardId);
+          : (this.#activeCardId ?? this.#cardLayout.expandedId);
         if (id === null) return Promise.resolve(null);
         if (this.#sessions.has(id)) {
           this.activateSession(id);
@@ -4418,7 +4479,7 @@ window.__ModuleLoader__.load({
         if (this.#disposed) return Promise.resolve();
         const cardId = typeof target === 'string' && target !== ''
           ? target
-          : (this.#activeCardId ?? this.#expandedCardId);
+          : (this.#activeCardId ?? this.#cardLayout.expandedId);
         if (cardId === null) {
           this.#publish();
           return Promise.resolve();
@@ -4457,8 +4518,8 @@ window.__ModuleLoader__.load({
             message: 'intermittent presence requires a stableId',
           }, 'device/stable-id-required');
           this.#draftStates.set(cardId, { state: 'error', error });
-          this.#expandedCardId = cardId;
-          this.#expandedTouched = true;
+          this.#cardLayout.expandedId = cardId;
+          this.#cardLayout.touched = true;
           this.#activeCardId = cardId;
           this.#publish();
           return Promise.resolve({ ok: false, error });
@@ -4466,8 +4527,8 @@ window.__ModuleLoader__.load({
         const controller = new AbortController();
         this.#openControllers.set(cardId, controller);
         this.#draftStates.set(cardId, { state: 'connecting', error: null });
-        this.#expandedCardId = cardId;
-        this.#expandedTouched = true;
+        this.#cardLayout.expandedId = cardId;
+        this.#cardLayout.touched = true;
         this.#activeCardId = cardId;
         this.#publish();
         const absenceTimeoutMs = Number.isInteger(draft.absenceTimeoutMs) && draft.absenceTimeoutMs >= 0
@@ -4558,8 +4619,8 @@ window.__ModuleLoader__.load({
               record.projectKey = record.projectKey || this.#projectKey || '';
               this.#rememberRecord(record);
               this.#draftStates.delete(cardId);
-              this.#expandedCardId = null;
-              this.#expandedTouched = true;
+              this.#cardLayout.expandedId = null;
+              this.#cardLayout.touched = true;
               this.#activeCardId = record.id;
               // Refresh the port catalogue so the device rail sees the new inUse flag.
               void this.refreshPorts();
@@ -4688,8 +4749,8 @@ window.__ModuleLoader__.load({
             this.#sshFormOpen = true;
             this.#sshStatus = 'idle';
             this.#sshError = null;
-            this.#expandedCardId = SSH_DRAFT_CARD_ID;
-            this.#expandedTouched = true;
+            this.#cardLayout.expandedId = SSH_DRAFT_CARD_ID;
+            this.#cardLayout.touched = true;
             this.#publish();
             return { ok: false, error: record.error, needsCredentials: true };
           }
@@ -4768,11 +4829,11 @@ window.__ModuleLoader__.load({
           const next = this.#tabs[Math.min(tabIndex, this.#tabs.length - 1)] ?? null;
           this.#activeSessionId = next;
           this.#activeCardId = next;
-          if (next !== null) this.#expandedCardId = next;
+          if (next !== null) this.#cardLayout.expandedId = next;
         }
-        if (this.#expandedCardId === record.id) {
+        if (this.#cardLayout.expandedId === record.id) {
           const draftCard = this.#draftCardFor(record.stableId || record.path);
-          this.#expandedCardId = this.#activeSessionId ?? draftCard ?? this.#firstCardId();
+          this.#cardLayout.expandedId = this.#activeSessionId ?? draftCard ?? this.#firstCardId();
         }
         if (this.#filterSessionId === record.id) this.#filterSessionId = null;
         this.#recomputeSplit();
@@ -4900,18 +4961,18 @@ window.__ModuleLoader__.load({
             draft.baudRate = savedBaud;
           }
           this.#activeCardId = DRAFT_CARD_PREFIX + lastPort;
-          if (!this.#expandedTouched) this.#expandedCardId = this.#activeCardId;
+          if (!this.#cardLayout.touched) this.#cardLayout.expandedId = this.#activeCardId;
           if (typeof this.#portModel.select === 'function') this.#portModel.select(lastPort);
         }
       }
 
       #ensureExpanded() {
         const cardIds = this.#cards().map(card => card.cardId);
-        if (this.#expandedCardId !== null && cardIds.includes(this.#expandedCardId)) {
-          if (this.#activeCardId === null) this.#activeCardId = this.#expandedCardId;
+        if (this.#cardLayout.expandedId !== null && cardIds.includes(this.#cardLayout.expandedId)) {
+          if (this.#activeCardId === null) this.#activeCardId = this.#cardLayout.expandedId;
           return;
         }
-        if (this.#expandedTouched && this.#expandedCardId === null) {
+        if (this.#cardLayout.touched && this.#cardLayout.expandedId === null) {
           this.#activeCardId = this.#activeSessionId ?? cardIds[0] ?? null;
           return;
         }
@@ -4919,7 +4980,7 @@ window.__ModuleLoader__.load({
           ?? (this.#activeCardId !== null && cardIds.includes(this.#activeCardId) ? this.#activeCardId : null)
           ?? cardIds[0]
           ?? null;
-        this.#expandedCardId = next;
+        this.#cardLayout.expandedId = next;
         if (this.#activeCardId === null) this.#activeCardId = next;
       }
 
@@ -5015,7 +5076,7 @@ window.__ModuleLoader__.load({
           kind: 'ssh',
           state,
           external: false,
-          expanded: this.#expandedCardId === SSH_DRAFT_CARD_ID,
+          expanded: this.#cardLayout.expandedId === SSH_DRAFT_CARD_ID,
           active: this.#activeCardId === SSH_DRAFT_CARD_ID,
           error: this.#sshError,
         };
@@ -5062,7 +5123,7 @@ window.__ModuleLoader__.load({
             origin: record.origin ?? 'unknown',
             dshSessionId: record.dshSessionId ?? '',
             projectKey: record.projectKey ?? '',
-            expanded: this.#expandedCardId === record.id,
+            expanded: this.#cardLayout.expandedId === record.id,
             active: this.#activeSessionId === record.id,
             error: record.error,
           };
@@ -5094,7 +5155,7 @@ window.__ModuleLoader__.load({
           origin: record.origin ?? 'unknown',
           dshSessionId: record.dshSessionId ?? '',
           projectKey: record.projectKey ?? '',
-          expanded: this.#expandedCardId === record.id,
+          expanded: this.#cardLayout.expandedId === record.id,
           active: this.#activeSessionId === record.id,
           dataBits: record.dataBits,
           parity: record.parity,
@@ -5129,7 +5190,7 @@ window.__ModuleLoader__.load({
           offlineDurationMs: 0,
           state,
           external: false,
-          expanded: this.#expandedCardId === cardId,
+          expanded: this.#cardLayout.expandedId === cardId,
           active: this.#activeCardId === cardId,
           dataBits: draft.dataBits,
           parity: draft.parity,
@@ -5181,14 +5242,14 @@ window.__ModuleLoader__.load({
         if (this.#disposed) return;
         const card = this.#cards().find(item => item.cardId === cardId);
         if (card === undefined) return;
-        this.#expandedTouched = true;
+        this.#cardLayout.touched = true;
         if (card.expanded) {
-          this.#expandedCardId = null;
+          this.#cardLayout.expandedId = null;
           this.#activeCardId = this.#activeSessionId;
           this.#publish();
           return;
         }
-        this.#expandedCardId = card.cardId;
+        this.#cardLayout.expandedId = card.cardId;
         this.#activeCardId = card.cardId;
         if (card.sessionId !== null) {
           this.activateSession(card.sessionId, { publish: false });
@@ -5206,8 +5267,8 @@ window.__ModuleLoader__.load({
           ? cardId.slice(DRAFT_CARD_PREFIX.length)
           : cardId)) return;
         this.#activeCardId = cardId;
-        this.#expandedCardId = cardId;
-        this.#expandedTouched = true;
+        this.#cardLayout.expandedId = cardId;
+        this.#cardLayout.touched = true;
         this.#publish();
       };
 
@@ -5236,8 +5297,8 @@ window.__ModuleLoader__.load({
         if (!this.#tabs.includes(sessionId)) this.#tabs.push(sessionId);
         this.#activeSessionId = sessionId;
         this.#activeCardId = sessionId;
-        this.#expandedCardId = sessionId;
-        this.#expandedTouched = true;
+        this.#cardLayout.expandedId = sessionId;
+        this.#cardLayout.touched = true;
         this.#recomputeSplit();
         this.#publish();
         return true;
@@ -5269,8 +5330,8 @@ window.__ModuleLoader__.load({
           if (!this.#tabs.includes(candidate)) this.#tabs.push(candidate);
           this.#activeSessionId = candidate;
           this.#activeCardId = candidate;
-          this.#expandedCardId = candidate;
-          this.#expandedTouched = true;
+          this.#cardLayout.expandedId = candidate;
+          this.#cardLayout.touched = true;
           this.#recomputeSplit();
           this.#publish();
           return candidate;
@@ -5278,8 +5339,8 @@ window.__ModuleLoader__.load({
         const draft = this.#firstDraftCard();
         if (draft !== null) {
           this.#activeCardId = draft;
-          this.#expandedCardId = draft;
-          this.#expandedTouched = true;
+          this.#cardLayout.expandedId = draft;
+          this.#cardLayout.touched = true;
           this.#publish();
           return draft;
         }
@@ -5431,8 +5492,8 @@ window.__ModuleLoader__.load({
         if (this.#disposed) return null;
         if (!this.#newSessionOpen) return this.newSession();
         this.#historyOpen = false;
-        this.#expandedCardId = NEW_SESSION_CARD_ID;
-        this.#expandedTouched = true;
+        this.#cardLayout.expandedId = NEW_SESSION_CARD_ID;
+        this.#cardLayout.touched = true;
         this.#activeCardId = NEW_SESSION_CARD_ID;
         this.#publish();
         return NEW_SESSION_CARD_ID;
@@ -5457,8 +5518,8 @@ window.__ModuleLoader__.load({
         this.#newSessionStep = 'choose';
         this.#newSessionDraft = this.#defaultNewSessionDraft();
         this.#draftStates.delete(NEW_SESSION_CARD_ID);
-        this.#expandedCardId = NEW_SESSION_CARD_ID;
-        this.#expandedTouched = true;
+        this.#cardLayout.expandedId = NEW_SESSION_CARD_ID;
+        this.#cardLayout.touched = true;
         this.#activeCardId = NEW_SESSION_CARD_ID;
         this.#publish();
         return NEW_SESSION_CARD_ID;
@@ -5470,9 +5531,9 @@ window.__ModuleLoader__.load({
         this.#newSessionStep = 'choose';
         this.#newSessionDraft = null;
         this.#draftStates.delete(NEW_SESSION_CARD_ID);
-        if (this.#expandedCardId === NEW_SESSION_CARD_ID) {
-          this.#expandedCardId = this.#activeSessionId ?? this.#firstCardId();
-          this.#expandedTouched = this.#expandedCardId !== null;
+        if (this.#cardLayout.expandedId === NEW_SESSION_CARD_ID) {
+          this.#cardLayout.expandedId = this.#activeSessionId ?? this.#firstCardId();
+          this.#cardLayout.touched = this.#cardLayout.expandedId !== null;
         }
         this.#publish();
       };
@@ -5756,8 +5817,8 @@ window.__ModuleLoader__.load({
         this.#newSessionStep = 'com';
         this.#newSessionDraft = draft;
         this.#draftStates.delete(NEW_SESSION_CARD_ID);
-        this.#expandedCardId = NEW_SESSION_CARD_ID;
-        this.#expandedTouched = true;
+        this.#cardLayout.expandedId = NEW_SESSION_CARD_ID;
+        this.#cardLayout.touched = true;
         this.#activeCardId = NEW_SESSION_CARD_ID;
         this.#publish();
         return this.submitNewSession();

@@ -72,6 +72,10 @@ export const CLIENT_REGIONS = Object.freeze([
     file: 'host/terminal-keys.js',
   }),
   Object.freeze({
+    id: 'model/card-layout-state',
+    file: 'client-src/model/card-layout-state.js',
+  }),
+  Object.freeze({
     id: 'model/ssh-profile-model',
     file: 'client-src/model/ssh-profile-model.js',
   }),

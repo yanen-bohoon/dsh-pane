@@ -8646,7 +8646,9 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
     function renderLogLine(t, logModel, session, line, index) {
       const display = typeof logModel.getSettings === 'function' ? logModel.getSettings() : {};
       const showTime = display.showTimestamps === true;
-      const showDirection = true;
+      // Direction is carried by colour (RX green, TX by source), so the
+      // RX/TX text column is gone.
+      const showDirection = false;
       const showLevel = display.showLevel === true;
       const columns = [
         showTime ? '96px' : null,

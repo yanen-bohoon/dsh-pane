@@ -1062,7 +1062,7 @@ test('TX stream frames render with direction/source and stay inside their own se
   let pane2 = byClass(tree, 'dsl-pane').find(node => node.props['data-dsl-pane'] === 's2');
   let txRow = byClass(pane2, 'dsl-log-row').find(row => row.props['data-dsl-direction'] === 'tx');
   assert.ok(txRow);
-  assert.match(flattenText(txRow), /TX/i, 'direction column is always visible');
+  assert.doesNotMatch(flattenText(txRow), /TX/i, 'direction column is removed; colour carries it');
   assert.match(flattenText(txRow), /AT\+RST/);
   assert.ok(hasClass(txRow, 'dsl-log-line-human'));
   assert.equal(txRow.props['data-dsl-source'], 'human');

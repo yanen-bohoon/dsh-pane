@@ -8431,8 +8431,8 @@ const PANEL_CSS = `.dsl-panel {
   .dsl-scrim { padding: 12px 8px; }
 }
 @container dsl-terminal (max-width: 620px) {
-  .dsl-tab-scroll .dsl-term-tab:nth-child(n+3) { display: none; }
-  }
+  .dsl-tab-scroll { min-height: 30px; }
+}
 @container dsl-terminal (max-width: 560px) {
   .dsl-terminal-tabs { flex-wrap: wrap; min-height: 0; row-gap: 5px; }
   .dsl-tab-scroll { flex-basis: 100%; order: 1; }

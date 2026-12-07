@@ -8110,7 +8110,8 @@ const PANEL_CSS = `.dsl-panel {
   background: var(--dsl-surface);
 }
 .dsl-history-viewport .dsl-archive-body { border: 0; min-height: 0; max-height: none; }
-.dsl-history-log { padding: 8px; max-height: none; }
+.dsl-history-log .dsl-log-row { display: block; padding: 1px 8px; }
+.dsl-history-log .dsl-log-msg { display: block; white-space: pre-wrap; }
 .dsl-archive-sheet { width: min(920px, calc(100vw - 40px)); max-height: min(760px, calc(100vh - 80px)); }
 .dsl-archive-meta { color: var(--dsl-muted); font-size: 11px; margin: 2px 0 8px; }
 .dsl-archive-body {

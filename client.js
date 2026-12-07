@@ -7643,7 +7643,7 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-tab-picker-item.dsl-on .dsl-tab-picker-name,
 .dsl-tab-picker-item.dsl-on .dsl-tab-picker-state { color: var(--dsl-primary); }
 .dsl-tab-picker:not([open]) .dsl-tab-picker-menu { display: none; }
-.dsl-tab-scroll .dsl-term-tab:nth-child(n+5) { display: none; }
+.dsl-tab-scroll .dsl-term-tab { display: inline-flex; }
 .dsl-tabs-spacer { flex: 1; min-width: 8px; }
 .dsl-send-mode,
 .dsl-layout-switch {

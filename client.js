@@ -10539,6 +10539,8 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
       #unsubscribeData = null;
       #unsubscribeResize = null;
       #listeners = new Set();
+      #pendingBytes = [];
+      #flushHandle = null;
       #disposed = false;
       #lastInput = '';
       #lastScreenSnapshot = null;
@@ -10910,8 +10912,34 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
       }
 
       #writeRaw(bytes) {
-        if (this.#adapter !== null && typeof this.#adapter.write === 'function' && bytes.length > 0) {
+        if (this.#adapter === null || typeof this.#adapter.write !== 'function' || bytes.length === 0) return;
+        if (typeof requestAnimationFrame !== 'function') {
           this.#adapter.write(bytes);
+          return;
+        }
+        this.#pendingBytes.push(bytes);
+        if (this.#flushHandle !== null) return;
+        this.#flushHandle = requestAnimationFrame(() => {
+          this.#flushHandle = null;
+          this.#flushPendingBytes();
+        });
+      }
+
+      #flushPendingBytes() {
+        if (this.#pendingBytes.length === 0) return;
+        let total = 0;
+        for (const chunk of this.#pendingBytes) total += chunk.length;
+        const merged = new Uint8Array(total);
+        let offset = 0;
+        for (const chunk of this.#pendingBytes) {
+          merged.set(chunk, offset);
+          offset += chunk.length;
+        }
+        this.#pendingBytes = [];
+        try {
+          this.#adapter?.write?.(merged);
+        } catch {
+          // A disposed xterm must not break the stream reader.
         }
       }
 
@@ -10987,6 +11015,11 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         }
         this.#unsubscribeData = null;
         this.#unsubscribeResize = null;
+        if (this.#flushHandle !== null && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(this.#flushHandle);
+        }
+        this.#flushHandle = null;
+        this.#pendingBytes = [];
         const socket = this.#socket;
         this.#socket = null;
         try {

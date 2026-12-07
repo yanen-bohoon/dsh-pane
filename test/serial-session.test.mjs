@@ -702,7 +702,7 @@ test('SerialPortTransport: write sends a Buffer through the callback API and rej
   });
 });
 
-test('SerialPortTransport: write rejects with the callback error', async () => {
+test('SerialPortTransport: write acknowledges on submit and reports callback errors asynchronously', async () => {
   FakeSerialPort.instances.length = 0;
   const transport = new SerialPortTransport({
     path: 'COM9',
@@ -710,9 +710,35 @@ test('SerialPortTransport: write rejects with the callback error', async () => {
     SerialPortClass: FakeSerialPort,
   });
   await transport.open();
+  const errors = [];
+  transport.onError(error => errors.push(error));
   FakeSerialPort.instances[0].writeError = new Error('write failed');
 
-  await assert.rejects(transport.write(Buffer.from('x')), /write failed/);
+  const result = await transport.write(Buffer.from('x'));
+  assert.equal(result.bytesWritten, 1);
+  await Promise.resolve();
+  assert.equal(errors.length, 1);
+  assert.match(errors[0].message, /write failed/);
+  await transport.close();
+});
+
+test('SerialPortTransport: write resolves when the flush callback never fires', async () => {
+  class HangingWriteSerialPort extends FakeSerialPort {
+    write(data) {
+      this.written.push(data);
+      return true;
+    }
+  }
+  HangingWriteSerialPort.instances = [];
+  const transport = new SerialPortTransport({
+    path: 'COM18',
+    baudRate: 115200,
+    SerialPortClass: HangingWriteSerialPort,
+  });
+  await transport.open();
+
+  const result = await transport.write(Buffer.from('agent-test'));
+  assert.equal(result.bytesWritten, 10);
   await transport.close();
 });
 

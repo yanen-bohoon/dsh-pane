@@ -338,26 +338,20 @@ export class SerialPortTransport extends SerialTransport {
     }
 
     const buffer = toChunk(data);
-    await new Promise((resolve, reject) => {
-      let settled = false;
-      const done = (error) => {
-        if (settled) return;
-        settled = true;
-        if (error) reject(error);
-        else resolve();
-      };
-
-      let result;
-      try {
-        result = port.write(buffer, done);
-      } catch (error) {
-        done(error);
-        return;
-      }
+    const onWriteError = (error) => {
+      const normalized = toTransportError(error, 'session/write-failed');
+      for (const listener of this.#errorListeners) listener(normalized);
+    };
+    try {
+      // Acknowledge once the OS accepts the bytes. Waiting for serialport's
+      // flush callback hangs forever on ESP32 USB Serial/JTAG.
+      const result = port.write(buffer, onWriteError);
       if (result !== null && result !== undefined && typeof result.then === 'function') {
-        result.then(() => done(), done);
+        result.catch(onWriteError);
       }
-    });
+    } catch (error) {
+      throw toTransportError(error, 'session/write-failed');
+    }
 
     return { bytesWritten: buffer.length };
   }

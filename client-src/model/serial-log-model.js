@@ -3990,7 +3990,15 @@ toggleSession = (cardId) => {
     const panes = this.#layout === 'single'
       ? (activeRecord === null ? [] : [activeRecord.id])
       : [activeRecord?.id, this.#splitSessionId]
-        .filter(id => typeof id === 'string' && id !== '');
+        .filter(id => typeof id === 'string' && id !== '')
+        // Keep a stable left/right order: activating the right pane must not
+        // swap the two views, so order by the tab strip rather than by focus.
+        .sort((left, right) => {
+          const leftIndex = this.#tabs.indexOf(left);
+          const rightIndex = this.#tabs.indexOf(right);
+          return (leftIndex < 0 ? Number.MAX_SAFE_INTEGER : leftIndex)
+            - (rightIndex < 0 ? Number.MAX_SAFE_INTEGER : rightIndex);
+        });
     const mirror = activeView === null
       ? {}
       : {

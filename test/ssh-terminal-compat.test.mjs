@@ -167,7 +167,7 @@ test('legacy mode logs in through ssh/open and keeps the old line-log view', asy
   booted.logModel.setLayout('split-v');
   booted.logModel.setSplitSession('ssh-legacy-login');
   snapshot = booted.logModel.getSnapshot();
-  assert.deepEqual([...snapshot.panes], ['ssh-terminal-login', 'ssh-legacy-login']);
+  assert.deepEqual([...snapshot.panes], ['ssh-legacy-login', 'ssh-terminal-login'], 'panes keep tab order regardless of focus');
   tree = renderPanel(booted).tree;
   assert.equal(byClass(tree, 'dsl-pane').length, 2);
   assert.equal(findAll(tree, node => node.type === booted.plugin.SshTerminalView).length, 1);

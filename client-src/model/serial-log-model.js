@@ -6,7 +6,7 @@ import { DEFAULT_BAUD_RATE, EMPTY_LINES, SETTINGS_DEFAULTS, SETTINGS_KEYS } from
 import { EMPTY_SERIAL_SNAPSHOT } from '../lib/snapshots.js';
 import {
   COPY_TTL_MS, DEFAULT_PRESENCE_POLICY, DEFAULT_RECONNECT_DELAYS_MS, DRAFT_CARD_PREFIX, LINE_ENDINGS,
-  NEW_SESSION_CARD_ID, SEND_MODES, SSH_AUTH_MODES, SSH_DEFAULT_PORT, SSH_DRAFT_CARD_ID,
+  NEW_SESSION_CARD_ID, RESTORED_BANNER_TTL_MS, SEND_MODES, SSH_AUTH_MODES, SSH_DEFAULT_PORT, SSH_DRAFT_CARD_ID,
   SSH_DRAFT_STORAGE_KEY, SSH_LOGIN_DRAFT, SSH_PORT_MAX, SSH_PORT_MIN, SSH_TERMINAL_DEFAULT_COLS,
   SSH_TERMINAL_DEFAULT_ROWS, SSH_TERMINAL_STREAM_PATH,
 } from '../lib/model-constants.js';
@@ -585,6 +585,7 @@ export class SerialLogModel {
       reconnectAttempt: info.reconnectAttempt ?? null,
       restoredAt: null,
       restoredFromPath: '',
+      restoredTimer: null,
       state,
       statusMessage: '',
       error: info.error ?? null,
@@ -692,6 +693,7 @@ export class SerialLogModel {
           record.restoredAt = this.#now();
           record.restoredFromPath = previousPath;
           record.reconnectAttempt = 0;
+          this.#scheduleRestoredClear(record);
         }
       }
     }
@@ -804,6 +806,7 @@ export class SerialLogModel {
             record.restoredAt = this.#now();
             record.restoredFromPath = previousPath;
             record.reconnectAttempt = 0;
+            this.#scheduleRestoredClear(record);
             record.offlineSince = null;
             record.error = null;
           }
@@ -895,6 +898,7 @@ export class SerialLogModel {
           record.restoredAt = this.#now();
           record.restoredFromPath = previousPath;
           record.reconnectAttempt = 0;
+          this.#scheduleRestoredClear(record);
           record.offlineSince = null;
           record.error = null;
         }
@@ -1934,6 +1938,20 @@ export class SerialLogModel {
     return this.openPort(payload);
   };
 
+  /** Clear the restored banner automatically after a short grace period. */
+  #scheduleRestoredClear(record) {
+    if (record.restoredTimer !== null && typeof clearTimeout === 'function') {
+      clearTimeout(record.restoredTimer);
+    }
+    record.restoredTimer = setTimeout(() => {
+      record.restoredTimer = null;
+      record.restoredAt = null;
+      record.restoredFromPath = '';
+      this.#publish();
+    }, RESTORED_BANNER_TTL_MS);
+    record.restoredTimer?.unref?.();
+  }
+
   #removeSession(record) {
     if (record === null) return;
     if (record.transport === 'ssh' && record.terminal === true) {
@@ -1944,6 +1962,10 @@ export class SerialLogModel {
     if (record.copyTimer !== null && typeof clearTimeout === 'function') {
       clearTimeout(record.copyTimer);
       record.copyTimer = null;
+    }
+    if (record.restoredTimer !== null && typeof clearTimeout === 'function') {
+      clearTimeout(record.restoredTimer);
+      record.restoredTimer = null;
     }
     if (record.approvalController !== null) {
       record.approvalController.abort();

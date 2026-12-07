@@ -47,6 +47,8 @@ export const LINE_ENDINGS = Object.freeze({ CRLF: '\r\n', LF: '\n', CR: '\r', no
 
 export const COPY_TTL_MS = 2500;
 
+export const RESTORED_BANNER_TTL_MS = 8000;
+
 export const MAX_LOG_LINES = 2000;
 
 export const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;

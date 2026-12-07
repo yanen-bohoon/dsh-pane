@@ -900,6 +900,8 @@ window.__ModuleLoader__.load({
 
     const COPY_TTL_MS = 2500;
 
+    const RESTORED_BANNER_TTL_MS = 8000;
+
     const MAX_LOG_LINES = 2000;
 
     const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
@@ -3124,6 +3126,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           reconnectAttempt: info.reconnectAttempt ?? null,
           restoredAt: null,
           restoredFromPath: '',
+          restoredTimer: null,
           state,
           statusMessage: '',
           error: info.error ?? null,
@@ -3231,6 +3234,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
               record.restoredAt = this.#now();
               record.restoredFromPath = previousPath;
               record.reconnectAttempt = 0;
+              this.#scheduleRestoredClear(record);
             }
           }
         }
@@ -3343,6 +3347,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
                 record.restoredAt = this.#now();
                 record.restoredFromPath = previousPath;
                 record.reconnectAttempt = 0;
+                this.#scheduleRestoredClear(record);
                 record.offlineSince = null;
                 record.error = null;
               }
@@ -3434,6 +3439,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
               record.restoredAt = this.#now();
               record.restoredFromPath = previousPath;
               record.reconnectAttempt = 0;
+              this.#scheduleRestoredClear(record);
               record.offlineSince = null;
               record.error = null;
             }
@@ -4473,6 +4479,20 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         return this.openPort(payload);
       };
 
+      /** Clear the restored banner automatically after a short grace period. */
+      #scheduleRestoredClear(record) {
+        if (record.restoredTimer !== null && typeof clearTimeout === 'function') {
+          clearTimeout(record.restoredTimer);
+        }
+        record.restoredTimer = setTimeout(() => {
+          record.restoredTimer = null;
+          record.restoredAt = null;
+          record.restoredFromPath = '';
+          this.#publish();
+        }, RESTORED_BANNER_TTL_MS);
+        record.restoredTimer?.unref?.();
+      }
+
       #removeSession(record) {
         if (record === null) return;
         if (record.transport === 'ssh' && record.terminal === true) {
@@ -4483,6 +4503,10 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         if (record.copyTimer !== null && typeof clearTimeout === 'function') {
           clearTimeout(record.copyTimer);
           record.copyTimer = null;
+        }
+        if (record.restoredTimer !== null && typeof clearTimeout === 'function') {
+          clearTimeout(record.restoredTimer);
+          record.restoredTimer = null;
         }
         if (record.approvalController !== null) {
           record.approvalController.abort();

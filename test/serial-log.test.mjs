@@ -230,8 +230,9 @@ test('parsed and raw modes strip ANSI, show TAG/device time, highlight search an
   assert.equal(byClass(tree, 'dsl-hit').length >= 1, true);
   assert.match(text, /烧录/);
   assert.match(text, /AI/);
-  assert.match(text, /人工/);
+  assert.doesNotMatch(text, /人工/);
   assert.equal(byClass(tree, 'dsl-log-line-human').length, 1);
+  assert.equal(byClass(tree, 'dsl-source-human').length, 1);
   assert.equal(byClass(tree, 'dsl-source-agent').length, 1);
   assert.equal(byClass(tree, 'dsl-source-flash').length, 1);
 

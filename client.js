@@ -7962,6 +7962,11 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-level-check input { accent-color: var(--dsl-primary); }
 .dsl-source-agent { color: var(--dsw-alias-json-tree-keyword); }
 .dsl-source-human { color: var(--dsw-alias-state-warn-primary); }
+/* TX attribution matches the SSH input colours: purple for AI, amber for human. */
+.dsl-log-row.dsl-source-agent { background: color-mix(in srgb, var(--dsw-alias-json-tree-keyword) 9%, transparent); }
+.dsl-log-row.dsl-source-human { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, transparent); }
+.dsl-log-row.dsl-source-agent .dsl-log-msg { color: var(--dsw-alias-json-tree-keyword); }
+.dsl-log-row.dsl-source-human .dsl-log-msg { color: var(--dsw-alias-state-warn-primary); }
 .dsl-new-session-summary { cursor: default; }
 .dsl-new-session-body { display: flex; flex-direction: column; gap: 6px; }
 .dsl-new-session-choices {
@@ -8675,9 +8680,7 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
       if (source === 'flash') classes.push('dsl-source-flash');
       if (source === 'human') classes.push('dsl-source-human', 'dsl-log-line-human');
       const pieces = [];
-      if (source === 'agent') pieces.push(h('span', { className: 'dsl-tag dsl-tag-ai', key: 'source' }, t('agentSource')));
-      else if (source === 'flash') pieces.push(h('span', { className: 'dsl-tag dsl-tag-flash', key: 'source' }, t('flashSource')));
-      else if (source === 'human') pieces.push(h('span', { className: 'dsl-tag dsl-tag-human', key: 'source' }, t('humanSource')));
+      if (source === 'flash') pieces.push(h('span', { className: 'dsl-tag dsl-tag-flash', key: 'source' }, t('flashSource')));
       if (parsed !== null && parsed.parsed) {
         pieces.push(h('span', { className: 'dsl-tag', key: 'time-tag' }, `(${parsed.deviceTime})`));
         pieces.push(h('span', { className: 'dsl-log-tag-name', key: 'tag-name' },
@@ -8701,12 +8704,42 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
         'data-dsl-source': source ?? 'device',
         title: displayText,
         style: { gridTemplateColumns: columns },
-        onClick: () => logModel.toggleLine(line, session.id),
+        onClick: () => {
+          const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function'
+            ? window.getSelection()
+            : null;
+          if (selection !== null && typeof selection.toString === 'function' && selection.toString().trim() !== '') return;
+          logModel.toggleLine(line, session.id);
+        },
       }, ...cells);
     }
 
 function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs }) {
       const lineCount = session.visibleLines.length;
+      const handleMouseUp = () => {
+        const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function'
+          ? window.getSelection()
+          : null;
+        const text = selection !== null && typeof selection.toString === 'function' ? selection.toString() : '';
+        if (text.trim() === '') return;
+        const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null;
+        if (clipboard === null || typeof clipboard.writeText !== 'function') return;
+        void clipboard.writeText(text)
+          .then(() => logModel.setCopyStatus('copied', session.id))
+          .catch(() => logModel.setCopyStatus('failed', session.id));
+      };
+      const handleContextMenu = (event) => {
+        if (event !== null && typeof event.preventDefault === 'function') event.preventDefault();
+        const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null;
+        if (clipboard === null || typeof clipboard.readText !== 'function') return;
+        void clipboard.readText()
+          .then((text) => {
+            if (typeof text === 'string' && text !== '') {
+              logModel.updateSendDraft(session.id, { text });
+            }
+          })
+          .catch(() => {});
+      };
       const attachLog = element => {
         if (!(logRefs instanceof Map)) return;
         if (element) logRefs.set(session.id, element);
@@ -8718,6 +8751,8 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
         'aria-label': `${session.path} ${t('logHeading')}`,
         'data-dsl-log-session': session.id,
         ref: attachLog,
+        onMouseUp: handleMouseUp,
+        onContextMenu: handleContextMenu,
       },
         lineCount === 0
           ? emptyNode

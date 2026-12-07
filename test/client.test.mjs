@@ -1955,10 +1955,12 @@ test('SSH panes always use the inline CLI, send text with CRLF and never duplica
   const humanRow = rows.find(row => row.props['data-dsl-source'] === 'human');
   const agentRow = rows.find(row => row.props['data-dsl-source'] === 'agent');
   const deviceRow = rows.find(row => row.props['data-dsl-source'] === 'device');
-  assert.ok(humanRow, 'human transcript lines keep their source tag');
-  assert.match(flattenText(humanRow), /人工/);
-  assert.ok(agentRow, 'agent transcript lines keep their source tag');
-  assert.match(flattenText(agentRow), /AI/);
+  assert.ok(humanRow, 'human transcript lines keep their source styling');
+  assert.match(humanRow.props.className, /dsl-source-human/);
+  assert.doesNotMatch(flattenText(humanRow), /人工/);
+  assert.ok(agentRow, 'agent transcript lines keep their source styling');
+  assert.match(agentRow.props.className, /dsl-source-agent/);
+  assert.doesNotMatch(flattenText(agentRow), /AI/);
   assert.ok(deviceRow);
   assert.doesNotMatch(flattenText(deviceRow), /人工|AI/);
 

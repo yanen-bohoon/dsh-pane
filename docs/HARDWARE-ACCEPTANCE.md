@@ -80,7 +80,7 @@ Agent `ssh_terminal` was accepted separately on 2026-12-05, before this matrix c
 | Managed key bootstrap | generate Ed25519, install `authorized_keys`, verify | PASS (2026-12-06) | first-connect bootstrap completed and the session connected |
 | askpass password | in-memory only, never written to settings or logs | PASS (2026-12-06) | password used once for the session; not present in settings or logs |
 | Terminal archive | list, restore/delete, retention limit | PASS (2026-12-07) | 两栏历史面板：左侧会话列表（归档时间徽标、删除），右侧终端/日志内容；保留最近 50 个会话、每个 100 行 |
-| Terminal shortcuts | Ctrl+Shift+C / V / F | CHANGED (pending re-test) | only Ctrl+Shift+F remains; copy/paste moved to selection-copy and right-click paste |
+| Terminal shortcuts | Ctrl+Shift+C / V / F | PASS (2026-12-07) | Ctrl+Shift+F 搜索正常；C/V 已无绑定；选中复制、右键粘贴正常 |
 
 ## Required human steps before release
 

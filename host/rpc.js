@@ -129,11 +129,6 @@ export const SERIAL_LOG_ROUTES = Object.freeze([
     method: 'serialLog/session/write',
     endpoint: 'session/write',
   }),
-  Object.freeze({
-    path: '/api/serialLog/flash/approval',
-    method: 'serialLog/flash/approval',
-    endpoint: 'flash/approval',
-  }),
 ]);
 
 function invalidRequestResponse(rpcId) {
@@ -624,25 +619,6 @@ function validateWritePayload(payload) {
   return { ok: true, value: { sessionId, data: buffer } };
 }
 
-function validateApprovalPayload(payload) {
-  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
-    return { ok: false, message: 'flash/approval payload must be an object' };
-  }
-  if (typeof payload.token !== 'string' || payload.token.trim().length === 0) {
-    return { ok: false, message: 'flash/approval requires a non-empty token' };
-  }
-  if (payload.decision !== 'allow-once' && payload.decision !== 'reject') {
-    return { ok: false, message: 'flash/approval decision must be allow-once or reject' };
-  }
-  return {
-    ok: true,
-    value: {
-      token: payload.token.trim(),
-      decision: payload.decision,
-    },
-  };
-}
-
 /**
  * Create the Host-side RPC dispatcher for all Serial Log endpoints.
  * `ports/list` is read-only; session endpoints delegate to the multi-session
@@ -894,19 +870,6 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
         } catch (error) {
           return failure(serviceErrorCode(error, WRITE_FAILED), errorMessage(error));
         }
-      }
-
-      case 'flash/approval': {
-        const validation = validateApprovalPayload(payload);
-        if (!validation.ok) return failure(VALIDATION_FAILED, validation.message);
-        if (service === undefined || typeof service.resolveApproval !== 'function') {
-          return failure('flash/approval-unavailable', 'Panel approval is unavailable');
-        }
-        const resolved = service.resolveApproval(validation.value.token, validation.value.decision);
-        if (resolved !== true) {
-          return failure('flash/approval-not-found', 'Approval token is unknown or already resolved');
-        }
-        return { ok: true, value: { resolved: true } };
       }
 
       case 'ssh/profiles/list': {

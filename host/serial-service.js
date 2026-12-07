@@ -25,10 +25,7 @@ export class SerialLogService {
   #sessionMeta = new Map();
   #nextId = 0;
   #nextSshId = 0;
-  #nextApprovalToken = 0;
-  #pendingApprovals = new Map();
   #writeQueues = new Map();
-  #tokenFactory;
   #now;
   #sshArchiveStore = null;
   #lineListeners = new Set();
@@ -47,7 +44,6 @@ export class SerialLogService {
     sshIdFactory,
     transportFactory,
     catalog,
-    tokenFactory,
     now,
     sshArchiveStore,
   } = {}) {
@@ -75,9 +71,6 @@ export class SerialLogService {
     if (sshIdFactory !== undefined && typeof sshIdFactory !== 'function') {
       throw new TypeError('sshIdFactory must be a function');
     }
-    if (tokenFactory !== undefined && typeof tokenFactory !== 'function') {
-      throw new TypeError('tokenFactory must be a function');
-    }
     if (catalog !== undefined && (catalog === null || typeof catalog.list !== 'function')) {
       throw new TypeError('catalog must provide a list function');
     }
@@ -103,7 +96,6 @@ export class SerialLogService {
       }));
     this.idFactory = idFactory ?? (() => `serial-log-${++this.#nextId}`);
     this.sshIdFactory = sshIdFactory ?? (() => `ssh-${++this.#nextSshId}`);
-    this.#tokenFactory = tokenFactory ?? (() => `approval-${++this.#nextApprovalToken}`);
     this.#now = typeof now === 'function' ? now : Date.now;
     /** Optional `SshProfileService`; wired by the Host plugin after construction. */
     this.sshProfileService = null;
@@ -915,7 +907,6 @@ export class SerialLogService {
         archive = null;
       }
     }
-    this.#cancelPendingApprovals(sessionId, 'cancelled');
     await session.close();
     if (archive !== null && this.#sshArchiveStore !== null) {
       try {
@@ -971,112 +962,11 @@ export class SerialLogService {
     return run;
   }
 
-  /**
-   * Ask the panel for a one-time approval. The pending approval is published
-   * on the active session (snapshot and approval frame), so the Client can
-   * render Approve/Reject controls even when DSH approval prompts are off.
-   *
-   * @param {{sessionId?: string, action?: string, reason?: string, timeoutMs?: number, signal?: AbortSignal}} options
-   * @returns {Promise<'allowed-once'|'rejected'|'cancelled'|'timeout'|'unavailable'>}
-   */
-  async requestApproval({ sessionId, action = 'flash', reason = '', timeoutMs = 60000, signal } = {}) {
-    const session = sessionId === undefined ? this.getActiveSession() : this.getSession(sessionId);
-    if (session === null || typeof session.getInfo !== 'function') {
-      return 'unavailable';
-    }
-    if (this.#pendingApprovals.size > 0 || typeof session.setPendingApproval !== 'function') {
-      return 'unavailable';
-    }
-
-    const duration = typeof timeoutMs === 'number' && Number.isFinite(timeoutMs) && timeoutMs > 0
-      ? timeoutMs
-      : 60000;
-    const token = String(this.#tokenFactory());
-    const expiresAt = this.#now() + duration;
-    const pending = {
-      token,
-      action: typeof action === 'string' && action.length > 0 ? action : 'flash',
-      reason: typeof reason === 'string' ? reason : '',
-      expiresAt,
-    };
-
-    let resolveApprovalPromise;
-    const approvalPromise = new Promise((resolve) => {
-      resolveApprovalPromise = resolve;
-    });
-    let settled = false;
-    let timer = null;
-    const cleanup = () => {
-      if (timer !== null) clearTimeout(timer);
-      signal?.removeEventListener?.('abort', onAbort);
-    };
-    const finish = (decision) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      this.#pendingApprovals.delete(token);
-      if (session.getPendingApproval?.()?.token === token) {
-        session.clearPendingApproval?.(token, decision);
-      }
-      this.#appendWorkflow(session, `Approval ${decision}.`, 'approval');
-      resolveApprovalPromise(decision);
-    };
-    const onAbort = () => finish('cancelled');
-
-    this.#pendingApprovals.set(token, {
-      sessionId: session.getInfo().id,
-      finish,
-    });
-
-    try {
-      session.setPendingApproval(pending);
-    } catch {
-      this.#pendingApprovals.delete(token);
-      return 'unavailable';
-    }
-    this.#appendWorkflow(session, `Approval requested: ${pending.reason}`, 'approval');
-
-    if (settled) return approvalPromise;
-    if (signal?.aborted === true) {
-      finish('cancelled');
-      return approvalPromise;
-    }
-    signal?.addEventListener?.('abort', onAbort, { once: true });
-    timer = setTimeout(() => finish('timeout'), duration);
-    timer.unref?.();
-    return approvalPromise;
-  }
-
-  /**
-   * Resolve a pending panel approval. `decision` is `allow-once` or `reject`;
-   * the token is consumed on the first call.
-   *
-   * @param {string} token
-   * @param {'allow-once'|'reject'} decision
-   * @returns {boolean}
-   */
-  resolveApproval(token, decision) {
-    if (decision !== 'allow-once' && decision !== 'reject') return false;
-    const pending = this.#pendingApprovals.get(token);
-    if (pending === undefined) return false;
-    pending.finish(decision === 'allow-once' ? 'allowed-once' : 'rejected');
-    return true;
-  }
-
-  #cancelPendingApprovals(sessionId, decision) {
-    for (const [token, pending] of [...this.#pendingApprovals]) {
-      if (pending.sessionId === sessionId) {
-        this.#pendingApprovals.delete(token);
-        pending.finish(decision);
-      }
-    }
-  }
-
   #appendWorkflow(session, text, kind) {
     try {
       session.appendWorkflowEvent?.(text, kind);
     } catch {
-      // Approval visibility must not break the approval state machine.
+      // Workflow visibility must never break the operation that reported it.
     }
   }
 
@@ -1284,10 +1174,6 @@ export class SerialLogService {
       clearInterval(this.#presenceTimer);
       this.#presenceTimer = null;
     }
-    for (const pending of [...this.#pendingApprovals.values()]) {
-      pending.finish('cancelled');
-    }
-    this.#pendingApprovals.clear();
     const sessions = [...this.#sessions.values()];
     this.#sessions.clear();
     this.#sessionMeta.clear();

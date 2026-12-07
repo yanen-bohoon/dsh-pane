@@ -674,30 +674,6 @@ test('session/current returns the active session info or null', async () => {
   assert.deepEqual(empty, { ok: true, value: { session: null } });
 });
 
-test('flash/approval validates decisions and resolves one-time tokens', async () => {
-  const resolved = [];
-  const handler = createSerialLogRpcHandler({
-    service: {
-      resolveApproval(token, decision) {
-        resolved.push([token, decision]);
-        return token === 'approval-1';
-      },
-    },
-  });
-
-  const result = await handler('flash/approval', { token: 'approval-1', decision: 'allow-once' }, undefined, {});
-  assert.deepEqual(result, { ok: true, value: { resolved: true } });
-  assert.deepEqual(resolved, [['approval-1', 'allow-once']]);
-
-  const unknown = await handler('flash/approval', { token: 'approval-2', decision: 'reject' }, undefined, {});
-  assert.equal(unknown.ok, false);
-  assert.equal(unknown.error.code, 'flash/approval-not-found');
-
-  const invalid = await handler('flash/approval', { token: 'approval-1', decision: 'allow' }, undefined, {});
-  assert.equal(invalid.ok, false);
-  assert.equal(invalid.error.code, 'session/validation-failed');
-});
-
 test('ssh/open validates and forwards normalized SSH options and returns the session', async () => {
   let openedOptions;
   const handler = createSerialLogRpcHandler({
@@ -897,7 +873,6 @@ test('the Host plugin registers every exact Fetch route and both upgrade streams
   assert.deepEqual(
     fetchRoutes.map((route) => route.path).sort(),
     [
-      '/api/serialLog/flash/approval',
       '/api/serialLog/ports/list',
       '/api/serialLog/session/close',
       '/api/serialLog/session/current',

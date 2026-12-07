@@ -173,6 +173,7 @@ export class SerialSession {
   #stableId = null;
   #resolvePort = null;
   #reconnectDelaysMs = [...DEFAULT_RECONNECT_DELAYS];
+  #writeTimeoutMs = 5000;
   #reconnectTimer = null;
   #reconnectGeneration = 0;
   #manualClose = false;
@@ -212,6 +213,7 @@ export class SerialSession {
     stableId,
     resolvePort,
     reconnectDelaysMs = DEFAULT_RECONNECT_DELAYS,
+    writeTimeoutMs = 5000,
     presencePolicy,
     absenceTimeoutMs = 0,
     waitForDeviceMs = 0,
@@ -265,6 +267,7 @@ export class SerialSession {
     this.#autoReconnect = autoReconnect === true || this.#presencePolicy === 'intermittent';
     this.#resolvePort = typeof resolvePort === 'function' ? resolvePort : null;
     this.#reconnectDelaysMs = normalizeReconnectDelays(reconnectDelaysMs);
+    this.#writeTimeoutMs = Number.isFinite(writeTimeoutMs) && writeTimeoutMs > 0 ? Math.floor(writeTimeoutMs) : 5000;
     this.#absenceTimeoutMs = Number.isFinite(absenceTimeoutMs) && absenceTimeoutMs > 0
       ? Math.floor(absenceTimeoutMs)
       : 0;
@@ -516,8 +519,15 @@ export class SerialSession {
     }
 
     const buffer = normalizeWriteData(data);
+    let writeTimer = null;
     try {
-      await transport.write(buffer);
+      const timeout = new Promise((resolve, reject) => {
+        writeTimer = setTimeout(() => {
+          reject(new SerialSessionError('session/write-timeout', `Serial write timed out after ${this.#writeTimeoutMs}ms`));
+        }, this.#writeTimeoutMs);
+        if (writeTimer !== null && typeof writeTimer.unref === 'function') writeTimer.unref();
+      });
+      await Promise.race([transport.write(buffer), timeout]);
     } catch (error) {
       const message = errorMessage(error);
       const code = error !== null && typeof error === 'object'
@@ -539,6 +549,8 @@ export class SerialSession {
       throw new SerialSessionError(code, message, {
         cause: error instanceof Error ? error.name : undefined,
       });
+    } finally {
+      if (writeTimer !== null) clearTimeout(writeTimer);
     }
 
     const sourceName = typeof source === 'string' && source.length > 0 ? source : 'human';

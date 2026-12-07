@@ -1105,4 +1105,23 @@ test('SerialSession: 1 MB simulated stream stays within the configured buffer bo
   await session.close();
 });
 
+test('SerialSession: a write whose transport never settles times out instead of hanging', async () => {
+  const transport = new FakeTransport();
+  transport.write = () => new Promise(() => {});
+  const session = new SerialSession({
+    id: 'write-hang',
+    path: 'COM18',
+    baudRate: 115200,
+    writeTimeoutMs: 20,
+    transport,
+  });
+  await session.open();
+
+  await assert.rejects(
+    session.write(Buffer.from('x')),
+    error => error.code === 'session/write-timeout',
+  );
+  assert.equal(session.getState(), 'error');
+});
+
 

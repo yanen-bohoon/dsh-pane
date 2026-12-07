@@ -1,5 +1,8 @@
 // Session, SSH and card constants consumed by the Client state models.
 
+/** Plugin identity; every Client registration and RPC scope is keyed by it. */
+export const KIND = 'serial-log';
+
 export const SSH_DEFAULT_PORT = 22;
 
 export const SSH_PORT_MIN = 1;
@@ -53,3 +56,30 @@ export const MAX_LOG_LINES = 2000;
 
 export const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
 export const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
+
+/** Pane arrangements the workbench can show. */
+export const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
+
+/**
+ * Every state a session can report. The Host owns this vocabulary; the Client
+ * only mirrors it (PRD「Stream Contract」).
+ *
+ * Every state except `idle`, `disconnected` and `error` is offline-but-alive:
+ * the Host keeps the session, so the tab, pane, logs, filters and selection
+ * must survive them.
+ */
+export const SESSION_STATES = Object.freeze([
+  'idle',
+  'connecting',
+  'connected',
+  'reconnecting',
+  'waiting-device',
+  'ambiguous',
+  'flashing',
+  'resuming',
+  'disconnecting',
+  'disconnected',
+  'error',
+]);
+
+export const SESSION_STATE_SET = new Set(SESSION_STATES);

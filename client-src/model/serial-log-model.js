@@ -5,7 +5,7 @@ import { errorMessage, defaultSshDraftStorage } from '../lib/settings-helpers.js
 import { DEFAULT_BAUD_RATE, EMPTY_LINES, HISTORY_LINES_PER_SESSION, SETTINGS_DEFAULTS, SETTINGS_KEYS } from '../lib/settings-constants.js';
 import { EMPTY_SERIAL_SNAPSHOT } from '../lib/snapshots.js';
 import {
-  COPY_TTL_MS, DEFAULT_PRESENCE_POLICY, DEFAULT_RECONNECT_DELAYS_MS, DRAFT_CARD_PREFIX, LINE_ENDINGS,
+  COPY_TTL_MS, DEFAULT_PRESENCE_POLICY, DEFAULT_RECONNECT_DELAYS_MS, DRAFT_CARD_PREFIX, LAYOUTS, LINE_ENDINGS,
   NEW_SESSION_CARD_ID, RESTORED_BANNER_TTL_MS, SEND_MODES, SSH_AUTH_MODES, SSH_DEFAULT_PORT, SSH_DRAFT_CARD_ID,
   SSH_DRAFT_STORAGE_KEY, SSH_LOGIN_DRAFT, SSH_PORT_MAX, SSH_PORT_MIN, SSH_TERMINAL_DEFAULT_COLS,
   SSH_TERMINAL_DEFAULT_ROWS, SSH_TERMINAL_STREAM_PATH,
@@ -3487,7 +3487,7 @@ toggleSession = (cardId) => {
   };
 
   /** Copy log with a timestamp prefix on every line (toolbar copy action). */
-  copyLogText = (sessionId) => {
+  copyTimestampedText = (sessionId) => {
     const record = this.#target(sessionId);
     if (record === null) return '';
     const source = record.selected.size > 0

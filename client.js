@@ -6,11 +6,6 @@ window.__ModuleLoader__.load({
 
     const NS = 'serialLog';
     const TAB_ID = '@local/dsh-serial-log/serial-log';
-    // @client-src:lib/model-constants-early
-    // Plugin identity constants that must exist before any other factory code.
-
-    const KIND = 'serial-log';
-    // @client-src:end
 
     const zh = {
       panel: 'IO 工作台',
@@ -855,6 +850,9 @@ window.__ModuleLoader__.load({
     // @client-src:lib/model-constants
     // Session, SSH and card constants consumed by the Client state models.
 
+    /** Plugin identity; every Client registration and RPC scope is keyed by it. */
+    const KIND = 'serial-log';
+
     const SSH_DEFAULT_PORT = 22;
 
     const SSH_PORT_MIN = 1;
@@ -908,6 +906,33 @@ window.__ModuleLoader__.load({
 
     const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
     const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
+
+    /** Pane arrangements the workbench can show. */
+    const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
+
+    /**
+     * Every state a session can report. The Host owns this vocabulary; the Client
+     * only mirrors it (PRD「Stream Contract」).
+     *
+     * Every state except `idle`, `disconnected` and `error` is offline-but-alive:
+     * the Host keeps the session, so the tab, pane, logs, filters and selection
+     * must survive them.
+     */
+    const SESSION_STATES = Object.freeze([
+      'idle',
+      'connecting',
+      'connected',
+      'reconnecting',
+      'waiting-device',
+      'ambiguous',
+      'flashing',
+      'resuming',
+      'disconnecting',
+      'disconnected',
+      'error',
+    ]);
+
+    const SESSION_STATE_SET = new Set(SESSION_STATES);
     // @client-src:end
 
 
@@ -1202,6 +1227,44 @@ window.__ModuleLoader__.load({
           if (value === null || value === undefined) return '';
           return String(value).trim();
         }
+
+    /** Split a comma-separated filter string into lower-cased, non-empty terms. */
+    function splitFilterTerms(value) {
+          if (typeof value !== 'string') return [];
+          return value.split(',')
+            .map(term => term.trim().toLowerCase())
+            .filter(term => term.length > 0);
+        }
+    // @client-src:end
+
+    // @client-src:lib/theme
+    // Dark/light detection for the Client half (CONTEXT.md: 主题判定).
+
+    /**
+     * True when the DSH shell is rendering dark.
+     *
+     * Three signals, checked in order: the explicit body attribute, the OS
+     * preference, then the resolved CSS `color-scheme`. All three matter — the
+     * shell has used each of them — so every caller reads this one function
+     * instead of inlining its own subset.
+     */
+    function isDshDarkTheme() {
+      try {
+        if (typeof document === 'undefined') return false;
+        const body = typeof document.querySelector === 'function' ? document.querySelector('body') : null;
+        if (body?.hasAttribute?.('data-ds-dark-theme') === true) return true;
+        if (typeof window !== 'undefined'
+          && typeof window.matchMedia === 'function'
+          && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          return true;
+        }
+        return typeof document.documentElement !== 'undefined'
+          && typeof getComputedStyle === 'function'
+          && getComputedStyle(document.documentElement).colorScheme === 'dark';
+      } catch {
+        return false;
+      }
+    }
     // @client-src:end
 
     // @client-src:lib/model-helpers
@@ -1236,6 +1299,16 @@ window.__ModuleLoader__.load({
             reason: textValue(value.reason),
             expiresAt: value.expiresAt === undefined ? null : value.expiresAt,
           });
+        }
+
+    /**
+     * Canonical `source` marker for a log line (CONTEXT.md: 来源标记).
+     * Unknown or missing values normalize to null so callers can fall back.
+     */
+    function normalizeSource(value) {
+          if (value === 'flash' || value === 'agent' || value === 'human' || value === 'device') return value;
+          if (value === 'user') return 'human';
+          return null;
         }
 
     function normalizeLine(value) {
@@ -1505,28 +1578,6 @@ window.__ModuleLoader__.load({
       });
     }
 
-    function approvalExpiryMs(value) {
-      if (typeof value === 'number' && Number.isFinite(value)) return value;
-      if (value && typeof value === 'object' && typeof value.getTime === 'function') {
-        const time = value.getTime();
-        return Number.isFinite(time) ? time : null;
-      }
-      if (typeof value === 'string') {
-        const trimmed = value.trim();
-        if (trimmed === '') return null;
-        if (/^\d+$/.test(trimmed)) return Number(trimmed);
-        const parsed = Date.parse(trimmed);
-        return Number.isNaN(parsed) ? null : parsed;
-      }
-      return null;
-    }
-
-    function normalizeSource(value) {
-      if (value === 'flash' || value === 'agent' || value === 'human' || value === 'device') return value;
-      if (value === 'user') return 'human';
-      return null;
-    }
-
     const ESP_LEVEL_LABEL_KEY = Object.freeze({
       I: 'levelInfo',
       W: 'levelWarn',
@@ -1627,13 +1678,6 @@ window.__ModuleLoader__.load({
       });
     }
     // @esp-log:end
-
-    function splitFilterTerms(value) {
-      if (typeof value !== 'string') return [];
-      return value.split(',')
-        .map(term => term.trim().toLowerCase())
-        .filter(term => term.length > 0);
-    }
 
     function splitSearchText(text, search) {
       const source = typeof text === 'string' ? text : String(text ?? '');
@@ -2161,34 +2205,6 @@ window.__ModuleLoader__.load({
     // @client-src:end
 
 
-const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
-
-    const SESSION_STATES = Object.freeze([
-      'idle',
-      'connecting',
-      'connected',
-      'reconnecting',
-      'waiting-device',
-      'ambiguous',
-      'flashing',
-      'resuming',
-      'disconnecting',
-      'disconnected',
-      'error',
-    ]);
-    const SESSION_STATE_SET = new Set(SESSION_STATES);
-    // Offline-but-alive states are non-terminal: the Host keeps the session, so
-    // the tab, pane, logs, filters and selection must survive them.
-    const ACTIVE_SESSION_STATES = new Set([
-      'connecting',
-      'connected',
-      'reconnecting',
-      'waiting-device',
-      'ambiguous',
-      'flashing',
-      'resuming',
-      'disconnecting',
-    ]);
     // @client-src:lib/model-normalizers
 
     const PRESENCE_POLICIES = Object.freeze(['strict', 'intermittent']);
@@ -2202,6 +2218,26 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
 
 
     const DEFAULT_CHARSET = 'UTF-8';
+
+    /**
+     * Absolute expiry in ms for an approval deadline that may arrive as a number,
+     * a Date, or an ISO/numeric string. Unusable values normalize to null.
+     */
+    function approvalExpiryMs(value) {
+      if (typeof value === 'number' && Number.isFinite(value)) return value;
+      if (value && typeof value === 'object' && typeof value.getTime === 'function') {
+        const time = value.getTime();
+        return Number.isFinite(time) ? time : null;
+      }
+      if (typeof value === 'string') {
+        const trimmed = value.trim();
+        if (trimmed === '') return null;
+        if (/^\d+$/.test(trimmed)) return Number(trimmed);
+        const parsed = Date.parse(trimmed);
+        return Number.isNaN(parsed) ? null : parsed;
+      }
+      return null;
+    }
 
     function normalizeSessionState(value) {
       if (typeof value !== 'string') return null;
@@ -6044,7 +6080,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       };
 
       /** Copy log with a timestamp prefix on every line (toolbar copy action). */
-      copyLogText = (sessionId) => {
+      copyTimestampedText = (sessionId) => {
         const record = this.#target(sessionId);
         if (record === null) return '';
         const source = record.selected.size > 0
@@ -9444,30 +9480,6 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
 
     let xtermModulePromise = null;
 
-    function isDshDarkTheme() {
-      try {
-        if (typeof document === 'undefined') return false;
-        const body = typeof document.querySelector === 'function' ? document.querySelector('body') : null;
-        if (body?.hasAttribute?.('data-ds-dark-theme') === true) return true;
-        if (typeof window !== 'undefined'
-          && typeof window.matchMedia === 'function'
-          && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-          return true;
-        }
-        return typeof document.documentElement !== 'undefined'
-          && typeof getComputedStyle === 'function'
-          && getComputedStyle(document.documentElement).colorScheme === 'dark';
-      } catch {
-        return false;
-      }
-    }
-
-    function sshAttributionColors() {
-      return isDshDarkTheme()
-        ? { humanBg: '#3b2a12', humanFg: '#fbbf24', agentBg: '#2c2350', agentFg: '#c4b5fd' }
-        : { humanBg: '#fffbeb', humanFg: '#b45309', agentBg: '#ede9fe', agentFg: '#5b21b6' };
-    }
-
     function readSshTerminalTheme(element = null) {
       const fallback = { foreground: '#1f2328', background: '#ffffff' };
       if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return fallback;
@@ -9631,19 +9643,11 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
 
     // @client-src:model/ssh-terminal-viewport
 
+    /** Highlight colours for human/AI input attribution, keyed off the shared theme. */
     function sshAttributionColors() {
-      try {
-        const dark = typeof document !== 'undefined'
-          && (document.querySelector?.('body')?.hasAttribute?.('data-ds-dark-theme') === true
-            || (typeof window !== 'undefined'
-              && typeof window.matchMedia === 'function'
-              && window.matchMedia('(prefers-color-scheme: dark)').matches));
-        return dark
-          ? { humanBg: '#3b2a12', humanFg: '#fbbf24', agentBg: '#2c2350', agentFg: '#c4b5fd' }
-          : { humanBg: '#fffbeb', humanFg: '#b45309', agentBg: '#ede9fe', agentFg: '#5b21b6' };
-      } catch {
-        return { humanBg: '#fffbeb', humanFg: '#b45309', agentBg: '#ede9fe', agentFg: '#5b21b6' };
-      }
+      return isDshDarkTheme()
+        ? { humanBg: '#3b2a12', humanFg: '#fbbf24', agentBg: '#2c2350', agentFg: '#c4b5fd' }
+        : { humanBg: '#fffbeb', humanFg: '#b45309', agentBg: '#ede9fe', agentFg: '#5b21b6' };
     }
     const EMPTY_TERMINAL_VIEW_STATE = Object.freeze({
       searchOpen: false,
@@ -11679,7 +11683,7 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
             h('b', null, session.filterCount)),
           actionButton('copy-log', `${t('copyVisible')} ${session.path}`, h(CopyGlyph, { size: 14 }), {
             onClick: () => {
-              const copied = copyLogText(logModel.copyLogText(session.id));
+              const copied = copyLogText(logModel.copyTimestampedText(session.id));
               logModel.setCopyStatus(copied ? 'copied' : 'failed', session.id);
             },
           }),

@@ -4,20 +4,13 @@ import {
   SSH_TERMINAL_FIT_MIN_WIDTH,
   SSH_TERMINAL_SEARCH_DECORATIONS,
 } from '../lib/ssh-terminal-viewport-constants.js';
+import { isDshDarkTheme } from '../lib/theme.js';
 
+/** Highlight colours for human/AI input attribution, keyed off the shared theme. */
 function sshAttributionColors() {
-  try {
-    const dark = typeof document !== 'undefined'
-      && (document.querySelector?.('body')?.hasAttribute?.('data-ds-dark-theme') === true
-        || (typeof window !== 'undefined'
-          && typeof window.matchMedia === 'function'
-          && window.matchMedia('(prefers-color-scheme: dark)').matches));
-    return dark
-      ? { humanBg: '#3b2a12', humanFg: '#fbbf24', agentBg: '#2c2350', agentFg: '#c4b5fd' }
-      : { humanBg: '#fffbeb', humanFg: '#b45309', agentBg: '#ede9fe', agentFg: '#5b21b6' };
-  } catch {
-    return { humanBg: '#fffbeb', humanFg: '#b45309', agentBg: '#ede9fe', agentFg: '#5b21b6' };
-  }
+  return isDshDarkTheme()
+    ? { humanBg: '#3b2a12', humanFg: '#fbbf24', agentBg: '#2c2350', agentFg: '#c4b5fd' }
+    : { humanBg: '#fffbeb', humanFg: '#b45309', agentBg: '#ede9fe', agentFg: '#5b21b6' };
 }
 export const EMPTY_TERMINAL_VIEW_STATE = Object.freeze({
   searchOpen: false,

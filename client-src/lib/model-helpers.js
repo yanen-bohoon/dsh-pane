@@ -1,4 +1,4 @@
-import { textValue } from './values.js';
+import { splitFilterTerms, textValue } from './values.js';
 import { normalizeLevel, parseEspLogLine, ESP_LEVELS } from '../../host/esp-log.js';
 import { DEFAULT_SSH_TERMINAL_MODE, SSH_TERMINAL_MODES } from './settings-constants.js';
 import { LINE_ENDINGS, MAX_LOG_LINES } from './model-constants.js';
@@ -33,6 +33,16 @@ export function normalizeApproval(value) {
         reason: textValue(value.reason),
         expiresAt: value.expiresAt === undefined ? null : value.expiresAt,
       });
+    }
+
+/**
+ * Canonical `source` marker for a log line (CONTEXT.md: 来源标记).
+ * Unknown or missing values normalize to null so callers can fall back.
+ */
+export function normalizeSource(value) {
+      if (value === 'flash' || value === 'agent' || value === 'human' || value === 'device') return value;
+      if (value === 'user') return 'human';
+      return null;
     }
 
 export function normalizeLine(value) {

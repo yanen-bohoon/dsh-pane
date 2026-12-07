@@ -12770,6 +12770,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       const itemSelector = horizontal ? '[data-dsl-tab]' : '[data-dsl-card]';
       const order = Array.isArray(logModel.getSnapshot?.().tabs) ? logModel.getSnapshot().tabs : [];
       const items = (container === null ? [] : Array.from(container.querySelectorAll(itemSelector)))
+        .filter(node => node.closest('.dsl-tab-picker') === null)
         .map(node => ({ node, id: node.getAttribute('data-dsl-session-id'), rect: node.getBoundingClientRect() }))
         .filter(item => typeof item.id === 'string' && item.id !== '' && order.includes(item.id));
       const draggedIndex = items.findIndex(item => item.node === element || item.id === sessionId);
@@ -13415,7 +13416,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             onClick: event => selectTab(event, session.id),
           },
             h('span', { className: `dsl-dot ${dotClassForState(session.state)}` }),
-            h('span', { className: 'dsl-tab-picker-port' }, session.path),
             h('span', { className: 'dsl-tab-picker-name' }, tabName(session)),
             h('span', { className: 'dsl-tab-picker-state' }, t(tagKeyForState(session.state))),
           )),

@@ -12757,6 +12757,10 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       const rect = typeof element.getBoundingClientRect === 'function' ? element.getBoundingClientRect() : null;
       const startY = event.clientY ?? 0;
       const startX = event.clientX ?? 0;
+      // Place by the dragged card's centre, not by the grab point: the handle
+      // sits at the top of the card, so raw pointer Y lands one slot early.
+      const offsetY = rect === null ? 0 : rect.height / 2 - (startY - rect.top);
+      const offsetX = rect === null ? 0 : rect.width / 2 - (startX - rect.left);
       const horizontal = typeof element.hasAttribute === 'function' && element.hasAttribute('data-dsl-tab')
         || (typeof element.closest === 'function' && element.closest('[data-dsl-tab]') !== null);
       let ghost = null;
@@ -12781,6 +12785,8 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           if (horizontal) ghost.style.left = `${rect.left + (moveEvent.clientX - startX)}px`;
           else ghost.style.top = `${rect.top + (moveEvent.clientY - startY)}px`;
         }
+        const pointerY = moveEvent.clientY + offsetY;
+        const pointerX = moveEvent.clientX + offsetX;
         let targetId = null;
         let targetAfter = false;
         if (typeof document.querySelectorAll === 'function') {
@@ -12790,13 +12796,13 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             if (typeof node.getBoundingClientRect !== 'function') continue;
             const bounds = node.getBoundingClientRect();
             const inside = horizontal
-              ? moveEvent.clientX >= bounds.left && moveEvent.clientX <= bounds.right
-              : moveEvent.clientY >= bounds.top && moveEvent.clientY <= bounds.bottom;
+              ? pointerX >= bounds.left && pointerX <= bounds.right
+              : pointerY >= bounds.top && pointerY <= bounds.bottom;
             if (inside) {
               targetId = id;
               targetAfter = horizontal
-                ? moveEvent.clientX > bounds.left + bounds.width / 2
-                : moveEvent.clientY > bounds.top + bounds.height / 2;
+                ? pointerX > bounds.left + bounds.width / 2
+                : pointerY > bounds.top + bounds.height / 2;
               break;
             }
           }

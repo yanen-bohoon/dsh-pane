@@ -12793,10 +12793,10 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       element.classList.add('dsl-dragging-card');
       const grabOffsetX = startX - rect.left;
       const grabOffsetY = startY - rect.top;
-      const baseTop = (containerRect === null ? rect.top : containerRect.top - (container.scrollTop || 0))
-        + element.offsetTop;
-      const baseLeft = (containerRect === null ? rect.left : containerRect.left - (container.scrollLeft || 0))
-        + element.offsetLeft;
+      // The element stays in flow for the whole drag, so its untransformed
+      // position is the rect captured at drag start.
+      const baseTop = rect.top;
+      const baseLeft = rect.left;
       let slot = others.length;
       const applyShift = (item, shift) => {
         item.node.style.transition = 'transform 170ms ease';

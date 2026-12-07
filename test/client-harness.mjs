@@ -235,6 +235,24 @@ export function makeRouter(overrides = {}) {
           return { ok: true, value: { closed: true } };
         case 'serialLog/session/write':
           return { ok: true, value: { bytesWritten: String(payload.data ?? '').length } };
+        case 'serialLog/ssh/open': {
+          openCounter += 1;
+          const label = `${payload.user}@${payload.host}`;
+          return {
+            ok: true,
+            value: {
+              session: {
+                id: `ssh${openCounter}`,
+                transport: 'ssh',
+                host: payload.host,
+                user: payload.user,
+                port: payload.port,
+                label,
+                state: 'connected',
+              },
+            },
+          };
+        }
         case 'serialLog/flash/approval':
           return { ok: true, value: { resolved: true } };
         default:
@@ -256,6 +274,23 @@ export function sessionList(names = ['s1', 's2']) {
     stableId: name === 's1' ? 'COM18' : 'COM15',
     state: 'connected',
   }));
+}
+
+export function sshSession(id = 'ssh-1', overrides = {}) {
+  return {
+    id,
+    transport: 'ssh',
+    host: 'buildbox.example',
+    user: 'dev',
+    port: 2222,
+    label: 'dev@buildbox.example',
+    state: 'connected',
+    ...overrides,
+  };
+}
+
+export function mixedSessionList() {
+  return [...sessionList(['s1', 's2']), sshSession()];
 }
 
 export function createHarness(options = {}) {

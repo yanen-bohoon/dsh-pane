@@ -219,7 +219,7 @@ test('intermittent: discovery uses a backoff and does not busy-loop while the de
 
   assert.ok(resolveCalls - callsAtLoss >= 2, `expected repeated discovery, saw ${resolveCalls - callsAtLoss}`);
   assert.ok(resolveCalls - callsAtLoss <= 8, `expected backoff, saw ${resolveCalls - callsAtLoss} discovery calls in 90ms`);
-  assert.equal(session.getInfo().reconnectAttempt, resolveCalls - callsAtLoss);
+  assert.equal(session.getInfo().reconnectAttempt, 0, 'discovery scans are not connection attempts');
   await session.close();
 });
 

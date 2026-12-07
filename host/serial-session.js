@@ -1073,7 +1073,6 @@ export class SerialSession {
 
   async #attemptPresence(generation, attempt) {
     if (!this.#isPresenceCurrent(generation)) return;
-    this.#reconnectAttempt = attempt + 1;
 
     let resolved = null;
     try {
@@ -1094,6 +1093,8 @@ export class SerialSession {
       return;
     }
 
+    // Count only real connection attempts, not the 250ms discovery scans.
+    this.#reconnectAttempt += 1;
     const previousPath = this.path;
     this.path = resolved.path;
     if (Number.isInteger(resolved.baudRate) && resolved.baudRate > 0) {

@@ -12,6 +12,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { stripAnsi } from '../host/serial-cli-bridge.js';
 
 const DISCOVERY_FILE = path.join(os.tmpdir(), 'dsh-serial-log-cli.json');
@@ -25,8 +26,7 @@ const MAX_TAIL_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
  * @param {unknown} raw
  * @returns {number}
  */
-function tailTimeout(raw) {
-  if (raw === undefined) return DEFAULT_TAIL_TIMEOUT_MS;
+function tailTimeout(raw) {  if (raw === undefined) return DEFAULT_TAIL_TIMEOUT_MS;
   const value = Number(raw);
   if (!Number.isInteger(value) || value <= 0) {
     throw new Error('--timeout must be a positive integer in milliseconds; permanent streams are not allowed');
@@ -187,7 +187,14 @@ async function main() {
   return 64;
 }
 
-main().then((code) => process.exit(code), (error) => {
-  console.error(error instanceof Error ? error.message : String(error));
-  process.exit(1);
-});
+const isDirectRun = process.argv[1] !== undefined
+  && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isDirectRun) {
+  main().then((code) => process.exit(code), (error) => {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  });
+}
+
+export { tailTimeout };

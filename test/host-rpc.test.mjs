@@ -1,3 +1,11 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+// Never touch the live plugin discovery file when apply() starts the CLI bridge.
+process.env.DSH_SERIAL_CLI_DISCOVERY_FILE = path.join(os.tmpdir(), `dsh-serial-log-cli-test-${process.pid}-host-rpc.test.json`);
+process.on('exit', () => { try { fs.rmSync(process.env.DSH_SERIAL_CLI_DISCOVERY_FILE, { force: true }); } catch {} });
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -924,3 +932,4 @@ test('the Host plugin registers every exact Fetch route and both upgrade streams
   assert.ok(effects.some((entry) => entry.label === 'serial-log: xterm assets'));
   assert.ok(effects.some((entry) => entry.label === 'serial-log: service'));
 });
+

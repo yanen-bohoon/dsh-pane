@@ -5,6 +5,13 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 export const CLI_DISCOVERY_FILE = path.join(os.tmpdir(), 'dsh-serial-log-cli.json');
+
+/** Tests and parallel workbenches can redirect the discovery file. */
+function defaultDiscoveryFile() {
+  const override = process.env.DSH_SERIAL_CLI_DISCOVERY_FILE;
+  if (typeof override === 'string' && override.trim() !== '') return override;
+  return CLI_DISCOVERY_FILE;
+}
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const DEFAULT_TOKEN_HEADER = 'x-serial-log-token';
 const DEFAULT_STREAM_TIMEOUT_MS = 6 * 60 * 60 * 1000;
@@ -74,7 +81,7 @@ export function createSerialCliBridge({
   host = '127.0.0.1',
   port = 0,
   token = randomUUID(),
-  discoveryFile = CLI_DISCOVERY_FILE,
+  discoveryFile = defaultDiscoveryFile(),
   now = Date.now,
 } = {}) {
   if (service === null || typeof service !== 'object') {

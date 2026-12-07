@@ -6,8 +6,9 @@
 
 ## Automated checks
 
-`npm test` passed **582/582**：
+`npm test` passed **584/584**：
 
+- `test/serial-cli-args.test.mjs`（2 条）：`tail` 不传 `--timeout` 默认 6 小时；`0`/负数/非数字/超过 7 天全部抛错。
 - `test/serial-cli-bridge.test.mjs`（6 条）：
   - 无 token 的 `/rpc` 返回 401。
   - `open` / `read` / `write` / `close` 全部经 bridge 转发到 `SerialLogService`。
@@ -21,8 +22,10 @@
 - `test/manifest.test.mjs` / `test/host-rpc.test.mjs`：Host 插件只注入 `connection` / `webServer` / `credentials`，
   不再注入 `agents`；`serial_watch` 工具已移除。
 
-测试隔离：`serial-cli-bridge.test.mjs` 的 `boot()` 使用每例独立的 `dsh-serial-log-cli-test-<uuid>.json`，
-并在 `bridge.dispose()` 时删除，绝不覆盖运行中插件的 `%TEMP%/dsh-serial-log-cli.json`。
+测试隔离：`serial-cli-bridge.test.mjs` 的 `boot()` 使用每例独立的 `dsh-serial-log-cli-test-<uuid>.json`；
+`host-rpc.test.mjs` / `ssh-tool.test.mjs` 调用 `apply()` 前把 `DSH_SERIAL_CLI_DISCOVERY_FILE` 指向
+`dsh-serial-log-cli-test-<pid>-*.json`，退出时删除。实测 `npm test` 前后运行中插件的
+`%TEMP%/dsh-serial-log-cli.json` SHA256 不变。
 
 CLI 的 `tail` 强制有界：不传 `--timeout` 默认 **6 小时**，上限 **7 天**，`0`/负数/超限直接报错退出。
 

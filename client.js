@@ -12762,15 +12762,21 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           ?? startElement)
         : startElement;
       if (element === null || element === undefined || typeof element.classList?.add !== 'function') return;
-      const rect = typeof element.getBoundingClientRect === 'function' ? element.getBoundingClientRect() : null;
+      const rect = element.getBoundingClientRect();
       const startY = event.clientY ?? 0;
       const startX = event.clientX ?? 0;
-      // Place by the dragged card's centre, not by the grab point: the handle
-      // sits at the top of the card, so raw pointer Y lands one slot early.
-      const offsetY = rect === null ? 0 : rect.height / 2 - (startY - rect.top);
-      const offsetX = rect === null ? 0 : rect.width / 2 - (startX - rect.left);
-      const horizontal = typeof element.hasAttribute === 'function' && element.hasAttribute('data-dsl-tab')
-        || (typeof element.closest === 'function' && element.closest('[data-dsl-tab]') !== null);
+      const horizontal = typeof element.hasAttribute === 'function' && element.hasAttribute('data-dsl-tab');
+      const container = horizontal ? element.closest('.dsl-term-tabs') : element.closest('.dsl-session-list');
+      const itemSelector = horizontal ? '[data-dsl-tab]' : '[data-dsl-card]';
+      const order = Array.isArray(logModel.getSnapshot?.().tabs) ? logModel.getSnapshot().tabs : [];
+      const items = (container === null ? [] : Array.from(container.querySelectorAll(itemSelector)))
+        .map(node => ({ node, id: node.getAttribute('data-dsl-session-id'), rect: node.getBoundingClientRect() }))
+        .filter(item => typeof item.id === 'string' && item.id !== '' && order.includes(item.id));
+      const draggedIndex = items.findIndex(item => item.node === element || item.id === sessionId);
+      if (draggedIndex < 0) return;
+      const others = items.filter((_, index) => index !== draggedIndex);
+      const draggedSize = horizontal ? rect.width : rect.height;
+      const containerRect = container === null ? null : container.getBoundingClientRect();
       const style = element.style;
       const previousStyle = {
         transform: style.transform,
@@ -12780,132 +12786,59 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         backgroundColor: style.getPropertyValue('background-color'),
         backgroundPriority: style.getPropertyPriority('background-color'),
       };
-      const grabOffsetY = startY - rect.top;
-      const grabOffsetX = startX - rect.left;
-      const scrollContainer = typeof element.closest === 'function'
-        ? element.closest('.dsl-rail-scroll, .dsl-term-tabs')
-        : null;
-      const containerRect = scrollContainer !== null && typeof scrollContainer.getBoundingClientRect === 'function'
-        ? scrollContainer.getBoundingClientRect()
-        : null;
-      // The real card stays in flow; a transform makes it follow the pointer
-      // while the list reorders, so neighbours visibly make room.
       style.zIndex = '10000';
       style.pointerEvents = 'none';
       style.willChange = 'transform';
-      // Simple opaque base: the theme's translucent card token was showing
-      // neighbours through the lifted card.
       style.setProperty('background-color', isDshDarkTheme() ? '#1c1c1e' : '#ffffff', 'important');
       element.classList.add('dsl-dragging-card');
-      const snapshotRects = () => {
-        const rects = new Map();
-        if (typeof document.querySelectorAll !== 'function') return rects;
-        for (const node of document.querySelectorAll('[data-dsl-session-id]')) {
-          if (node === element || typeof node.getBoundingClientRect !== 'function') continue;
-          rects.set(node, node.getBoundingClientRect());
-        }
-        return rects;
+      const grabOffsetX = startX - rect.left;
+      const grabOffsetY = startY - rect.top;
+      let slot = others.length;
+      const applyShift = (item, shift) => {
+        item.node.style.transition = 'transform 170ms ease';
+        item.node.style.transform = horizontal ? `translateX(${shift}px)` : `translateY(${shift}px)`;
       };
-      const animateNeighbours = (before) => {
-        const schedule = typeof requestAnimationFrame === 'function'
-          ? requestAnimationFrame
-          : (callback => setTimeout(callback, 0));
-        schedule(() => {
-          for (const [node, oldRect] of before) {
-            if (!node.isConnected) continue;
-            const next = node.getBoundingClientRect();
-            const delta = horizontal ? oldRect.left - next.left : oldRect.top - next.top;
-            if (Math.abs(delta) < 1 || typeof node.animate !== 'function') continue;
-            const from = horizontal ? `translateX(${delta}px)` : `translateY(${delta}px)`;
-            node.animate(
-              [{ transform: from }, { transform: 'translateX(0) translateY(0)' }],
-              { duration: 170, easing: 'ease' },
-            );
-          }
-        });
-      };
-      const followPointer = (moveEvent) => {
+      const onMove = (moveEvent) => {
+        const pointerX = moveEvent.clientX;
+        const pointerY = moveEvent.clientY;
         style.transform = '';
-        const current = typeof element.getBoundingClientRect === 'function'
-          ? element.getBoundingClientRect()
-          : null;
+        const current = element.getBoundingClientRect();
         if (horizontal) {
           const min = containerRect === null ? -Infinity : containerRect.left;
           const max = containerRect === null ? Infinity : containerRect.right - rect.width;
-          const desired = Math.min(max, Math.max(min, moveEvent.clientX - grabOffsetX));
-          style.transform = `translateX(${desired - (current === null ? rect.left : current.left)}px)`;
+          const desired = Math.min(max, Math.max(min, pointerX - grabOffsetX));
+          style.transform = `translateX(${desired - current.left}px)`;
         } else {
           const min = containerRect === null ? -Infinity : containerRect.top;
           const max = containerRect === null ? Infinity : containerRect.bottom - rect.height;
-          const desired = Math.min(max, Math.max(min, moveEvent.clientY - grabOffsetY));
-          style.transform = `translateY(${desired - (current === null ? rect.top : current.top)}px)`;
+          const desired = Math.min(max, Math.max(min, pointerY - grabOffsetY));
+          style.transform = `translateY(${desired - current.top}px)`;
         }
-      };
-      let lastReorderAt = horizontal ? startX : startY;
-      const onMove = (moveEvent) => {
-        const pointerY = moveEvent.clientY + offsetY;
-        const pointerX = moveEvent.clientX + offsetX;
-        let targetId = null;
-        let targetAfter = false;
-        let nearestId = null;
-        let nearestDistance = Infinity;
-        if (typeof document.querySelectorAll === 'function') {
-          for (const node of document.querySelectorAll('[data-dsl-session-id]')) {
-            const id = node.getAttribute('data-dsl-session-id');
-            if (id === null || id === '' || id === sessionId) continue;
-            if (typeof node.getBoundingClientRect !== 'function') continue;
-            const bounds = node.getBoundingClientRect();
-            const inside = horizontal
-              ? pointerX >= bounds.left && pointerX <= bounds.right
-              : pointerY >= bounds.top && pointerY <= bounds.bottom;
-            if (inside) {
-              targetId = id;
-              targetAfter = horizontal ? moveEvent.clientX > startX : moveEvent.clientY > startY;
-              break;
-            }
-            const center = horizontal
-              ? bounds.left + bounds.width / 2
-              : bounds.top + bounds.height / 2;
-            const distance = Math.abs((horizontal ? pointerX : pointerY) - center);
-            if (distance < nearestDistance) {
-              nearestDistance = distance;
-              nearestId = id;
-            }
+        const pointer = horizontal ? pointerX : pointerY;
+        let nextSlot = others.length;
+        for (let index = 0; index < others.length; index += 1) {
+          const bounds = others[index].rect;
+          const center = horizontal ? bounds.left + bounds.width / 2 : bounds.top + bounds.height / 2;
+          if (pointer < center) { nextSlot = index; break; }
+        }
+        slot = nextSlot;
+        others.forEach((item, position) => {
+          const originalIndex = items.indexOf(item);
+          let shift = 0;
+          if (originalIndex > draggedIndex) {
+            if (position < slot) shift = -draggedSize;
+          } else if (position >= slot) {
+            shift = draggedSize;
           }
-          if (targetId === null && nearestId !== null && nearestDistance < 80) {
-            targetId = nearestId;
-            targetAfter = horizontal ? moveEvent.clientX > startX : moveEvent.clientY > startY;
-          }
-        }
-        if (targetId === null) {
-          const hit = typeof document.elementFromPoint === 'function'
-            ? document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)
-            : null;
-          const card = hit !== null && typeof hit.closest === 'function'
-            ? hit.closest('[data-dsl-session-id]')
-            : null;
-          targetId = card === null ? null : card.getAttribute('data-dsl-session-id');
-        }
-        if (targetId !== null && targetId !== '' && targetId !== sessionId) {
-          const axis = horizontal ? moveEvent.clientX : moveEvent.clientY;
-          if (Math.abs(axis - lastReorderAt) >= 10) {
-            const order = logModel.getSnapshot().tabs;
-            const from = order.indexOf(sessionId);
-            const to = order.indexOf(targetId);
-            const alreadyThere = targetAfter ? to === from + 1 : to === from - 1;
-            if (from >= 0 && to >= 0 && !alreadyThere) {
-              const before = snapshotRects();
-              if (targetAfter) logModel.moveSessionAfter(sessionId, targetId);
-              else logModel.moveSessionBefore(sessionId, targetId);
-              animateNeighbours(before);
-              lastReorderAt = axis;
-            }
-          }
-        }
-        followPointer(moveEvent);
+          applyShift(item, shift);
+        });
       };
       const onUp = () => {
         reorderClickSuppressed = true;
+        for (const item of items) {
+          item.node.style.transition = '';
+          item.node.style.transform = '';
+        }
         style.transform = previousStyle.transform;
         style.zIndex = previousStyle.zIndex;
         style.pointerEvents = previousStyle.pointerEvents;
@@ -12913,6 +12846,9 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         if (previousStyle.backgroundColor === '') style.removeProperty('background-color');
         else style.setProperty('background-color', previousStyle.backgroundColor, previousStyle.backgroundPriority);
         element.classList.remove('dsl-dragging-card');
+        const target = others[slot] ?? null;
+        if (target !== null) logModel.moveSessionBefore(sessionId, target.id);
+        else if (others.length > 0) logModel.moveSessionAfter(sessionId, others[others.length - 1].id);
         setTimeout(() => { reorderClickSuppressed = false; }, 0);
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);

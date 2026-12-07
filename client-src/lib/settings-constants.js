@@ -6,7 +6,9 @@ export const SETTINGS_STORAGE_KEY = 'dsh.serial-log.settings.v1';
 
 export const SESSION_HISTORY_STORAGE_KEY = 'dsh.serial-log.session-history.v1';
 
-export const SESSION_HISTORY_LIMIT = 30;
+export const SESSION_HISTORY_LIMIT = 50;
+
+export const HISTORY_LINES_PER_SESSION = 100;
 
 export const SSH_TERMINAL_MODES = Object.freeze(['terminal', 'legacy']);
 

@@ -21,6 +21,17 @@ export function normalizeHistoryEntry(value) {
         createdAt: Number.isFinite(value.createdAt) ? value.createdAt : null,
         lastUsedAt: Number.isFinite(value.lastUsedAt) ? value.lastUsedAt : null,
         archivedAt: Number.isFinite(value.archivedAt) ? value.archivedAt : null,
+        lines: Array.isArray(value.lines)
+          ? value.lines
+            .filter(line => line !== null && typeof line === 'object' && typeof line.text === 'string')
+            .slice(-100)
+            .map(line => Object.freeze({
+              text: line.text.slice(0, 512),
+              hostTime: Number.isFinite(line.hostTime) ? line.hostTime : null,
+              source: typeof line.source === 'string' ? line.source : null,
+              kind: typeof line.kind === 'string' ? line.kind : null,
+            }))
+          : [],
       };
       if (transport === 'ssh') {
         entry.host = textValue(value.host);

@@ -2,7 +2,7 @@ import { normalizeLevel, parseEspLogLine, ESP_LEVELS } from '../../host/esp-log.
 import { textValue } from '../lib/values.js';
 import { normalizeError, errorFromResult, errorFromThrow, normalizePorts } from '../lib/errors.js';
 import { errorMessage, defaultSshDraftStorage } from '../lib/settings-helpers.js';
-import { DEFAULT_BAUD_RATE, EMPTY_LINES, SETTINGS_DEFAULTS, SETTINGS_KEYS } from '../lib/settings-constants.js';
+import { DEFAULT_BAUD_RATE, EMPTY_LINES, HISTORY_LINES_PER_SESSION, SETTINGS_DEFAULTS, SETTINGS_KEYS } from '../lib/settings-constants.js';
 import { EMPTY_SERIAL_SNAPSHOT } from '../lib/snapshots.js';
 import {
   COPY_TTL_MS, DEFAULT_PRESENCE_POLICY, DEFAULT_RECONNECT_DELAYS_MS, DRAFT_CARD_PREFIX, LINE_ENDINGS,
@@ -88,6 +88,7 @@ export class SerialLogModel {
   #historyStore = null;
   #history = [];
   #historyOpen = false;
+  #historyBrowser = { open: false, selectedKey: null };
   #archiveView = null;
   #terminalArchive = null;
   #terminalArchiveNow = null;
@@ -472,6 +473,14 @@ export class SerialLogModel {
 
   #rememberRecord(record) {
     if (record === null || typeof record !== 'object' || this.#historyStore === null) return;
+    const historyLines = Array.isArray(record.lines)
+      ? record.lines.slice(-HISTORY_LINES_PER_SESSION).map(line => ({
+        text: String(line.text ?? '').slice(0, 512),
+        hostTime: Number.isFinite(line.hostTime) ? line.hostTime : null,
+        source: typeof line.source === 'string' ? line.source : null,
+        kind: typeof line.kind === 'string' ? line.kind : null,
+      }))
+      : [];
     const entry = {
       key: this.#historyKeyOf(record),
       transport: record.transport,
@@ -487,6 +496,7 @@ export class SerialLogModel {
       createdAt: record.createdAt ?? null,
       lastUsedAt: this.#now(),
       archivedAt: null,
+      lines: historyLines,
       ...record.transport === 'ssh'
         ? {
           host: record.host,
@@ -1954,6 +1964,7 @@ export class SerialLogModel {
 
   #removeSession(record) {
     if (record === null) return;
+    this.#rememberRecord(record);
     if (record.transport === 'ssh' && record.terminal === true) {
       this.#markArchived(this.#historyKeyOf(record));
     }
@@ -2494,6 +2505,44 @@ toggleSession = (cardId) => {
   toggleHistory = () => {
     if (this.#disposed) return;
     this.#historyOpen = !this.#historyOpen;
+    this.#publish();
+  };
+
+  openHistoryBrowser = () => {
+    if (this.#disposed) return;
+    const entries = this.#visibleHistory();
+    const selectedKey = entries.some(entry => entry.key === this.#historyBrowser.selectedKey)
+      ? this.#historyBrowser.selectedKey
+      : (entries[0]?.key ?? null);
+    this.#historyBrowser = { open: true, selectedKey };
+    this.#historyOpen = true;
+    this.#publish();
+  };
+
+  closeHistoryBrowser = () => {
+    if (this.#disposed) return;
+    this.#historyBrowser = { ...this.#historyBrowser, open: false };
+    this.#historyOpen = false;
+    this.#publish();
+  };
+
+  selectHistoryEntry = (key) => {
+    if (this.#disposed) return;
+    if (typeof key !== 'string' || !this.#history.some(entry => entry.key === key)) return;
+    this.#historyBrowser = { ...this.#historyBrowser, selectedKey: key };
+    this.#publish();
+  };
+
+  deleteHistoryEntry = (key) => {
+    if (this.#disposed || this.#historyStore === null || typeof this.#historyStore.remove !== 'function') return;
+    if (typeof key !== 'string' || key === '') return;
+    this.#historyStore.remove(key);
+    this.#history = this.#historyStore.list();
+    const entries = this.#visibleHistory();
+    const selectedKey = entries.some(entry => entry.key === this.#historyBrowser.selectedKey)
+      ? this.#historyBrowser.selectedKey
+      : (entries[0]?.key ?? null);
+    this.#historyBrowser = { ...this.#historyBrowser, selectedKey };
     this.#publish();
   };
 
@@ -4065,6 +4114,11 @@ toggleSession = (cardId) => {
       history: Object.freeze(this.#visibleArchivedHistory()),
       archivedHistory: Object.freeze(this.#visibleArchivedHistory()),
       recentHistory: Object.freeze(this.#visibleHistory()),
+      historyBrowser: Object.freeze({
+        open: this.#historyBrowser.open,
+        selectedKey: this.#historyBrowser.selectedKey,
+        entries: Object.freeze(this.#visibleHistory()),
+      }),
       reusableDevices: Object.freeze(this.#reusableDevices()),
       historyOpen: this.#historyOpen,
       archiveView: this.#archiveView,

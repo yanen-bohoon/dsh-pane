@@ -706,7 +706,7 @@ test('session cards show origin badges and the rail keeps a reusable history lis
   assert.match(flattenText(cards[0]), /Agent/);
   assert.match(flattenText(cards[1]), /Human/);
   const historyTree = renderPanel(booted).tree;
-  assert.equal(byClass(historyTree, 'dsl-history-picker').length, 1);
+  assert.equal(byClass(historyTree, 'dsl-history-button').length, 1);
   assert.match(flattenText(historyTree), /历史/);
   assert.equal(byClass(historyTree, 'dsl-reusable-item').length, 2);
   const firstHistory = byClass(historyTree, 'dsl-reusable-item')[0];
@@ -850,7 +850,7 @@ test('tab clicks, left accordion and pane activation stay in sync; closing a tab
   assert.deepEqual([...snapshot.tabs], []);
   assert.equal(snapshot.activeSessionId, null);
   assert.equal(byClass(renderPanel(booted).tree, 'dsl-session').length, 0);
-  assert.equal(byClass(renderPanel(booted).tree, 'dsl-history-picker').length, 1);
+  assert.equal(byClass(renderPanel(booted).tree, 'dsl-history-button').length, 1);
 });
 
 test('vertical and horizontal splits render both panes, mark the participant teal and follow pane clicks', async () => {

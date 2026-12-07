@@ -101,7 +101,7 @@ test('the panel starts without session cards or explanatory empty copy', async (
     true,
     'the terminal empty action really opens the new-session card',
   );
-  assert.equal(byClass(renderPanel(booted, 'en').tree, 'dsl-history-picker').length, 1);
+  assert.equal(byClass(renderPanel(booted, 'en').tree, 'dsl-history-button').length, 1);
 });
 
 test('discovered ports stay out of the session list until the user creates a session', async () => {

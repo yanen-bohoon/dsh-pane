@@ -920,7 +920,9 @@ window.__ModuleLoader__.load({
 
     const SESSION_HISTORY_STORAGE_KEY = 'dsh.serial-log.session-history.v1';
 
-    const SESSION_HISTORY_LIMIT = 30;
+    const SESSION_HISTORY_LIMIT = 50;
+
+    const HISTORY_LINES_PER_SESSION = 100;
 
     const SSH_TERMINAL_MODES = Object.freeze(['terminal', 'legacy']);
 
@@ -1890,6 +1892,17 @@ window.__ModuleLoader__.load({
             createdAt: Number.isFinite(value.createdAt) ? value.createdAt : null,
             lastUsedAt: Number.isFinite(value.lastUsedAt) ? value.lastUsedAt : null,
             archivedAt: Number.isFinite(value.archivedAt) ? value.archivedAt : null,
+            lines: Array.isArray(value.lines)
+              ? value.lines
+                .filter(line => line !== null && typeof line === 'object' && typeof line.text === 'string')
+                .slice(-100)
+                .map(line => Object.freeze({
+                  text: line.text.slice(0, 512),
+                  hostTime: Number.isFinite(line.hostTime) ? line.hostTime : null,
+                  source: typeof line.source === 'string' ? line.source : null,
+                  kind: typeof line.kind === 'string' ? line.kind : null,
+                }))
+              : [],
           };
           if (transport === 'ssh') {
             entry.host = textValue(value.host);
@@ -2629,6 +2642,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       #historyStore = null;
       #history = [];
       #historyOpen = false;
+      #historyBrowser = { open: false, selectedKey: null };
       #archiveView = null;
       #terminalArchive = null;
       #terminalArchiveNow = null;
@@ -3013,6 +3027,14 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
 
       #rememberRecord(record) {
         if (record === null || typeof record !== 'object' || this.#historyStore === null) return;
+        const historyLines = Array.isArray(record.lines)
+          ? record.lines.slice(-HISTORY_LINES_PER_SESSION).map(line => ({
+            text: String(line.text ?? '').slice(0, 512),
+            hostTime: Number.isFinite(line.hostTime) ? line.hostTime : null,
+            source: typeof line.source === 'string' ? line.source : null,
+            kind: typeof line.kind === 'string' ? line.kind : null,
+          }))
+          : [];
         const entry = {
           key: this.#historyKeyOf(record),
           transport: record.transport,
@@ -3028,6 +3050,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           createdAt: record.createdAt ?? null,
           lastUsedAt: this.#now(),
           archivedAt: null,
+          lines: historyLines,
           ...record.transport === 'ssh'
             ? {
               host: record.host,
@@ -4495,6 +4518,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
 
       #removeSession(record) {
         if (record === null) return;
+        this.#rememberRecord(record);
         if (record.transport === 'ssh' && record.terminal === true) {
           this.#markArchived(this.#historyKeyOf(record));
         }
@@ -5035,6 +5059,44 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       toggleHistory = () => {
         if (this.#disposed) return;
         this.#historyOpen = !this.#historyOpen;
+        this.#publish();
+      };
+
+      openHistoryBrowser = () => {
+        if (this.#disposed) return;
+        const entries = this.#visibleHistory();
+        const selectedKey = entries.some(entry => entry.key === this.#historyBrowser.selectedKey)
+          ? this.#historyBrowser.selectedKey
+          : (entries[0]?.key ?? null);
+        this.#historyBrowser = { open: true, selectedKey };
+        this.#historyOpen = true;
+        this.#publish();
+      };
+
+      closeHistoryBrowser = () => {
+        if (this.#disposed) return;
+        this.#historyBrowser = { ...this.#historyBrowser, open: false };
+        this.#historyOpen = false;
+        this.#publish();
+      };
+
+      selectHistoryEntry = (key) => {
+        if (this.#disposed) return;
+        if (typeof key !== 'string' || !this.#history.some(entry => entry.key === key)) return;
+        this.#historyBrowser = { ...this.#historyBrowser, selectedKey: key };
+        this.#publish();
+      };
+
+      deleteHistoryEntry = (key) => {
+        if (this.#disposed || this.#historyStore === null || typeof this.#historyStore.remove !== 'function') return;
+        if (typeof key !== 'string' || key === '') return;
+        this.#historyStore.remove(key);
+        this.#history = this.#historyStore.list();
+        const entries = this.#visibleHistory();
+        const selectedKey = entries.some(entry => entry.key === this.#historyBrowser.selectedKey)
+          ? this.#historyBrowser.selectedKey
+          : (entries[0]?.key ?? null);
+        this.#historyBrowser = { ...this.#historyBrowser, selectedKey };
         this.#publish();
       };
 
@@ -6606,6 +6668,11 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           history: Object.freeze(this.#visibleArchivedHistory()),
           archivedHistory: Object.freeze(this.#visibleArchivedHistory()),
           recentHistory: Object.freeze(this.#visibleHistory()),
+          historyBrowser: Object.freeze({
+            open: this.#historyBrowser.open,
+            selectedKey: this.#historyBrowser.selectedKey,
+            entries: Object.freeze(this.#visibleHistory()),
+          }),
           reusableDevices: Object.freeze(this.#reusableDevices()),
           historyOpen: this.#historyOpen,
           archiveView: this.#archiveView,
@@ -7913,6 +7980,44 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-sheet-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .dsl-sheet-actions .dsl-spacer { flex: 1; }
 .dsl-sheet-actions .dsl-btn { width: auto; }
+.dsl-history-sheet { width: min(860px, 100%); }
+.dsl-history-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 320px;
+  max-height: 60vh;
+}
+.dsl-history-list {
+  overflow: auto;
+  border: 1px solid var(--dsl-line);
+  border-radius: 8px;
+}
+.dsl-history-entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--dsl-line);
+  cursor: pointer;
+}
+.dsl-history-entry.dsl-active { background: var(--dsl-surface-muted); }
+.dsl-history-entry-main { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
+.dsl-history-entry-main b,
+.dsl-history-entry-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsl-history-entry-main b { font-size: 11.5px; }
+.dsl-history-entry-main span { color: var(--dsl-muted); font-size: 10px; }
+.dsl-history-content {
+  overflow: auto;
+  margin: 0;
+  padding: 8px;
+  background: var(--dsl-surface);
+  border: 1px solid var(--dsl-line);
+  border-radius: 8px;
+  font: 11px/1.6 var(--dsl-font-mono);
+  white-space: pre-wrap;
+  word-break: break-all;
+}
 .dsl-archive-sheet { width: min(920px, calc(100vw - 40px)); max-height: min(760px, calc(100vh - 80px)); }
 .dsl-archive-meta { color: var(--dsl-muted); font-size: 11px; margin: 2px 0 8px; }
 .dsl-archive-body {
@@ -11859,6 +11964,82 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
       );
     }
 
+    function renderHistoryBrowser(t, snapshot, logModel) {
+      const browser = snapshot.historyBrowser;
+      if (browser === null || typeof browser !== 'object' || browser.open !== true) return null;
+      const entries = Array.isArray(browser.entries) ? browser.entries : [];
+      const selected = entries.find(entry => entry.key === browser.selectedKey) ?? null;
+      const close = () => logModel.closeHistoryBrowser();
+      const entryTitle = entry => entry.name || entry.label || entry.path || entry.host || entry.key;
+      const entryMeta = entry => entry.transport === 'ssh'
+        ? `${entry.user}@${entry.host}:${entry.port}`
+        : entry.path;
+      const content = selected === null
+        ? t('recordEmpty')
+        : (Array.isArray(selected.lines) && selected.lines.length > 0
+          ? selected.lines.map(line => line.text).join('\n')
+          : t('recordEmpty'));
+      return h('div', {
+        className: 'dsl-scrim',
+        onClick: close,
+        'data-dsl-history-scrim': 'true',
+      },
+        h('div', {
+          className: 'dsl-sheet dsl-history-sheet',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': t('historyHeading'),
+          onClick: event => event.stopPropagation(),
+        },
+          h('div', { className: 'dsl-sheet-head' },
+            h(HistoryGlyph, { size: 16 }),
+            h('span', { className: 'dsl-sheet-title' }, t('historyHeading')),
+            h('span', { className: 'dsl-spacer' }),
+            h('button', {
+              type: 'button',
+              className: 'dsl-icon-btn',
+              title: t('recordClose'),
+              'aria-label': t('recordClose'),
+              onClick: close,
+            }, h(CloseGlyph, { size: 13 })),
+          ),
+          h('div', { className: 'dsl-history-layout' },
+            h('div', { className: 'dsl-history-list' },
+              entries.length === 0
+                ? h('div', { className: 'dsl-history-empty' }, t('noArchivedSessions'))
+                : entries.map(entry => h('div', {
+                  key: entry.key,
+                  className: `dsl-history-entry${entry.key === browser.selectedKey ? ' dsl-active' : ''}`,
+                  'data-dsl-history-entry': entry.key,
+                  onClick: () => logModel.selectHistoryEntry(entry.key),
+                },
+                  h('div', { className: 'dsl-history-entry-main' },
+                    h('b', null, entryTitle(entry)),
+                    h('span', null, entryMeta(entry)),
+                  ),
+                  h('button', {
+                    type: 'button',
+                    className: 'dsl-icon-btn',
+                    title: t('deleteShort'),
+                    'aria-label': t('deleteShort'),
+                    'data-dsl-action': 'history-delete',
+                    onClick: event => {
+                      event.stopPropagation();
+                      logModel.deleteHistoryEntry(entry.key);
+                    },
+                  }, CloseGlyph({ size: 12 })),
+                )),
+            ),
+            h('pre', { className: 'dsl-history-content', 'data-dsl-history-content': 'true' }, content),
+          ),
+          h('div', { className: 'dsl-sheet-actions' },
+            h('span', { className: 'dsl-spacer' }),
+            h('button', { type: 'button', className: 'dsl-btn', onClick: close }, t('recordClose')),
+          ),
+        ),
+      );
+    }
+
 const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       ...EMPTY_SERIAL_SNAPSHOT,
       sessions: EMPTY_LINES,
@@ -11867,6 +12048,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       archivedHistory: EMPTY_LINES,
       reusableDevices: EMPTY_LINES,
       historyOpen: false,
+      historyBrowser: Object.freeze({ open: false, selectedKey: null, entries: EMPTY_LINES }),
       archiveView: null,
       activeSessionId: null,
       activeCardId: null,
@@ -11921,6 +12103,10 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       archiveActiveSession: () => Promise.resolve(null),
       openHistoryRecord: () => Promise.resolve(null),
       closeHistoryRecord: () => {},
+      openHistoryBrowser: () => {},
+      closeHistoryBrowser: () => {},
+      selectHistoryEntry: () => {},
+      deleteHistoryEntry: () => {},
       closeNewSession: () => {},
       chooseNewSessionKind: () => {},
       selectNewSessionPort: () => {},
@@ -12861,49 +13047,14 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           h('span', { className: 'dsl-rail-title' }, t('sessionsHeading')),
           h('span', { className: 'dsl-rail-count' }, String(cards.filter(card => card.sessionId !== null).length)),
           h('span', { className: 'dsl-spacer' }),
-          h('details', {
-            className: 'dsl-history-picker',
-            'data-dsl-history-picker': 'true',
-          },
-            h('summary', {
-              className: 'dsl-tab-picker-summary dsl-history-summary',
-              title: t('historyHeading'),
-              'aria-label': t('historyHeading'),
-            }, h('span', null, t('historyShort'))),
-            h('div', { className: 'dsl-tab-picker-menu dsl-history-menu', role: 'menu' },
-              history.length === 0
-                ? h('div', { className: 'dsl-history-empty' }, t('noArchivedSessions'))
-                : history.map(entry => h('div', {
-                key: entry.key,
-                className: 'dsl-history-row',
-              },
-                h('button', {
-                  type: 'button',
-                  className: 'dsl-history-menu-item dsl-history-item',
-                  title: t('viewRecord'),
-                  'data-dsl-action': 'history-record',
-                  'data-dsl-history-key': entry.key,
-                  'data-dsl-origin': entry.origin,
-                  'data-dsl-dsh-session-id': entry.dshSessionId || undefined,
-                  onClick: event => {
-                    void logModel.openHistoryRecord(entry.key);
-                    const details = event !== null && typeof event?.currentTarget?.closest === 'function'
-                      ? event.currentTarget.closest('details')
-                      : null;
-                    details?.removeAttribute?.('open');
-                  },
-                },
-                  h('span', { className: `dsl-origin-badge dsl-origin-${entry.origin}` }, originLabel(t, entry.origin)),
-                  h('span', { className: 'dsl-history-main' },
-                    h('b', null, entry.name || entry.label || entry.path || entry.host),
-                    h('span', null, entry.transport === 'ssh'
-                      ? `${entry.user}@${entry.host}:${entry.port}${entry.lastSessionId ? ` · ${entry.lastSessionId}` : ''}`
-                      : entry.path),
-                  ),
-                ),
-              )),
-            ),
-          ),
+          h('button', {
+            type: 'button',
+            className: 'dsl-tab-new dsl-history-button',
+            title: t('historyHeading'),
+            'aria-label': t('historyHeading'),
+            'data-dsl-action': 'history-open',
+            onClick: () => logModel.openHistoryBrowser(),
+          }, h('span', null, t('historyShort'))),
           h('button', {
             type: 'button',
             className: 'dsl-tab-new dsl-new-session-entry',
@@ -13279,6 +13430,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           renderSettingsSheet(t, logSnapshot, logModel),
           renderFilterSheet(t, logSnapshot, logModel),
           renderArchiveSheet(t, logSnapshot, logModel),
+          renderHistoryBrowser(t, logSnapshot, logModel),
         ),
       );
     }

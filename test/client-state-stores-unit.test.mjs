@@ -48,12 +48,12 @@ test('SerialLogHistoryStore: newest first, deduped by key, capped at the history
   const storage = createStorage();
   const store = new SerialLogHistoryStore(storage);
 
-  for (let index = 0; index < 35; index++) {
+  for (let index = 0; index < 60; index++) {
     store.remember({ key: `k${index}`, path: `COM${index}`, baudRate: 115200 });
   }
   store.remember({ key: 'k34', path: 'COM99', baudRate: 9600 });
 
-  assert.equal(store.list().length, 30);
+  assert.equal(store.list().length, 50);
   assert.equal(store.list()[0].key, 'k34');
   assert.equal(store.list()[0].path, 'COM99');
 });

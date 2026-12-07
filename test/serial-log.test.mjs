@@ -272,7 +272,7 @@ test('clicking a log line selects it and the Copy button writes the selected tex
   assert.match(selected, /wifi: first/);
   assert.ok(!selected.includes('wifi: second'));
 
-  const copy = actionButton(tree, 'copy-visible', 's1');
+  const copy = actionButton(tree, 'copy-log', 's1');
   copy.props.onClick();
   assert.match(booted.clipboard.at(-1), /wifi: first/);
   assert.ok(!booted.clipboard.at(-1).includes('wifi: second'));

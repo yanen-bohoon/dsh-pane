@@ -11627,48 +11627,12 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
             onClick: () => logModel.toggleFilters(session.id),
           }, h(FilterGlyph, { size: 12 }), t('filterButton'), ' ',
             h('b', null, session.filterCount)),
-          h('details', { className: 'dsl-export-menu', 'data-dsl-export-menu': 'true' },
-            h('summary', {
-              className: 'dsl-icon-btn',
-              title: t('exportMenu'),
-              'aria-label': t('exportMenu'),
-            }, SaveGlyph({ size: 14 })),
-            h('div', { className: 'dsl-export-menu-list', role: 'menu' },
-              h('button', {
-                type: 'button',
-                className: 'dsl-export-menu-item',
-                'data-dsl-action': 'copy-visible',
-                'data-dsl-session-id': session.id,
-                onClick: event => {
-                  const copied = copyLogText(logModel.copyText(session.id));
-                  logModel.setCopyStatus(copied ? 'copied' : 'failed', session.id);
-                  closeExportMenu(event);
-                },
-              }, CopyGlyph({ size: 13 }), t('copyVisible')),
-              h('button', {
-                type: 'button',
-                className: 'dsl-export-menu-item',
-                'data-dsl-action': 'save',
-                'data-dsl-session-id': session.id,
-                onClick: event => {
-                  const saved = downloadLogText(logModel.exportText(session.id), `serial-log-${session.path || 'session'}.txt`);
-                  if (saved) logModel.markSaved(session.id);
-                  closeExportMenu(event);
-                },
-              }, SaveGlyph({ size: 13 }), t('save')),
-              h('button', {
-                type: 'button',
-                className: 'dsl-export-menu-item',
-                'data-dsl-action': 'ai-summary',
-                'data-dsl-session-id': session.id,
-                onClick: event => {
-                  const copied = copyLogText(logModel.getAiSummary({ limit: 200 }, session.id));
-                  logModel.setCopyStatus(copied ? 'ai-copied' : 'failed', session.id);
-                  closeExportMenu(event);
-                },
-              }, SparkleGlyph({ size: 13 }), t('aiSummary')),
-            ),
-          ),
+          actionButton('copy-log', `${t('copyVisible')} ${session.path}`, h(CopyGlyph, { size: 14 }), {
+            onClick: () => {
+              const copied = copyLogText(logModel.copyText(session.id));
+              logModel.setCopyStatus(copied ? 'copied' : 'failed', session.id);
+            },
+          }),
           actionButton(
             'pause',
             `${session.paused ? t('resume') : t('pause')} ${session.path}`,

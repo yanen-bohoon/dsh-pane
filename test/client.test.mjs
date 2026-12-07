@@ -1124,7 +1124,7 @@ test('each pane action bar owns its RX/rows/search/filter/pause/clear/save/AI ac
     const bar = bars.find(node => node.props['data-dsl-pane-actions'] === id);
     assert.ok(bar);
     assert.equal(findAll(bar, node => node.props?.['data-dsl-search'] === 'true').length, 1);
-    for (const action of ['filter', 'copy-visible', 'pause', 'clear', 'save', 'ai-summary']) {
+    for (const action of ['filter', 'copy-log', 'pause', 'clear']) {
       assert.equal(
         findAll(bar, node => node.type === 'button' && node.props?.['data-dsl-action'] === action).length,
         1,
@@ -1146,17 +1146,11 @@ test('each pane action bar owns its RX/rows/search/filter/pause/clear/save/AI ac
   assert.equal(sessionById(snapshot, 's1').lineCount, 1);
   assert.equal(sessionById(snapshot, 's2').lineCount, 0);
 
-  actionButton(tree, 'ai-summary', 's2').props.onClick();
+  actionButton(tree, 'copy-log', 's1').props.onClick();
   snapshot = booted.logModel.getSnapshot();
-  assert.equal(sessionById(snapshot, 's2').copyStatus, 'ai-copied');
-  assert.equal(sessionById(snapshot, 's1').copyStatus, '');
-  assert.ok(booted.clipboard.at(-1).includes('IO Workbench AI Summary'));
-
-  actionButton(tree, 'save', 's1').props.onClick();
-  snapshot = booted.logModel.getSnapshot();
-  assert.equal(sessionById(snapshot, 's1').copyStatus, 'saved');
-  assert.equal(sessionById(snapshot, 's2').copyStatus, 'ai-copied');
-  assert.equal(booted.downloads.length, 1);
+  assert.equal(sessionById(snapshot, 's1').copyStatus, 'copied');
+  assert.equal(sessionById(snapshot, 's2').copyStatus, '');
+  assert.match(booted.clipboard.at(-1), /one/);
 
   actionButton(tree, 'filter', 's2').props.onClick();
   assert.equal(booted.logModel.getSnapshot().filterSessionId, 's2');
@@ -1378,7 +1372,7 @@ test('AI summary, copy, save and shortcuts operate on the active pane only', asy
 
   booted.logModel.activateSession('s1');
   let { tree } = renderPanel(booted);
-  const copyButton = actionButton(tree, 'copy-visible', 's1');
+  const copyButton = actionButton(tree, 'copy-log', 's1');
   copyButton.props.onClick();
   assert.equal(booted.logModel.getSnapshot().sessions[0].copyStatus, 'copied');
   assert.match(booted.clipboard.at(-1), /wifi: connected/);
@@ -1959,17 +1953,16 @@ test('SSH panes always use the inline CLI, send text with CRLF and never duplica
 
   const sshBar = singleton(byClass(pane, 'dsl-pane-actions'), () => true, 'SSH pane actions');
   assert.equal(findAll(sshBar, node => node.props?.['data-dsl-search'] === 'true').length, 1);
-  for (const action of ['filter', 'copy-visible', 'pause', 'clear', 'save', 'ai-summary']) {
+  for (const action of ['filter', 'copy-log', 'pause', 'clear']) {
     assert.equal(
       findAll(sshBar, node => node.type === 'button' && node.props?.['data-dsl-action'] === action).length,
       1,
       `the SSH pane owns ${action}`,
     );
   }
-  actionButton(tree, 'ai-summary', 'ssh-1').props.onClick();
-  assert.ok(booted.clipboard.at(-1).includes('IO Workbench AI Summary'));
-  assert.match(booted.clipboard.at(-1), /dev@buildbox\.example/);
-  assert.equal(sessionById(booted.logModel.getSnapshot(), 'ssh-1').copyStatus, 'ai-copied');
+  actionButton(tree, 'copy-log', 'ssh-1').props.onClick();
+  assert.match(booted.clipboard.at(-1), /uname -a/);
+  assert.equal(sessionById(booted.logModel.getSnapshot(), 'ssh-1').copyStatus, 'copied');
 
   actionButton(tree, 'pause', 'ssh-1').props.onClick();
   assert.equal(sessionById(booted.logModel.getSnapshot(), 'ssh-1').paused, true);

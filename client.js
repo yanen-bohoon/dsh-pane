@@ -12751,14 +12751,15 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           : null;
         if (body === null || typeof body.getBoundingClientRect !== 'function' || typeof document === 'undefined') return;
         const rect = body.getBoundingClientRect();
-        const panes = typeof body.querySelectorAll === 'function' ? body.querySelectorAll('[data-dsl-pane]') : [];
-        const first = panes[0] ?? null;
-        const second = panes[1] ?? null;
-        if (first === null || second === null) return;
+        const sessionsPane = typeof body.querySelector === 'function' ? body.querySelector('[data-dsl-pane="sessions"]') : null;
+        const devicesPane = typeof body.querySelector === 'function' ? body.querySelector('[data-dsl-pane="devices"]') : null;
+        if (sessionsPane === null || devicesPane === null) return;
         const move = (moveEvent) => {
+          // ratio is measured from the top of the rail: the sessions pane is
+          // the top pane, so dragging down must grow it and shrink devices.
           const ratio = Math.min(0.85, Math.max(0.15, (moveEvent.clientY - rect.top) / rect.height));
-          first.style.flexBasis = `${ratio * 100}%`;
-          second.style.flexBasis = `${100 - ratio * 100}%`;
+          sessionsPane.style.flexBasis = `${ratio * 100}%`;
+          devicesPane.style.flexBasis = `${100 - ratio * 100}%`;
         };
         const up = () => {
           document.removeEventListener('mousemove', move);

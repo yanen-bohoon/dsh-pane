@@ -7433,6 +7433,8 @@ const PANEL_CSS = `.dsl-panel {
   overflow-x: auto;
   scrollbar-width: thin;
 }
+.dsl-tab-name { max-width: 8em; overflow: hidden; white-space: nowrap; }
+.dsl-tab-port { max-width: 7em; overflow: hidden; white-space: nowrap; }
 .dsl-term-tab {
   display: inline-flex;
   align-items: center;
@@ -12743,6 +12745,11 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
 
     let reorderClickSuppressed = false;
 
+    function truncateTabName(value) {
+      const chars = Array.from(String(value ?? ''));
+      return chars.length > 8 ? `${chars.slice(0, 8).join('')}…` : chars.join('');
+    }
+
     function beginReorderDrag(event, sessionId, logModel) {
       if (typeof document === 'undefined') return;
       if (event === null || typeof event !== 'object') return;
@@ -13507,7 +13514,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               }, '⠿') : null,
               h('span', { className: `dsl-dot ${dotClassForState(session.state)}` }),
               h('span', { className: 'dsl-tab-port' }, session.path),
-              h('span', { className: 'dsl-tab-name' }, name),
+              h('span', { className: 'dsl-tab-name', title: name }, truncateTabName(name)),
               h('button', {
                 type: 'button',
                 className: 'dsl-tab-close',

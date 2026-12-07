@@ -13821,18 +13821,21 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             logModel.setOverflowTabIds([]);
             return;
           }
+          const nodes = Array.from(container.querySelectorAll('.dsl-term-tab'));
+          // Measure with every tab visible, then hide the overflowing ones, so
+          // a half-visible tab moves into the picker instead of being clipped.
+          for (const node of nodes) node.style.display = '';
           const bounds = container.getBoundingClientRect();
-          const overflowing = container.scrollWidth > container.clientWidth + 1;
+          const overflowNodes = [];
           const next = [];
-          if (overflowing) {
-            for (const tab of container.querySelectorAll('.dsl-term-tab')) {
-              const rect = tab.getBoundingClientRect();
-              if (rect.right > bounds.right + 0.5) {
-                const id = tab.getAttribute('data-dsl-tab');
-                if (typeof id === 'string' && id !== '') next.push(id);
-              }
+          for (const node of nodes) {
+            if (node.getBoundingClientRect().right > bounds.right + 0.5) {
+              const id = node.getAttribute('data-dsl-tab');
+              if (typeof id === 'string' && id !== '') next.push(id);
+              overflowNodes.push(node);
             }
           }
+          for (const node of overflowNodes) node.style.display = 'none';
           logModel.setOverflowTabIds(next);
         };
         measure();

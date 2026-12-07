@@ -3783,6 +3783,20 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           return { ok: false, error: { code: 'serialLog/history-not-found', message: 'device record not found' } };
         }
         if (entry.transport === 'ssh' && entry.profileId !== '') {
+          // A managed profile is a shared credential: several SSH history rows can
+          // reference the same profileId. Deleting one row must not delete the
+          // profile the others still need.
+          const shared = this.#history.some(item => item.key !== historyKey
+            && item.transport === 'ssh'
+            && item.profileId === entry.profileId);
+          if (shared) {
+            if (this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
+              this.#historyStore.remove(historyKey);
+              this.#history = this.#historyStore.list();
+              this.#publish();
+            }
+            return { ok: true };
+          }
           const result = await this.deleteSshProfile(entry.profileId);
           const staleProfile = result?.ok !== true && result?.error?.code === 'ssh/profile-not-found';
           if ((result?.ok === true || staleProfile) && this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {

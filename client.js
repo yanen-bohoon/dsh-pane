@@ -12736,7 +12736,10 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       if (event.button !== undefined && event.button !== 0) return;
       const startElement = event.currentTarget;
       const element = startElement !== null && typeof startElement?.closest === 'function'
-        ? (startElement.closest('[data-dsl-session-id]') ?? startElement)
+        ? (startElement.closest('[data-dsl-card], [data-dsl-tab]')
+          ?? startElement.closest('[data-dsl-session-id]')
+          ?? startElement.parentElement?.parentElement
+          ?? startElement)
         : startElement;
       if (element === null || element === undefined || typeof element.classList?.add !== 'function') return;
       const rect = typeof element.getBoundingClientRect === 'function' ? element.getBoundingClientRect() : null;

@@ -1233,7 +1233,7 @@ export class SerialLogService {
    */
   #startPresenceWatch() {
     if (this.#presenceTimer !== null || this.catalog === null || typeof setInterval !== 'function') return;
-    const timer = setInterval(() => { void this.#checkPresence(); }, 2000);
+    const timer = setInterval(() => { void this.#checkPresence(); }, 500);
     timer.unref?.();
     this.#presenceTimer = timer;
   }

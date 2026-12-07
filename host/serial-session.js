@@ -1053,8 +1053,11 @@ export class SerialSession {
 
   #schedulePresenceAttempt(generation, attempt) {
     if (!this.#isPresenceCurrent(generation)) return;
+    // While the device is absent, keep discovery fast: the default backoff
+    // climbs to 10s, which misses the boot banner once the device enumerates.
     const delays = this.#reconnectDelaysMs;
-    const delay = attempt < delays.length ? delays[attempt] : delays[delays.length - 1];
+    const configured = attempt < delays.length ? delays[attempt] : delays[delays.length - 1];
+    const delay = Math.min(configured, 250);
     this.#reconnectTimer = setTimeout(() => {
       this.#reconnectTimer = null;
       void this.#attemptPresence(generation, attempt);

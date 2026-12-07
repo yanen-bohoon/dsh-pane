@@ -543,19 +543,14 @@ test('SshTerminalControls: toolbar and search row are wired to the viewport with
   const tree = plugin.SshTerminalControls({ t, viewport });
   const buttons = findAll(tree, node => node.type === 'button');
   const byAction = action => buttons.find(button => button.props['data-dsl-terminal-action'] === action);
-  assert.ok(byAction('search'));
-  assert.ok(byAction('copy'));
-  assert.ok(byAction('paste'));
   assert.ok(byAction('search-next'));
   assert.ok(byAction('search-previous'));
   assert.ok(byAction('search-close'));
 
-  byAction('copy').props.onClick();
-  byAction('paste').props.onClick();
   byAction('search-next').props.onClick();
   byAction('search-previous').props.onClick();
   byAction('search-close').props.onClick();
-  assert.deepEqual(calls, ['copy', 'paste', 'next', 'previous', 'close']);
+  assert.deepEqual(calls, ['next', 'previous', 'close']);
 
   const input = findAll(tree, node => node.props?.['data-dsl-terminal-search'] === 'true')[0];
   assert.ok(input);
@@ -672,14 +667,10 @@ test('panel shortcuts are bypassed when the key event originates inside the term
   assert.equal(prevented, false);
 });
 
-test('SshTerminalControls: null viewport renders a disabled toolbar instead of throwing', () => {
+test('SshTerminalControls: null viewport renders without a toolbar and does not throw', () => {
   const { plugin } = loadPlugin();
   const tree = plugin.SshTerminalControls({ t: (key) => key, viewport: null });
-  const buttons = findAll(tree, node => node.type === 'button' && node.props?.['data-dsl-terminal-action']);
-  assert.ok(buttons.length >= 3);
-  for (const button of buttons) {
-    assert.equal(button.props.disabled, true);
-  }
+  assert.equal(findAll(tree, node => node.props?.['data-dsl-terminal-action']).length, 0);
 });
 
 test('SshTerminalViewport: an agent command echo gets a purple xterm decoration at the echoed range', () => {

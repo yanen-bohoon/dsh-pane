@@ -148,7 +148,7 @@ test('SshTerminalModel: ready and input-state frames expose the AI owner/waiting
   model.dispose();
 });
 
-test('SshTerminalControls: the status bar shows AI running and waiting operations with a stable data marker', () => {
+test('SshTerminalControls: the legacy status/toolbar row is gone', () => {
   const { plugin } = loadPlugin();
   const tree = plugin.SshTerminalControls({
     t: fakeTranslate,
@@ -162,27 +162,9 @@ test('SshTerminalControls: the status bar shows AI running and waiting operation
     },
   });
 
-  const status = byClass(tree, 'dsl-ssh-terminal-input-status');
-  assert.equal(status.length, 1);
-  assert.equal(status[0].props['data-dsl-terminal-input-owner'], 'agent');
-  assert.equal(status[0].props['data-dsl-terminal-input-waiting'], 1);
-  assert.equal(flattenText(status[0]), 'AI 正在运行 exec · 1 个等待');
-
-  const humanTree = plugin.SshTerminalControls({
-    t: fakeTranslate,
-    viewport: fakeViewportStore(),
-    input: {
-      owner: 'human',
-      humanActive: true,
-      active: { actor: 'human', operation: 'input', kind: 'key' },
-      waiting: [],
-      queueLength: 0,
-    },
-  });
-  const humanStatus = byClass(humanTree, 'dsl-ssh-terminal-input-status');
-  assert.equal(humanStatus.length, 1);
-  assert.equal(humanStatus[0].props['data-dsl-terminal-input-owner'], 'human');
-  assert.equal(flattenText(humanStatus[0]), '人类输入优先');
+  assert.equal(byClass(tree, 'dsl-ssh-terminal-bar').length, 0);
+  assert.equal(byClass(tree, 'dsl-ssh-terminal-input-status').length, 0);
+  assert.equal(byClass(tree, 'dsl-origin-badge').length, 0);
 });
 
 test('SshTerminalModel and controls: input-event frames keep actor-colored AI and human entries', () => {
@@ -233,8 +215,5 @@ test('SshTerminalModel and controls: input-event frames keep actor-colored AI an
   assert.equal(events.length, 1);
   assert.equal(events[0].props['data-dsl-terminal-event-actor'], 'agent');
   assert.match(flattenText(events[0]), /AI echo ai-visible/);
-  const origin = byClass(tree, 'dsl-origin-badge');
-  assert.equal(origin.length, 1);
-  assert.equal(origin[0].props['data-dsl-terminal-origin'], 'human');
   model.dispose();
 });

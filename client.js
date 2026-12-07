@@ -7341,6 +7341,14 @@ const PANEL_CSS = `.dsl-panel {
 }
 .dsl-tab-new:hover { border-color: var(--dsl-primary); color: var(--dsl-primary); }
 .dsl-tab-new svg { width: 14px; height: 14px; }
+.dsl-history-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  padding: 0 8px;
+  white-space: nowrap;
+}
 .dsl-new-session-entry {
   width: auto;
   padding: 0 8px;

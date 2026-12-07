@@ -415,6 +415,13 @@ export class SerialLogModel {
     return this.#visibleHistory().filter(entry => entry.archivedAt !== null);
   }
 
+  /** History browser shows closed sessions only; a live session is not history. */
+  #historyBrowserEntries() {
+    return this.#visibleHistory().filter(entry =>
+      entry.archivedAt !== null
+      || (entry.lastSessionId !== '' && !this.#sessions.has(entry.lastSessionId)));
+  }
+
   #reusableDevices() {
     const devices = new Map();
     for (const entry of this.#visibleHistory()) {
@@ -1972,9 +1979,7 @@ export class SerialLogModel {
   #removeSession(record) {
     if (record === null) return;
     this.#rememberRecord(record);
-    if (record.transport === 'ssh' && record.terminal === true) {
-      this.#markArchived(this.#historyKeyOf(record));
-    }
+    this.#markArchived(this.#historyKeyOf(record));
     this.#closeSocket(record);
     this.#stopApprovalTimer(record);
     if (record.copyTimer !== null && typeof clearTimeout === 'function') {
@@ -2517,7 +2522,7 @@ toggleSession = (cardId) => {
 
   openHistoryBrowser = () => {
     if (this.#disposed) return;
-    const entries = this.#visibleHistory();
+    const entries = this.#historyBrowserEntries();
     const selectedKey = entries.some(entry => entry.key === this.#historyBrowser.selectedKey)
       ? this.#historyBrowser.selectedKey
       : (entries[0]?.key ?? null);
@@ -2601,7 +2606,7 @@ toggleSession = (cardId) => {
     if (typeof key !== 'string' || key === '') return;
     this.#historyStore.remove(key);
     this.#history = this.#historyStore.list();
-    const entries = this.#visibleHistory();
+    const entries = this.#historyBrowserEntries();
     const selectedKey = entries.some(entry => entry.key === this.#historyBrowser.selectedKey)
       ? this.#historyBrowser.selectedKey
       : (entries[0]?.key ?? null);
@@ -4189,7 +4194,7 @@ toggleSession = (cardId) => {
       historyBrowser: Object.freeze({
         open: this.#historyBrowser.open,
         selectedKey: this.#historyBrowser.selectedKey,
-        entries: Object.freeze(this.#visibleHistory()),
+        entries: Object.freeze(this.#historyBrowserEntries()),
         archive: this.#historyBrowser.archive,
         loading: this.#historyBrowser.loading,
         error: this.#historyBrowser.error,

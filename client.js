@@ -1146,7 +1146,6 @@ window.__ModuleLoader__.load({
       clear: () => {},
       setAutoScroll: () => {},
       toggleAutoScroll: () => {},
-      setOverflowTabIds: () => {},
       setShowTimestamps: () => {},
       toggleShowTimestamps: () => {},
       setShowLevel: () => {},
@@ -2646,7 +2645,6 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       #history = [];
       #historyOpen = false;
       #historyBrowser = { open: false, selectedKey: null, archive: null, loading: false, error: null, archiveKey: null };
-      #overflowTabIds = [];
       #sshScopeOverride = null;
       #archiveView = null;
       #terminalArchive = null;
@@ -5087,14 +5085,6 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         return null;
       };
 
-      setOverflowTabIds = (ids) => {
-        if (this.#disposed || !Array.isArray(ids)) return;
-        const next = ids.filter(id => typeof id === 'string');
-        if (next.length === this.#overflowTabIds.length && next.every((id, index) => id === this.#overflowTabIds[index])) return;
-        this.#overflowTabIds = next;
-        this.#publish();
-      };
-
       moveSessionBefore = (sessionId, targetId) => {
         if (this.#disposed) return;
         if (typeof sessionId !== 'string' || typeof targetId !== 'string' || sessionId === targetId) return;
@@ -6864,7 +6854,6 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           history: Object.freeze(this.#visibleArchivedHistory()),
           archivedHistory: Object.freeze(this.#visibleArchivedHistory()),
           recentHistory: Object.freeze(this.#visibleHistory()),
-          overflowTabIds: Object.freeze([...this.#overflowTabIds]),
           historyBrowser: Object.freeze({
             open: this.#historyBrowser.open,
             selectedKey: this.#historyBrowser.selectedKey,
@@ -7607,88 +7596,6 @@ const PANEL_CSS = `.dsl-panel {
   font-size: 12px;
 }
 .dsl-history-menu-item:hover { background: var(--dsl-surface-muted); }
-.dsl-tab-picker { display: block; position: relative; flex: 0 0 auto; min-width: 0; }
-.dsl-tab-picker-summary {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: auto;
-  max-width: 260px;
-  min-width: 0;
-  height: 30px;
-  padding: 0 8px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 6px;
-  background: var(--dsl-surface);
-  color: var(--dsl-text);
-  cursor: pointer;
-  list-style: none;
-}
-.dsl-tab-picker-summary::-webkit-details-marker { display: none; }
-.dsl-tab-picker-summary:hover { border-color: var(--dsl-line-strong); }
-.dsl-tab-picker-summary svg { margin-left: auto; flex: none; color: var(--dsl-muted); transition: transform .16s ease; }
-.dsl-tab-picker[open] .dsl-tab-picker-summary svg { transform: rotate(180deg); }
-.dsl-tab-picker-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: 12px/1.2 var(--dsl-font-mono);
-}
-.dsl-tab-picker-count {
-  flex: none;
-  color: var(--dsl-muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
-.dsl-tab-picker-menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  left: auto;
-  z-index: 30;
-  min-width: 220px;
-  max-width: min(420px, 82vw);
-  max-height: 280px;
-  overflow: auto;
-  padding: 4px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 8px;
-  background: var(--dsl-surface);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--dsl-text) 18%, transparent);
-}
-.dsl-tab-picker-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-  min-height: 30px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--dsl-text);
-  text-align: left;
-  font-size: 12px;
-}
-.dsl-tab-picker-item:hover { background: var(--dsl-surface-muted); }
-.dsl-tab-picker-item.dsl-on {
-  background: color-mix(in srgb, var(--dsl-primary) 10%, var(--dsl-surface));
-  color: var(--dsl-primary);
-}
-.dsl-tab-picker-port { font-family: var(--dsl-font-mono); flex: none; }
-.dsl-tab-picker-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--dsl-muted);
-}
-.dsl-tab-picker-state { margin-left: auto; flex: none; color: var(--dsl-muted); font-size: 12px; }
-.dsl-tab-picker-check { flex: none; color: var(--dsl-primary); font-size: 12px; }
-.dsl-tab-picker-item.dsl-on .dsl-tab-picker-name,
-.dsl-tab-picker-item.dsl-on .dsl-tab-picker-state { color: var(--dsl-primary); }
-.dsl-tab-picker:not([open]) .dsl-tab-picker-menu { display: none; }
 .dsl-tab-scroll .dsl-term-tab { display: inline-flex; }
 .dsl-tabs-spacer { flex: 1; min-width: 8px; }
 .dsl-send-mode,
@@ -12356,7 +12263,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       clear: () => {},
       setAutoScroll: () => {},
       toggleAutoScroll: () => {},
-      setOverflowTabIds: () => {},
       setShowTimestamps: () => {},
       toggleShowTimestamps: () => {},
       setShowLevel: () => {},
@@ -13494,49 +13400,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       const tabName = session => session.transport === 'ssh'
         ? `${session.user}@${session.host}`
         : (session.path || session.name || kindLabel(t, session.kind));
-      const activeTab = tabs.find(session => session.id === activeId) ?? tabs[0] ?? null;
-      const selectTab = (event, sessionId) => {
-        logModel.activateSession(sessionId);
-        const details = event !== null && typeof event?.currentTarget?.closest === 'function'
-          ? event.currentTarget.closest('details')
-          : null;
-        details?.removeAttribute?.('open');
-      };
-      const picker = tabs.length > 0 ? h('details', {
-        className: 'dsl-tab-picker',
-        'data-dsl-tab-picker': 'true',
-      },
-        h('summary', {
-          className: 'dsl-tab-picker-summary',
-          'aria-label': `${t('tabPicker')} · ${t('tabPickerCount', { count: tabs.length })}`,
-        },
-          activeTab === null ? null : h('span', { className: `dsl-dot ${dotClassForState(activeTab.state)}` }),
-          h('span', { className: 'dsl-tab-picker-label' }, t('tabPicker')),
-          h('span', { className: 'dsl-tab-picker-count' }, t('tabPickerCount', { count: tabs.length })),
-          ChevronGlyph({ size: 14 }),
-        ),
-        h('div', {
-          className: 'dsl-tab-picker-menu',
-          role: 'menu',
-          style: { background: isDshDarkTheme() ? '#1c1c1e' : '#ffffff' },
-        },
-          tabs.map(session => h('button', {
-            type: 'button',
-            key: session.id,
-            role: 'menuitem',
-            className: `dsl-tab-picker-item${session.id === activeId ? ' dsl-on' : ''}`,
-            'data-dsl-tab': session.id,
-            'data-dsl-transport': session.transport,
-            'aria-current': session.id === activeId ? 'true' : undefined,
-            onClick: event => selectTab(event, session.id),
-          },
-            h('span', { className: `dsl-dot ${dotClassForState(session.state)}` }),
-            h('span', { className: 'dsl-tab-picker-name' }, tabName(session)),
-            h('span', { className: 'dsl-tab-picker-state' }, t(tagKeyForState(session.state))),
-            session.id === activeId ? h('span', { className: 'dsl-tab-picker-check' }, '✓') : null,
-          )),
-        ),
-      ) : null;
       return h('div', { className: 'dsl-terminal-tabs', role: 'tablist', 'aria-label': t('title') },
         h('div', {
           className: 'dsl-tab-scroll',
@@ -13617,7 +13480,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             );
           }),
         ),
-        picker,
       );
     }
 

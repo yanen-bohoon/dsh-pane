@@ -89,7 +89,6 @@ export class SerialLogModel {
   #history = [];
   #historyOpen = false;
   #historyBrowser = { open: false, selectedKey: null, archive: null, loading: false, error: null, archiveKey: null };
-  #overflowTabIds = [];
   #sshScopeOverride = null;
   #archiveView = null;
   #terminalArchive = null;
@@ -2530,14 +2529,6 @@ toggleSession = (cardId) => {
     return null;
   };
 
-  setOverflowTabIds = (ids) => {
-    if (this.#disposed || !Array.isArray(ids)) return;
-    const next = ids.filter(id => typeof id === 'string');
-    if (next.length === this.#overflowTabIds.length && next.every((id, index) => id === this.#overflowTabIds[index])) return;
-    this.#overflowTabIds = next;
-    this.#publish();
-  };
-
   moveSessionBefore = (sessionId, targetId) => {
     if (this.#disposed) return;
     if (typeof sessionId !== 'string' || typeof targetId !== 'string' || sessionId === targetId) return;
@@ -4307,7 +4298,6 @@ toggleSession = (cardId) => {
       history: Object.freeze(this.#visibleArchivedHistory()),
       archivedHistory: Object.freeze(this.#visibleArchivedHistory()),
       recentHistory: Object.freeze(this.#visibleHistory()),
-      overflowTabIds: Object.freeze([...this.#overflowTabIds]),
       historyBrowser: Object.freeze({
         open: this.#historyBrowser.open,
         selectedKey: this.#historyBrowser.selectedKey,

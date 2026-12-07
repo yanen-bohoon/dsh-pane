@@ -1435,8 +1435,6 @@ test('the panel CSS is theme-token driven, responsive and keeps the fixed action
     '.dsl-session',
     '.dsl-term-tab',
     '.dsl-term-tab-split',
-    '.dsl-tab-picker',
-    '.dsl-tab-picker-item',
     '.dsl-split-area',
     '.dsl-pane',
     '.dsl-pane-actions',
@@ -1454,8 +1452,6 @@ test('the panel CSS is theme-token driven, responsive and keeps the fixed action
   assert.match(css, /\.dsl-log\s*\{[^}]*overflow:\s*auto/);
   assert.match(css, /\.dsl-pane-actions\s*\{[^}]*flex:\s*none/);
   assert.match(css, /\.dsl-term-tab\.dsl-term-tab-split\s*\{[^}]*var\(--dsl-accent\)/);
-  assert.match(css, /\.dsl-tab-picker\s*\{[^}]*display:\s*block/);
-  assert.match(css, /\.dsl-tab-picker:not\(\[open\]\)\s+\.dsl-tab-picker-menu\s*\{[^}]*display:\s*none/);
   assert.match(css, /\.dsl-pane\.dsl-pane-active\s*\{[^}]*border-color:\s*var\(--dsl-primary\)/);
   assert.doesNotMatch(css, /\.dsl-statusbar\s*\{/);
   assert.doesNotMatch(css, /\.dsl-log-head\s*\{/);
@@ -1513,21 +1509,17 @@ test('tabs/panes carry accessible roles and the header entry still opens the rig
   });
 });
 
-test('three or more tabs collapse into a stacked picker instead of growing the tab strip', async () => {
+test('every open tab renders in the strip and the stacked picker is gone', async () => {
   const router = makeRouter({
     'serialLog/session/list': { ok: true, value: { sessions: mixedSessionList() } },
   });
   const booted = await prepare(boot({ router }));
   const { tree } = renderPanel(booted);
-  const picker = singleton(byClass(tree, 'dsl-tab-picker'), () => true, 'tab picker');
-  assert.equal(picker.props['data-dsl-tab-picker'], 'true');
-  const items = byClass(tree, 'dsl-tab-picker-item');
-  assert.deepEqual(items.map(item => item.props['data-dsl-tab']), ['s1', 's2', 'ssh-1']);
-  assert.equal(items[0].props['aria-current'], 'true');
-  let closed = false;
-  items[1].props.onClick({ currentTarget: { closest: () => ({ removeAttribute: () => { closed = true; } }) } });
-  assert.equal(booted.logModel.getSnapshot().activeSessionId, 's2');
-  assert.equal(closed, true);
+  assert.equal(byClass(tree, 'dsl-tab-picker').length, 0);
+  assert.deepEqual(
+    byClass(tree, 'dsl-term-tab').map(tab => tab.props['data-dsl-tab']),
+    ['s1', 's2', 'ssh-1'],
+  );
 });
 
 test('SSH sessions adopt into the same session list, tabs, cards and one stream map', async () => {

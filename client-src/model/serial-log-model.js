@@ -2906,22 +2906,26 @@ toggleSession = (cardId) => {
     const entry = this.#history.find(item => item.key === historyKey) ?? null;
     if (entry === null) return Promise.resolve(null);
     this.#historyOpen = false;
-    const active = [...this.#sessions.values()].find(record => this.#historyKeyOf(record) === entry.key);
-    if (active !== undefined) {
-      this.activateSession(active.id);
-      return Promise.resolve({ ok: true, value: { session: sessionInfoOf(active) } });
-    }
     if (entry.transport === 'ssh') {
+      // Device-management SSH rows always open a fresh session; SSH is not
+      // exclusive, so reuse would make the button look dead.
       this.openSshLogin();
       this.updateSshForm({
         host: entry.host,
         user: entry.user,
         port: String(entry.port),
         identityFile: entry.identityFile,
-        authMode: entry.authMode === 'managed' ? 'managed' : (entry.authMode === 'external' ? 'external' : 'legacy'),
+        authMode: entry.profileId !== ''
+          ? 'managed'
+          : (entry.identityFile !== '' ? 'external' : 'legacy'),
         profileId: entry.profileId ?? '',
       });
       return this.submitSshLogin();
+    }
+    const active = [...this.#sessions.values()].find(record => this.#historyKeyOf(record) === entry.key);
+    if (active !== undefined) {
+      this.activateSession(active.id);
+      return Promise.resolve({ ok: true, value: { session: sessionInfoOf(active) } });
     }
     const draft = {
       ...this.#defaultNewSessionDraft(),

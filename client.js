@@ -418,6 +418,7 @@ window.__ModuleLoader__.load({
       refreshShort: '刷新 {name}',
       sessionNameFallback: '会话',
       closeTab: '关闭终端并断开 {path}',
+      dragHandle: '拖动排序',
       connectHint: '连接 {path}',
       disconnectHint: '断开 {path}',
       collapseRail: '收起左侧栏',
@@ -830,6 +831,7 @@ window.__ModuleLoader__.load({
       refreshShort: 'Refresh {name}',
       sessionNameFallback: 'Serial',
       closeTab: 'Close terminal and disconnect {path}',
+      dragHandle: 'Drag to reorder',
       connectHint: 'Connect {path}',
       disconnectHint: 'Disconnect {path}',
       collapseRail: 'Collapse session list',
@@ -7170,6 +7172,22 @@ const PANEL_CSS = `.dsl-panel {
   user-select: none;
 }
 .dsl-session-summary:hover { background: var(--dsl-surface-muted); }
+.dsl-drag-handle {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  color: var(--dsl-muted);
+  opacity: 0;
+  cursor: grab;
+  font-size: 13px;
+  line-height: 1;
+  user-select: none;
+}
+.dsl-session:hover .dsl-drag-handle,
+.dsl-term-tab:hover .dsl-drag-handle { opacity: .75; }
+.dsl-drag-handle:active { cursor: grabbing; }
 .dsl-session-summary:focus-visible { outline-offset: -2px; }
 .dsl-session-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; flex: 1; }
 .dsl-session-main b {
@@ -12538,8 +12556,19 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             if (reorderClickSuppressed) return;
             logModel.toggleSession(card.cardId);
           },
-          onPointerDown: event => beginReorderDrag(event, card.sessionId ?? card.cardId, logModel),
         },
+          h('span', {
+            className: 'dsl-drag-handle',
+            title: t('dragHandle'),
+            'aria-label': t('dragHandle'),
+            'data-dsl-drag-handle': 'true',
+            onMouseDown: event => {
+              event.preventDefault();
+              event.stopPropagation();
+              beginReorderDrag(event, card.sessionId ?? card.cardId, logModel);
+            },
+            onClick: event => event.stopPropagation(),
+          }, '⠿'),
           h('span', {
             className: `dsl-dot ${dotClassForState(card.state)}`,
             title: stateLabel,
@@ -12697,26 +12726,13 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       if (typeof document === 'undefined') return;
       if (event === null || typeof event !== 'object') return;
       if (event.button !== undefined && event.button !== 0) return;
-      const element = event.currentTarget;
+      const startElement = event.currentTarget;
+      const element = startElement !== null && typeof startElement?.closest === 'function'
+        ? (startElement.closest('[data-dsl-session-id]') ?? startElement)
+        : startElement;
       if (element === null || element === undefined || typeof element.classList?.add !== 'function') return;
-      const startX = Number.isFinite(event.clientX) ? event.clientX : 0;
-      const startY = Number.isFinite(event.clientY) ? event.clientY : 0;
-      let dragging = false;
-      let timer = null;
-      const removeListeners = () => {
-        document.removeEventListener('pointermove', onMove);
-        document.removeEventListener('pointerup', onUp);
-        if (timer !== null) clearTimeout(timer);
-        timer = null;
-      };
+      element.classList.add('dsl-dragging');
       const onMove = (moveEvent) => {
-        if (!dragging) {
-          if (Math.abs((moveEvent.clientX ?? startX) - startX) > 6
-            || Math.abs((moveEvent.clientY ?? startY) - startY) > 6) {
-            removeListeners();
-          }
-          return;
-        }
         const hit = typeof document.elementFromPoint === 'function'
           ? document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)
           : null;
@@ -12729,17 +12745,12 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         }
       };
       const onUp = () => {
-        if (dragging) {
-          reorderClickSuppressed = true;
-          element.classList.remove('dsl-dragging');
-          setTimeout(() => { reorderClickSuppressed = false; }, 0);
-        }
-        removeListeners();
+        reorderClickSuppressed = true;
+        element.classList.remove('dsl-dragging');
+        setTimeout(() => { reorderClickSuppressed = false; }, 0);
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
       };
-      timer = setTimeout(() => {
-        dragging = true;
-        element.classList.add('dsl-dragging');
-      }, 350);
       document.addEventListener('pointermove', onMove);
       document.addEventListener('pointerup', onUp);
     }
@@ -12921,8 +12932,19 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             if (reorderClickSuppressed) return;
             logModel.toggleSession(card.cardId);
           },
-          onPointerDown: event => beginReorderDrag(event, card.sessionId ?? card.cardId, logModel),
         },
+          h('span', {
+            className: 'dsl-drag-handle',
+            title: t('dragHandle'),
+            'aria-label': t('dragHandle'),
+            'data-dsl-drag-handle': 'true',
+            onMouseDown: event => {
+              event.preventDefault();
+              event.stopPropagation();
+              beginReorderDrag(event, card.sessionId ?? card.cardId, logModel);
+            },
+            onClick: event => event.stopPropagation(),
+          }, '⠿'),
           h('span', {
             className: `dsl-dot ${dotClassForState(card.state)}`,
             title: stateLabel,
@@ -13307,12 +13329,12 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               tabIndex: active ? 0 : -1,
               'aria-selected': active ? 'true' : 'false',
               'data-dsl-tab': session.id,
+              'data-dsl-session-id': session.id,
               'data-dsl-transport': session.transport,
               onClick: () => {
                 if (reorderClickSuppressed) return;
                 logModel.activateSession(session.id);
               },
-              onPointerDown: event => beginReorderDrag(event, session.id, logModel),
               onKeyDown: event => {
                 if (event.target !== event.currentTarget) return;
                 if (event.key === 'Enter' || event.key === ' ') {
@@ -13321,6 +13343,18 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                 }
               },
             },
+              h('span', {
+                className: 'dsl-drag-handle',
+                title: t('dragHandle'),
+                'aria-label': t('dragHandle'),
+                'data-dsl-drag-handle': 'true',
+                onMouseDown: event => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  beginReorderDrag(event, session.id, logModel);
+                },
+                onClick: event => event.stopPropagation(),
+              }, '⠿'),
               h('span', { className: `dsl-dot ${dotClassForState(session.state)}` }),
               h('span', { className: 'dsl-tab-port' }, session.path),
               h('span', { className: 'dsl-tab-name' }, name),

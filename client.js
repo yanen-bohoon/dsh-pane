@@ -13441,7 +13441,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               'data-dsl-session-id': session.id,
               'data-dsl-transport': session.transport,
               onClick: () => {
-                if (reorderClickSuppressed) return;
                 logModel.activateSession(session.id);
               },
               onKeyDown: event => {

@@ -1,12 +1,12 @@
 const DEFAULT_BAUD_RATE = 115200;
-const ACTIONS = ['open', 'close', 'status', 'list', 'wait-online'];
+const ACTIONS = ['open', 'close', 'status', 'list', 'wait-online', 'write'];
 const KINDS = ['native', 'bridge', 'unknown'];
 const PRESENCE_POLICIES = ['strict', 'intermittent'];
 const DEFAULT_WAIT_ONLINE_MS = 60000;
 const MIN_WAIT_ONLINE_MS = 1000;
 const MAX_WAIT_ONLINE_MS = 2 * 60 * 60 * 1000;
 
-const TOOL_DESCRIPTION = 'Connect, disconnect, wait for, or inspect Serial Log sessions. AI has the same serial-session connection privileges as the human panel: open and close use the same single SerialLogService and shared log buffer, with no human-only gate. An intermittent device (a sender that sleeps and disappears from USB) is opened with presencePolicy=intermittent plus a stableId; when it is offline the session is a preserved waiting-device session instead of an error, and wait-online waits for the next wake-up. Opening a port does not require DSH approval.';
+const TOOL_DESCRIPTION = 'Connect, disconnect, wait for, inspect, or write to Serial Log sessions. AI has the same serial-session privileges as the human panel: open, close and write use the same single SerialLogService and shared log buffer, with no human-only gate. An intermittent device (a sender that sleeps and disappears from USB) is opened with presencePolicy=intermittent plus a stableId; when it is offline the session is a preserved waiting-device session instead of an error, and wait-online waits for the next wake-up. Opening a port does not require DSH approval.';
 
 const PARAMETERS = {
   type: 'object',
@@ -16,7 +16,7 @@ const PARAMETERS = {
     action: {
       type: 'string',
       enum: ACTIONS,
-      description: 'open creates a serial session (multiple ports may stay open at once); close disconnects the given sessionId or the most recent session; status returns the active session or null; list returns every session; wait-online waits for an intermittent device to come online.',
+      description: 'open creates a serial session (multiple ports may stay open at once); close disconnects the given sessionId or the most recent session; status returns the active session or null; list returns every session; wait-online waits for an intermittent device to come online; write sends data through an existing session as source=agent.',
     },
     portPath: {
       type: 'string',
@@ -62,7 +62,17 @@ const PARAMETERS = {
     },
     sessionId: {
       type: 'string',
-      description: 'Optional session id to target with wait-online.',
+      description: 'Optional session id to target with wait-online or write.',
+    },
+    data: {
+      type: 'string',
+      description: 'Data to send with action=write. Text by default, or hex bytes when encoding=hex.',
+    },
+    encoding: {
+      type: 'string',
+      enum: ['text', 'hex'],
+      default: 'text',
+      description: 'How to interpret data for action=write. Defaults to text (UTF-8).',
     },
     timeoutMs: {
       type: 'integer',
@@ -165,6 +175,24 @@ function parseArgs(args = {}) {
     }
   }
 
+  let data;
+  let encoding = 'text';
+  if (args.action === 'write') {
+    if (typeof args.data !== 'string' || args.data.length === 0) {
+      return { ok: false, result: failure('session/validation-failed', 'write requires a non-empty data string') };
+    }
+    data = args.data;
+    if (args.encoding !== undefined) {
+      if (args.encoding !== 'text' && args.encoding !== 'hex') {
+        return { ok: false, result: failure('session/validation-failed', 'encoding must be text or hex') };
+      }
+      encoding = args.encoding;
+    }
+    if (encoding === 'hex' && !/^([0-9a-fA-F]{2})+$/.test(data.replace(/\s+/g, ''))) {
+      return { ok: false, result: failure('session/validation-failed', 'hex data must be an even number of hex digits') };
+    }
+  }
+
   return {
     ok: true,
     value: {
@@ -180,6 +208,8 @@ function parseArgs(args = {}) {
       waitForDeviceMs: args.waitForDeviceMs,
       sessionId: typeof args.sessionId === 'string' && args.sessionId.trim() !== '' ? args.sessionId.trim() : undefined,
       timeoutMs,
+      data,
+      encoding,
     },
   };
 }
@@ -368,6 +398,39 @@ export function createSerialSessionTool({ service } = {}) {
           return { ok: true, action: 'open', session: sessionInfo(session) };
         } catch (error) {
           return failure(serviceErrorCode(error, 'session/open-failed'), error instanceof Error ? error.message : String(error));
+        }
+      }
+
+      if (values.action === 'write') {
+        const target = findTargetSession({ service, values });
+        if (target === null) {
+          return failure('session/not-found', values.sessionId !== undefined
+            ? `No serial session ${values.sessionId}`
+            : 'No active serial session');
+        }
+        if (typeof target.write !== 'function') {
+          return failure('session/unavailable', 'Serial session cannot write');
+        }
+        let buffer;
+        if (values.encoding === 'hex') {
+          buffer = Buffer.from(values.data.replace(/\s+/g, ''), 'hex');
+        } else {
+          buffer = Buffer.from(values.data, 'utf8');
+        }
+        try {
+          const result = await target.write(buffer, { source: 'agent' });
+          return {
+            ok: true,
+            action: 'write',
+            session: sessionInfo(target),
+            bytesWritten: result?.bytesWritten ?? buffer.length,
+          };
+        } catch (error) {
+          return failure(
+            serviceErrorCode(error, 'session/write-failed'),
+            error instanceof Error ? error.message : String(error),
+            { session: sessionInfo(target) },
+          );
         }
       }
 

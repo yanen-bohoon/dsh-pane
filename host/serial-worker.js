@@ -164,13 +164,13 @@ process.on('message', (message) => {
       return;
     }
     try {
+      // Acknowledge as soon as the OS accepts the bytes. Waiting for the
+      // drain callback hangs forever on some USB CDC devices (notably the
+      // ESP32 USB Serial/JTAG), even though the write is queued correctly.
       port.write(buffer, (error) => {
-        send({
-          type: 'write-result',
-          id,
-          ...error ? { error: errorPayload(error) } : { bytesWritten: buffer.length },
-        });
+        if (error) send({ type: 'write-error', id, error: errorPayload(error) });
       });
+      send({ type: 'write-result', id, bytesWritten: buffer.length });
     } catch (error) {
       send({ type: 'write-result', id, error: errorPayload(error) });
     }

@@ -17,6 +17,8 @@
 
 v0.1 的 AI 工具只读，不提供打开/关闭/重连/写入串口的 action；硬件控制仍由人类完成。完整日志不写入 DSH Session log，工具只返回必要片段。
 
+> 2026-12-07 扩展：按用户要求新增 `serial_session write`（复用已有会话、`source: 'agent'`、无审批），`serial_log` 本身仍保持只读；见 `issues/0032-serial-agent-write.md`。
+
 ## User stories
 
 Covers 51–56.

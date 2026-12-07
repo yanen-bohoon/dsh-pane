@@ -58,7 +58,7 @@ Port discovery reads local device metadata through the operating system's serial
 
 ## AI boundary
 
-The `serial_log` tool is read-only: it never opens, closes, reconnects, or writes a serial port. It returns bounded excerpts with session/port/time-range/truncated/dropped metadata; the full log stays in the plugin buffer. Hardware connection remains a human action in the panel.
+The `serial_log` tool is read-only: it never opens, closes, reconnects, or writes a serial port. It returns bounded excerpts with session/port/time-range/truncated/dropped metadata; the full log stays in the plugin buffer. Writing is a separate `serial_session` action: it reuses an existing session (never opens a port), records `source: 'agent'`, and is visible to the human in the shared buffer. Hardware connection and flashing remain shared human/AI actions through `serial_session open` and `serial_flash`.
 
 `serial_flash` can prepare a probe/plan, and `flash`/`erase` run directly with the same rights as a human; there is no approval prompt. The Host temporarily suspends the same logical session, streams esptool output into the same log buffer with a `flash` source marker, and resumes the session in a `finally` path. The human panel stays open and observes the same session throughout; AI and human read the same buffer. AI never opens a separate COM port.
 
@@ -136,7 +136,7 @@ IO 工作台是一个 DSH bundle：它在右侧栏添加「IO 工作台」标签
 
 ## AI 边界
 
-`serial_log` 工具是只读的：不会打开、关闭、重连或写入串口。它返回有界片段，并携带会话/端口/时间范围/截断/丢弃信息；完整日志留在插件缓冲区。硬件连接仍由人类在面板中操作。
+`serial_log` 工具是只读的：不会打开、关闭、重连或写入串口。它返回有界片段，并携带会话/端口/时间范围/截断/丢弃信息；完整日志留在插件缓冲区。写串口是独立的 `serial_session write` 动作：复用已有会话（不会新开端口），记录 `source: 'agent'`，人类在同一缓冲区可见。连接与烧录仍是人类/AI 共用的 `serial_session open` 和 `serial_flash`。
 
 `serial_flash` 可以生成探测/烧录计划；`flash`/`erase` 与人类同权直接执行，没有审批弹窗。Host 临时挂起同一个逻辑会话，把 esptool 输出以 `flash` 来源写回同一日志缓冲区，并在 `finally` 中恢复会话；人类面板全程保持打开并观察同一会话，AI 和人类读取同一缓冲区。AI 不另开 COM 口。
 

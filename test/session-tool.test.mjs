@@ -146,3 +146,49 @@ test('serial_session registration is optional and uses the expected effect label
   assert.doesNotThrow(() => registerSerialSessionTool({ inject() {} }, {}));
   assert.doesNotThrow(() => registerSerialSessionTool({}, {}));
 });
+
+test('serial_session write reuses the active session as source=agent', async () => {
+  const writes = [];
+  const service = {
+    getActiveSession: () => ({
+      getInfo: () => ({ id: 'session-1', path: 'COM18' }),
+      write: async (data, options) => {
+        writes.push([Buffer.from(data).toString('utf8'), options]);
+        return { bytesWritten: data.length };
+      },
+    }),
+  };
+  const tool = createSerialSessionTool({ service });
+
+  const result = await tool.execute({ action: 'write', data: 'test\r\n' }, {});
+  assert.equal(result.ok, true);
+  assert.equal(result.action, 'write');
+  assert.equal(result.bytesWritten, 6);
+  assert.deepEqual(writes, [['test\r\n', { source: 'agent' }]]);
+});
+
+test('serial_session write accepts hex and rejects malformed hex', async () => {
+  const writes = [];
+  const service = {
+    getActiveSession: () => ({
+      getInfo: () => ({ id: 'session-1' }),
+      write: async (data) => {
+        writes.push(Buffer.from(data).toString('hex'));
+        return { bytesWritten: data.length };
+      },
+    }),
+  };
+  const tool = createSerialSessionTool({ service });
+
+  const ok = await tool.execute({ action: 'write', data: '01 0A ff', encoding: 'hex' }, {});
+  assert.equal(ok.ok, true);
+  assert.deepEqual(writes, ['010aff']);
+
+  const bad = await tool.execute({ action: 'write', data: 'xyz', encoding: 'hex' }, {});
+  assert.equal(bad.ok, false);
+  assert.equal(bad.error.code, 'session/validation-failed');
+
+  const missing = await tool.execute({ action: 'write' }, {});
+  assert.equal(missing.ok, false);
+  assert.equal(missing.error.code, 'session/validation-failed');
+});

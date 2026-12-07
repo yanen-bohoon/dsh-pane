@@ -428,6 +428,18 @@ export class SerialLogModel {
       }
     }
     return [...devices.values()]
+      .map((entry) => {
+        const ports = Array.isArray(this.#portModel?.getSnapshot?.()?.ports)
+          ? this.#portModel.getSnapshot().ports
+          : [];
+        const port = ports.find((item) => (entry.stableId && item.stableId === entry.stableId)
+          || (entry.path && item.path === entry.path)) ?? null;
+        return Object.freeze({
+          ...entry,
+          currentPath: port?.path ?? entry.path,
+          inUse: port?.inUse === true,
+        });
+      })
       .sort((left, right) => (right.lastUsedAt ?? 0) - (left.lastUsedAt ?? 0));
   }
 

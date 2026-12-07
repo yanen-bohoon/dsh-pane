@@ -573,6 +573,24 @@ test('session/open Fetch route dispatches the short session/open endpoint', asyn
   });
 });
 
+test('ports/list marks a port in use only while a serial session holds it', async () => {
+  const makeHandler = (state) => createSerialLogRpcHandler({
+    catalog: { list: async () => PORTS },
+    service: {
+      listSessions: () => [
+        { id: 's1', transport: 'serial', path: PORTS[0].path, state },
+        { id: 's2', transport: 'ssh', path: PORTS[0].path, state: 'connected' },
+      ],
+    },
+  });
+
+  const busy = await makeHandler('connected')('ports/list', {}, undefined, {});
+  assert.equal(busy.value.ports[0].inUse, true);
+
+  const idle = await makeHandler('waiting-device')('ports/list', {}, undefined, {});
+  assert.equal(idle.value.ports[0].inUse, false, 'waiting-device and ssh sessions hold no port');
+});
+
 test('the Fetch route accepts a client-request envelope and returns a server-response envelope', async () => {
   const handler = createSerialLogRpcHandler({
     catalog: { list: async () => PORTS },

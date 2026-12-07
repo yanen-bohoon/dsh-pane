@@ -699,7 +699,24 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
         if (catalog === undefined) return failure(LIST_FAILED, 'No port catalog is available');
         try {
           const ports = await catalog.list({ signal, peer });
-          return { ok: true, value: { ports } };
+          if (typeof service?.listSessions !== 'function') {
+            return { ok: true, value: { ports } };
+          }
+          // Occupancy is a Host fact: a COM port is busy when an open serial
+          // session actually holds it. Presence-only states do not hold a port.
+          const holdingStates = new Set(['connected', 'connecting', 'flashing', 'resuming']);
+          const busyPaths = new Set(
+            service.listSessions()
+              .filter((info) => info && info.transport !== 'ssh' && holdingStates.has(info.state))
+              .map((info) => info.path)
+              .filter((path) => typeof path === 'string' && path !== ''),
+          );
+          return {
+            ok: true,
+            value: {
+              ports: ports.map((port) => ({ ...port, inUse: busyPaths.has(port.path) })),
+            },
+          };
         } catch (error) {
           return failure(LIST_FAILED, errorMessage(error));
         }

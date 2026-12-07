@@ -20,6 +20,7 @@ export function normalizePort(port) {
         kind: port.kind === 'native' || port.kind === 'bridge' ? port.kind : 'unknown',
         chip: textValue(port.chip),
         stableId,
+        inUse: port.inUse === true,
       });
     }
 

@@ -1444,6 +1444,7 @@ window.__ModuleLoader__.load({
             kind: port.kind === 'native' || port.kind === 'bridge' ? port.kind : 'unknown',
             chip: textValue(port.chip),
             stableId,
+            inUse: port.inUse === true,
           });
         }
 
@@ -2971,6 +2972,18 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           }
         }
         return [...devices.values()]
+          .map((entry) => {
+            const ports = Array.isArray(this.#portModel?.getSnapshot?.()?.ports)
+              ? this.#portModel.getSnapshot().ports
+              : [];
+            const port = ports.find((item) => (entry.stableId && item.stableId === entry.stableId)
+              || (entry.path && item.path === entry.path)) ?? null;
+            return Object.freeze({
+              ...entry,
+              currentPath: port?.path ?? entry.path,
+              inUse: port?.inUse === true,
+            });
+          })
           .sort((left, right) => (right.lastUsedAt ?? 0) - (left.lastUsedAt ?? 0));
       }
 
@@ -12748,30 +12761,19 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               reusableDevices.map(entry => {
                 const endpoint = entry.transport === 'ssh'
                   ? `${entry.user}@${entry.host}:${entry.port}`
-                  : (entry.path || entry.stableId);
+                  : (entry.currentPath || entry.stableId);
                 const deviceTitle = entry.transport === 'ssh'
                   ? (entry.deviceLabel || endpoint)
                   : deviceTitleForSerial(entry);
-                // Serial ports are exclusive: only a session that still has a
-                // visible rail card and holds the port counts as connected.
-                const LIVE_SERIAL_STATES = ['connected', 'connecting', 'flashing', 'resuming'];
-                const visibleSessionIds = new Set((Array.isArray(snapshot.sessionCards) ? snapshot.sessionCards : [])
-                  .map(card => card.sessionId)
-                  .filter(id => typeof id === 'string'));
-                const liveSerial = entry.transport === 'ssh'
-                  ? null
-                  : (Array.isArray(snapshot.sessions) ? snapshot.sessions : []).find(session =>
-                    session.transport !== 'ssh'
-                    && visibleSessionIds.has(session.id)
-                    && LIVE_SERIAL_STATES.includes(session.state)
-                    && ((entry.stableId && session.stableId === entry.stableId)
-                      || (entry.path && session.path === entry.path)));
+                // Occupancy comes from the Host port snapshot (port.inUse):
+                // a COM port is busy only while a session actually holds it.
+                const busy = entry.transport !== 'ssh' && entry.inUse === true;
                 return h('div', {
                   key: entry.key,
                   className: 'dsl-reusable-item',
                   'data-dsl-reusable-key': entry.key,
                   'data-dsl-history-key': entry.key,
-                  'data-dsl-reusable-connected': liveSerial !== null ? 'true' : undefined,
+                  'data-dsl-reusable-connected': busy ? 'true' : undefined,
                 },
                   h('div', { className: 'dsl-reusable-main' },
                     h('b', null, deviceTitle),
@@ -12784,18 +12786,10 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                       type: 'button',
                       className: 'dsl-btn',
                       'data-dsl-action': 'reusable-connect',
-                      disabled: liveSerial !== null,
-                      'aria-disabled': liveSerial !== null ? 'true' : undefined,
+                      disabled: busy,
+                      'aria-disabled': busy ? 'true' : undefined,
                       onClick: () => { void logModel.startHistorySession(entry.key); },
-                    }, liveSerial !== null ? t('stateConnected') : t('connectDevice')),
-                    liveSerial !== null
-                      ? h('button', {
-                        type: 'button',
-                        className: 'dsl-btn',
-                        'data-dsl-action': 'reusable-disconnect',
-                        onClick: () => { void logModel.closeSession(liveSerial.id); },
-                      }, t('disconnect'))
-                      : null,
+                    }, busy ? t('stateConnected') : t('connectDevice')),
                     h('button', {
                       type: 'button',
                       className: 'dsl-btn',

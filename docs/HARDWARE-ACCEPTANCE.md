@@ -75,7 +75,7 @@ Agent `ssh_terminal` was accepted separately on 2026-12-05, before this matrix c
 | Terminal search | open, match count, next/previous | PASS (2026-12-07) | Ctrl+Shift+F opens the search box with match navigation |
 | Copy / paste | selection copy, right-click paste, no implicit Enter | PASS (2026-12-07) | selection copies on mouseup; right-click pastes without an implicit Enter; pasted text now gets the human amber highlight again |
 | Themes | terminal colours readable in light and dark | PASS (2026-12-06) | light/dark switch recolours the terminal; text stays readable |
-| Device management | connect + delete text buttons on every row; the row body is not clickable | FIXED (pending re-test) | the rail section is 设备管理; every row has 连接 / 删除 buttons; the body no longer opens anything |
+| Device management | connect + delete text buttons on every row; the row body is not clickable; busy COM ports show 已连接 and disable connect | FIXED (pending re-test) | occupancy is a Host fact: `ports/list` marks each port `inUse` while a serial session actually holds it; the rail reads that flag |
 | Shell exit | typing `exit` ends the session without an error banner | FIXED (pending re-test) | exit codes 0 and 127 (the Windows OpenSSH bare-`exit` value) are a clean close; other codes stay errors |
 | Managed key bootstrap | generate Ed25519, install `authorized_keys`, verify | PASS (2026-12-06) | first-connect bootstrap completed and the session connected |
 | askpass password | in-memory only, never written to settings or logs | PASS (2026-12-06) | password used once for the session; not present in settings or logs |

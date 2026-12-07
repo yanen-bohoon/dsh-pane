@@ -37,6 +37,27 @@ export function errorMessage(error) {
 }
 
 /**
+ * A failed operation result.
+ *
+ * `options.details` is the service error's own detail payload and stays inside
+ * `error`; every other key lands on the result itself, which is where a surface
+ * reports the session or state a caller needs in order to react. `details` is
+ * omitted rather than sent as `{}` when the error carries none, so a caller can
+ * tell "no details" from "empty details".
+ *
+ * @param {string} code
+ * @param {string} message
+ * @param {{ details?: object, [extra: string]: unknown }} [options]
+ * @returns {{ ok: false, error: { code: string, message: string, details?: object } }}
+ */
+export function failure(code, message, options = {}) {
+  const { details, ...extra } = options ?? {};
+  const error = { code, message };
+  if (details !== null && typeof details === 'object') error.details = details;
+  return { ok: false, error, ...extra };
+}
+
+/**
  * The error's own domain code when it has one, otherwise `fallback`.
  *
  * @param {{ code?: unknown } | null | undefined} error

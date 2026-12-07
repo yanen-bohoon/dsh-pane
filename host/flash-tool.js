@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
-import { sessionState } from './operation-result.js';
+import { failure, sessionState } from './operation-result.js';
 
 const DEFAULT_BAUD_RATE = 115200;
 const DEFAULT_TIMEOUT_MS = 60000;
@@ -83,14 +83,6 @@ const OUTPUT_SCHEMA = {
   additionalProperties: true,
   properties: {},
 };
-
-function failure(code, message, extra = {}) {
-  return {
-    ok: false,
-    error: { code, message },
-    ...extra,
-  };
-}
 
 function invalidArguments(message) {
   return failure('flash/invalid-plan', message);

@@ -1,5 +1,5 @@
 import { normalizeLevel, parseEspLogLine } from './esp-log.js';
-import { sessionInfo, sessionState, sessionStats, snapshotOf } from './operation-result.js';
+import { failure, sessionInfo, sessionState, sessionStats, snapshotOf } from './operation-result.js';
 
 const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
@@ -62,13 +62,6 @@ const OUTPUT_SCHEMA = {
   additionalProperties: true,
   properties: {},
 };
-
-function failure(code, message) {
-  return {
-    ok: false,
-    error: { code, message },
-  };
-}
 
 function noSession() {
   return failure('session/not-found', NO_SESSION_MESSAGE);

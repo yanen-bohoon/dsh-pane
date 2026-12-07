@@ -1,5 +1,6 @@
 import {
   executionSessionMeta,
+  failure,
   serviceErrorCode,
   sessionInfo,
   sessionState,
@@ -95,10 +96,6 @@ const OUTPUT_SCHEMA = {
   additionalProperties: true,
   properties: {},
 };
-
-function failure(code, message, extra = {}) {
-  return { ok: false, error: { code, message }, ...extra };
-}
 
 function normalizeReconnectDelays(value) {
   if (!Array.isArray(value) || value.length === 0) return null;

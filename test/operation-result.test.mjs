@@ -4,6 +4,7 @@ import {
   SERVICE_ERROR_PREFIXES,
   errorMessage,
   executionSessionMeta,
+  failure,
   serviceErrorCode,
   sessionInfo,
   sessionState,
@@ -92,6 +93,42 @@ test('errorMessage: reads a thrown value without assuming it is an Error', () =>
   assert.equal(errorMessage(new Error('boom')), 'boom');
   assert.equal(errorMessage('plain'), 'plain');
   assert.equal(errorMessage(undefined), 'undefined');
+});
+
+test('failure: the bare envelope has no details key', () => {
+  const result = failure('session/not-found', 'nothing is open');
+
+  assert.deepEqual(result, { ok: false, error: { code: 'session/not-found', message: 'nothing is open' } });
+  assert.equal('details' in result.error, false);
+});
+
+test('failure: details stay inside the error, everything else lands on the result', () => {
+  const withDetails = failure('terminal/busy', 'busy', { details: { queueLength: 2 } });
+  assert.deepEqual(withDetails.error, { code: 'terminal/busy', message: 'busy', details: { queueLength: 2 } });
+  assert.equal('queueLength' in withDetails, false);
+
+  const withExtra = failure('device/offline', 'offline', { state: 'waiting-device', session: { id: 's1' } });
+  assert.deepEqual(withExtra, {
+    ok: false,
+    error: { code: 'device/offline', message: 'offline' },
+    state: 'waiting-device',
+    session: { id: 's1' },
+  });
+  assert.equal('details' in withExtra.error, false);
+
+  const both = failure('device/timeout', 'timed out', { details: { elapsedMs: 10 }, state: 'error' });
+  assert.deepEqual(both, {
+    ok: false,
+    error: { code: 'device/timeout', message: 'timed out', details: { elapsedMs: 10 } },
+    state: 'error',
+  });
+});
+
+test('failure: a non-object details value is dropped instead of serialised', () => {
+  for (const details of [undefined, null, 'text', 42, true]) {
+    const result = failure('ssh/wait-failed', 'failed', { details });
+    assert.equal('details' in result.error, false, String(details));
+  }
 });
 
 test('ssh_terminal: a device/ code from the service reaches the caller', async () => {

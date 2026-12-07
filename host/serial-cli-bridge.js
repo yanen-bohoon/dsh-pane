@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { sessionInfo } from './operation-result.js';
+import { failure, sessionInfo } from './operation-result.js';
 
 export const CLI_DISCOVERY_FILE = path.join(os.tmpdir(), 'dsh-serial-log-cli.json');
 
@@ -49,10 +49,6 @@ function readBody(request) {
     request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     request.on('error', reject);
   });
-}
-
-function failure(code, message) {
-  return { ok: false, error: { code, message } };
 }
 
 /**

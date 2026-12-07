@@ -3,6 +3,7 @@ import { execCommand, isValidRegexSource, waitForTerminal } from './terminal-wai
 import { KEY_NAMES, normalizeKeyName } from './terminal-keys.js';
 import {
   executionSessionMeta,
+  failure,
   serviceErrorCode,
   sessionInfo,
   sessionState,
@@ -166,17 +167,6 @@ const OUTPUT_SCHEMA = {
   additionalProperties: true,
   properties: {},
 };
-
-function failure(code, message, details = undefined) {
-  return {
-    ok: false,
-    error: {
-      code,
-      message,
-      ...details !== null && typeof details === 'object' ? { details } : {},
-    },
-  };
-}
 
 function invalidArguments(message) {
   return failure('tool/invalid-arguments', message);
@@ -823,7 +813,7 @@ function operationFailure(error, fallback, session, values) {
   const result = failure(
     serviceErrorCode(error, fallback),
     error instanceof Error ? error.message : String(error),
-    error?.details,
+    { details: error?.details },
   );
   if (typeof values?.action === 'string') result.action = values.action;
   if (result.error?.code === 'terminal/busy') {

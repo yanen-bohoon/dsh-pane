@@ -1,5 +1,5 @@
 import { normalizeSshOptions } from './ssh-session.js';
-import { errorMessage, serviceErrorCode, sessionInfo } from './operation-result.js';
+import { errorMessage, failure, serviceErrorCode, sessionInfo } from './operation-result.js';
 
 const LIST_FAILED = 'port/list-failed';
 const OPEN_FAILED = 'session/open-failed';
@@ -135,17 +135,6 @@ export const SERIAL_LOG_ROUTES = Object.freeze([
     endpoint: 'flash/approval',
   }),
 ]);
-
-function failure(code, message) {
-  return {
-    ok: false,
-    error: {
-      code,
-      message,
-      details: {},
-    },
-  };
-}
 
 function invalidRequestResponse(rpcId) {
   return Response.json({

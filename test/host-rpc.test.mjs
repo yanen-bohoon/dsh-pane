@@ -62,7 +62,7 @@ test('ports/list converts catalog failures into port/list-failed', async () => {
   assert.equal(result.ok, false);
   assert.equal(result.error.code, 'port/list-failed');
   assert.equal(result.error.message, 'access denied');
-  assert.deepEqual(result.error.details, {});
+  assert.equal('details' in result.error, false);
 });
 
 test('unknown endpoints return serialLog/unknown-endpoint without touching the catalog', async () => {
@@ -80,7 +80,7 @@ test('unknown endpoints return serialLog/unknown-endpoint without touching the c
 
   assert.equal(result.ok, false);
   assert.equal(result.error.code, 'serialLog/unknown-endpoint');
-  assert.deepEqual(result.error.details, {});
+  assert.equal('details' in result.error, false);
   assert.equal(called, false);
 });
 
@@ -648,7 +648,6 @@ test('the Fetch route rejects malformed and mismatched client-request envelopes 
       error: {
         code: 'gateway/bad-request',
         message: 'invalid client-request message',
-        details: {},
       },
     },
   });

@@ -95,7 +95,7 @@ IO 工作台是一个 DSH bundle：它在右侧栏添加「IO 工作台」标签
 - 多个并发串口会话，每个会话有独立日志、标签、数据流和 pane 操作条；
 - 5–8 数据位、无/偶/奇校验、1–2 停止位、无/RTS-CTS 流控，以及可配置 DTR/RTS；默认保持低电平，避免 ESP32 复位；
 - 终端内单行发送栏：文本/HEX、CRLF/LF/CR/无、UTF-8/ASCII、发送历史；另有内联 `❯` 命令行模式；
-- Host 串口发送（`session/write`），TX 行带 human/agent 来源，写回同一共享缓冲区；
+- Host 串口发送（`session/write`），TX 行带 human/agent 来源，写回同一共享缓冲区；会话创建时会从端口目录补全设备身份（`kind`、`chip`，例如 `native` / `ESP32 USB Serial/JTAG`），写入策略据此选择；
 - SSH 远程登录与串口共用同一会话列表、标签和分栏；提供运行时模式开关（`sshTerminalMode`：默认 `terminal`，`legacy` 为旧行日志），切换后在下一次新登录生效，不需要重启 DSH；
 - 终端模式下 SSH 会话由持久终端会话和共享转录支撑；legacy 模式保留 `ssh.exe -tt` 行日志路径及其原有转录行为；
 - AI 与人类同权的 `ssh_terminal` 工具（open/list/snapshot/write/read/wait/interrupt/close）及人类表单使用的 `serialLog/ssh/open`；

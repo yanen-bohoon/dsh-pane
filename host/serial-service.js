@@ -387,11 +387,33 @@ export class SerialLogService {
     }
 
     const sessionId = this.#uniqueSessionId();
+    // Resolve the device identity from the port catalog at creation time so the
+    // session knows whether it is a native USB CDC, a bridge, etc. Callers such
+    // as the CLI may not pass kind; discovery already knows it.
+    let resolvedKind = kind;
+    let resolvedChip;
+    if (hasPath && (resolvedKind === undefined || resolvedKind === 'unknown') && this.catalog !== null) {
+      try {
+        const ports = await this.catalog.list();
+        const match = Array.isArray(ports)
+          ? ports.find((port) => port !== null && typeof port === 'object'
+            && typeof port.path === 'string'
+            && port.path.trim().toUpperCase() === path.trim().toUpperCase())
+          : null;
+        if (match !== null && match !== undefined) {
+          if (typeof match.kind === 'string' && match.kind !== '') resolvedKind = match.kind;
+          if (typeof match.chip === 'string' && match.chip !== '') resolvedChip = match.chip;
+        }
+      } catch {
+        // Catalog failure must not block opening a port; identity stays unknown.
+      }
+    }
     const sessionOptions = {
       id: sessionId,
       path: hasPath ? path : '',
       baudRate,
-      kind,
+      kind: resolvedKind,
+      ...resolvedChip === undefined ? {} : { chip: resolvedChip },
     };
 
     if (stableIdValue !== null) {

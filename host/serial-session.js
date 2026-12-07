@@ -197,6 +197,7 @@ export class SerialSession {
     path,
     baudRate = 115200,
     kind = 'unknown',
+    chip = null,
     dataBits = DEFAULT_DATA_BITS,
     parity = DEFAULT_PARITY,
     stopBits = DEFAULT_STOP_BITS,
@@ -242,6 +243,7 @@ export class SerialSession {
     this.path = hasPath ? path : '';
     this.baudRate = baudRate;
     this.kind = kind;
+    this.chip = typeof chip === 'string' && chip !== '' ? chip : null;
     this.dataBits = normalizeDataBits(dataBits);
     this.parity = normalizeParity(parity);
     this.stopBits = normalizeStopBits(stopBits);
@@ -280,6 +282,8 @@ export class SerialSession {
       dtr: this.dtr,
     };
     if (this.#stableId !== null) info.stableId = this.#stableId;
+    if (typeof this.kind === 'string' && this.kind !== '' && this.kind !== 'unknown') info.kind = this.kind;
+    if (this.chip !== null) info.chip = this.chip;
     if (this.#presencePolicy === 'intermittent' || this.#presencePolicyExplicit) {
       info.presencePolicy = this.#presencePolicy;
     }

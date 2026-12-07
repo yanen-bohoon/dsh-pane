@@ -987,3 +987,23 @@ test('SerialLogService.write serialises concurrent writes to one session', async
   assert.deepEqual(order, ['start:A', 'end:A', 'start:B', 'end:B']);
   service.dispose();
 });
+
+test('SerialLogService.open resolves kind and chip from the port catalog', async () => {
+  const seen = [];
+  const service = new SerialLogService({
+    catalog: {
+      list: async () => [{ path: 'COM18', kind: 'native', chip: 'ESP32 USB Serial/JTAG', stableId: 'usb-303a' }],
+    },
+    createSession: (options) => {
+      seen.push(options);
+      return new FakeSession(options, []);
+    },
+  });
+
+  await service.open({ path: 'COM18', baudRate: 115200 });
+
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].kind, 'native');
+  assert.equal(seen[0].chip, 'ESP32 USB Serial/JTAG');
+  service.dispose();
+});

@@ -1,0 +1,284 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+
+export const CLI_DISCOVERY_FILE = path.join(os.tmpdir(), 'dsh-serial-log-cli.json');
+const MAX_BODY_BYTES = 2 * 1024 * 1024;
+const DEFAULT_TOKEN_HEADER = 'x-serial-log-token';
+
+function sendJson(response, status, payload) {
+  const body = JSON.stringify(payload);
+  response.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': Buffer.byteLength(body),
+    'cache-control': 'no-store',
+  });
+  response.end(body);
+}
+
+function readBody(request) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    request.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY_BYTES) {
+        reject(Object.assign(new Error('request body too large'), { code: 'cli/body-too-large' }));
+        request.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    request.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    request.on('error', reject);
+  });
+}
+
+function sessionInfo(session) {
+  return session !== null && typeof session?.getInfo === 'function' ? session.getInfo() : null;
+}
+
+function failure(code, message) {
+  return { ok: false, error: { code, message } };
+}
+
+/**
+ * Local operation proxy for Agent-written background scripts.
+ *
+ * The plugin owns every serial session; scripts talk to this localhost bridge
+ * instead of opening a COM port themselves. One random token is written to a
+ * per-user discovery file so only local callers that can read it may connect.
+ *
+ * @param {{
+ *   service: object,
+ *   flashTool?: object | null,
+ *   host?: string,
+ *   port?: number,
+ *   token?: string,
+ *   discoveryFile?: string,
+ *   now?: () => number,
+ * }} options
+ */
+export function createSerialCliBridge({
+  service,
+  flashTool = null,
+  host = '127.0.0.1',
+  port = 0,
+  token = randomUUID(),
+  discoveryFile = CLI_DISCOVERY_FILE,
+  now = Date.now,
+} = {}) {
+  if (service === null || typeof service !== 'object') {
+    throw new TypeError('Serial CLI bridge requires the serial service');
+  }
+
+  const server = http.createServer(async (request, response) => {
+    try {
+      const url = new URL(request.url ?? '/', `http://${host}`);
+      if (request.method === 'GET' && url.pathname === '/health') {
+        sendJson(response, 200, { ok: true, pid: process.pid, time: now() });
+        return;
+      }
+      const provided = request.headers[DEFAULT_TOKEN_HEADER] ?? url.searchParams.get('token');
+      if (provided !== token) {
+        sendJson(response, 401, failure('cli/unauthorized', 'missing or invalid CLI token'));
+        return;
+      }
+      if (request.method === 'POST' && url.pathname === '/rpc') {
+        const raw = await readBody(request);
+        let payload;
+        try {
+          payload = raw === '' ? {} : JSON.parse(raw);
+        } catch {
+          sendJson(response, 400, failure('cli/invalid-json', 'request body is not valid JSON'));
+          return;
+        }
+        const result = await handleRpc(payload);
+        sendJson(response, result.ok === false ? 400 : 200, result);
+        return;
+      }
+      if (request.method === 'GET' && url.pathname === '/stream') {
+        handleStream(request, response, url);
+        return;
+      }
+      sendJson(response, 404, failure('cli/not-found', `no route ${request.method} ${url.pathname}`));
+    } catch (error) {
+      try {
+        sendJson(response, 500, failure('cli/failed', error instanceof Error ? error.message : String(error)));
+      } catch {
+        // The socket may already be gone.
+      }
+    }
+  });
+
+  async function handleRpc(payload) {
+    const action = typeof payload?.action === 'string' ? payload.action : '';
+    try {
+      if (action === 'status') {
+        const sessions = typeof service.listSessions === 'function' ? service.listSessions() : [];
+        return { ok: true, action, sessions };
+      }
+      if (action === 'open') {
+        if (typeof service.open !== 'function') return failure('session/unavailable', 'serial service cannot open');
+        const session = await service.open({
+          path: payload.portPath,
+          baudRate: payload.baudRate,
+          dataBits: payload.dataBits,
+          parity: payload.parity,
+          stopBits: payload.stopBits,
+          flow: payload.flow,
+          rts: payload.rts,
+          dtr: payload.dtr,
+          stableId: payload.stableId,
+          presencePolicy: payload.presencePolicy,
+          absenceTimeoutMs: payload.absenceTimeoutMs,
+          reconnectDelaysMs: payload.reconnectDelaysMs,
+          autoReconnect: payload.autoReconnect,
+          origin: 'agent',
+        });
+        return { ok: true, action, session: sessionInfo(session) };
+      }
+      if (action === 'close') {
+        if (typeof service.close !== 'function') return failure('session/unavailable', 'serial service cannot close');
+        const closed = await service.close(payload.sessionId);
+        return closed === false
+          ? failure('session/not-found', `no serial session ${String(payload.sessionId)}`)
+          : { ok: true, action, sessionId: payload.sessionId, closed: true };
+      }
+      if (action === 'read') {
+        const session = typeof service.getSession === 'function' ? service.getSession(payload.sessionId) : null;
+        if (session === null) return failure('session/not-found', `no serial session ${String(payload.sessionId)}`);
+        const snapshot = typeof session.getSnapshot === 'function' ? session.getSnapshot() : null;
+        const lines = Array.isArray(snapshot?.lines) ? snapshot.lines : [];
+        const limit = Number.isInteger(payload.limit) && payload.limit > 0 ? Math.min(payload.limit, 5000) : 200;
+        return {
+          ok: true,
+          action,
+          sessionId: payload.sessionId,
+          totalLines: lines.length,
+          lines: lines.slice(-limit),
+        };
+      }
+      if (action === 'write') {
+        if (typeof service.write !== 'function') return failure('session/unavailable', 'serial service cannot write');
+        const result = await service.write(payload.sessionId, payload.data, {
+          source: payload.source === 'human' ? 'human' : 'agent',
+        });
+        return { ok: true, action, sessionId: payload.sessionId, ...result };
+      }
+      if (action === 'flash') {
+        if (flashTool === null || typeof flashTool.execute !== 'function') {
+          return failure('flash/unavailable', 'flash tool is unavailable');
+        }
+        const result = await flashTool.execute(payload.arguments ?? payload, {});
+        return { ok: result?.ok !== false, action, result };
+      }
+      return failure('cli/invalid-action', `unknown action ${JSON.stringify(action)}`);
+    } catch (error) {
+      return failure(error?.code ?? 'cli/failed', error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  function handleStream(request, response, url) {
+    const sessionId = url.searchParams.get('sessionId') ?? '';
+    const pattern = url.searchParams.get('pattern') ?? '';
+    const matchMode = url.searchParams.get('matchMode') === 'regex' ? 'regex' : 'substring';
+    const timeoutMs = Number(url.searchParams.get('timeoutMs') ?? 0);
+    const maxMatches = Number(url.searchParams.get('maxMatches') ?? 1);
+    if (sessionId === '' || pattern === '') {
+      sendJson(response, 400, failure('cli/invalid-argument', 'stream requires sessionId and pattern'));
+      return;
+    }
+    let matcher;
+    try {
+      matcher = matchMode === 'regex' ? new RegExp(pattern, 'u') : null;
+    } catch (error) {
+      sendJson(response, 400, failure('cli/invalid-pattern', `invalid regex: ${error.message}`));
+      return;
+    }
+
+    response.writeHead(200, {
+      'content-type': 'application/x-ndjson; charset=utf-8',
+      'cache-control': 'no-store',
+      connection: 'keep-alive',
+    });
+    const write = (payload) => {
+      try {
+        response.write(`${JSON.stringify(payload)}\n`);
+      } catch {
+        // The reader may have disconnected.
+      }
+    };
+    // Flush headers immediately so the CLI knows the subscription is live.
+    write({ type: 'ready', sessionId });
+    let matches = 0;
+    let finished = false;
+    const finish = (payload) => {
+      if (finished) return;
+      finished = true;
+      write(payload);
+      cleanup();
+      try {
+        response.end();
+      } catch {}
+    };
+    const onLine = ({ sessionId: id, line }) => {
+      if (id !== sessionId || finished) return;
+      const text = typeof line?.text === 'string' ? line.text : '';
+      const matched = matchMode === 'regex' ? matcher.test(text) : text.includes(pattern);
+      if (!matched) return;
+      matches += 1;
+      write({ type: 'match', sessionId, index: matches, line });
+      if (matches >= (Number.isInteger(maxMatches) && maxMatches > 0 ? maxMatches : 1)) {
+        finish({ type: 'done', sessionId, matches });
+      }
+    };
+    const off = typeof service.onLine === 'function' ? service.onLine(onLine) : null;
+    const timer = Number.isFinite(timeoutMs) && timeoutMs > 0
+      ? setTimeout(() => finish({ type: 'timeout', sessionId, matches }), Math.min(timeoutMs, 7 * 24 * 60 * 60 * 1000))
+      : null;
+    timer?.unref?.();
+    const cleanup = () => {
+      try {
+        off?.();
+      } catch {}
+      if (timer !== null) clearTimeout(timer);
+    };
+    response.on('close', cleanup);
+  }
+
+  const ready = new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, () => {
+      const address = server.address();
+      const actualPort = typeof address === 'object' && address !== null ? address.port : port;
+      const endpoint = `http://${host}:${actualPort}`;
+      // Do not keep a test process (or an unloading Host) alive by the listener.
+      server.unref?.();
+      try {
+        fs.writeFileSync(discoveryFile, JSON.stringify({ url: endpoint, token, pid: process.pid }, null, 2));
+      } catch {
+        // The bridge still works; the caller can pass the URL explicitly.
+      }
+      resolve({ url: endpoint, token });
+    });
+  });
+
+  return {
+    server,
+    ready,
+    get url() {
+      return server.address();
+    },
+    token,
+    discoveryFile,
+    dispose() {
+      try {
+        fs.rmSync(discoveryFile, { force: true });
+      } catch {}
+      return new Promise((resolve) => server.close(() => resolve()));
+    },
+  };
+}

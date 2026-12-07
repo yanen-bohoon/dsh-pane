@@ -2,7 +2,7 @@
 
 Parent plan: [PRD](../PRD.md)
 
-Issues 0001–0013 are implemented; **0011** (HITL hardware acceptance) remains open at **partial acceptance**: on 2026-12-06 Windows 10/11, ESP32-S3 UART bridge and native USB, CP2102, CH340, USB Hub and dark/light themes passed with no open P0/P1; hot-plug/reset/deep-sleep, the 10-minute soak, locale/error-state/clipboard checks are still pending. ESP32-C3, ESP32-S2 and FTDI were removed from the acceptance matrix. **0011 now also carries SSH acceptance**: the agent `ssh_terminal` scope (T0–T13) passed on 2026-12-05 against a Mac production host and a VPS; of the 10 human-UI checks, 4 are confirmed (xterm view, themes, managed-key bootstrap, askpass) and 6 await re-test; copy/paste now uses selection-copy and right-click paste instead of Ctrl+Shift+C/V. **0014** is the SSH terminal-interaction PRD with slices **0015–0024**, all implemented. **0025** is the SSH profile/managed-key lifecycle PRD and supersedes 0021's host-key-change policy; its implementation **0026** (key/profile store) and **0027** (bootstrap/integration) is complete. **0028** deepens the flash path: `SerialLogService.withFlashSuspended` now owns the suspend/resume protocol, removing two hand-written copies from `flash-tool.js`. **0029** makes `host/esp-log.js` the single ESP-IDF parser, generated into `client.js` with a drift test. **0030** splits the Client state layer into `client-src/` sources generated into `client.js`: all six state classes (viewport, stores, `SerialLogModel`, `SshTerminalModel`) now live in real modules with direct-import tests. **0031** makes `host/terminal-keys.js` the single key table, generated into `client.js`. **0032** adds `serial_watch`（串口输出流上的长期后台订阅）: `SerialLogService.onLine` + `SerialWatchService` + the `serial_watch` tool, one active watch per serial session and at most four per DSH session; `serial_session.open` now allows multiple active sessions. `dshSessionId` is resolved from `exec.agent.id` (DSH 0.2.2 has no `exec.dshSessionId`), and `notify` defaults to followup when a session is known. `npm test` passes 596/596.
+Issues 0001–0013 are implemented; **0011** (HITL hardware acceptance) remains open at **partial acceptance**: on 2026-12-06 Windows 10/11, ESP32-S3 UART bridge and native USB, CP2102, CH340, USB Hub and dark/light themes passed with no open P0/P1; hot-plug/reset/deep-sleep, the 10-minute soak, locale/error-state/clipboard checks are still pending. ESP32-C3, ESP32-S2 and FTDI were removed from the acceptance matrix. **0011 now also carries SSH acceptance**: the agent `ssh_terminal` scope (T0–T13) passed on 2026-12-05 against a Mac production host and a VPS; of the 10 human-UI checks, 4 are confirmed (xterm view, themes, managed-key bootstrap, askpass) and 6 await re-test; copy/paste now uses selection-copy and right-click paste instead of Ctrl+Shift+C/V. **0014** is the SSH terminal-interaction PRD with slices **0015–0024**, all implemented. **0025** is the SSH profile/managed-key lifecycle PRD and supersedes 0021's host-key-change policy; its implementation **0026** (key/profile store) and **0027** (bootstrap/integration) is complete. **0028** deepens the flash path: `SerialLogService.withFlashSuspended` now owns the suspend/resume protocol, removing two hand-written copies from `flash-tool.js`. **0029** makes `host/esp-log.js` the single ESP-IDF parser, generated into `client.js` with a drift test. **0030** splits the Client state layer into `client-src/` sources generated into `client.js`: all six state classes (viewport, stores, `SerialLogModel`, `SshTerminalModel`) now live in real modules with direct-import tests. **0031** makes `host/terminal-keys.js` the single key table, generated into `client.js`. **0032** turns the plugin into a **serial operation proxy**: COM18/COM19 and every session stay inside the Host, `host/serial-cli-bridge.js` exposes a token-guarded localhost JSON-RPC endpoint, and `scripts/serial-cli.mjs` gives Agent-written background scripts `status/open/close/read/write/tail/flash` without ever opening a COM port. `serial_watch` and the agents/followup notification path were removed; DSH jobs own task notification. `serial_session.open` allows multiple active sessions and per-session writes are serialised. `npm test` passes 580/580.
 
 | # | Issue | Type | Blocked by |
 |---|---|---|---|
@@ -37,7 +37,7 @@ Issues 0001–0013 are implemented; **0011** (HITL hardware acceptance) remains 
 | 0029 | [ESP-IDF 解析单一源：Host 与 Client 共用一份实现](0029-esp-log-single-source.md) | AFK | 0008 |
 | 0030 | [Client 状态层拆分（S1：管线 + SshTerminalViewport）](0030-client-state-module-seam.md) | AFK | — |
 | 0031 | [按键编码单一源：Host 与 Client 共用一张键表](0031-terminal-keys-single-source.md) | AFK | — |
-| 0032 | [serial_watch：可持续的串口模式监视（阶段 A）](0032-serial-watch.md) | AFK | 0012 |
+| 0032 | [串口操作代理：本地 CLI/JSON-RPC](0032-serial-watch.md) | AFK | 0012 |
 
 ## Dependency order
 
@@ -80,7 +80,7 @@ Issues 0001–0013 are implemented; **0011** (HITL hardware acceptance) remains 
 
 0031 (terminal key table; independent)
 
-0032 (serial watch; needs 0012)
+0032 (serial CLI proxy; needs 0012)
 ```
 
 ## Parallelization
@@ -95,7 +95,7 @@ Issues 0001–0013 are implemented; **0011** (HITL hardware acceptance) remains 
 - **0029** touches `host/esp-log.js`, the generated block in `client.js`, and `scripts/sync-esp-log.mjs`. Any change to ESP-IDF parsing goes through it first; rerun `node scripts/sync-esp-log.mjs` after editing the Host parser.
 - **0030** moves Client state classes into `client-src/`. Edit the source modules, never the generated regions in `client.js`, and rerun `node scripts/build-client.mjs`. S2 (the three stores and `SerialLogModel`) continues on the same pipeline and must land before any other work touches those classes.
 - **0031** makes `host/terminal-keys.js` the only key table. Edit it there, rerun `node scripts/build-client.mjs`, and keep `keysToBytes` (Buffer-specific) in `ssh-tool.js`.
-- **0032** adds `serial-watch-service.js` and `serial-watch-tool.js`. `SerialLogService.onLine` is a tap on `data` frames only; keep snapshot frames out or watches will replay history. Stage B (follow-up notification) is separate.
+- **0032** adds `host/serial-cli-bridge.js` and `scripts/serial-cli.mjs`. The bridge owns the localhost endpoint and token file; scripts must go through it instead of opening a COM port. `serial_watch` no longer exists — background scripts tail the stream themselves and DSH jobs handle notification.
 
 ## Notes
 

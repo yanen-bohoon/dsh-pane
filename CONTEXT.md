@@ -12,7 +12,7 @@ IO Workbench（IO 工作台）的领域词汇。工程类技能在写 issue、�
 - **ESP-IDF 解析（EspLogParser）** — 把一行日志拆成级别、设备时间、TAG 与消息；无法识别时原样返回。唯一实现在 `host/esp-log.js`，由 `scripts/sync-esp-log.mjs` 内联进 Client；改完必须重跑脚本并让漂移测试通过。
 - **来源标记（source）** — 每条日志行的归属：`serial`/`device`（设备）、`flash`（esptool）、`agent`（AI 时间线）、`human`（人工输入）。
 - **存在策略（presencePolicy）** — `strict`：设备消失即错误；`intermittent`：会话跨离线保留，进入 `waiting-device` 等待设备重新出现。
-- **串口监视（serial watch）** — 长期 pattern 监听：不拥有端口，只订阅插件行流；`create` 立即返回 `watchId`，匹配或超时后结算，可用 `wait` 轮询。阶段 B 才接 DSH follow-up 通知。
+- **串口操作代理（serial CLI）** — 插件独占全部串口会话，`host/serial-cli-bridge.js` 在 `127.0.0.1` 暴露 token 保护的 JSON-RPC，`scripts/serial-cli.mjs` 供 Agent 后台脚本执行 `status/open/close/read/write/tail/flash`；脚本不直接打开 COM，也不产生聊天通知。
 - **Client 状态层（client state）** — 不依赖 React 的状态机与存储：设置、历史、端口列表、`SerialLogModel`、SSH 终端 viewport/model。真实源码在 `client-src/`，由 `scripts/build-client.mjs` 内联进 `client.js` 的标记区；产物仍是单文件 bundle，不要手改生成区。
 
 ## SSH

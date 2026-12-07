@@ -31,6 +31,7 @@ test('package.json declares the required bundle, client, exports, and files cont
   assert.deepEqual(pkg.files, [
     'index.js',
     'host',
+    'scripts',
     'client.js',
     'cordis.patch.yml',
     'locale/*.json',
@@ -134,7 +135,7 @@ test('index.js exports the connection-injected Host plugin and its apply functio
   const mod = await import(moduleUrl);
 
   assert.deepEqual(Object.keys(mod).sort(), ['apply', 'inject'], 'index.js must export apply and inject');
-  assert.deepEqual(mod.inject, ['connection', 'webServer', 'credentials', 'agents'], 'the Host plugin must inject connection, webServer, credentials and agents');
+  assert.deepEqual(mod.inject, ['connection', 'webServer', 'credentials'], 'the Host plugin must inject connection, webServer and credentials');
   assert.equal(typeof mod.apply, 'function');
   assert.equal(mod.apply.length, 1, 'apply must accept the plugin context');
 });

@@ -27,6 +27,7 @@ export class SerialLogService {
   #nextSshId = 0;
   #nextApprovalToken = 0;
   #pendingApprovals = new Map();
+  #writeQueues = new Map();
   #tokenFactory;
   #now;
   #sshArchiveStore = null;
@@ -926,7 +927,15 @@ export class SerialLogService {
     if (session === undefined) {
       throw new SerialSessionError('session/not-found', `No active session ${sessionId}`);
     }
-    return session.write(data, { source });
+    // Writes to one port are serialised: several CLI readers/scripts may target
+    // the same session, but only one write reaches the transport at a time.
+    const previous = this.#writeQueues.get(sessionId) ?? Promise.resolve();
+    const run = previous.then(
+      () => session.write(data, { source }),
+      () => session.write(data, { source }),
+    );
+    this.#writeQueues.set(sessionId, run.then(() => undefined, () => undefined));
+    return run;
   }
 
   /**

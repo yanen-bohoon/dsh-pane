@@ -868,7 +868,7 @@ test('the Host plugin registers every exact Fetch route and both upgrade streams
 
   mod.apply(ctx);
 
-  assert.deepEqual(mod.inject, ['connection', 'webServer', 'credentials', 'agents']);
+  assert.deepEqual(mod.inject, ['connection', 'webServer', 'credentials']);
   assert.deepEqual(
     fetchRoutes.map((route) => route.path).sort(),
     [

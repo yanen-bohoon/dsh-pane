@@ -9,11 +9,9 @@ import { registerSshTerminalStream } from './host/ssh-terminal-stream.js';
 import { registerXtermAssets } from './host/xterm-assets.js';
 import { registerSerialLogTool } from './host/agent-tool.js';
 import { registerSerialSessionTool } from './host/session-tool.js';
-import { registerSerialFlashTool } from './host/flash-tool.js';
+import { registerSerialFlashTool, createSerialFlashTool } from './host/flash-tool.js';
 import { registerSshTerminalTool } from './host/ssh-tool.js';
-import { SerialWatchService } from './host/serial-watch-service.js';
-import { createSerialWatchNotifier } from './host/serial-watch-notify.js';
-import { registerSerialWatchTool } from './host/serial-watch-tool.js';
+import { createSerialCliBridge } from './host/serial-cli-bridge.js';
 import { SshKeyStore } from './host/ssh-key-store.js';
 import { SshProfileStore } from './host/ssh-profile-store.js';
 import { HostKeyVerifier } from './host/host-key-verifier.js';
@@ -28,7 +26,7 @@ import {
 } from './host/rpc.js';
 
 /** Host half of the IO Workbench bundle; the Client module owns the sidebar entry and panel UI. */
-export const inject = ['connection', 'webServer', 'credentials', 'agents'];
+export const inject = ['connection', 'webServer', 'credentials'];
 
 export function apply(ctx) {
   const catalog = {
@@ -70,10 +68,8 @@ export function apply(ctx) {
   });
   service.setSshProfileService(sshProfileService);
 
-  const watchService = new SerialWatchService({
-    serial: service,
-    notify: createSerialWatchNotifier({ agents: ctx.agents }),
-  });
+  const flashTool = createSerialFlashTool({ service });
+  const cliBridge = createSerialCliBridge({ service, flashTool });
 
   const handler = createSerialLogRpcHandler({ catalog, service, sshProfileService });
 
@@ -108,7 +104,7 @@ export function apply(ctx) {
   ctx.effect(() => registerXtermAssets({ webServer: ctx.webServer }), 'serial-log: xterm assets');
 
   ctx.effect(() => () => {
-    watchService.dispose();
+    void cliBridge.dispose();
     service.dispose();
   }, 'serial-log: service');
 
@@ -116,6 +112,5 @@ export function apply(ctx) {
   registerSerialSessionTool(ctx, { service });
   registerSerialFlashTool(ctx, { service });
   registerSshTerminalTool(ctx, { service, sshProfileService });
-  registerSerialWatchTool(ctx, { watchService });
 }
 

@@ -964,3 +964,26 @@ test('SerialLogService: onLine forwards data frames only and onSessionEnd fires 
   offEnd();
   await service.dispose();
 });
+
+test('SerialLogService.write serialises concurrent writes to one session', async () => {
+  const events = [];
+  const service = new SerialLogService({
+    createSession: (options) => new FakeSession(options, events),
+  });
+  const session = await service.open({ path: 'COM18', baudRate: 115200 });
+  const order = [];
+  session.write = async (data) => {
+    order.push(`start:${data}`);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    order.push(`end:${data}`);
+    return { bytesWritten: String(data).length };
+  };
+
+  await Promise.all([
+    service.write(session.getInfo().id, 'A'),
+    service.write(session.getInfo().id, 'B'),
+  ]);
+
+  assert.deepEqual(order, ['start:A', 'end:A', 'start:B', 'end:B']);
+  service.dispose();
+});

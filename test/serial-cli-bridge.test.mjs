@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createSerialCliBridge } from '../host/serial-cli-bridge.js';
+import os from 'node:os';
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { createSerialCliBridge, stripAnsi } from '../host/serial-cli-bridge.js';
 
 function createFakeService() {
   const sessions = new Map();
@@ -50,9 +53,11 @@ function createFakeService() {
 
 async function boot() {
   const service = createFakeService();
-  const bridge = createSerialCliBridge({ service });
+  // Never touch the live plugin's %TEMP%/dsh-serial-log-cli.json discovery file.
+  const discoveryFile = path.join(os.tmpdir(), `dsh-serial-log-cli-test-${randomUUID()}.json`);
+  const bridge = createSerialCliBridge({ service, discoveryFile });
   const endpoint = await bridge.ready;
-  return { service, bridge, endpoint };
+  return { service, bridge, endpoint, discoveryFile };
 }
 
 async function rpc(endpoint, payload) {
@@ -141,4 +146,29 @@ test('serial CLI bridge: status lists every open session', async () => {
   } finally {
     await bridge.dispose();
   }
+});
+
+test('serial CLI bridge: stream rejects a zero or permanent timeout', async () => {
+  const { bridge, endpoint, service } = await boot();
+  try {
+    const opened = await rpc(endpoint, { action: 'open', portPath: 'COM18' });
+    const id = opened.body.session.id;
+    for (const timeout of ['0', '-1', String(8 * 24 * 60 * 60 * 1000)]) {
+      const response = await fetch(
+        `${endpoint.url}/stream?sessionId=${id}&pattern=RX&timeoutMs=${timeout}`,
+        { headers: { 'x-serial-log-token': endpoint.token } },
+      );
+      assert.equal(response.status, 400);
+      const body = await response.json();
+      assert.equal(body.error.code, 'cli/invalid-timeout');
+    }
+    void service;
+  } finally {
+    await bridge.dispose();
+  }
+});
+
+test('stripAnsi removes terminal colour codes from CLI output', () => {
+  assert.equal(stripAnsi('\u001b[0;32mI (1029) RX_ALIVE n=1029\u001b[0m'), 'I (1029) RX_ALIVE n=1029');
+  assert.equal(stripAnsi('plain text'), 'plain text');
 });

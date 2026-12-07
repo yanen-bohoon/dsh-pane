@@ -6,18 +6,25 @@
 
 ## Automated checks
 
-`npm test` passed **580/580**：
+`npm test` passed **582/582**：
 
-- `test/serial-cli-bridge.test.mjs`（4 条）：
+- `test/serial-cli-bridge.test.mjs`（6 条）：
   - 无 token 的 `/rpc` 返回 401。
   - `open` / `read` / `write` / `close` 全部经 bridge 转发到 `SerialLogService`。
   - 同一 session 的两个 `/stream` 读者都收到同一行匹配。
   - `status` 列出所有已打开会话（COM18 + COM19）。
-- `test/serial-service.test.mjs`：新增 `SerialLogService.write` 并发写串行化用例
+  - `/stream` 拒绝 `timeoutMs=0`、负数与超过 7 天（`cli/invalid-timeout`）。
+  - `stripAnsi` 去掉终端颜色码。
+- `test/serial-service.test.mjs`：`SerialLogService.write` 并发写串行化用例
   （`start:A → end:A → start:B → end:B`）。
 - `test/session-tool.test.mjs`：`serial_session.open` 可同时打开 COM18/COM19，`close(sessionId)` 只关指定会话。
 - `test/manifest.test.mjs` / `test/host-rpc.test.mjs`：Host 插件只注入 `connection` / `webServer` / `credentials`，
   不再注入 `agents`；`serial_watch` 工具已移除。
+
+测试隔离：`serial-cli-bridge.test.mjs` 的 `boot()` 使用每例独立的 `dsh-serial-log-cli-test-<uuid>.json`，
+并在 `bridge.dispose()` 时删除，绝不覆盖运行中插件的 `%TEMP%/dsh-serial-log-cli.json`。
+
+CLI 的 `tail` 强制有界：不传 `--timeout` 默认 **6 小时**，上限 **7 天**，`0`/负数/超限直接报错退出。
 
 ## Architecture
 
@@ -37,22 +44,23 @@ Agent 脚本 (pwsh / node)
 
 ## Real environment
 
-**尚未执行真机验收**：本地桥需要插件重载后才会监听端口并写发现文件；本次会话中
-`plugin_manager install_bundle` 返回 `already-installed`，Host 代码不会热更新，无法在当前进程内启动桥。
+**已通过（用户实测，2026-12-07）**：
 
-验收步骤（重载插件后）：
+- `npm test` 580/580（本轮修复前）→ 本轮修复后 582/582。
+- `serial_watch` 已删除，调用返回 `unknown tool "serial_watch"`；`index.js` 不再注入 `agents`。
+- 插件重载后 `%TEMP%\dsh-serial-log-cli.json` 正常生成，`serial-cli status` 能读到插件 session。
+- `serial-cli open --port COM18 --baud 115200` → `serial-log-1`；`read` 返回 `RX_ALIVE`。
+- `serial-cli tail --session serial-log-1 --pattern RX_ALIVE --timeout 15000 --max 1` 命中后打印一行并 `exit 0`。
+- 用 DSH `pwsh` 后台 job 执行上述 CLI：任务正常结束，收到
+  `background job ... finished [status: completed, exit code: 0]`，输出 `RX_ALIVE n=1029 ...`；
+  插件本身没有产生聊天通知。
+- COM19 已通过 CLI 打开为 `waiting-device`，`RX_PKT` 后台 watch 仍在等发送端下一次唤醒。
 
-1. 重载插件；确认 `%TEMP%/dsh-serial-log-cli.json` 存在。
-2. 后台任务：
-   ```powershell
-   node scripts/serial-cli.mjs tail --session serial-log-1 --pattern RX_PKT --timeout 600000
-   ```
-   以 DSH `pwsh` 后台 job 启动。
-3. 等待 `RX_PKT`（约每 300 秒一条），CLI 命中后输出该行并退出（exit 0）。
-4. 确认收到 DSH job settled 通知，且插件面板/会话没有出现任何聊天通知。
-5. 另开 COM19（`--presence-policy intermittent --stable-id ...`），两个 `tail` 并行。
-6. 同一 session 同时起两个 `tail`，确认都收到同一行。
-7. 并发两次 `write`，确认串行（可用脚本打印时间戳/字节顺序）。
+**仍待确认**：
+
+- COM19 掉线重连后 `tail` 是否继续（发送端下一次唤醒后确认）。
+- `write` 与 `flash` 只有单元测试覆盖，未做真机验收。
+- 同一端口两个 `tail` 并行、并发 `write` 串行在真机上未复测（单测已覆盖）。
 
 ## DSH activation
 
@@ -71,6 +79,6 @@ Agent 脚本 (pwsh / node)
 
 ## Caveats
 
-- 真机后台任务验收未执行（需先重载插件）。
+- CLI `tail`/`read` 输出已去 ANSI；`write`/`flash` 的真机验收仍待补。
 - CLI 发现文件在插件卸载时删除；若进程异常退出，残留文件会被下一次启动覆盖。
 - `flash` 动作复用 `createSerialFlashTool` 的默认依赖；CLI 只做透传，参数形状与 `serial_flash` 一致。

@@ -7,6 +7,13 @@ import { randomUUID } from 'node:crypto';
 export const CLI_DISCOVERY_FILE = path.join(os.tmpdir(), 'dsh-serial-log-cli.json');
 const MAX_BODY_BYTES = 2 * 1024 * 1024;
 const DEFAULT_TOKEN_HEADER = 'x-serial-log-token';
+const DEFAULT_STREAM_TIMEOUT_MS = 6 * 60 * 60 * 1000;
+const MAX_STREAM_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Strip ANSI escape sequences so CLI output is plain text for Agents. */
+export function stripAnsi(text) {
+  return typeof text === 'string' ? text.replace(/\u001b\[[0-?]*[ -/]*[@-~]/g, '') : text;
+}
 
 function sendJson(response, status, payload) {
   const body = JSON.stringify(payload);
@@ -185,10 +192,20 @@ export function createSerialCliBridge({
     const sessionId = url.searchParams.get('sessionId') ?? '';
     const pattern = url.searchParams.get('pattern') ?? '';
     const matchMode = url.searchParams.get('matchMode') === 'regex' ? 'regex' : 'substring';
-    const timeoutMs = Number(url.searchParams.get('timeoutMs') ?? 0);
+    const rawTimeout = url.searchParams.get('timeoutMs');
+    const timeoutMs = rawTimeout === null || rawTimeout === ''
+      ? DEFAULT_STREAM_TIMEOUT_MS
+      : Number(rawTimeout);
     const maxMatches = Number(url.searchParams.get('maxMatches') ?? 1);
     if (sessionId === '' || pattern === '') {
       sendJson(response, 400, failure('cli/invalid-argument', 'stream requires sessionId and pattern'));
+      return;
+    }
+    if (!Number.isInteger(timeoutMs) || timeoutMs <= 0 || timeoutMs > MAX_STREAM_TIMEOUT_MS) {
+      sendJson(response, 400, failure(
+        'cli/invalid-timeout',
+        `timeoutMs must be a positive integer up to ${MAX_STREAM_TIMEOUT_MS} (7 days); permanent streams are not allowed`,
+      ));
       return;
     }
     let matcher;
@@ -236,9 +253,7 @@ export function createSerialCliBridge({
       }
     };
     const off = typeof service.onLine === 'function' ? service.onLine(onLine) : null;
-    const timer = Number.isFinite(timeoutMs) && timeoutMs > 0
-      ? setTimeout(() => finish({ type: 'timeout', sessionId, matches }), Math.min(timeoutMs, 7 * 24 * 60 * 60 * 1000))
-      : null;
+    const timer = setTimeout(() => finish({ type: 'timeout', sessionId, matches }), timeoutMs);
     timer?.unref?.();
     const cleanup = () => {
       try {

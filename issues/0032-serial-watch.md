@@ -36,6 +36,8 @@ DSH `jobs` 负责后台任务的通知：空闲时 `followup`，忙碌时 `injec
 - [ ] COM18 与 COM19 可并行打开，两个 `tail` 各自工作。
 - [ ] 同一端口可同时有多个读者，均收到同一行。
 - [ ] 同一 session 的并发 `write` 串行执行。
+- [ ] `tail` 不传 `--timeout` 时默认 6 小时；`0`/负数/超过 7 天直接报错，不存在无限流。
+- [ ] CLI 输出统一去除 ANSI 色码。
 - [ ] 无 token 的请求返回 401。
 - [ ] `serial_watch` 工具与 `ctx.agents` 注入已删除，`npm test` 全绿。
 
@@ -48,5 +50,6 @@ DSH `jobs` 负责后台任务的通知：空闲时 `followup`，忙碌时 `injec
 已实现：`host/serial-cli-bridge.js`（本地 HTTP 桥 + token 发现文件）、`scripts/serial-cli.mjs`
 （status/open/close/read/write/tail/flash）、`SerialLogService.write` 每会话写队列。已删除
 `serial-watch-service.js`、`serial-watch-tool.js`、`serial-watch-notify.js` 及其测试；`index.js`
-不再注入 `agents`。`npm test` 580/580 通过。真机后台任务验收待插件重载后执行，见
-[verification](../docs/VERIFICATION-0032.md)。
+不再注入 `agents`。`tail` 默认 6 小时、上限 7 天并拒绝 0；CLI 输出统一去 ANSI；测试使用独立发现文件。
+`npm test` 582/582 通过。真机链路已由用户实测通过（COM18 open/read/tail + DSH job settled），
+剩余 COM19 重连与 write/flash 真机验收见 [verification](../docs/VERIFICATION-0032.md)。

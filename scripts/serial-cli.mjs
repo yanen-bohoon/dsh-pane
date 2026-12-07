@@ -12,8 +12,30 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { stripAnsi } from '../host/serial-cli-bridge.js';
 
 const DISCOVERY_FILE = path.join(os.tmpdir(), 'dsh-serial-log-cli.json');
+const DEFAULT_TAIL_TIMEOUT_MS = 6 * 60 * 60 * 1000;
+const MAX_TAIL_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * `tail` must always be bounded: 0/negative/permanent streams are rejected and
+ * the default lifetime is six hours, with a seven-day cap.
+ *
+ * @param {unknown} raw
+ * @returns {number}
+ */
+function tailTimeout(raw) {
+  if (raw === undefined) return DEFAULT_TAIL_TIMEOUT_MS;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new Error('--timeout must be a positive integer in milliseconds; permanent streams are not allowed');
+  }
+  if (value > MAX_TAIL_TIMEOUT_MS) {
+    throw new Error(`--timeout must not exceed ${MAX_TAIL_TIMEOUT_MS} (7 days)`);
+  }
+  return value;
+}
 
 function parseArgs(argv) {
   const [command, ...rest] = argv;
@@ -63,7 +85,7 @@ async function tail(endpoint, flags) {
     sessionId: flags.session ?? '',
     pattern: flags.pattern ?? '',
     matchMode: flags.mode === 'regex' ? 'regex' : 'substring',
-    timeoutMs: String(flags.timeout ?? 0),
+    timeoutMs: String(tailTimeout(flags.timeout)),
     maxMatches: String(flags.max ?? 1),
   });
   const response = await fetch(`${endpoint.url}/stream?${params.toString()}`, {
@@ -88,7 +110,7 @@ async function tail(endpoint, flags) {
       const event = JSON.parse(line);
       if (event.type === 'match') {
         matched += 1;
-        console.log(event.line?.text ?? JSON.stringify(event.line));
+        console.log(stripAnsi(event.line?.text ?? JSON.stringify(event.line)));
       } else if (event.type === 'timeout') {
         timedOut = true;
       } else if (event.type === 'done') {
@@ -130,6 +152,13 @@ async function main() {
       sessionId: flags.session,
       limit: flags.limit === undefined ? undefined : Number(flags.limit),
     });
+    if (Array.isArray(body.lines)) {
+      body.lines = body.lines.map((line) => (
+        line !== null && typeof line === 'object' && typeof line.text === 'string'
+          ? { ...line, text: stripAnsi(line.text) }
+          : line
+      ));
+    }
     console.log(JSON.stringify(body));
     return body.ok === true ? 0 : 1;
   }

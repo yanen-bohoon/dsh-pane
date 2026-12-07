@@ -6898,10 +6898,10 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-history > summary svg { width: 13px; height: 13px; }
 .dsl-history-count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .dsl-rail-subsection { border-top: 1px solid var(--dsl-line); margin-top: 6px; padding-top: 7px; }
-/* Keep device management anchored above the session cards as they come and go. */
-.dsl-rail-subsection[data-dsl-reusable] { order: 1; }
-.dsl-session-list,
-.dsl-rail-empty { order: 2; }
+/* Sessions on top, device management underneath; history sits with the sessions. */
+.dsl-rail-pane[data-dsl-pane="sessions"] { order: 1; }
+.dsl-rail-splitter { order: 2; }
+.dsl-rail-pane[data-dsl-pane="devices"] { order: 3; }
 .dsl-rail-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .dsl-rail-pane { display: flex; flex-direction: column; flex: 0 0 50%; min-height: 0; overflow: hidden; }
 .dsl-rail-pane-head { display: flex; align-items: center; gap: 6px; padding: 4px 2px; flex: 0 0 auto; }

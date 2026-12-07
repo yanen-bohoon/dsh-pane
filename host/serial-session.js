@@ -515,6 +515,17 @@ export class SerialSession {
         && (error.code.startsWith('session/') || error.code.startsWith('port/'))
         ? error.code
         : WRITE_FAILED;
+      if (code === 'session/write-timeout') {
+        // The worker stopped answering. Release it so the COM port is not held
+        // by a zombie process, and move the session to a recoverable state.
+        try {
+          await this.#releaseTransport();
+        } catch {
+          // The transport is already gone; keep the original write error.
+        }
+        if (this.#presencePolicy === 'intermittent') this.#enterWaitingDevice(message);
+        else this.#setState('error', message, code);
+      }
       throw new SerialSessionError(code, message, {
         cause: error instanceof Error ? error.name : undefined,
       });

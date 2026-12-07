@@ -31,12 +31,12 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | CH340 bridge | enumerate + connect + log | PASS | 2026-12-06 通过 |
 | FTDI bridge | — | OUT OF SCOPE | 2026-12-06 从验收矩阵移除（无对应硬件） |
 | Direct USB + hub | enumerate/connect | PASS | 2026-12-06 直连与经 USB Hub 两种方式均通过 |
-| Serial new session | create from 新建会话 with a selected port | FIXED (pending re-test) | a blank draft no longer sends an explicit empty `stableId` (was `session/validation-failed`) |
+| Serial new session | create from 新建会话 with a selected port | PASS (2026-12-07) | COM18 从「新建会话」创建成功；空 stableId 不再触发 `session/validation-failed` |
 | Hot-plug / reset / deep sleep | reconnect within 2s | NOT RUN | 未执行：需要人工拔插 / 复位 / 深睡 |
 | 1 MB/s soak | 10 minutes, bounded memory, UI interactive | PARTIAL | 仅模拟 600 逻辑秒：100000 行 / 14.3 MB / 丢弃 4,268,000 行 / 峰值堆 292 MB（`scripts/soak-1mbps.mjs`）；无 10 分钟墙钟 UI soak |
 | Dark/light themes | visual readability | PASS | 2026-12-06 明暗主题可视检查通过 |
 | Chinese/English | all visible copy | NOT RUN | 未做实机语言切换 |
-| Error states | busy/driver-missing/not-found | NOT RUN | 未做实机复核（端口占用 / 驱动缺失） |
+| Error states | busy/driver-missing/not-found | PARTIAL (2026-12-07) | `session/already-active`（同端口重复打开）、`port/not-found`（COM99）已实测；端口被外部进程占用时 `port/busy: Access denied` 已观测；驱动缺失未测 |
 | AI tool | ports/tail/search/wait live | PASS | 2026-12-04：COM15/COM18；tail 33 行、search 7 匹配、wait 1 匹配，无丢行 |
 | COM15 binary burst | 400×64 B/s no-newline stream; Host CPU/memory bounded | PASS | 60 s 实测：24 个有界行片段、单行上限 64 KiB、CPU ≤3% 单核、RSS 45–53 MB、事件循环最大延迟 16 ms |
 | AI flash | probe/plan/flash/erase; AI/human equal rights, no approval | PASS | ESP32-S3 匹配；写入 315072 字节，esptool 报告 `Hash of data verified` |

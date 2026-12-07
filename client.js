@@ -2981,13 +2981,25 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       }
 
       #deviceLabelFor(record) {
-        if (record.transport !== 'ssh') return record.stableId || record.path || '';
+        if (record.transport !== 'ssh') return record.name || record.path || record.stableId || '';
         const profile = this.#sshProfiles.find(entry => entry.id === record.profileId) ?? null;
         if (profile !== null) {
           const alias = textValue(profile.alias);
           if (alias !== '') return alias;
         }
         return `${record.user}@${record.host}:${record.port}`;
+      }
+
+      /** Resolve a history record's current COM path by stable id when it is empty. */
+      #resolveHistoryPath(entry) {
+        const stored = textValue(entry.path);
+        if (stored !== '') return stored;
+        const stableId = textValue(entry.stableId);
+        if (stableId === '') return '';
+        const snapshot = this.#portModel?.getSnapshot?.();
+        const ports = Array.isArray(snapshot?.ports) ? snapshot.ports : [];
+        const match = ports.find((port) => port.stableId === stableId);
+        return textValue(match?.path);
       }
 
       #rememberRecord(record) {
@@ -5117,7 +5129,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         const stableId = textValue(draft.stableId);
         const presencePolicy = normalizePresencePolicy(draft.presencePolicy) ?? DEFAULT_PRESENCE_POLICY;
         let error = null;
-        if (path === '') {
+        if (path === '' && presencePolicy !== 'intermittent') {
           error = normalizeError({ code: 'session/validation-failed', message: 'COM port path is required' }, 'session/validation-failed');
         } else if (presencePolicy === 'intermittent' && stableId === '') {
           error = normalizeError({ code: 'device/stable-id-required', message: 'intermittent presence requires a stableId' }, 'device/stable-id-required');
@@ -5255,7 +5267,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         }
         const draft = {
           ...this.#defaultNewSessionDraft(),
-          path: entry.path,
+          path: this.#resolveHistoryPath(entry),
           name: entry.label || entry.path,
           baudRate: entry.baudRate,
           kind: entry.kind,
@@ -12640,7 +12652,14 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
     }
 
     function deviceTitleForSerial(entry) {
-      return entry.path || entry.stableId || entry.name || '';
+      const path = entry.path || '';
+      const name = entry.name || '';
+      const stableId = entry.stableId || '';
+      if (path !== '') return name !== '' && name !== path ? `${name} · ${path}` : path;
+      const vidPid = /VID_([0-9A-F]{4})&PID_([0-9A-F]{4})/i.exec(stableId);
+      if (vidPid !== null) return `USB ${vidPid[1].toUpperCase()}:${vidPid[2].toUpperCase()}`;
+      if (name !== '') return name;
+      return stableId || entry.label || '';
     }
 
     function renderRail(t, snapshot, portSnapshot, logModel) {

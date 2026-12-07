@@ -79,7 +79,7 @@ Agent `ssh_terminal` was accepted separately on 2026-12-05, before this matrix c
 | Shell exit | typing `exit` ends the session without an error banner | PASS (2026-12-07) | 独立会话 ssh-2 输入 `exit` 后 state=disconnected（非 error），无 ssh/terminal-exit 横幅 |
 | Managed key bootstrap | generate Ed25519, install `authorized_keys`, verify | PASS (2026-12-06) | first-connect bootstrap completed and the session connected |
 | askpass password | in-memory only, never written to settings or logs | PASS (2026-12-06) | password used once for the session; not present in settings or logs |
-| Terminal archive | list, restore/delete, retention limit | FIXED (pending re-test) | the rail history picker now lists every recent session, not only archived ones, so a just-closed session stays visible |
+| Terminal archive | list, restore/delete, retention limit | PASS (2026-12-07) | 两栏历史面板：左侧会话列表（归档时间徽标、删除），右侧终端/日志内容；保留最近 50 个会话、每个 100 行 |
 | Terminal shortcuts | Ctrl+Shift+C / V / F | CHANGED (pending re-test) | only Ctrl+Shift+F remains; copy/paste moved to selection-copy and right-click paste |
 
 ## Required human steps before release

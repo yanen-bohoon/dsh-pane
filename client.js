@@ -12755,28 +12755,44 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       const offsetX = rect === null ? 0 : rect.width / 2 - (startX - rect.left);
       const horizontal = typeof element.hasAttribute === 'function' && element.hasAttribute('data-dsl-tab')
         || (typeof element.closest === 'function' && element.closest('[data-dsl-tab]') !== null);
-      const fixedStyle = element.style;
+      const style = element.style;
       const previousStyle = {
-        position: fixedStyle.position,
-        left: fixedStyle.left,
-        top: fixedStyle.top,
-        width: fixedStyle.width,
-        zIndex: fixedStyle.zIndex,
-        pointerEvents: fixedStyle.pointerEvents,
-        background: fixedStyle.background,
+        transform: style.transform,
+        zIndex: style.zIndex,
+        pointerEvents: style.pointerEvents,
+        willChange: style.willChange,
       };
-      // Lift the real card (no clone, no dimming) so it follows the pointer
-      // while the list underneath reorders.
-      fixedStyle.position = 'fixed';
-      fixedStyle.left = `${rect.left}px`;
-      fixedStyle.top = `${rect.top}px`;
-      fixedStyle.width = `${rect.width}px`;
-      fixedStyle.zIndex = '10000';
-      fixedStyle.pointerEvents = 'none';
-      fixedStyle.background = 'var(--dsl-surface)';
+      const grabOffsetY = startY - rect.top;
+      const grabOffsetX = startX - rect.left;
+      const scrollContainer = typeof element.closest === 'function'
+        ? element.closest('.dsl-rail-scroll, .dsl-term-tabs')
+        : null;
+      const containerRect = scrollContainer !== null && typeof scrollContainer.getBoundingClientRect === 'function'
+        ? scrollContainer.getBoundingClientRect()
+        : null;
+      // The real card stays in flow; a transform makes it follow the pointer
+      // while the list reorders, so neighbours visibly make room.
+      style.zIndex = '10000';
+      style.pointerEvents = 'none';
+      style.willChange = 'transform';
+      const followPointer = (moveEvent) => {
+        style.transform = '';
+        const current = typeof element.getBoundingClientRect === 'function'
+          ? element.getBoundingClientRect()
+          : null;
+        if (horizontal) {
+          const min = containerRect === null ? -Infinity : containerRect.left;
+          const max = containerRect === null ? Infinity : containerRect.right - rect.width;
+          const desired = Math.min(max, Math.max(min, moveEvent.clientX - grabOffsetX));
+          style.transform = `translateX(${desired - (current === null ? rect.left : current.left)}px)`;
+        } else {
+          const min = containerRect === null ? -Infinity : containerRect.top;
+          const max = containerRect === null ? Infinity : containerRect.bottom - rect.height;
+          const desired = Math.min(max, Math.max(min, moveEvent.clientY - grabOffsetY));
+          style.transform = `translateY(${desired - (current === null ? rect.top : current.top)}px)`;
+        }
+      };
       const onMove = (moveEvent) => {
-        if (horizontal) fixedStyle.left = `${rect.left + (moveEvent.clientX - startX)}px`;
-        else fixedStyle.top = `${rect.top + (moveEvent.clientY - startY)}px`;
         const pointerY = moveEvent.clientY + offsetY;
         const pointerX = moveEvent.clientX + offsetX;
         let targetId = null;
@@ -12815,16 +12831,14 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           if (targetAfter) logModel.moveSessionAfter(sessionId, targetId);
           else logModel.moveSessionBefore(sessionId, targetId);
         }
+        followPointer(moveEvent);
       };
       const onUp = () => {
         reorderClickSuppressed = true;
-        fixedStyle.position = previousStyle.position;
-        fixedStyle.left = previousStyle.left;
-        fixedStyle.top = previousStyle.top;
-        fixedStyle.width = previousStyle.width;
-        fixedStyle.zIndex = previousStyle.zIndex;
-        fixedStyle.pointerEvents = previousStyle.pointerEvents;
-        fixedStyle.background = previousStyle.background;
+        style.transform = previousStyle.transform;
+        style.zIndex = previousStyle.zIndex;
+        style.pointerEvents = previousStyle.pointerEvents;
+        style.willChange = previousStyle.willChange;
         setTimeout(() => { reorderClickSuppressed = false; }, 0);
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);

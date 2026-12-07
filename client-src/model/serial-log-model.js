@@ -1227,7 +1227,8 @@ export class SerialLogModel {
     }
     if (entry.transport === 'ssh' && entry.profileId !== '') {
       const result = await this.deleteSshProfile(entry.profileId);
-      if (result?.ok === true && this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
+      const staleProfile = result?.ok !== true && result?.error?.code === 'ssh/profile-not-found';
+      if ((result?.ok === true || staleProfile) && this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
         this.#historyStore.remove(historyKey);
         this.#history = this.#historyStore.list();
         this.#publish();
@@ -2947,7 +2948,35 @@ toggleSession = (cardId) => {
           : (entry.identityFile !== '' ? 'external' : 'legacy'),
         profileId: entry.profileId ?? '',
       });
-      return this.submitSshLogin();
+      return Promise.resolve(this.submitSshLogin()).then(async (result) => {
+        if (result?.ok !== false || result.error?.code !== 'ssh/profile-not-found') return result;
+        // The profile may live in a different project scope than the entry
+        // recorded; retry once with the current scope before giving up.
+        this.openSshLogin();
+        this.updateSshForm({
+          host: entry.host,
+          user: entry.user,
+          port: String(entry.port),
+          identityFile: entry.identityFile,
+          authMode: 'managed',
+          profileId: entry.profileId,
+        });
+        this.#sshScopeOverride = null;
+        const scoped = await this.submitSshLogin();
+        if (scoped?.ok !== false || scoped.error?.code !== 'ssh/profile-not-found') return scoped;
+        // The profile no longer exists anywhere; fall back to the recorded
+        // identity file (or the local agent) so the row is not dead.
+        this.openSshLogin();
+        this.updateSshForm({
+          host: entry.host,
+          user: entry.user,
+          port: String(entry.port),
+          identityFile: entry.identityFile,
+          authMode: entry.identityFile !== '' ? 'external' : 'legacy',
+          profileId: '',
+        });
+        return this.submitSshLogin();
+      });
     }
     const active = [...this.#sessions.values()].find(record => this.#historyKeyOf(record) === entry.key);
     if (active !== undefined) {

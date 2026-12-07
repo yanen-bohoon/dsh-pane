@@ -39,7 +39,7 @@ The human SSH login path has a runtime rollout switch persisted with the other s
 
 The mode is evaluated for the next new SSH login. Open sessions are never converted: a terminal session stays on xterm.js and a legacy session stays on the line log until it is closed, and both remain visible and closable in the same rail, tabs, and split panes. Reconnecting an existing card keeps that card's original transport. If the Host predates the terminal route, terminal mode falls back to the legacy route automatically.
 
-`serial_flash` execution needs `esptool` available to the DSH Host (`python -m esptool`); `plan` works without it. The flashing workflow never lets AI open a separate COM port; AI and human have the same flash/erase rights with no approval prompt. Production serial I/O runs in a forked worker process so a native USB COM handle is released when the session is closed or suspended for esptool.
+`serial_flash` execution needs `esptool` available to the DSH Host (`python -m esptool`); `plan` works without it. The flashing workflow never lets AI open a separate COM port; AI and human have the same flash/erase rights with no approval prompt. Production serial I/O runs in-process by default, so opening and reconnecting a port is fast enough to catch the device boot banner; a child-process transport remains available when native-module isolation is required (the worker batches USB packets into bounded base64 IPC messages).
 
 ## Intermittent Serial Devices
 

@@ -24,7 +24,7 @@ This release (v0.4.0) provides port discovery, multiple concurrent serial sessio
 - SSH input markers labelled human/agent, remote output labelled device, and the same per-pane search/filter/pause/clear/save/AI controls;
 - automatic reconnect for native USB ports by stable identity, retrying from 500 ms up to a 2-second interval;
 - a bounded log stream with host timestamps, preserved ANSI colors, CR/LF handling, and streaming UTF-8 decoding;
-- bounded line assembly: a pending line is capped at 64 KiB and emitted as a `truncated` fragment, so binary or newline-less streams cannot grow an unbounded buffer or rescan the whole buffer per read; the worker also batches USB packets into bounded base64 IPC messages;
+- bounded line assembly: a pending line is capped at 64 KiB and emitted as a `truncated` fragment, so binary or newline-less streams cannot grow an unbounded buffer or rescan the whole buffer per read; the transport also batches USB packets into bounded IPC messages when the child-process worker is used;
 - ESP-IDF `I/W/E/D/V (time) TAG: message` parsing, raw/parsed views, level/TAG/include/exclude filters, case-insensitive search highlighting, row selection, and copy;
 - pause/resume with a hidden backlog, clear-without-disconnect, UTF-8 save, auto-scroll, byte/line rates, and dropped-line counts;
 - persisted settings for default baud, Host buffer limits, auto-reconnect, raw mode, auto-scroll, the SSH terminal mode, and last port/baud; and

@@ -6893,6 +6893,10 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-history > summary svg { width: 13px; height: 13px; }
 .dsl-history-count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .dsl-rail-subsection { border-top: 1px solid var(--dsl-line); margin-top: 6px; padding-top: 7px; }
+/* Keep device management anchored above the session cards as they come and go. */
+.dsl-rail-subsection[data-dsl-reusable] { order: 1; }
+.dsl-session-list,
+.dsl-rail-empty { order: 2; }
 .dsl-rail-subtitle { color: var(--dsl-muted); font-size: 10px; font-weight: 600; letter-spacing: .03em; padding: 0 2px 4px; }
 .dsl-reusable-list { display: flex; flex-direction: column; gap: 2px; }
 .dsl-reusable-item {
@@ -10972,7 +10976,7 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         void logModel.writeSession(session.id);
       };
       const onSendKeyDown = (event) => {
-        if (event && event.key === 'Enter' && event.shiftKey !== true) {
+        if (event && (event.key === 'Enter' || event.keyCode === 13) && event.shiftKey !== true) {
           if (typeof event.preventDefault === 'function') event.preventDefault();
           submitSend();
         }
@@ -11153,6 +11157,10 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
           onKeyDown: onSendKeyDown,
           onChange: event => logModel.updateSendDraft(session.id, { text: event.target.value }),
         }),
+        session.sendStatus === 'error'
+          ? h('span', { className: 'dsl-error dsl-tc-status', role: 'alert' },
+            session.sendError !== '' ? session.sendError : t('send'))
+          : null,
         h('span', { className: 'dsl-tc-seg', role: 'group', 'aria-label': t('send') },
           h('button', {
             type: 'button',

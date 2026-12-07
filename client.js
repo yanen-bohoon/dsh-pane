@@ -3064,7 +3064,11 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           this.#expandedCardId = record.id;
           this.#expandedTouched = true;
         }
-        if (this.#expandedCardId === null) this.#expandedCardId = record.id;
+        // Auto-expand only the first card of a fresh model. Once the user has
+        // touched the rail, stream frames must never re-open a collapsed card.
+        if (created && !this.#expandedTouched && this.#expandedCardId === null) {
+          this.#expandedCardId = record.id;
+        }
         this.#recomputeSplit();
         if (record.socket === null) this.#openSocket(record);
         return record;

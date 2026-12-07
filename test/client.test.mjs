@@ -1110,7 +1110,7 @@ test('oversized log lines render only a bounded prefix', async () => {
   const { tree } = renderPanel(booted);
   const row = byClass(tree, 'dsl-log-row')[0];
   assert.ok(row);
-  assert.ok(row.props.title.length <= 4096);
+  assert.equal(row.props.title, undefined, 'log rows do not add a hover tooltip');
   assert.ok(textOf(row).length < 10000, `rendered ${textOf(row).length} chars`);
 });
 

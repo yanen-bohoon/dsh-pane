@@ -83,14 +83,10 @@ Covers 9–13, 29–34, 43.
 
 ## Implementation status
 
-2026-12-06 **部分验收**：Windows 10 / Windows 11、ESP32-S3 UART 桥与原生 USB、CP2102、CH340、
-USB Hub（直连 + 经 Hub）、明暗主题均通过；无未解决 P0/P1。
+2026-12-07 **验收完成（3 项暂不测）**：Windows 10/11、ESP32-S3 UART 桥与原生 USB、CP2102、
+CH340、USB Hub、明暗主题、中英文、Copy log、拔插/复位/深睡重连、SSH Agent T0–T13 与人类 UI
+10 项全部通过；无未解决 P0/P1。
 
-仍未执行：拔插 / 复位 / 深睡重连、921600 高速日志、10 分钟墙钟 soak、中英文切换、
-错误状态实机复核、Copy AI summary。
+921600 高速、1MB/s 10 分钟墙钟 soak、驱动缺失错误态由用户决定暂不测（无对应硬件/数据源）。
 
-ESP32-C3 / ESP32-S2 / FTDI 已从验收范围移除。发布门禁**未解除**。
-
-SSH 部分：Agent T0–T13 与人类 UI 10 项全部 PASS（2026-12-07）。
-
-串口矩阵：除 921600、1MB/s 墙钟 soak、驱动缺失三项（用户决定暂不测）外，其余全部 PASS。
+ESP32-C3 / ESP32-S2 / FTDI 已从验收范围移除。发布门禁**解除**（deferred 项已在验收矩阵注明）。

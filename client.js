@@ -13301,7 +13301,10 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               'data-dsl-action': 'reusable-connect',
               disabled: busy,
               'aria-disabled': busy ? 'true' : undefined,
-              onClick: () => { void logModel.startHistorySession(entry.key); },
+              onClick: () => {
+                if (entry.transport === 'ssh') void logModel.openSshDevice(entry);
+                else void logModel.startHistorySession(entry.key);
+              },
             }, busy ? t('stateConnected') : t('connectDevice')),
             h('button', {
               type: 'button',

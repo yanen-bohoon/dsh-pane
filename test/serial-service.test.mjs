@@ -1007,3 +1007,27 @@ test('SerialLogService.open resolves kind and chip from the port catalog', async
   assert.equal(seen[0].chip, 'ESP32 USB Serial/JTAG');
   service.dispose();
 });
+
+test('SerialLogService detects a disappearing intermittent port through the catalog', async () => {
+  const ports = [{ path: 'COM19', stableId: 'usb-19', kind: 'native' }];
+  const lost = [];
+  const service = new SerialLogService({
+    catalog: { list: async () => ports.slice() },
+    createSession: (options) => {
+      const session = new FakeSession(options, []);
+      session.noteDeviceLost = async (reason) => {
+        lost.push(reason);
+      };
+      const baseInfo = session.getInfo.bind(session);
+      session.getInfo = () => ({ ...baseInfo(), state: session.state });
+      return session;
+    },
+  });
+
+  await service.open({ path: 'COM19', baudRate: 115200, presencePolicy: 'intermittent', stableId: 'usb-19' });
+  ports.length = 0;
+  await new Promise((resolve) => setTimeout(resolve, 2300));
+
+  assert.equal(lost.length >= 1, true, 'device loss should be reported');
+  service.dispose();
+});

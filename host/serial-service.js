@@ -34,6 +34,7 @@ export class SerialLogService {
   #lineListeners = new Set();
   #sessionEndListeners = new Set();
   #lineTaps = new Map();
+  #presenceTimer = null;
 
   constructor({
     createSession,
@@ -463,6 +464,7 @@ export class SerialLogService {
     try {
       await session.open();
       this.#attachLineTap(sessionId, session);
+      this.#startPresenceWatch();
       return session;
     } catch (error) {
       if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
@@ -1224,8 +1226,56 @@ export class SerialLogService {
     }
   }
 
+  /**
+   * Some USB CDC devices (notably ESP32 USB Serial/JTAG) disappear without
+   * emitting a port `close` event. Poll the catalog so an intermittent session
+   * still enters waiting-device and can reconnect when the device returns.
+   */
+  #startPresenceWatch() {
+    if (this.#presenceTimer !== null || this.catalog === null || typeof setInterval !== 'function') return;
+    const timer = setInterval(() => { void this.#checkPresence(); }, 2000);
+    timer.unref?.();
+    this.#presenceTimer = timer;
+  }
+
+  async #checkPresence() {
+    if (this.catalog === null) return;
+    let ports;
+    try {
+      ports = await this.catalog.list();
+    } catch {
+      return;
+    }
+    if (!Array.isArray(ports)) return;
+    const paths = new Set(ports
+      .filter(port => port !== null && typeof port === 'object' && typeof port.path === 'string')
+      .map(port => port.path.toUpperCase()));
+    const stableIds = new Set(ports
+      .filter(port => port !== null && typeof port === 'object' && typeof port.stableId === 'string')
+      .map(port => port.stableId));
+    for (const session of [...this.#sessions.values()]) {
+      if (this.#isSshSession(session) || typeof session.noteDeviceLost !== 'function') continue;
+      const info = typeof session.getInfo === 'function' ? session.getInfo() : null;
+      if (info === null || (info.state !== 'connected' && info.state !== 'connecting')) continue;
+      const stableId = typeof info.stableId === 'string' && info.stableId !== '' ? info.stableId : null;
+      const present = stableId !== null
+        ? stableIds.has(stableId)
+        : paths.has(String(info.path ?? '').toUpperCase());
+      if (present) continue;
+      try {
+        await session.noteDeviceLost('设备已断开');
+      } catch {
+        // Presence checking must never break the serial pipeline.
+      }
+    }
+  }
+
   /** Close every open session during plugin unload. */
   async dispose() {
+    if (this.#presenceTimer !== null) {
+      clearInterval(this.#presenceTimer);
+      this.#presenceTimer = null;
+    }
     for (const pending of [...this.#pendingApprovals.values()]) {
       pending.finish('cancelled');
     }

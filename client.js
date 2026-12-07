@@ -5938,6 +5938,20 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         return this.#visibleLines(record).map(line => plainText(line.text)).join('\n');
       };
 
+      /** Copy log with a timestamp prefix on every line (toolbar copy action). */
+      copyLogText = (sessionId) => {
+        const record = this.#target(sessionId);
+        if (record === null) return '';
+        const source = record.selected.size > 0
+          ? record.lines.filter(line => record.selected.has(line.id))
+          : this.#visibleLines(record);
+        return source.map(line => {
+          const stamp = formatHostTime(line.hostTime, '');
+          const text = plainText(line.text);
+          return stamp === '' ? text : `${stamp} ${text}`;
+        }).join('\n');
+      };
+
       getAiSummary = (options = {}, sessionId) => {
         const record = this.#target(sessionId);
         const requested = options && Object.prototype.hasOwnProperty.call(options, 'limit')
@@ -11629,7 +11643,7 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
             h('b', null, session.filterCount)),
           actionButton('copy-log', `${t('copyVisible')} ${session.path}`, h(CopyGlyph, { size: 14 }), {
             onClick: () => {
-              const copied = copyLogText(logModel.copyText(session.id));
+              const copied = copyLogText(logModel.copyLogText(session.id));
               logModel.setCopyStatus(copied ? 'copied' : 'failed', session.id);
             },
           }),

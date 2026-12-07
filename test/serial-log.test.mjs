@@ -274,7 +274,7 @@ test('clicking a log line selects it and the Copy button writes the selected tex
 
   const copy = actionButton(tree, 'copy-log', 's1');
   copy.props.onClick();
-  assert.match(booted.clipboard.at(-1), /wifi: first/);
+  assert.match(booted.clipboard.at(-1), /\d{2}:\d{2}:\d{2}\.\d{3} .*wifi: first/);
   assert.ok(!booted.clipboard.at(-1).includes('wifi: second'));
   logModel.clearSelection('s1');
   assert.equal(sessionById(logModel.getSnapshot(), 's1').selectedCount, 0);

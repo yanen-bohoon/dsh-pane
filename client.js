@@ -7591,7 +7591,12 @@ const PANEL_CSS = `.dsl-panel {
   line-height: 1.65;
   scrollbar-width: thin;
   background: var(--dsl-surface);
+  /* The DSH shell disables selection on plugin chrome; log text must opt back in. */
+  user-select: text;
+  -webkit-user-select: text;
 }
+.dsl-log-row,
+.dsl-log-msg { user-select: text; -webkit-user-select: text; }
 .dsl-log-empty {
   padding: 28px 16px;
   text-align: center;

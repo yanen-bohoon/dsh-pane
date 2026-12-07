@@ -20,6 +20,15 @@ function createFakeService() {
   return {
     calls,
     getActiveSession: () => active,
+    findSerialSession({ sessionId, stableId } = {}) {
+      if (typeof sessionId === 'string' && sessionId !== '') {
+        return active !== null && active.getInfo().id === sessionId ? active : null;
+      }
+      if (typeof stableId === 'string' && stableId !== '') {
+        return active !== null && active.getInfo().stableId === stableId ? active : null;
+      }
+      return active;
+    },
     async open(options) {
       calls.push(['service.open', options]);
       active = createSession({ ...options, id: 'session-1' });
@@ -149,14 +158,16 @@ test('serial_session registration is optional and uses the expected effect label
 
 test('serial_session write reuses the active session as source=agent', async () => {
   const writes = [];
+  const session = {
+    getInfo: () => ({ id: 'session-1', path: 'COM18' }),
+    write: async (data, options) => {
+      writes.push([Buffer.from(data).toString('utf8'), options]);
+      return { bytesWritten: data.length };
+    },
+  };
   const service = {
-    getActiveSession: () => ({
-      getInfo: () => ({ id: 'session-1', path: 'COM18' }),
-      write: async (data, options) => {
-        writes.push([Buffer.from(data).toString('utf8'), options]);
-        return { bytesWritten: data.length };
-      },
-    }),
+    getActiveSession: () => session,
+    findSerialSession: () => session,
   };
   const tool = createSerialSessionTool({ service });
 
@@ -169,14 +180,16 @@ test('serial_session write reuses the active session as source=agent', async () 
 
 test('serial_session write accepts hex and rejects malformed hex', async () => {
   const writes = [];
+  const session = {
+    getInfo: () => ({ id: 'session-1' }),
+    write: async (data) => {
+      writes.push(Buffer.from(data).toString('hex'));
+      return { bytesWritten: data.length };
+    },
+  };
   const service = {
-    getActiveSession: () => ({
-      getInfo: () => ({ id: 'session-1' }),
-      write: async (data) => {
-        writes.push(Buffer.from(data).toString('hex'));
-        return { bytesWritten: data.length };
-      },
-    }),
+    getActiveSession: () => session,
+    findSerialSession: () => session,
   };
   const tool = createSerialSessionTool({ service });
 

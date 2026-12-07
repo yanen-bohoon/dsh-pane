@@ -224,35 +224,8 @@ function openOptionsOf(values) {
   };
 }
 
-function findTargetSession({ service, values }) {
-  if (values.sessionId !== undefined) {
-    const session = typeof service.getSession === 'function' ? service.getSession(values.sessionId) : null;
-    return session !== null && session !== undefined ? session : null;
-  }
-  if (values.stableId !== undefined) {
-    if (typeof service.findSerialSession === 'function') {
-      const session = service.findSerialSession({ stableId: values.stableId });
-      if (session !== null && session !== undefined) return session;
-    }
-    if (typeof service.listSessions === 'function' && typeof service.getSession === 'function') {
-      for (const entry of service.listSessions() ?? []) {
-        if (entry?.stableId === values.stableId && entry?.transport !== 'ssh') {
-          const session = service.getSession(entry.id);
-          if (session !== null && session !== undefined) return session;
-        }
-      }
-    }
-    return null;
-  }
-  if (typeof service.getActiveSession === 'function') {
-    const active = service.getActiveSession();
-    if (active !== null && active !== undefined) return active;
-  }
-  return null;
-}
-
 async function waitOnline({ service, values, exec }) {
-  let session = findTargetSession({ service, values });
+  let session = service.findSerialSession(values);
   let created = false;
 
   if (session === null && values.stableId !== undefined && values.presencePolicy !== 'strict' && typeof service.open === 'function') {
@@ -369,7 +342,7 @@ export function createSerialSessionTool({ service } = {}) {
       }
 
       if (values.action === 'write') {
-        const target = findTargetSession({ service, values });
+        const target = service.findSerialSession(values);
         if (target === null) {
           return failure('session/not-found', values.sessionId !== undefined
             ? `No serial session ${values.sessionId}`

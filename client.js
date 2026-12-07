@@ -12771,11 +12771,9 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                 },
                   h('div', { className: 'dsl-reusable-main' },
                     h('b', null, deviceTitle),
-                    h('span', null, liveSerial !== null
-                      ? `${endpoint} · ${t('stateConnected')}`
-                      : (entry.transport === 'ssh'
-                        ? (deviceTitle === endpoint ? 'SSH' : endpoint)
-                        : endpoint)),
+                    h('span', null, entry.transport === 'ssh'
+                      ? (deviceTitle === endpoint ? 'SSH' : endpoint)
+                      : endpoint),
                   ),
                   h('div', { className: 'dsl-reusable-actions' },
                     h('button', {
@@ -12783,8 +12781,9 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                       className: 'dsl-btn',
                       'data-dsl-action': 'reusable-connect',
                       disabled: liveSerial !== null,
+                      'aria-disabled': liveSerial !== null ? 'true' : undefined,
                       onClick: () => { void logModel.startHistorySession(entry.key); },
-                    }, t('connectDevice')),
+                    }, liveSerial !== null ? t('stateConnected') : t('connectDevice')),
                     h('button', {
                       type: 'button',
                       className: 'dsl-btn',

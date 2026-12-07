@@ -7483,7 +7483,7 @@ const PANEL_CSS = `.dsl-panel {
   flex: none;
 }
 .dsl-tab-new:hover { border-color: var(--dsl-primary); color: var(--dsl-primary); }
-.dsl-dragging { opacity: .5; }
+.dsl-drag-handle:active { cursor: grabbing; }
 .dsl-tab-new svg { width: 14px; height: 14px; }
 .dsl-history-button {
   display: inline-flex;
@@ -12755,8 +12755,26 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       const offsetX = rect === null ? 0 : rect.width / 2 - (startX - rect.left);
       const horizontal = typeof element.hasAttribute === 'function' && element.hasAttribute('data-dsl-tab')
         || (typeof element.closest === 'function' && element.closest('[data-dsl-tab]') !== null);
-      element.classList.add('dsl-dragging');
+      const fixedStyle = element.style;
+      const previousStyle = {
+        position: fixedStyle.position,
+        left: fixedStyle.left,
+        top: fixedStyle.top,
+        width: fixedStyle.width,
+        zIndex: fixedStyle.zIndex,
+        pointerEvents: fixedStyle.pointerEvents,
+      };
+      // Lift the real card (no clone, no dimming) so it follows the pointer
+      // while the list underneath reorders.
+      fixedStyle.position = 'fixed';
+      fixedStyle.left = `${rect.left}px`;
+      fixedStyle.top = `${rect.top}px`;
+      fixedStyle.width = `${rect.width}px`;
+      fixedStyle.zIndex = '10000';
+      fixedStyle.pointerEvents = 'none';
       const onMove = (moveEvent) => {
+        if (horizontal) fixedStyle.left = `${rect.left + (moveEvent.clientX - startX)}px`;
+        else fixedStyle.top = `${rect.top + (moveEvent.clientY - startY)}px`;
         const pointerY = moveEvent.clientY + offsetY;
         const pointerX = moveEvent.clientX + offsetX;
         let targetId = null;
@@ -12798,7 +12816,12 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       };
       const onUp = () => {
         reorderClickSuppressed = true;
-        element.classList.remove('dsl-dragging');
+        fixedStyle.position = previousStyle.position;
+        fixedStyle.left = previousStyle.left;
+        fixedStyle.top = previousStyle.top;
+        fixedStyle.width = previousStyle.width;
+        fixedStyle.zIndex = previousStyle.zIndex;
+        fixedStyle.pointerEvents = previousStyle.pointerEvents;
         setTimeout(() => { reorderClickSuppressed = false; }, 0);
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);

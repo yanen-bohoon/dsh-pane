@@ -19,6 +19,7 @@ import {
   isWriteBlockedState, normalizeTerminalInputState, normalizeSshProfile, normalizeSessionInfo, sessionInfoOf,
   draftSendState, sessionFilterCount, approvalCountdown,
 } from '../lib/model-normalizers.js';
+import { SshProfileModel } from './ssh-profile-model.js';
 
 export class SerialLogModel {
   #portModel;
@@ -71,17 +72,7 @@ export class SerialLogModel {
   #sshError = null;
   #sshAvailable = null;
   #sshController = null;
-  #sshProfiles = [];
-  #sshProfilesStatus = 'idle';
-  #sshProfilesError = null;
-  #sshProfilesRequest = null;
-  #sshHostKeyChanges = [];
-  #sshHostKeyNotice = null;
-  #sshProfilesList = null;
-  #sshProfileRepair = null;
-  #sshProfileRotate = null;
-  #sshProfileUpdate = null;
-  #sshProfileDelete = null;
+  #sshProfileModel = null;
   #draftStorage = null;
   #dshSessionId = null;
   #projectKey = null;
@@ -128,11 +119,6 @@ export class SerialLogModel {
     this.#terminalResize = typeof options.terminalResize === 'function' ? options.terminalResize : null;
     this.#terminalArchive = typeof options.terminalArchive === 'function' ? options.terminalArchive : null;
     this.#terminalArchiveNow = typeof options.terminalArchiveNow === 'function' ? options.terminalArchiveNow : null;
-    this.#sshProfilesList = typeof options.sshProfilesList === 'function' ? options.sshProfilesList : null;
-    this.#sshProfileRepair = typeof options.sshProfileRepair === 'function' ? options.sshProfileRepair : null;
-    this.#sshProfileRotate = typeof options.sshProfileRotate === 'function' ? options.sshProfileRotate : null;
-    this.#sshProfileUpdate = typeof options.sshProfileUpdate === 'function' ? options.sshProfileUpdate : null;
-    this.#sshProfileDelete = typeof options.sshProfileDelete === 'function' ? options.sshProfileDelete : null;
     this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
     this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
     this.#resolveApprovalRpc = typeof options.resolveApproval === 'function' ? options.resolveApproval : null;
@@ -147,6 +133,15 @@ export class SerialLogModel {
     this.#projectKey = typeof options.projectKey === 'string' && options.projectKey.trim() !== ''
       ? options.projectKey.trim()
       : null;
+    this.#sshProfileModel = new SshProfileModel({
+      list: typeof options.sshProfilesList === 'function' ? options.sshProfilesList : null,
+      repair: typeof options.sshProfileRepair === 'function' ? options.sshProfileRepair : null,
+      rotate: typeof options.sshProfileRotate === 'function' ? options.sshProfileRotate : null,
+      update: typeof options.sshProfileUpdate === 'function' ? options.sshProfileUpdate : null,
+      remove: typeof options.sshProfileDelete === 'function' ? options.sshProfileDelete : null,
+      projectKey: this.#projectKey,
+    });
+    this.#sshProfileModel.subscribe(() => this.#publish());
     this.#historyStore = options.historyStore ?? new SerialLogHistoryStore(null);
     this.#history = typeof this.#historyStore.list === 'function' ? this.#historyStore.list() : [];
     if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
@@ -187,7 +182,7 @@ export class SerialLogModel {
       this.#ensureExpanded();
       if (this.#portModel.getSnapshot().status === 'idle') void this.#portModel.refresh();
       if (this.#listSessions !== null || this.#getCurrentSession !== null) void this.refreshSessions();
-      if (this.#sshProfilesList !== null) void this.refreshSshProfiles();
+      if (this.#sshProfileModel.canList) void this.refreshSshProfiles();
       this.#startSessionPolling();
       this.#startPresenceTicker();
       this.#publish();
@@ -313,6 +308,7 @@ export class SerialLogModel {
     const next = typeof projectKey === 'string' && projectKey.trim() !== '' ? projectKey.trim() : null;
     if (next === this.#projectKey) return;
     this.#projectKey = next;
+    this.#sshProfileModel.setProjectKey(next);
     this.#publish();
   };
 
@@ -459,7 +455,7 @@ export class SerialLogModel {
 
   #deviceLabelFor(record) {
     if (record.transport !== 'ssh') return record.name || record.path || record.stableId || '';
-    const profile = this.#sshProfiles.find(entry => entry.id === record.profileId) ?? null;
+    const profile = this.#sshProfileModel.profiles.find(entry => entry.id === record.profileId) ?? null;
     if (profile !== null) {
       const alias = textValue(profile.alias);
       if (alias !== '') return alias;
@@ -1079,61 +1075,10 @@ export class SerialLogModel {
     return this.#startOpen(DRAFT_CARD_PREFIX + stableId, draft);
   };
 
-  refreshSshProfiles = () => {
-    if (this.#disposed || this.#sshProfilesList === null) return Promise.resolve(null);
-    if (this.#sshProfilesRequest !== null) return this.#sshProfilesRequest;
-    this.#sshProfilesStatus = this.#sshProfiles.length === 0 ? 'loading' : 'ready';
-    const request = (async () => {
-      try {
-        const result = await Promise.resolve().then(() => this.#sshProfilesList({ projectKey: this.#projectKey }));
-        if (result === null || typeof result !== 'object' || result.ok !== true) {
-          const error = normalizeError(
-            errorFromResult(result, 'serialLog/ssh-profiles-failed'),
-            'serialLog/ssh-profiles-failed',
-          );
-          this.#sshProfilesStatus = 'error';
-          this.#sshProfilesError = error;
-          this.#publish();
-          return result;
-        }
-        const value = result.value ?? {};
-        const profiles = Array.isArray(value.profiles) ? value.profiles : [];
-        this.#sshProfiles = profiles.map(normalizeSshProfile).filter((profile) => profile !== null);
-        const changes = Array.isArray(value.hostKeyChanges)
-          ? value.hostKeyChanges.map(normalizeHostKeyChange).filter((change) => change !== null)
-          : [];
-        this.#sshHostKeyChanges = changes;
-        this.#sshHostKeyNotice = changes.length > 0 ? changes[0] : null;
-        this.#sshProfilesStatus = 'ready';
-        this.#sshProfilesError = null;
-        this.#publish();
-        return result;
-      } catch (error) {
-        this.#sshProfilesStatus = 'error';
-        this.#sshProfilesError = normalizeError(errorFromThrow(error), 'serialLog/ssh-profiles-failed');
-        this.#publish();
-        return null;
-      } finally {
-        if (this.#sshProfilesRequest === request) this.#sshProfilesRequest = null;
-      }
-    })();
-    this.#sshProfilesRequest = request;
-    return request;
-  };
-
-  #mergeSshProfile(value) {
-    const profile = normalizeSshProfile(value);
-    if (profile === null) return null;
-    const next = this.#sshProfiles.filter((entry) => entry.id !== profile.id);
-    next.push(profile);
-    next.sort((left, right) => left.alias.localeCompare(right.alias));
-    this.#sshProfiles = next;
-    return profile;
-  }
+  refreshSshProfiles = () => this.#sshProfileModel.refresh();
 
   #sshProfileById(profileId) {
-    if (typeof profileId !== 'string' || profileId === '') return null;
-    return this.#sshProfiles.find((profile) => profile.id === profileId) ?? null;
+    return this.#sshProfileModel.profileById(profileId);
   }
 
   selectSshProfile = (profileId) => {
@@ -1163,62 +1108,11 @@ export class SerialLogModel {
   };
 
   /** Reinstall a profile key with one password; the profile is kept on failure. */
-  repairSshProfile = async (profileId, password = '') => {
-    if (this.#disposed) return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
-    if (this.#sshProfileRepair === null) {
-      return { ok: false, error: { code: 'serialLog/ssh-profiles-unavailable', message: 'SSH profile service is unavailable' } };
-    }
-    if (typeof password !== 'string' || password === '') {
-      return { ok: false, error: { code: 'ssh/bootstrap-blocked', message: 'a one-time password is required' } };
-    }
-    const result = await Promise.resolve().then(() => this.#sshProfileRepair({
-      projectKey: this.#projectKey,
-      profileId,
-      password,
-    }));
-    if (result?.ok === true && result.value?.profile !== undefined) {
-      this.#mergeSshProfile(result.value.profile);
-      this.#publish();
-    }
-    return result;
-  };
+  repairSshProfile = (profileId, password = '') => this.#sshProfileModel.repair(profileId, password);
 
-  rotateSshProfile = async (profileId, password = '') => {
-    if (this.#disposed) return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
-    if (this.#sshProfileRotate === null) {
-      return { ok: false, error: { code: 'serialLog/ssh-profiles-unavailable', message: 'SSH profile service is unavailable' } };
-    }
-    if (typeof password !== 'string' || password === '') {
-      return { ok: false, error: { code: 'ssh/bootstrap-blocked', message: 'a one-time password is required' } };
-    }
-    const result = await Promise.resolve().then(() => this.#sshProfileRotate({
-      projectKey: this.#projectKey,
-      profileId,
-      password,
-    }));
-    if (result?.ok === true && result.value?.profile !== undefined) {
-      this.#mergeSshProfile(result.value.profile);
-      this.#publish();
-    }
-    return result;
-  };
+  rotateSshProfile = (profileId, password = '') => this.#sshProfileModel.rotate(profileId, password);
 
-  updateSshProfile = async (profileId, patch) => {
-    if (this.#disposed) return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
-    if (this.#sshProfileUpdate === null) {
-      return { ok: false, error: { code: 'serialLog/ssh-profiles-unavailable', message: 'SSH profile service is unavailable' } };
-    }
-    const result = await Promise.resolve().then(() => this.#sshProfileUpdate({
-      projectKey: this.#projectKey,
-      profileId,
-      patch,
-    }));
-    if (result?.ok === true && result.value?.profile !== undefined) {
-      this.#mergeSshProfile(result.value.profile);
-      this.#publish();
-    }
-    return result;
-  };
+  updateSshProfile = (profileId, patch) => this.#sshProfileModel.update(profileId, patch);
 
   deleteDeviceRecord = async (historyKey) => {
     const entry = this.#history.find((item) => item.key === historyKey) ?? null;
@@ -1245,25 +1139,11 @@ export class SerialLogModel {
     return { ok: true };
   };
 
-  deleteSshProfile = async (profileId) => {
-    if (this.#disposed) return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
-    if (this.#sshProfileDelete === null) {
-      return { ok: false, error: { code: 'serialLog/ssh-profiles-unavailable', message: 'SSH profile service is unavailable' } };
-    }
-    const result = await Promise.resolve().then(() => this.#sshProfileDelete({
-      projectKey: this.#projectKey,
-      profileId,
-    }));
-    if (result?.ok === true) {
-      this.#sshProfiles = this.#sshProfiles.filter((profile) => profile.id !== profileId);
-      this.#publish();
-    }
-    return result;
-  };
+  deleteSshProfile = (profileId) => this.#sshProfileModel.remove(profileId);
 
   openSshLogin = () => {
     if (this.#disposed) return null;
-    if (this.#sshProfilesList !== null) void this.refreshSshProfiles();
+    if (this.#sshProfileModel.canList) void this.refreshSshProfiles();
     if (!this.#sshFormOpen) {
       this.#sshStatus = 'idle';
       this.#sshError = null;
@@ -1582,7 +1462,7 @@ export class SerialLogModel {
           return { ok: false, error };
         }
         const value = result.value ?? {};
-        if (value.profile !== undefined && value.profile !== null) this.#mergeSshProfile(value.profile);
+        if (value.profile !== undefined && value.profile !== null) this.#sshProfileModel.mergeProfile(value.profile);
         const raw = value.session ?? value;
         const info = normalizeSessionInfo(raw);
         if (info === null || info.transport !== 'ssh') {
@@ -1624,7 +1504,7 @@ export class SerialLogModel {
         this.#sshForm = Object.freeze({ ...this.#sshForm, password: '' });
         this.#clearSshDraft();
         this.#sshFormOpen = false;
-        if (this.#sshProfilesList !== null) void this.refreshSshProfiles();
+        if (this.#sshProfileModel.canList) void this.refreshSshProfiles();
         this.#publish();
         return result;
       } catch (error) {
@@ -2252,7 +2132,7 @@ export class SerialLogModel {
       authMode: SSH_AUTH_MODES.includes(form.authMode) ? form.authMode : 'legacy',
       profileId: textValue(form.profileId),
       alias: textValue(form.alias),
-      sshProfiles: this.#sshProfiles,
+      sshProfiles: this.#sshProfileModel.profiles,
       path: '',
       name: textValue(form.name),
       kind: 'ssh',
@@ -2273,16 +2153,16 @@ export class SerialLogModel {
 
   #cardForSession(record) {
     if (record.transport === 'ssh') {
-      const profile = this.#sshProfiles.find((entry) => entry.id === record.profileId)
-        ?? this.#sshProfiles.find((entry) => entry.host === record.host
+      const profile = this.#sshProfileModel.profiles.find((entry) => entry.id === record.profileId)
+        ?? this.#sshProfileModel.profiles.find((entry) => entry.host === record.host
           && entry.port === record.port
           && entry.user === record.user)
         ?? null;
-      const notice = this.#sshHostKeyNotice !== null
-        && ((this.#sshHostKeyNotice.profileId !== ''
-          && this.#sshHostKeyNotice.profileId === record.profileId)
-          || (this.#sshHostKeyNotice.host === record.host && this.#sshHostKeyNotice.port === record.port))
-        ? this.#sshHostKeyNotice
+      const notice = this.#sshProfileModel.notice !== null
+        && ((this.#sshProfileModel.notice.profileId !== ''
+          && this.#sshProfileModel.notice.profileId === record.profileId)
+          || (this.#sshProfileModel.notice.host === record.host && this.#sshProfileModel.notice.port === record.port))
+        ? this.#sshProfileModel.notice
         : null;
       return {
         cardId: record.id,
@@ -4031,6 +3911,7 @@ toggleSession = (cardId) => {
   dispose = () => {
     if (this.#disposed) return;
     this.#disposed = true;
+    this.#sshProfileModel.dispose();
     this.#stopSessionPolling();
     this.#stopPresenceTicker();
     this.#listController?.abort();
@@ -4342,11 +4223,7 @@ toggleSession = (cardId) => {
       sshStatus: this.#sshStatus,
       sshError: this.#sshError,
       sshAvailable: this.#sshAvailable,
-      sshProfiles: Object.freeze([...this.#sshProfiles]),
-      sshProfilesStatus: this.#sshProfilesStatus,
-      sshProfilesError: this.#sshProfilesError,
-      sshHostKeyChanges: Object.freeze([...this.#sshHostKeyChanges]),
-      sshHostKeyNotice: this.#sshHostKeyNotice,
+      ...this.#sshProfileModel.getSnapshot(),
       settings: this.#settings,
       settingsDraft: this.#settingsDraft,
       sshTerminalMode: normalizeSshTerminalMode(this.#settings.sshTerminalMode),

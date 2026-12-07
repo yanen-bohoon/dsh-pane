@@ -165,6 +165,7 @@ window.__ModuleLoader__.load({
       historyShort: '历史',
       reusableDevices: '设备管理',
       deleteDevice: '删除设备',
+      deleteShort: '删除',
       connectDevice: '连接',
       noArchivedSessions: '暂无已归档会话',
       newSession: '新建会话',
@@ -574,6 +575,7 @@ window.__ModuleLoader__.load({
       historyShort: 'History',
       reusableDevices: 'Device management',
       deleteDevice: 'Delete device',
+      deleteShort: 'Delete',
       connectDevice: 'Connect',
       noArchivedSessions: 'No archived sessions',
       newSession: 'New session',
@@ -6878,6 +6880,8 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-reusable-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsl-reusable-main b { font: 600 11px/1.3 var(--dsl-font-mono); }
 .dsl-reusable-main span { color: var(--dsl-muted); font-size: 10px; }
+.dsl-reusable-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
+.dsl-reusable-actions .dsl-btn { padding: 2px 8px; font-size: 10px; line-height: 1.5; }
 .dsl-history-empty { color: var(--dsl-muted); font-size: 11px; padding: 8px 6px; }
 .dsl-history-list { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 4px; }
 .dsl-history-item {
@@ -12735,18 +12739,20 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                       ? (deviceTitle === endpoint ? 'SSH' : endpoint)
                       : endpoint),
                   ),
-                  h('button', {
-                    type: 'button',
-                    className: 'dsl-btn dsl-btn-small',
-                    'data-dsl-action': 'reusable-connect',
-                    onClick: () => { void logModel.startHistorySession(entry.key); },
-                  }, t('connectDevice')),
-                  h('button', {
-                    type: 'button',
-                    className: 'dsl-btn dsl-btn-small',
-                    'data-dsl-action': 'reusable-delete',
-                    onClick: () => { void logModel.deleteDeviceRecord(entry.key); },
-                  }, t('deleteDevice')),
+                  h('div', { className: 'dsl-reusable-actions' },
+                    h('button', {
+                      type: 'button',
+                      className: 'dsl-btn',
+                      'data-dsl-action': 'reusable-connect',
+                      onClick: () => { void logModel.startHistorySession(entry.key); },
+                    }, t('connectDevice')),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsl-btn',
+                      'data-dsl-action': 'reusable-delete',
+                      onClick: () => { void logModel.deleteDeviceRecord(entry.key); },
+                    }, t('deleteShort')),
+                  ),
                 );
               }),
             ),

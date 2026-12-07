@@ -2933,6 +2933,156 @@ window.__ModuleLoader__.load({
       return textValue(value) !== '';
     }
     // @client-src:end
+    // @client-src:model/history-browser-model
+    /**
+     * The history browser: which recorded session row is selected, and the
+     * archived transcript for it.
+     *
+     * It is a value object with an `onChange` callback rather than a store of its
+     * own: the workbench already owns one publish cycle, and giving this a second
+     * subscription would double every render. The record list itself stays in
+     * `SerialLogModel` — the card projection and the device list read it too — so
+     * the browser asks for its entries through the injected `entries` callback.
+     */
+    class HistoryBrowserModel {
+      #entries;
+      #fetchArchive;
+      #onChange;
+      #disposed = false;
+      #open = false;
+      #selectedKey = null;
+      #archive = null;
+      #loading = false;
+      #error = null;
+      #archiveKey = null;
+
+      constructor({ entries = null, fetchArchive = null, onChange = null } = {}) {
+        this.#entries = typeof entries === 'function' ? entries : () => [];
+        this.#fetchArchive = typeof fetchArchive === 'function' ? fetchArchive : null;
+        this.#onChange = typeof onChange === 'function' ? onChange : () => {};
+      }
+
+      get isOpen() {
+        return this.#open;
+      }
+
+      get selectedKey() {
+        return this.#selectedKey;
+      }
+
+      getSnapshot() {
+        return Object.freeze({
+          historyOpen: this.#open,
+          historyBrowser: Object.freeze({
+            open: this.#open,
+            selectedKey: this.#selectedKey,
+            entries: Object.freeze(this.#entries()),
+            archive: this.#archive,
+            loading: this.#loading,
+            error: this.#error,
+            archiveKey: this.#archiveKey,
+          }),
+        });
+      }
+
+      toggle() {
+        if (this.#disposed) return;
+        this.#open = !this.#open;
+        this.#onChange();
+      }
+
+      open() {
+        if (this.#disposed) return;
+        const entries = this.#entries();
+        const selectedKey = entries.some(entry => entry.key === this.#selectedKey)
+          ? this.#selectedKey
+          : (entries[0]?.key ?? null);
+        this.#reset(selectedKey);
+        this.#open = true;
+        this.#onChange();
+        const selected = entries.find(entry => entry.key === selectedKey) ?? null;
+        if (selected !== null) void this.#load(selected);
+      }
+
+      close() {
+        if (this.#disposed) return;
+        this.#open = false;
+        this.#onChange();
+      }
+
+      /** Hide the browser without the "close" semantics (opening a wizard does this). */
+      hide() {
+        if (this.#disposed || !this.#open) return false;
+        this.#open = false;
+        this.#onChange();
+        return true;
+      }
+
+      select(key) {
+        if (this.#disposed) return;
+        const entry = this.#entries().find(item => item.key === key) ?? null;
+        if (entry === null) return;
+        this.#reset(key);
+        this.#onChange();
+        void this.#load(entry);
+      }
+
+      /** Re-derive the selection after the record list changed underneath us. */
+      resync() {
+        if (this.#disposed) return;
+        const entries = this.#entries();
+        const selectedKey = entries.some(entry => entry.key === this.#selectedKey)
+          ? this.#selectedKey
+          : (entries[0]?.key ?? null);
+        this.#reset(selectedKey);
+        this.#onChange();
+        const selected = entries.find(entry => entry.key === selectedKey) ?? null;
+        if (selected !== null) void this.#load(selected);
+      }
+
+      dispose() {
+        this.#disposed = true;
+      }
+
+      #reset(selectedKey) {
+        this.#selectedKey = selectedKey;
+        this.#archive = null;
+        this.#loading = false;
+        this.#error = null;
+        this.#archiveKey = null;
+      }
+
+      async #load(entry) {
+        if (entry === null || entry.transport !== 'ssh' || entry.terminal !== true) return;
+        const sessionId = typeof entry.lastSessionId === 'string' ? entry.lastSessionId.trim() : '';
+        if (sessionId === '' || this.#fetchArchive === null) return;
+        const key = entry.key;
+        this.#selectedKey = key;
+        this.#loading = true;
+        this.#error = null;
+        this.#archive = null;
+        this.#archiveKey = key;
+        this.#onChange();
+        try {
+          const result = await Promise.resolve(this.#fetchArchive({ sessionId }));
+          if (this.#disposed || this.#selectedKey !== key) return;
+          const archive = result?.value?.archive ?? result?.archive ?? null;
+          this.#loading = false;
+          this.#error = archive === null ? '没有找到这次会话的记录' : null;
+          this.#archive = archive;
+          this.#archiveKey = key;
+          this.#onChange();
+        } catch {
+          if (this.#disposed || this.#selectedKey !== key) return;
+          this.#loading = false;
+          this.#error = '没有找到这次会话的记录';
+          this.#archive = null;
+          this.#archiveKey = key;
+          this.#onChange();
+        }
+      }
+    }
+    // @client-src:end
     // @client-src:model/serial-log-model
 
     /**
@@ -2946,7 +3096,7 @@ window.__ModuleLoader__.load({
      *   Session records       #sessions, #tabs, #closedTabIds, #openSocket, #handleFrame
      *   Cards and layout      #activeCardId, #cardLayout, #layout, #splitSessionId
      *   SSH login form        #sshForm, #sshStatus, #sshError, #sshAvailable, #sshController
-     *   History and archive   #history, #historyOpen, #historyBrowser, #archiveView
+     *   History and archive   #history (records), #historyBrowserModel, #archiveView
      *   Log view              #filterSessionId, selection, search, copy, export
      *   Settings and approval #settings, #settingsDraft, #pendingApprovals
      *
@@ -2992,6 +3142,7 @@ window.__ModuleLoader__.load({
       #activeSessionId = null;
       #activeCardId = null;
       #cardLayout = null;
+      #historyBrowserModel = null;
       #layout = 'single';
       #splitSessionId = null;
       #sendMode = 'composer';
@@ -3011,8 +3162,6 @@ window.__ModuleLoader__.load({
       #projectKey = null;
       #historyStore = null;
       #history = [];
-      #historyOpen = false;
-      #historyBrowser = { open: false, selectedKey: null, archive: null, loading: false, error: null, archiveKey: null };
       #sshScopeOverride = null;
       #archiveView = null;
       #terminalArchive = null;
@@ -3076,6 +3225,11 @@ window.__ModuleLoader__.load({
         });
         this.#sshProfileModel.subscribe(() => this.#publish());
         this.#cardLayout = new CardLayoutState();
+        this.#historyBrowserModel = new HistoryBrowserModel({
+          entries: () => this.#historyBrowserEntries(),
+          fetchArchive: this.#terminalArchive,
+          onChange: () => this.#publish(),
+        });
         this.#historyStore = options.historyStore ?? new SerialLogHistoryStore(null);
         this.#history = typeof this.#historyStore.list === 'function' ? this.#historyStore.list() : [];
         if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
@@ -5373,125 +5527,29 @@ window.__ModuleLoader__.load({
       };
 
       // ──── History and archive ─────────────────────────────────────────────────────────
-      toggleHistory = () => {
-        if (this.#disposed) return;
-        this.#historyOpen = !this.#historyOpen;
-        this.#publish();
-      };
+      toggleHistory = () => this.#historyBrowserModel.toggle();
 
-      openHistoryBrowser = () => {
-        if (this.#disposed) return;
-        const entries = this.#historyBrowserEntries();
-        const selectedKey = entries.some(entry => entry.key === this.#historyBrowser.selectedKey)
-          ? this.#historyBrowser.selectedKey
-          : (entries[0]?.key ?? null);
-        this.#historyBrowser = {
-          open: true,
-          selectedKey,
-          archive: null,
-          loading: false,
-          error: null,
-          archiveKey: null,
-        };
-        this.#historyOpen = true;
-        this.#publish();
-        const selected = entries.find(entry => entry.key === selectedKey) ?? null;
-        if (selected !== null) void this.#loadHistoryArchive(selected);
-      };
+      openHistoryBrowser = () => this.#historyBrowserModel.open();
 
-      closeHistoryBrowser = () => {
-        if (this.#disposed) return;
-        this.#historyBrowser = { ...this.#historyBrowser, open: false };
-        this.#historyOpen = false;
-        this.#publish();
-      };
+      closeHistoryBrowser = () => this.#historyBrowserModel.close();
 
-      selectHistoryEntry = (key) => {
-        if (this.#disposed) return;
-        const entry = this.#history.find(item => item.key === key) ?? null;
-        if (entry === null) return;
-        this.#historyBrowser = {
-          ...this.#historyBrowser,
-          selectedKey: key,
-          archive: null,
-          loading: false,
-          error: null,
-          archiveKey: null,
-        };
-        this.#publish();
-        void this.#loadHistoryArchive(entry);
-      };
+      selectHistoryEntry = (key) => this.#historyBrowserModel.select(key);
 
-      async #loadHistoryArchive(entry) {
-        if (entry === null || entry.transport !== 'ssh' || entry.terminal !== true) return;
-        const sessionId = textValue(entry.lastSessionId);
-        if (sessionId === '' || this.#terminalArchive === null) return;
-        const key = entry.key;
-        this.#historyBrowser = {
-          ...this.#historyBrowser,
-          loading: true,
-          error: null,
-          archive: null,
-          archiveKey: key,
-        };
-        this.#publish();
-        try {
-          const result = await Promise.resolve(this.#terminalArchive({ sessionId }));
-          if (this.#disposed || this.#historyBrowser.selectedKey !== key) return;
-          const archive = result?.value?.archive ?? result?.archive ?? null;
-          this.#historyBrowser = {
-            ...this.#historyBrowser,
-            loading: false,
-            error: archive === null ? '没有找到这次会话的记录' : null,
-            archive,
-            archiveKey: key,
-          };
-          this.#publish();
-        } catch {
-          if (this.#disposed || this.#historyBrowser.selectedKey !== key) return;
-          this.#historyBrowser = {
-            ...this.#historyBrowser,
-            loading: false,
-            error: '没有找到这次会话的记录',
-            archive: null,
-            archiveKey: key,
-          };
-          this.#publish();
-        }
-      }
 
       deleteHistoryEntry = (key) => {
         if (this.#disposed || this.#historyStore === null || typeof this.#historyStore.remove !== 'function') return;
         if (typeof key !== 'string' || key === '') return;
         this.#historyStore.remove(key);
         this.#history = this.#historyStore.list();
-        const entries = this.#historyBrowserEntries();
-        const selectedKey = entries.some(entry => entry.key === this.#historyBrowser.selectedKey)
-          ? this.#historyBrowser.selectedKey
-          : (entries[0]?.key ?? null);
-        this.#historyBrowser = {
-          ...this.#historyBrowser,
-          selectedKey,
-          archive: null,
-          loading: false,
-          error: null,
-          archiveKey: null,
-        };
-        this.#publish();
-        const selected = entries.find(entry => entry.key === selectedKey) ?? null;
-        if (selected !== null) void this.#loadHistoryArchive(selected);
+        this.#historyBrowserModel.resync();
       };
 
-      closeHistory = () => {
-        if (this.#disposed || !this.#historyOpen) return;
-        this.#historyOpen = false;
-        this.#publish();
-      };
+      closeHistory = () => this.#historyBrowserModel.close();
 
       openNewSession = () => {
         if (this.#disposed) return null;
         if (!this.#newSessionOpen) return this.newSession();
-        this.#historyOpen = false;
+        this.#historyBrowserModel.hide();
         this.#cardLayout.expandedId = NEW_SESSION_CARD_ID;
         this.#cardLayout.touched = true;
         this.#activeCardId = NEW_SESSION_CARD_ID;
@@ -5501,7 +5559,7 @@ window.__ModuleLoader__.load({
 
       newSession = () => {
         if (this.#disposed) return null;
-        this.#historyOpen = false;
+        this.#historyBrowserModel.hide();
         if (this.#newSessionOpen) {
           this.closeNewSession();
           return null;
@@ -5659,7 +5717,7 @@ window.__ModuleLoader__.load({
         const entry = this.#history.find(item => item.key === historyKey) ?? null;
         if (entry === null) return null;
         const sessionId = textValue(entry.lastSessionId);
-        this.#historyOpen = false;
+        this.#historyBrowserModel.hide();
         if (sessionId === '') {
           this.#archiveView = {
             open: true,
@@ -5741,7 +5799,7 @@ window.__ModuleLoader__.load({
         if (this.#disposed) return Promise.resolve(null);
         const entry = this.#history.find(item => item.key === historyKey) ?? null;
         if (entry === null) return Promise.resolve(null);
-        this.#historyOpen = false;
+        this.#historyBrowserModel.hide();
         if (entry.transport === 'ssh') {
           // Device-management SSH rows always open a fresh session; SSH is not
           // exclusive, so reuse would make the button look dead.
@@ -7133,17 +7191,8 @@ window.__ModuleLoader__.load({
           history: Object.freeze(this.#visibleArchivedHistory()),
           archivedHistory: Object.freeze(this.#visibleArchivedHistory()),
           recentHistory: Object.freeze(this.#visibleHistory()),
-          historyBrowser: Object.freeze({
-            open: this.#historyBrowser.open,
-            selectedKey: this.#historyBrowser.selectedKey,
-            entries: Object.freeze(this.#historyBrowserEntries()),
-            archive: this.#historyBrowser.archive,
-            loading: this.#historyBrowser.loading,
-            error: this.#historyBrowser.error,
-            archiveKey: this.#historyBrowser.archiveKey,
-          }),
+          ...this.#historyBrowserModel.getSnapshot(),
           reusableDevices: Object.freeze(this.#reusableDevices()),
-          historyOpen: this.#historyOpen,
           archiveView: this.#archiveView,
           activeSessionId: this.#activeSessionId,
           activeCardId: this.#activeCardId,

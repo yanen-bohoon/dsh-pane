@@ -1031,3 +1031,32 @@ test('SerialLogService detects a disappearing intermittent port through the cata
   assert.equal(lost.length >= 1, true, 'device loss should be reported');
   service.dispose();
 });
+
+test('SerialLogService falls back to VID/PID when the PnP id changes', async () => {
+  let captured = null;
+  const service = new SerialLogService({
+    catalog: {
+      list: async () => [{ path: 'COM19', stableId: 'old-instance', vendorId: '303A', productId: '1001' }],
+    },
+    createSession: (options) => {
+      captured = options;
+      return new FakeSession(options, []);
+    },
+  });
+
+  await service.open({
+    path: 'COM19',
+    baudRate: 115200,
+    presencePolicy: 'intermittent',
+    stableId: 'old-instance',
+  });
+
+  service.catalog = {
+    list: async () => [{ path: 'COM18', stableId: 'new-instance', vendorId: '303A', productId: '1001' }],
+  };
+  const resolved = await captured.resolvePort();
+  assert.deepEqual(resolved, { path: 'COM18' });
+  assert.equal(captured.vendorId, '303A');
+  assert.equal(captured.productId, '1001');
+  service.dispose();
+});

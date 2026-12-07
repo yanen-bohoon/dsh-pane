@@ -393,7 +393,9 @@ export class SerialLogService {
     // as the CLI may not pass kind; discovery already knows it.
     let resolvedKind = kind;
     let resolvedChip;
-    if (hasPath && (resolvedKind === undefined || resolvedKind === 'unknown') && this.catalog !== null) {
+    let resolvedVendorId;
+    let resolvedProductId;
+    if (hasPath && this.catalog !== null) {
       try {
         const ports = await this.catalog.list();
         const match = Array.isArray(ports)
@@ -402,8 +404,11 @@ export class SerialLogService {
             && port.path.trim().toUpperCase() === path.trim().toUpperCase())
           : null;
         if (match !== null && match !== undefined) {
-          if (typeof match.kind === 'string' && match.kind !== '') resolvedKind = match.kind;
+          if ((resolvedKind === undefined || resolvedKind === 'unknown')
+            && typeof match.kind === 'string' && match.kind !== '') resolvedKind = match.kind;
           if (typeof match.chip === 'string' && match.chip !== '') resolvedChip = match.chip;
+          if (typeof match.vendorId === 'string' && match.vendorId !== '') resolvedVendorId = match.vendorId;
+          if (typeof match.productId === 'string' && match.productId !== '') resolvedProductId = match.productId;
         }
       } catch {
         // Catalog failure must not block opening a port; identity stays unknown.
@@ -415,6 +420,8 @@ export class SerialLogService {
       baudRate,
       kind: resolvedKind,
       ...resolvedChip === undefined ? {} : { chip: resolvedChip },
+      ...resolvedVendorId === undefined ? {} : { vendorId: resolvedVendorId },
+      ...resolvedProductId === undefined ? {} : { productId: resolvedProductId },
     };
 
     if (stableIdValue !== null) {
@@ -430,6 +437,17 @@ export class SerialLogService {
           && port.stableId === stableIdValue
           && typeof port.path === 'string'
           && port.path.length > 0);
+        // ESP32 USB Serial/JTAG has no serial number, so Windows assigns a new
+        // PnP instance id on every power cycle. Fall back to VID/PID so the
+        // same physical device is found on its new COM path.
+        if (matches.length === 0 && resolvedVendorId !== undefined && resolvedProductId !== undefined) {
+          for (const port of ports) {
+            if (port === null || typeof port !== 'object') continue;
+            if (port.vendorId !== resolvedVendorId || port.productId !== resolvedProductId) continue;
+            if (typeof port.path !== 'string' || port.path.length === 0) continue;
+            matches.push(port);
+          }
+        }
         if (matches.length === 0) return null;
         if (matches.length > 1) {
           return {
@@ -1257,10 +1275,9 @@ export class SerialLogService {
       if (this.#isSshSession(session) || typeof session.noteDeviceLost !== 'function') continue;
       const info = typeof session.getInfo === 'function' ? session.getInfo() : null;
       if (info === null || (info.state !== 'connected' && info.state !== 'connecting')) continue;
-      const stableId = typeof info.stableId === 'string' && info.stableId !== '' ? info.stableId : null;
-      const present = stableId !== null
-        ? stableIds.has(stableId)
-        : paths.has(String(info.path ?? '').toUpperCase());
+      // The open handle belongs to one COM path; if that path is gone the
+      // transport is dead even when the same device re-enumerated elsewhere.
+      const present = paths.has(String(info.path ?? '').toUpperCase());
       if (present) continue;
       try {
         await session.noteDeviceLost('设备已断开');

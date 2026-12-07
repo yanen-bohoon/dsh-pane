@@ -9163,6 +9163,12 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
       }
     }
 
+    function sshAttributionColors() {
+      return isDshDarkTheme()
+        ? { humanBg: '#3b2a12', humanFg: '#fbbf24', agentBg: '#2c2350', agentFg: '#c4b5fd' }
+        : { humanBg: '#fffbeb', humanFg: '#b45309', agentBg: '#ede9fe', agentFg: '#5b21b6' };
+    }
+
     function readSshTerminalTheme(element = null) {
       const fallback = { foreground: '#1f2328', background: '#ffffff' };
       if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return fallback;
@@ -9325,6 +9331,21 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
     }
 
     // @client-src:model/ssh-terminal-viewport
+
+    function sshAttributionColors() {
+      try {
+        const dark = typeof document !== 'undefined'
+          && (document.querySelector?.('body')?.hasAttribute?.('data-ds-dark-theme') === true
+            || (typeof window !== 'undefined'
+              && typeof window.matchMedia === 'function'
+              && window.matchMedia('(prefers-color-scheme: dark)').matches));
+        return dark
+          ? { humanBg: '#3b2a12', humanFg: '#fbbf24', agentBg: '#2c2350', agentFg: '#c4b5fd' }
+          : { humanBg: '#fffbeb', humanFg: '#b45309', agentBg: '#ede9fe', agentFg: '#5b21b6' };
+      } catch {
+        return { humanBg: '#fffbeb', humanFg: '#b45309', agentBg: '#ede9fe', agentFg: '#5b21b6' };
+      }
+    }
     const EMPTY_TERMINAL_VIEW_STATE = Object.freeze({
       searchOpen: false,
       query: '',
@@ -9640,8 +9661,8 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
                 marker,
                 x,
                 width,
-                backgroundColor: item.actor === 'human' ? '#fffbeb' : '#ede9fe',
-                foregroundColor: item.actor === 'human' ? '#b45309' : '#5b21b6',
+                backgroundColor: item.actor === 'human' ? sshAttributionColors().humanBg : sshAttributionColors().agentBg,
+                foregroundColor: item.actor === 'human' ? sshAttributionColors().humanFg : sshAttributionColors().agentFg,
                 layer: 'top',
               });
             } catch {
@@ -11762,9 +11783,15 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         const className = actor === 'agent'
           ? 'dsl-archive-line dsl-archive-line-agent'
           : (actor === 'human' ? 'dsl-archive-line dsl-archive-line-human' : 'dsl-archive-line');
-        const style = actor === 'agent'
-          ? { background: '#ede9fe', color: '#5b21b6' }
-          : (actor === 'human' ? { background: '#fffbeb', color: '#b45309' } : undefined);
+        const style = actor === 'agent' || actor === 'human'
+          ? (() => {
+            const colors = sshAttributionColors();
+            return {
+              background: actor === 'agent' ? colors.agentBg : colors.humanBg,
+              color: actor === 'agent' ? colors.agentFg : colors.humanFg,
+            };
+          })()
+          : undefined;
         return h('div', { key: `${keyPrefix}-${index}-${text.slice(0, 24)}`, className, style },
           text === '' ? ' ' : (text.includes('\x1b') ? renderAnsiText(text, '', `${keyPrefix}-${index}`) : text));
       }).filter(Boolean);

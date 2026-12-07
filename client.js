@@ -12752,14 +12752,15 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                 const deviceTitle = entry.transport === 'ssh'
                   ? (entry.deviceLabel || endpoint)
                   : deviceTitleForSerial(entry);
-                // Serial ports are exclusive: one live serial session disables
-                // reusing the same device. SSH sessions may open in parallel.
+                // Serial ports are exclusive: only states that actually hold the
+                // port disable reuse. Presence states such as waiting-device /
+                // ambiguous are offline and must not keep the button disabled.
+                const LIVE_SERIAL_STATES = ['connected', 'connecting', 'flashing', 'resuming'];
                 const liveSerial = entry.transport === 'ssh'
                   ? null
                   : (Array.isArray(snapshot.sessions) ? snapshot.sessions : []).find(session =>
                     session.transport !== 'ssh'
-                    && session.state !== 'disconnected'
-                    && session.state !== 'error'
+                    && LIVE_SERIAL_STATES.includes(session.state)
                     && ((entry.stableId && session.stableId === entry.stableId)
                       || (entry.path && session.path === entry.path)));
                 return h('div', {

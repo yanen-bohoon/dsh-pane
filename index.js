@@ -1,7 +1,7 @@
 import { SerialPort } from 'serialport';
 import { WebSocketServer } from 'ws';
 import { listPorts } from './host/port-catalog.js';
-import { ChildProcessSerialTransport } from './host/serial-transport.js';
+import { ChildProcessSerialTransport, SerialPortTransport } from './host/serial-transport.js';
 import { SerialSession } from './host/serial-session.js';
 import { SerialLogService } from './host/serial-service.js';
 import { registerSerialLogStream } from './host/stream.js';
@@ -37,7 +37,9 @@ export function apply(ctx) {
 
   const service = new SerialLogService({
     catalog,
-    transportFactory: (options) => new ChildProcessSerialTransport(options),
+    // In-process transport opens the port directly. Spawning a worker per
+    // reconnect costs 2-4s on Windows, which swallows the device boot log.
+    transportFactory: (options) => new SerialPortTransport(options),
   });
 
   const sshDataDir = resolveSshDataDirectory();

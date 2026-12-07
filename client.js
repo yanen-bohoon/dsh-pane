@@ -1146,6 +1146,7 @@ window.__ModuleLoader__.load({
       clear: () => {},
       setAutoScroll: () => {},
       toggleAutoScroll: () => {},
+      setOverflowTabIds: () => {},
       setShowTimestamps: () => {},
       toggleShowTimestamps: () => {},
       setShowLevel: () => {},
@@ -2645,6 +2646,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       #history = [];
       #historyOpen = false;
       #historyBrowser = { open: false, selectedKey: null, archive: null, loading: false, error: null, archiveKey: null };
+      #overflowTabIds = [];
       #archiveView = null;
       #terminalArchive = null;
       #terminalArchiveNow = null;
@@ -5076,6 +5078,14 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         return null;
       };
 
+      setOverflowTabIds = (ids) => {
+        if (this.#disposed || !Array.isArray(ids)) return;
+        const next = ids.filter(id => typeof id === 'string');
+        if (next.length === this.#overflowTabIds.length && next.every((id, index) => id === this.#overflowTabIds[index])) return;
+        this.#overflowTabIds = next;
+        this.#publish();
+      };
+
       moveSessionBefore = (sessionId, targetId) => {
         if (this.#disposed) return;
         if (typeof sessionId !== 'string' || typeof targetId !== 'string' || sessionId === targetId) return;
@@ -6791,6 +6801,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           history: Object.freeze(this.#visibleArchivedHistory()),
           archivedHistory: Object.freeze(this.#visibleArchivedHistory()),
           recentHistory: Object.freeze(this.#visibleHistory()),
+          overflowTabIds: Object.freeze([...this.#overflowTabIds]),
           historyBrowser: Object.freeze({
             open: this.#historyBrowser.open,
             selectedKey: this.#historyBrowser.selectedKey,
@@ -7531,7 +7542,7 @@ const PANEL_CSS = `.dsl-panel {
   font-size: 12px;
 }
 .dsl-history-menu-item:hover { background: var(--dsl-surface-muted); }
-.dsl-tab-picker { display: none; position: relative; flex: 0 0 auto; min-width: 0; }
+.dsl-tab-picker { display: block; position: relative; flex: 0 0 auto; min-width: 0; }
 .dsl-tab-picker-summary {
   display: flex;
   align-items: center;
@@ -7613,7 +7624,6 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-tab-picker-item.dsl-on .dsl-tab-picker-state { color: var(--dsl-primary); }
 .dsl-tab-picker:not([open]) .dsl-tab-picker-menu { display: none; }
 .dsl-tab-scroll .dsl-term-tab:nth-child(n+5) { display: none; }
-.dsl-terminal-tabs:has(.dsl-tab-scroll .dsl-term-tab:nth-child(5)) .dsl-tab-picker { display: block; }
 .dsl-tabs-spacer { flex: 1; min-width: 8px; }
 .dsl-send-mode,
 .dsl-layout-switch {
@@ -8402,8 +8412,7 @@ const PANEL_CSS = `.dsl-panel {
 }
 @container dsl-terminal (max-width: 620px) {
   .dsl-tab-scroll .dsl-term-tab:nth-child(n+3) { display: none; }
-  .dsl-terminal-tabs:has(.dsl-tab-scroll .dsl-term-tab:nth-child(3)) .dsl-tab-picker { display: block; }
-}
+  }
 @container dsl-terminal (max-width: 560px) {
   .dsl-terminal-tabs { flex-wrap: wrap; min-height: 0; row-gap: 5px; }
   .dsl-tab-scroll { flex-basis: 100%; order: 1; }
@@ -12248,6 +12257,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       clear: () => {},
       setAutoScroll: () => {},
       toggleAutoScroll: () => {},
+      setOverflowTabIds: () => {},
       setShowTimestamps: () => {},
       toggleShowTimestamps: () => {},
       setShowLevel: () => {},
@@ -13372,7 +13382,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       );
     }
 
-    function renderTabs(t, snapshot, logModel) {
+    function renderTabs(t, snapshot, logModel, overflowIds = []) {
       const sessions = snapshot.sessions;
       if (sessions.length === 0) return null;
       const tabs = snapshot.tabs
@@ -13391,21 +13401,26 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           : null;
         details?.removeAttribute?.('open');
       };
-      const picker = tabs.length > 0 ? h('details', {
+      const overflowTabs = tabs.filter(session => overflowIds.includes(session.id));
+      const picker = overflowTabs.length > 0 ? h('details', {
         className: 'dsl-tab-picker',
         'data-dsl-tab-picker': 'true',
       },
         h('summary', {
           className: 'dsl-tab-picker-summary',
-          'aria-label': `${t('tabPicker')} · ${t('tabPickerCount', { count: tabs.length })}`,
+          'aria-label': `${t('tabPicker')} · ${t('tabPickerCount', { count: overflowTabs.length })}`,
         },
           activeTab === null ? null : h('span', { className: `dsl-dot ${dotClassForState(activeTab.state)}` }),
           h('span', { className: 'dsl-tab-picker-label' }, t('tabPicker')),
-          h('span', { className: 'dsl-tab-picker-count' }, t('tabPickerCount', { count: tabs.length })),
+          h('span', { className: 'dsl-tab-picker-count' }, t('tabPickerCount', { count: overflowTabs.length })),
           ChevronGlyph({ size: 14 }),
         ),
-        h('div', { className: 'dsl-tab-picker-menu', role: 'menu' },
-          tabs.map(session => h('button', {
+        h('div', {
+          className: 'dsl-tab-picker-menu',
+          role: 'menu',
+          style: { background: isDshDarkTheme() ? '#1c1c1e' : '#ffffff' },
+        },
+          overflowTabs.map(session => h('button', {
             type: 'button',
             key: session.id,
             role: 'menuitem',
@@ -13516,7 +13531,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       );
     }
 
-    function renderTerminal(t, snapshot, portSnapshot, logModel, focusSearch, refs) {
+    function renderTerminal(t, snapshot, portSnapshot, logModel, focusSearch, refs, overflowIds) {
       const sessions = snapshot.panes
         .map(id => snapshot.sessions.find(session => session.id === id) ?? null)
         .filter(session => session !== null);
@@ -13549,7 +13564,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           .map(session => renderTerminalPane(paneProps(session))),
       ];
       return h('main', { className: 'dsl-terminal-card' },
-        renderTabs(t, snapshot, logModel),
+        renderTabs(t, snapshot, logModel, overflowIds),
         sessions.length === 0
           ? renderTerminalEmpty(t, snapshot, logModel)
           : h('div', {
@@ -13693,6 +13708,32 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         }, 0);
         return () => clearTimeout(timer);
       }, [logSnapshot.sendMode, logSnapshot.activeSessionId]);
+      useEffectSafe(() => {
+        if (typeof document === 'undefined') return undefined;
+        const measure = () => {
+          const container = document.querySelector('.dsl-tab-scroll');
+          if (container === null) {
+            logModel.setOverflowTabIds([]);
+            return;
+          }
+          const bounds = container.getBoundingClientRect();
+          const next = [];
+          for (const tab of container.querySelectorAll('.dsl-term-tab')) {
+            const rect = tab.getBoundingClientRect();
+            if (rect.right > bounds.right + 0.5) {
+              const id = tab.getAttribute('data-dsl-tab');
+              if (typeof id === 'string' && id !== '') next.push(id);
+            }
+          }
+          logModel.setOverflowTabIds(next);
+        };
+        measure();
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('resize', measure);
+          return () => window.removeEventListener('resize', measure);
+        }
+        return undefined;
+      }, [logSnapshot.tabs, logSnapshot.layout, logSnapshot.activeSessionId]);
       const focusSearch = () => {
         setTimeout(() => {
           const element = activeSearchInput;
@@ -13720,7 +13761,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               logRefs: logRefs.current,
               cliRefs: cliRefs.current,
               composerRefs: composerRefs.current,
-            }),
+            }, logSnapshot.overflowTabIds ?? []),
           ),
           renderSettingsSheet(t, logSnapshot, logModel),
           renderFilterSheet(t, logSnapshot, logModel),

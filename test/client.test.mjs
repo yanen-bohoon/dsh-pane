@@ -1454,7 +1454,7 @@ test('the panel CSS is theme-token driven, responsive and keeps the fixed action
   assert.match(css, /\.dsl-log\s*\{[^}]*overflow:\s*auto/);
   assert.match(css, /\.dsl-pane-actions\s*\{[^}]*flex:\s*none/);
   assert.match(css, /\.dsl-term-tab\.dsl-term-tab-split\s*\{[^}]*var\(--dsl-accent\)/);
-  assert.match(css, /\.dsl-tab-picker\s*\{[^}]*display:\s*none/);
+  assert.match(css, /\.dsl-tab-picker\s*\{[^}]*display:\s*block/);
   assert.match(css, /\.dsl-tab-picker:not\(\[open\]\)\s+\.dsl-tab-picker-menu\s*\{[^}]*display:\s*none/);
   assert.match(css, /\.dsl-pane\.dsl-pane-active\s*\{[^}]*border-color:\s*var\(--dsl-primary\)/);
   assert.doesNotMatch(css, /\.dsl-statusbar\s*\{/);
@@ -1518,14 +1518,15 @@ test('three or more tabs collapse into a stacked picker instead of growing the t
     'serialLog/session/list': { ok: true, value: { sessions: mixedSessionList() } },
   });
   const booted = await prepare(boot({ router }));
+  booted.logModel.setOverflowTabIds(['s2', 'ssh-1']);
   const { tree } = renderPanel(booted);
   const picker = singleton(byClass(tree, 'dsl-tab-picker'), () => true, 'tab picker');
   assert.equal(picker.props['data-dsl-tab-picker'], 'true');
   const items = byClass(tree, 'dsl-tab-picker-item');
-  assert.deepEqual(items.map(item => item.props['data-dsl-tab']), ['s1', 's2', 'ssh-1']);
-  assert.equal(items[0].props['aria-current'], 'true');
+  assert.deepEqual(items.map(item => item.props['data-dsl-tab']), ['s2', 'ssh-1']);
+  assert.equal(items[0].props['aria-current'], undefined);
   let closed = false;
-  items[1].props.onClick({ currentTarget: { closest: () => ({ removeAttribute: () => { closed = true; } }) } });
+  items[0].props.onClick({ currentTarget: { closest: () => ({ removeAttribute: () => { closed = true; } }) } });
   assert.equal(booted.logModel.getSnapshot().activeSessionId, 's2');
   assert.equal(closed, true);
 });

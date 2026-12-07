@@ -501,8 +501,9 @@ test('flashing and resuming keep the same session, tab, logs and source markers'
   assert.equal(snapshot.tabs.length, 1);
   assert.equal(snapshot.sessions[0].lineCount, 2);
   socket.message({ type: 'state', state: 'connected' });
+  snapshot = logModel.getSnapshot();
+  assert.equal(snapshot.sessions[0].state, 'connected');
   text = flattenText(panel(booted));
-  assert.match(text, /已连接/);
   assert.match(text, /before flash/);
 });
 

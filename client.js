@@ -4205,7 +4205,9 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           path: draft.path,
           baudRate: draft.baudRate,
           kind: draft.kind,
-          stableId: draft.stableId,
+          // A blank draft (the 新建会话 card) has no stable id yet. Omit the field
+          // instead of sending an explicit empty string, which the Host rejects.
+          ...textValue(draft.stableId) === '' ? {} : { stableId: draft.stableId },
           origin: 'human',
           ...this.#dshSessionId === null ? {} : { dshSessionId: this.#dshSessionId },
           ...this.#projectKey === null ? {} : { projectKey: this.#projectKey },

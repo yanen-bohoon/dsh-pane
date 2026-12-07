@@ -8091,6 +8091,15 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-history-entry-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsl-history-entry-main b { font-size: 11.5px; }
 .dsl-history-entry-main span { color: var(--dsl-muted); font-size: 10px; }
+.dsl-history-badge {
+  flex: 0 0 auto;
+  color: var(--dsl-muted);
+  border: 1px solid var(--dsl-line);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font: 10px/1.4 var(--dsl-font-mono);
+  white-space: nowrap;
+}
 .dsl-history-content {
   overflow: auto;
   margin: 0;
@@ -12058,6 +12067,13 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
       );
     }
 
+    function formatHistoryBadge(value) {
+      if (!Number.isFinite(value)) return '';
+      const date = new Date(value);
+      const pad = number => String(number).padStart(2, '0');
+      return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
     function renderHistorySerialLog(entry, t) {
       const lines = Array.isArray(entry.lines) ? entry.lines : [];
       if (lines.length === 0) return h('div', { className: 'dsl-history-empty' }, t('recordEmpty'));
@@ -12142,6 +12158,12 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
                     h('b', null, entryTitle(entry)),
                     h('span', null, entryMeta(entry)),
                   ),
+                  h('span', {
+                    className: 'dsl-history-badge',
+                    title: entry.archivedAt !== null && entry.archivedAt !== undefined
+                      ? new Date(entry.archivedAt).toLocaleString()
+                      : (entry.lastUsedAt !== null && entry.lastUsedAt !== undefined ? new Date(entry.lastUsedAt).toLocaleString() : ''),
+                  }, formatHistoryBadge(entry.archivedAt ?? entry.lastUsedAt)),
                   h('button', {
                     type: 'button',
                     className: 'dsl-icon-btn',

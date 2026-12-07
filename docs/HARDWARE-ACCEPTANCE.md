@@ -71,7 +71,7 @@ Agent `ssh_terminal` was accepted separately on 2026-12-05, before this matrix c
 | Area | Check | Status |
 |---|---|---|
 | xterm.js view | real SSH session renders, resizes, scrolls | PASS (2026-12-06) | real session rendered; resize reflowed; `seq 1 200` scrollback OK |
-| Tabs / split panes | single/split switch keeps sessions alive | PARTIAL (re-test 2026-12-07) | sessions survive; the first fix left only the first letter highlighted, and replay now coalesces per-keystroke events into one input |
+| Tabs / split panes | single/split switch keeps sessions alive | PASS (2026-12-07) | COM18 ↔ ssh-1 switching is instant; the terminal stays mounted in a stable DOM position and keeps its purple/amber input attribution; dark-mode decoration uses tinted backgrounds |
 | Terminal search | open, match count, next/previous | PASS (2026-12-07) | Ctrl+Shift+F opens the search box with match navigation |
 | Copy / paste | selection copy, right-click paste, no implicit Enter | PASS (2026-12-07) | selection copies on mouseup; right-click pastes without an implicit Enter; pasted text now gets the human amber highlight again |
 | Themes | terminal colours readable in light and dark | PASS (2026-12-06) | light/dark switch recolours the terminal; text stays readable |

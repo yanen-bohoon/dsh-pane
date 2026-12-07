@@ -2532,6 +2532,18 @@ toggleSession = (cardId) => {
     this.#publish();
   };
 
+  moveSessionAfter = (sessionId, targetId) => {
+    if (this.#disposed) return;
+    if (typeof sessionId !== 'string' || typeof targetId !== 'string' || sessionId === targetId) return;
+    const from = this.#tabs.indexOf(sessionId);
+    const to = this.#tabs.indexOf(targetId);
+    if (from < 0 || to < 0) return;
+    this.#tabs.splice(from, 1);
+    const insertAt = from < to ? to : to + 1;
+    this.#tabs.splice(insertAt, 0, sessionId);
+    this.#publish();
+  };
+
   toggleHistory = () => {
     if (this.#disposed) return;
     this.#historyOpen = !this.#historyOpen;

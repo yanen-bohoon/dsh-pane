@@ -5088,6 +5088,18 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         this.#publish();
       };
 
+      moveSessionAfter = (sessionId, targetId) => {
+        if (this.#disposed) return;
+        if (typeof sessionId !== 'string' || typeof targetId !== 'string' || sessionId === targetId) return;
+        const from = this.#tabs.indexOf(sessionId);
+        const to = this.#tabs.indexOf(targetId);
+        if (from < 0 || to < 0) return;
+        this.#tabs.splice(from, 1);
+        const insertAt = from < to ? to : to + 1;
+        this.#tabs.splice(insertAt, 0, sessionId);
+        this.#publish();
+      };
+
       toggleHistory = () => {
         if (this.#disposed) return;
         this.#historyOpen = !this.#historyOpen;
@@ -12744,6 +12756,9 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       if (element === null || element === undefined || typeof element.classList?.add !== 'function') return;
       const rect = typeof element.getBoundingClientRect === 'function' ? element.getBoundingClientRect() : null;
       const startY = event.clientY ?? 0;
+      const startX = event.clientX ?? 0;
+      const horizontal = typeof element.hasAttribute === 'function' && element.hasAttribute('data-dsl-tab')
+        || (typeof element.closest === 'function' && element.closest('[data-dsl-tab]') !== null);
       let ghost = null;
       if (rect !== null && typeof element.cloneNode === 'function' && document.documentElement !== null) {
         try {
@@ -12763,17 +12778,25 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       element.classList.add('dsl-dragging');
       const onMove = (moveEvent) => {
         if (ghost !== null) {
-          ghost.style.top = `${rect.top + (moveEvent.clientY - startY)}px`;
+          if (horizontal) ghost.style.left = `${rect.left + (moveEvent.clientX - startX)}px`;
+          else ghost.style.top = `${rect.top + (moveEvent.clientY - startY)}px`;
         }
         let targetId = null;
+        let targetAfter = false;
         if (typeof document.querySelectorAll === 'function') {
           for (const node of document.querySelectorAll('[data-dsl-session-id]')) {
             const id = node.getAttribute('data-dsl-session-id');
             if (id === null || id === '' || id === sessionId) continue;
             if (typeof node.getBoundingClientRect !== 'function') continue;
             const bounds = node.getBoundingClientRect();
-            if (moveEvent.clientY >= bounds.top && moveEvent.clientY <= bounds.bottom) {
+            const inside = horizontal
+              ? moveEvent.clientX >= bounds.left && moveEvent.clientX <= bounds.right
+              : moveEvent.clientY >= bounds.top && moveEvent.clientY <= bounds.bottom;
+            if (inside) {
               targetId = id;
+              targetAfter = horizontal
+                ? moveEvent.clientX > bounds.left + bounds.width / 2
+                : moveEvent.clientY > bounds.top + bounds.height / 2;
               break;
             }
           }
@@ -12788,7 +12811,8 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           targetId = card === null ? null : card.getAttribute('data-dsl-session-id');
         }
         if (targetId !== null && targetId !== '' && targetId !== sessionId) {
-          logModel.moveSessionBefore(sessionId, targetId);
+          if (targetAfter) logModel.moveSessionAfter(sessionId, targetId);
+          else logModel.moveSessionBefore(sessionId, targetId);
         }
       };
       const onUp = () => {

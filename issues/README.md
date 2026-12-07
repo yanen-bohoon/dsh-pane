@@ -2,7 +2,7 @@
 
 Parent plan: [PRD](../PRD.md)
 
-Issues 0001–0013 are implemented; **0011** (HITL hardware acceptance) remains open at **partial acceptance**: on 2026-12-06 Windows 10/11, ESP32-S3 UART bridge and native USB, CP2102, CH340, USB Hub and dark/light themes passed with no open P0/P1; hot-plug/reset/deep-sleep, the 10-minute soak, locale/error-state/clipboard checks are still pending. ESP32-C3, ESP32-S2 and FTDI were removed from the acceptance matrix. **0011 now also carries SSH acceptance**: the agent `ssh_terminal` scope (T0–T13) passed on 2026-12-05 against a Mac production host and a VPS; of the 10 human-UI checks, 4 are confirmed (xterm view, themes, managed-key bootstrap, askpass) and 6 await re-test; copy/paste now uses selection-copy and right-click paste instead of Ctrl+Shift+C/V. `npm test` passes 572/572. **0014** is the SSH terminal-interaction PRD with slices **0015–0024**, all implemented. **0025** is the SSH profile/managed-key lifecycle PRD and supersedes 0021's host-key-change policy; its implementation **0026** (key/profile store) and **0027** (bootstrap/integration) is complete. **0028** deepens the flash path: `SerialLogService.withFlashSuspended` now owns the suspend/resume protocol, removing two hand-written copies from `flash-tool.js`. **0029** makes `host/esp-log.js` the single ESP-IDF parser, generated into `client.js` with a drift test. **0030** splits the Client state layer into `client-src/` sources generated into `client.js`: all six state classes (viewport, stores, `SerialLogModel`, `SshTerminalModel`) now live in real modules with direct-import tests. **0031** makes `host/terminal-keys.js` the single key table, generated into `client.js`. `npm test` passes 569/569.
+Issues 0001–0013 are implemented; **0011** (HITL hardware acceptance) remains open at **partial acceptance**: on 2026-12-06 Windows 10/11, ESP32-S3 UART bridge and native USB, CP2102, CH340, USB Hub and dark/light themes passed with no open P0/P1; hot-plug/reset/deep-sleep, the 10-minute soak, locale/error-state/clipboard checks are still pending. ESP32-C3, ESP32-S2 and FTDI were removed from the acceptance matrix. **0011 now also carries SSH acceptance**: the agent `ssh_terminal` scope (T0–T13) passed on 2026-12-05 against a Mac production host and a VPS; of the 10 human-UI checks, 4 are confirmed (xterm view, themes, managed-key bootstrap, askpass) and 6 await re-test; copy/paste now uses selection-copy and right-click paste instead of Ctrl+Shift+C/V. **0014** is the SSH terminal-interaction PRD with slices **0015–0024**, all implemented. **0025** is the SSH profile/managed-key lifecycle PRD and supersedes 0021's host-key-change policy; its implementation **0026** (key/profile store) and **0027** (bootstrap/integration) is complete. **0028** deepens the flash path: `SerialLogService.withFlashSuspended` now owns the suspend/resume protocol, removing two hand-written copies from `flash-tool.js`. **0029** makes `host/esp-log.js` the single ESP-IDF parser, generated into `client.js` with a drift test. **0030** splits the Client state layer into `client-src/` sources generated into `client.js`: all six state classes (viewport, stores, `SerialLogModel`, `SshTerminalModel`) now live in real modules with direct-import tests. **0031** makes `host/terminal-keys.js` the single key table, generated into `client.js`. **0032** adds `serial_watch`（非阻塞模式监视）: `SerialLogService.onLine` + `SerialWatchService` + the `serial_watch` tool; DSH follow-up notification is stage B. `npm test` passes 582/582.
 
 | # | Issue | Type | Blocked by |
 |---|---|---|---|
@@ -37,6 +37,7 @@ Issues 0001–0013 are implemented; **0011** (HITL hardware acceptance) remains 
 | 0029 | [ESP-IDF 解析单一源：Host 与 Client 共用一份实现](0029-esp-log-single-source.md) | AFK | 0008 |
 | 0030 | [Client 状态层拆分（S1：管线 + SshTerminalViewport）](0030-client-state-module-seam.md) | AFK | — |
 | 0031 | [按键编码单一源：Host 与 Client 共用一张键表](0031-terminal-keys-single-source.md) | AFK | — |
+| 0032 | [serial_watch：可持续的串口模式监视（阶段 A）](0032-serial-watch.md) | AFK | 0012 |
 
 ## Dependency order
 
@@ -78,6 +79,8 @@ Issues 0001–0013 are implemented; **0011** (HITL hardware acceptance) remains 
 0030 (Client state layer; independent)
 
 0031 (terminal key table; independent)
+
+0032 (serial watch; needs 0012)
 ```
 
 ## Parallelization
@@ -92,6 +95,7 @@ Issues 0001–0013 are implemented; **0011** (HITL hardware acceptance) remains 
 - **0029** touches `host/esp-log.js`, the generated block in `client.js`, and `scripts/sync-esp-log.mjs`. Any change to ESP-IDF parsing goes through it first; rerun `node scripts/sync-esp-log.mjs` after editing the Host parser.
 - **0030** moves Client state classes into `client-src/`. Edit the source modules, never the generated regions in `client.js`, and rerun `node scripts/build-client.mjs`. S2 (the three stores and `SerialLogModel`) continues on the same pipeline and must land before any other work touches those classes.
 - **0031** makes `host/terminal-keys.js` the only key table. Edit it there, rerun `node scripts/build-client.mjs`, and keep `keysToBytes` (Buffer-specific) in `ssh-tool.js`.
+- **0032** adds `serial-watch-service.js` and `serial-watch-tool.js`. `SerialLogService.onLine` is a tap on `data` frames only; keep snapshot frames out or watches will replay history. Stage B (follow-up notification) is separate.
 
 ## Notes
 

@@ -923,3 +923,44 @@ test('SerialLogService: a failed openSsh removes the session and rethrows its co
   assert.equal(service.getActiveSshSession(), null);
   assert.deepEqual(service.listSessions(), []);
 });
+
+test('SerialLogService: onLine forwards data frames only and onSessionEnd fires on close', async () => {
+  const lines = [];
+  const ends = [];
+  const listeners = new Set();
+  class TapSession {
+    constructor(options) {
+      this.id = options.id;
+    }
+    async open() {
+      return this;
+    }
+    async close() {}
+    getInfo() {
+      return { id: this.id, path: 'COM1', baudRate: 115200 };
+    }
+    subscribe(listener) {
+      listeners.add(listener);
+      listener({ type: 'snapshot', lines: [{ text: 'history' }] });
+      return () => listeners.delete(listener);
+    }
+    emit(frame) {
+      for (const listener of [...listeners]) listener(frame);
+    }
+  }
+  const service = new SerialLogService({ createSession: (options) => new TapSession(options) });
+  const offLine = service.onLine(({ sessionId, line }) => lines.push(`${sessionId}:${line.text}`));
+  const offEnd = service.onSessionEnd(({ sessionId }) => ends.push(sessionId));
+  const session = await service.open({ path: 'COM1', baudRate: 115200 });
+  const id = session.getInfo().id;
+
+  session.emit({ type: 'data', lines: [{ text: 'new-1' }, { text: 'new-2' }] });
+  assert.deepEqual(lines, [`${id}:new-1`, `${id}:new-2`], 'snapshot lines must not be replayed');
+
+  await service.close(id);
+  assert.deepEqual(ends, [id]);
+
+  offLine();
+  offEnd();
+  await service.dispose();
+});

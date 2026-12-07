@@ -1,0 +1,150 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { SerialWatchService } from '../host/serial-watch-service.js';
+
+function createFakeSerial() {
+  const lineListeners = new Set();
+  const endListeners = new Set();
+  return {
+    onLine(listener) {
+      lineListeners.add(listener);
+      return () => lineListeners.delete(listener);
+    },
+    onSessionEnd(listener) {
+      endListeners.add(listener);
+      return () => endListeners.delete(listener);
+    },
+    emitLine(sessionId, line) {
+      for (const listener of [...lineListeners]) listener({ sessionId, line });
+    },
+    emitEnd(sessionId) {
+      for (const listener of [...endListeners]) listener({ sessionId });
+    },
+    getSession: () => ({}),
+  };
+}
+
+function createClock() {
+  let now = 0;
+  let seq = 0;
+  const timers = new Map();
+  return {
+    now: () => now,
+    setTimer(callback, delayMs) {
+      const id = ++seq;
+      timers.set(id, { callback, at: now + delayMs });
+      return { id, unref() {} };
+    },
+    clearTimer(timer) {
+      if (timer !== null && timer !== undefined) timers.delete(timer.id);
+    },
+    tick(ms) {
+      now += ms;
+      for (const [id, timer] of [...timers]) {
+        if (timer.at <= now) {
+          timers.delete(id);
+          timer.callback();
+        }
+      }
+    },
+  };
+}
+
+function createService(clock = createClock()) {
+  const serial = createFakeSerial();
+  const service = new SerialWatchService({
+    serial,
+    now: clock.now,
+    setTimer: clock.setTimer,
+    clearTimer: clock.clearTimer,
+  });
+  return { serial, service, clock };
+}
+
+test('serial_watch: create returns immediately and a substring match settles wait', async () => {
+  const { serial, service } = createService();
+  const created = service.create({ sessionId: 'serial-log-1', pattern: 'RX_PKT' });
+
+  assert.equal(created.state, 'watching');
+  assert.match(created.watchId, /^watch-/);
+
+  const waiting = service.wait(created.watchId, { timeoutMs: 5000 });
+  serial.emitLine('serial-log-1', { text: 'boot', hostTime: 1 });
+  serial.emitLine('serial-log-1', { text: 'RX_PKT type=0x30 base=0x0001', hostTime: 2 });
+
+  const result = await waiting;
+  assert.equal(result.state, 'watching');
+  assert.equal(result.matchCount, 1);
+  assert.equal(result.lastMatch, 'RX_PKT type=0x30 base=0x0001');
+
+  service.dispose();
+});
+
+test('serial_watch: regex mode matches and an invalid regex is rejected', () => {
+  const { serial, service } = createService();
+  const created = service.create({ sessionId: 's1', pattern: 'ERROR|WARN', matchMode: 'regex' });
+  serial.emitLine('s1', { text: 'WARN low heap' });
+
+  assert.equal(service.list()[0].matchCount, 1);
+  assert.throws(
+    () => service.create({ sessionId: 's1', pattern: '(', matchMode: 'regex' }),
+    (error) => error.code === 'watch/invalid-pattern',
+  );
+  service.dispose();
+});
+
+test('serial_watch: timeout fires once with a timeout state', () => {
+  const { service, clock } = createService();
+  const created = service.create({ sessionId: 's1', pattern: 'never', timeoutMs: 1000 });
+
+  clock.tick(1000);
+
+  const watch = service.list().find((item) => item.watchId === created.watchId);
+  assert.equal(watch.state, 'timeout');
+  service.dispose();
+});
+
+test('serial_watch: cooldown suppresses repeated matches inside the window', () => {
+  const { serial, service, clock } = createService();
+  service.create({ sessionId: 's1', pattern: 'RX', cooldownMs: 5000 });
+
+  serial.emitLine('s1', { text: 'RX one' });
+  serial.emitLine('s1', { text: 'RX two' });
+  clock.tick(5000);
+  serial.emitLine('s1', { text: 'RX three' });
+
+  assert.equal(service.list()[0].matchCount, 2);
+  service.dispose();
+});
+
+test('serial_watch: maxMatches finishes the watch', () => {
+  const { serial, service } = createService();
+  service.create({ sessionId: 's1', pattern: 'RX', maxMatches: 1, cooldownMs: 0 });
+
+  serial.emitLine('s1', { text: 'RX one' });
+
+  assert.equal(service.list()[0].state, 'matched');
+  service.dispose();
+});
+
+test('serial_watch: closing the session cancels its watches', () => {
+  const { serial, service } = createService();
+  service.create({ sessionId: 's1', pattern: 'RX' });
+  service.create({ sessionId: 's2', pattern: 'RX' });
+
+  serial.emitEnd('s1');
+
+  const states = service.list().map((item) => `${item.sessionId}:${item.state}`);
+  assert.ok(states.includes('s1:cancelled'));
+  assert.ok(states.includes('s2:watching'));
+  service.dispose();
+});
+
+test('serial_watch: cancel rejects unknown ids', () => {
+  const { service } = createService();
+  assert.throws(
+    () => service.cancel('watch-missing'),
+    (error) => error.code === 'watch/not-found',
+  );
+  service.dispose();
+});

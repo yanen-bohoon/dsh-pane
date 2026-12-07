@@ -30,6 +30,9 @@ export class SerialLogService {
   #tokenFactory;
   #now;
   #sshArchiveStore = null;
+  #lineListeners = new Set();
+  #sessionEndListeners = new Set();
+  #lineTaps = new Map();
 
   constructor({
     createSession,
@@ -436,6 +439,7 @@ export class SerialLogService {
 
     try {
       await session.open();
+      this.#attachLineTap(sessionId, session);
       return session;
     } catch (error) {
       if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
@@ -888,6 +892,8 @@ export class SerialLogService {
     }
     if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
     this.#sessionMeta.delete(sessionId);
+    this.#detachLineTap(sessionId);
+    this.#emitSessionEnd(sessionId);
     return true;
   }
 
@@ -1115,6 +1121,78 @@ export class SerialLogService {
     return result;
   }
 
+  /**
+   * Subscribe to every line emitted by any serial session.
+   *
+   * @param {(event: { sessionId: string, line: object }) => void} listener
+   * @returns {() => void}
+   */
+  onLine(listener) {
+    if (typeof listener !== 'function') throw new TypeError('onLine requires a function');
+    this.#lineListeners.add(listener);
+    return () => {
+      this.#lineListeners.delete(listener);
+    };
+  }
+
+  /**
+   * Subscribe to session-end events (explicit close or plugin dispose).
+   *
+   * @param {(event: { sessionId: string }) => void} listener
+   * @returns {() => void}
+   */
+  onSessionEnd(listener) {
+    if (typeof listener !== 'function') throw new TypeError('onSessionEnd requires a function');
+    this.#sessionEndListeners.add(listener);
+    return () => {
+      this.#sessionEndListeners.delete(listener);
+    };
+  }
+
+  #emitLine(sessionId, line) {
+    if (this.#lineListeners.size === 0) return;
+    for (const listener of [...this.#lineListeners]) {
+      try {
+        listener({ sessionId, line });
+      } catch {
+        // A watch listener must never break the serial pipeline.
+      }
+    }
+  }
+
+  #emitSessionEnd(sessionId) {
+    if (this.#sessionEndListeners.size === 0) return;
+    for (const listener of [...this.#sessionEndListeners]) {
+      try {
+        listener({ sessionId });
+      } catch {
+        // Session-end listeners are best effort.
+      }
+    }
+  }
+
+  #attachLineTap(sessionId, session) {
+    if (typeof session.subscribe !== 'function') return;
+    const off = session.subscribe((frame) => {
+      if (frame === null || typeof frame !== 'object') return;
+      if (frame.type !== 'data') return;
+      const lines = Array.isArray(frame.lines) ? frame.lines : [];
+      for (const line of lines) this.#emitLine(sessionId, line);
+    });
+    if (typeof off === 'function') this.#lineTaps.set(sessionId, off);
+  }
+
+  #detachLineTap(sessionId) {
+    const off = this.#lineTaps.get(sessionId);
+    if (off === undefined) return;
+    this.#lineTaps.delete(sessionId);
+    try {
+      off();
+    } catch {
+      // Detaching a gone subscriber is harmless.
+    }
+  }
+
   /** Close every open session during plugin unload. */
   async dispose() {
     for (const pending of [...this.#pendingApprovals.values()]) {
@@ -1125,6 +1203,11 @@ export class SerialLogService {
     this.#sessions.clear();
     this.#sessionMeta.clear();
     for (const session of sessions) {
+      const sessionId = typeof session.getInfo === 'function' ? session.getInfo()?.id : null;
+      if (typeof sessionId === 'string') {
+        this.#detachLineTap(sessionId);
+        this.#emitSessionEnd(sessionId);
+      }
       try {
         if (typeof session.dispose === 'function') await session.dispose();
         else await session.close();

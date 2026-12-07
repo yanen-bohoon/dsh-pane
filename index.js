@@ -11,6 +11,8 @@ import { registerSerialLogTool } from './host/agent-tool.js';
 import { registerSerialSessionTool } from './host/session-tool.js';
 import { registerSerialFlashTool } from './host/flash-tool.js';
 import { registerSshTerminalTool } from './host/ssh-tool.js';
+import { SerialWatchService } from './host/serial-watch-service.js';
+import { registerSerialWatchTool } from './host/serial-watch-tool.js';
 import { SshKeyStore } from './host/ssh-key-store.js';
 import { SshProfileStore } from './host/ssh-profile-store.js';
 import { HostKeyVerifier } from './host/host-key-verifier.js';
@@ -67,6 +69,8 @@ export function apply(ctx) {
   });
   service.setSshProfileService(sshProfileService);
 
+  const watchService = new SerialWatchService({ serial: service });
+
   const handler = createSerialLogRpcHandler({ catalog, service, sshProfileService });
 
   for (const route of SERIAL_LOG_ROUTES) {
@@ -99,10 +103,14 @@ export function apply(ctx) {
 
   ctx.effect(() => registerXtermAssets({ webServer: ctx.webServer }), 'serial-log: xterm assets');
 
-  ctx.effect(() => () => service.dispose(), 'serial-log: service');
+  ctx.effect(() => () => {
+    watchService.dispose();
+    service.dispose();
+  }, 'serial-log: service');
 
   registerSerialLogTool(ctx, { catalog, service });
   registerSerialSessionTool(ctx, { service });
   registerSerialFlashTool(ctx, { service });
   registerSshTerminalTool(ctx, { service, sshProfileService });
+  registerSerialWatchTool(ctx, { watchService });
 }

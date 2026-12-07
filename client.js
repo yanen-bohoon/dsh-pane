@@ -2642,7 +2642,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
       #historyStore = null;
       #history = [];
       #historyOpen = false;
-      #historyBrowser = { open: false, selectedKey: null };
+      #historyBrowser = { open: false, selectedKey: null, archive: null, loading: false, error: null, archiveKey: null };
       #archiveView = null;
       #terminalArchive = null;
       #terminalArchiveNow = null;
@@ -5068,9 +5068,18 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         const selectedKey = entries.some(entry => entry.key === this.#historyBrowser.selectedKey)
           ? this.#historyBrowser.selectedKey
           : (entries[0]?.key ?? null);
-        this.#historyBrowser = { open: true, selectedKey };
+        this.#historyBrowser = {
+          open: true,
+          selectedKey,
+          archive: null,
+          loading: false,
+          error: null,
+          archiveKey: null,
+        };
         this.#historyOpen = true;
         this.#publish();
+        const selected = entries.find(entry => entry.key === selectedKey) ?? null;
+        if (selected !== null) void this.#loadHistoryArchive(selected);
       };
 
       closeHistoryBrowser = () => {
@@ -5082,10 +5091,57 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
 
       selectHistoryEntry = (key) => {
         if (this.#disposed) return;
-        if (typeof key !== 'string' || !this.#history.some(entry => entry.key === key)) return;
-        this.#historyBrowser = { ...this.#historyBrowser, selectedKey: key };
+        const entry = this.#history.find(item => item.key === key) ?? null;
+        if (entry === null) return;
+        this.#historyBrowser = {
+          ...this.#historyBrowser,
+          selectedKey: key,
+          archive: null,
+          loading: false,
+          error: null,
+          archiveKey: null,
+        };
         this.#publish();
+        void this.#loadHistoryArchive(entry);
       };
+
+      async #loadHistoryArchive(entry) {
+        if (entry === null || entry.transport !== 'ssh' || entry.terminal !== true) return;
+        const sessionId = textValue(entry.lastSessionId);
+        if (sessionId === '' || this.#terminalArchive === null) return;
+        const key = entry.key;
+        this.#historyBrowser = {
+          ...this.#historyBrowser,
+          loading: true,
+          error: null,
+          archive: null,
+          archiveKey: key,
+        };
+        this.#publish();
+        try {
+          const result = await Promise.resolve(this.#terminalArchive({ sessionId }));
+          if (this.#disposed || this.#historyBrowser.selectedKey !== key) return;
+          const archive = result?.value?.archive ?? result?.archive ?? null;
+          this.#historyBrowser = {
+            ...this.#historyBrowser,
+            loading: false,
+            error: archive === null ? '没有找到这次会话的记录' : null,
+            archive,
+            archiveKey: key,
+          };
+          this.#publish();
+        } catch {
+          if (this.#disposed || this.#historyBrowser.selectedKey !== key) return;
+          this.#historyBrowser = {
+            ...this.#historyBrowser,
+            loading: false,
+            error: '没有找到这次会话的记录',
+            archive: null,
+            archiveKey: key,
+          };
+          this.#publish();
+        }
+      }
 
       deleteHistoryEntry = (key) => {
         if (this.#disposed || this.#historyStore === null || typeof this.#historyStore.remove !== 'function') return;
@@ -5096,8 +5152,17 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         const selectedKey = entries.some(entry => entry.key === this.#historyBrowser.selectedKey)
           ? this.#historyBrowser.selectedKey
           : (entries[0]?.key ?? null);
-        this.#historyBrowser = { ...this.#historyBrowser, selectedKey };
+        this.#historyBrowser = {
+          ...this.#historyBrowser,
+          selectedKey,
+          archive: null,
+          loading: false,
+          error: null,
+          archiveKey: null,
+        };
         this.#publish();
+        const selected = entries.find(entry => entry.key === selectedKey) ?? null;
+        if (selected !== null) void this.#loadHistoryArchive(selected);
       };
 
       closeHistory = () => {
@@ -6672,6 +6737,10 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
             open: this.#historyBrowser.open,
             selectedKey: this.#historyBrowser.selectedKey,
             entries: Object.freeze(this.#visibleHistory()),
+            archive: this.#historyBrowser.archive,
+            loading: this.#historyBrowser.loading,
+            error: this.#historyBrowser.error,
+            archiveKey: this.#historyBrowser.archiveKey,
           }),
           reusableDevices: Object.freeze(this.#reusableDevices()),
           historyOpen: this.#historyOpen,
@@ -8026,6 +8095,14 @@ const PANEL_CSS = `.dsl-panel {
   white-space: pre-wrap;
   word-break: break-all;
 }
+.dsl-history-viewport {
+  min-width: 0;
+  overflow: auto;
+  border: 1px solid var(--dsl-line);
+  border-radius: 8px;
+  background: var(--dsl-surface);
+}
+.dsl-history-viewport .dsl-archive-body { border: 0; min-height: 0; max-height: none; }
 .dsl-archive-sheet { width: min(920px, calc(100vw - 40px)); max-height: min(760px, calc(100vh - 80px)); }
 .dsl-archive-meta { color: var(--dsl-muted); font-size: 11px; margin: 2px 0 8px; }
 .dsl-archive-body {
@@ -11982,11 +12059,23 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
       const entryMeta = entry => entry.transport === 'ssh'
         ? `${entry.user}@${entry.host}:${entry.port}`
         : entry.path;
-      const content = selected === null
-        ? t('recordEmpty')
+      const transcript = selected === null
+        ? ''
         : (Array.isArray(selected.lines) && selected.lines.length > 0
           ? selected.lines.map(line => line.text).join('\n')
-          : t('recordEmpty'));
+          : '');
+      const isTerminalEntry = selected !== null && selected.transport === 'ssh' && selected.terminal === true;
+      const rightPane = selected === null
+        ? h('div', { className: 'dsl-history-empty' }, t('recordEmpty'))
+        : isTerminalEntry
+          ? (browser.loading === true
+            ? h('div', { className: 'dsl-history-empty' }, '…')
+            : (browser.archive !== null && browser.archive !== undefined
+              ? h(SshTerminalArchiveView, { archive: browser.archive, t })
+              : h('div', { className: 'dsl-history-empty' }, browser.error || t('recordEmpty'))))
+          : (transcript !== ''
+            ? h('pre', { className: 'dsl-history-content' }, transcript)
+            : h('div', { className: 'dsl-history-empty' }, t('recordEmpty')));
       return h('div', {
         className: 'dsl-scrim',
         onClick: close,
@@ -12038,7 +12127,7 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
                   }, CloseGlyph({ size: 12 })),
                 )),
             ),
-            h('pre', { className: 'dsl-history-content', 'data-dsl-history-content': 'true' }, content),
+            h('div', { className: 'dsl-history-viewport', 'data-dsl-history-content': 'true' }, rightPane),
           ),
           h('div', { className: 'dsl-sheet-actions' },
             h('span', { className: 'dsl-spacer' }),

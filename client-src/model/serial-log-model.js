@@ -88,7 +88,7 @@ export class SerialLogModel {
   #historyStore = null;
   #history = [];
   #historyOpen = false;
-  #historyBrowser = { open: false, selectedKey: null };
+  #historyBrowser = { open: false, selectedKey: null, archive: null, loading: false, error: null, archiveKey: null };
   #archiveView = null;
   #terminalArchive = null;
   #terminalArchiveNow = null;
@@ -2514,9 +2514,18 @@ toggleSession = (cardId) => {
     const selectedKey = entries.some(entry => entry.key === this.#historyBrowser.selectedKey)
       ? this.#historyBrowser.selectedKey
       : (entries[0]?.key ?? null);
-    this.#historyBrowser = { open: true, selectedKey };
+    this.#historyBrowser = {
+      open: true,
+      selectedKey,
+      archive: null,
+      loading: false,
+      error: null,
+      archiveKey: null,
+    };
     this.#historyOpen = true;
     this.#publish();
+    const selected = entries.find(entry => entry.key === selectedKey) ?? null;
+    if (selected !== null) void this.#loadHistoryArchive(selected);
   };
 
   closeHistoryBrowser = () => {
@@ -2528,10 +2537,57 @@ toggleSession = (cardId) => {
 
   selectHistoryEntry = (key) => {
     if (this.#disposed) return;
-    if (typeof key !== 'string' || !this.#history.some(entry => entry.key === key)) return;
-    this.#historyBrowser = { ...this.#historyBrowser, selectedKey: key };
+    const entry = this.#history.find(item => item.key === key) ?? null;
+    if (entry === null) return;
+    this.#historyBrowser = {
+      ...this.#historyBrowser,
+      selectedKey: key,
+      archive: null,
+      loading: false,
+      error: null,
+      archiveKey: null,
+    };
     this.#publish();
+    void this.#loadHistoryArchive(entry);
   };
+
+  async #loadHistoryArchive(entry) {
+    if (entry === null || entry.transport !== 'ssh' || entry.terminal !== true) return;
+    const sessionId = textValue(entry.lastSessionId);
+    if (sessionId === '' || this.#terminalArchive === null) return;
+    const key = entry.key;
+    this.#historyBrowser = {
+      ...this.#historyBrowser,
+      loading: true,
+      error: null,
+      archive: null,
+      archiveKey: key,
+    };
+    this.#publish();
+    try {
+      const result = await Promise.resolve(this.#terminalArchive({ sessionId }));
+      if (this.#disposed || this.#historyBrowser.selectedKey !== key) return;
+      const archive = result?.value?.archive ?? result?.archive ?? null;
+      this.#historyBrowser = {
+        ...this.#historyBrowser,
+        loading: false,
+        error: archive === null ? '没有找到这次会话的记录' : null,
+        archive,
+        archiveKey: key,
+      };
+      this.#publish();
+    } catch {
+      if (this.#disposed || this.#historyBrowser.selectedKey !== key) return;
+      this.#historyBrowser = {
+        ...this.#historyBrowser,
+        loading: false,
+        error: '没有找到这次会话的记录',
+        archive: null,
+        archiveKey: key,
+      };
+      this.#publish();
+    }
+  }
 
   deleteHistoryEntry = (key) => {
     if (this.#disposed || this.#historyStore === null || typeof this.#historyStore.remove !== 'function') return;
@@ -2542,8 +2598,17 @@ toggleSession = (cardId) => {
     const selectedKey = entries.some(entry => entry.key === this.#historyBrowser.selectedKey)
       ? this.#historyBrowser.selectedKey
       : (entries[0]?.key ?? null);
-    this.#historyBrowser = { ...this.#historyBrowser, selectedKey };
+    this.#historyBrowser = {
+      ...this.#historyBrowser,
+      selectedKey,
+      archive: null,
+      loading: false,
+      error: null,
+      archiveKey: null,
+    };
     this.#publish();
+    const selected = entries.find(entry => entry.key === selectedKey) ?? null;
+    if (selected !== null) void this.#loadHistoryArchive(selected);
   };
 
   closeHistory = () => {
@@ -4118,6 +4183,10 @@ toggleSession = (cardId) => {
         open: this.#historyBrowser.open,
         selectedKey: this.#historyBrowser.selectedKey,
         entries: Object.freeze(this.#visibleHistory()),
+        archive: this.#historyBrowser.archive,
+        loading: this.#historyBrowser.loading,
+        error: this.#historyBrowser.error,
+        archiveKey: this.#historyBrowser.archiveKey,
       }),
       reusableDevices: Object.freeze(this.#reusableDevices()),
       historyOpen: this.#historyOpen,

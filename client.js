@@ -12350,7 +12350,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       );
     }
 
-    function renderSshSessionCard(t, logModel, card) {
+    function renderSshSessionCard(t, logModel, card, canDrag = true) {
       const idBase = `dsl-${sanitizeId(card.cardId)}`;
       const draft = card.draft === true;
       const connecting = card.state === 'connecting';
@@ -12565,7 +12565,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             logModel.toggleSession(card.cardId);
           },
         },
-          h('span', {
+          canDrag ? h('span', {
             className: 'dsl-drag-handle',
             title: t('dragHandle'),
             'aria-label': t('dragHandle'),
@@ -12576,7 +12576,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               beginReorderDrag(event, card.sessionId ?? card.cardId, logModel);
             },
             onClick: event => event.stopPropagation(),
-          }, '⠿'),
+          }, '⠿') : null,
           h('span', {
             className: `dsl-dot ${dotClassForState(card.state)}`,
             title: stateLabel,
@@ -12762,13 +12762,28 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         if (ghost !== null) {
           ghost.style.top = `${rect.top + (moveEvent.clientY - startY)}px`;
         }
-        const hit = typeof document.elementFromPoint === 'function'
-          ? document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)
-          : null;
-        const card = hit !== null && typeof hit.closest === 'function'
-          ? hit.closest('[data-dsl-session-id]')
-          : null;
-        const targetId = card === null ? null : card.getAttribute('data-dsl-session-id');
+        let targetId = null;
+        if (typeof document.querySelectorAll === 'function') {
+          for (const node of document.querySelectorAll('[data-dsl-session-id]')) {
+            const id = node.getAttribute('data-dsl-session-id');
+            if (id === null || id === '' || id === sessionId) continue;
+            if (typeof node.getBoundingClientRect !== 'function') continue;
+            const bounds = node.getBoundingClientRect();
+            if (moveEvent.clientY >= bounds.top && moveEvent.clientY <= bounds.bottom) {
+              targetId = id;
+              break;
+            }
+          }
+        }
+        if (targetId === null) {
+          const hit = typeof document.elementFromPoint === 'function'
+            ? document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)
+            : null;
+          const card = hit !== null && typeof hit.closest === 'function'
+            ? hit.closest('[data-dsl-session-id]')
+            : null;
+          targetId = card === null ? null : card.getAttribute('data-dsl-session-id');
+        }
         if (targetId !== null && targetId !== '' && targetId !== sessionId) {
           logModel.moveSessionBefore(sessionId, targetId);
         }
@@ -12785,9 +12800,9 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       document.addEventListener('pointerup', onUp);
     }
 
-    function renderSessionCard(t, snapshot, portSnapshot, logModel, card) {
+    function renderSessionCard(t, snapshot, portSnapshot, logModel, card, canDrag = true) {
       if (card.transport === 'new') return renderNewSessionCard(t, logModel, card, portSnapshot);
-      if (card.transport === 'ssh') return renderSshSessionCard(t, logModel, card);
+      if (card.transport === 'ssh') return renderSshSessionCard(t, logModel, card, canDrag);
       const idBase = `dsl-${sanitizeId(card.cardId)}`;
       const sessionCard = card.sessionId !== null;
       const disabled = sessionCard;
@@ -12963,7 +12978,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             logModel.toggleSession(card.cardId);
           },
         },
-          h('span', {
+          canDrag ? h('span', {
             className: 'dsl-drag-handle',
             title: t('dragHandle'),
             'aria-label': t('dragHandle'),
@@ -12974,7 +12989,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               beginReorderDrag(event, card.sessionId ?? card.cardId, logModel);
             },
             onClick: event => event.stopPropagation(),
-          }, '⠿'),
+          }, '⠿') : null,
           h('span', {
             className: `dsl-dot ${dotClassForState(card.state)}`,
             title: stateLabel,
@@ -13162,6 +13177,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
 
     function renderRail(t, snapshot, portSnapshot, logModel) {
       const cards = snapshot.sessionCards;
+      const canDragCards = cards.every(card => card.expanded !== true);
       const history = Array.isArray(snapshot.recentHistory)
         ? snapshot.recentHistory
         : (Array.isArray(snapshot.archivedHistory) ? snapshot.archivedHistory : []);
@@ -13287,7 +13303,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                   ),
                 )
                 : h('div', { className: 'dsl-session-list' },
-                  cards.map(card => renderSessionCard(t, snapshot, portSnapshot, logModel, card)),
+                  cards.map(card => renderSessionCard(t, snapshot, portSnapshot, logModel, card, canDragCards)),
                 ),
             ),
           ),

@@ -7606,7 +7606,7 @@ const PANEL_CSS = `.dsl-panel {
   font-size: 12px;
 }
 .dsl-history-menu-item:hover { background: var(--dsl-surface-muted); }
-.dsl-tab-picker { display: block; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); z-index: 6; flex: none; min-width: 0; }
+.dsl-tab-picker { display: block; position: relative; flex: 0 0 auto; min-width: 0; }
 .dsl-tab-picker-summary {
   display: flex;
   align-items: center;
@@ -13822,12 +13822,15 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             return;
           }
           const bounds = container.getBoundingClientRect();
+          const overflowing = container.scrollWidth > container.clientWidth + 1;
           const next = [];
-          for (const tab of container.querySelectorAll('.dsl-term-tab')) {
-            const rect = tab.getBoundingClientRect();
-            if (rect.right > bounds.right + 0.5) {
-              const id = tab.getAttribute('data-dsl-tab');
-              if (typeof id === 'string' && id !== '') next.push(id);
+          if (overflowing) {
+            for (const tab of container.querySelectorAll('.dsl-term-tab')) {
+              const rect = tab.getBoundingClientRect();
+              if (rect.right > bounds.right + 0.5) {
+                const id = tab.getAttribute('data-dsl-tab');
+                if (typeof id === 'string' && id !== '') next.push(id);
+              }
             }
           }
           logModel.setOverflowTabIds(next);

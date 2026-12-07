@@ -437,17 +437,8 @@ export class SerialLogService {
           && port.stableId === stableIdValue
           && typeof port.path === 'string'
           && port.path.length > 0);
-        // ESP32 USB Serial/JTAG has no serial number, so Windows assigns a new
-        // PnP instance id on every power cycle. Fall back to VID/PID so the
-        // same physical device is found on its new COM path.
-        if (matches.length === 0 && resolvedVendorId !== undefined && resolvedProductId !== undefined) {
-          for (const port of ports) {
-            if (port === null || typeof port !== 'object') continue;
-            if (port.vendorId !== resolvedVendorId || port.productId !== resolvedProductId) continue;
-            if (typeof port.path !== 'string' || port.path.length === 0) continue;
-            matches.push(port);
-          }
-        }
+        // Never guess by VID/PID: several ESP32 boards share 303A:1001, so a
+        // missing COM19 must stay waiting rather than hijack COM18's device.
         if (matches.length === 0) return null;
         if (matches.length > 1) {
           return {

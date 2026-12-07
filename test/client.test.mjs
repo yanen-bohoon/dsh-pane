@@ -1518,15 +1518,14 @@ test('three or more tabs collapse into a stacked picker instead of growing the t
     'serialLog/session/list': { ok: true, value: { sessions: mixedSessionList() } },
   });
   const booted = await prepare(boot({ router }));
-  booted.logModel.setOverflowTabIds(['s2', 'ssh-1']);
   const { tree } = renderPanel(booted);
   const picker = singleton(byClass(tree, 'dsl-tab-picker'), () => true, 'tab picker');
   assert.equal(picker.props['data-dsl-tab-picker'], 'true');
   const items = byClass(tree, 'dsl-tab-picker-item');
-  assert.deepEqual(items.map(item => item.props['data-dsl-tab']), ['s2', 'ssh-1']);
-  assert.equal(items[0].props['aria-current'], undefined);
+  assert.deepEqual(items.map(item => item.props['data-dsl-tab']), ['s1', 's2', 'ssh-1']);
+  assert.equal(items[0].props['aria-current'], 'true');
   let closed = false;
-  items[0].props.onClick({ currentTarget: { closest: () => ({ removeAttribute: () => { closed = true; } }) } });
+  items[1].props.onClick({ currentTarget: { closest: () => ({ removeAttribute: () => { closed = true; } }) } });
   assert.equal(booted.logModel.getSnapshot().activeSessionId, 's2');
   assert.equal(closed, true);
 });

@@ -7512,6 +7512,7 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-tab-port { max-width: 7em; overflow: hidden; white-space: nowrap; }
 .dsl-term-tab {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 6px;
   height: 30px;
@@ -7684,6 +7685,7 @@ const PANEL_CSS = `.dsl-panel {
   color: var(--dsl-muted);
 }
 .dsl-tab-picker-state { margin-left: auto; flex: none; color: var(--dsl-muted); font-size: 12px; }
+.dsl-tab-picker-check { flex: none; color: var(--dsl-primary); font-size: 12px; }
 .dsl-tab-picker-item.dsl-on .dsl-tab-picker-name,
 .dsl-tab-picker-item.dsl-on .dsl-tab-picker-state { color: var(--dsl-primary); }
 .dsl-tab-picker:not([open]) .dsl-tab-picker-menu { display: none; }
@@ -13481,7 +13483,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       );
     }
 
-    function renderTabs(t, snapshot, logModel, overflowIds = [], tabScrollRef = null) {
+    function renderTabs(t, snapshot, logModel, tabScrollRef = null) {
       const sessions = snapshot.sessions;
       if (sessions.length === 0) return null;
       const tabs = snapshot.tabs
@@ -13500,18 +13502,17 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           : null;
         details?.removeAttribute?.('open');
       };
-      const overflowTabs = tabs.filter(session => overflowIds.includes(session.id));
-      const picker = overflowTabs.length > 0 ? h('details', {
+      const picker = tabs.length > 0 ? h('details', {
         className: 'dsl-tab-picker',
         'data-dsl-tab-picker': 'true',
       },
         h('summary', {
           className: 'dsl-tab-picker-summary',
-          'aria-label': `${t('tabPicker')} · ${t('tabPickerCount', { count: overflowTabs.length })}`,
+          'aria-label': `${t('tabPicker')} · ${t('tabPickerCount', { count: tabs.length })}`,
         },
           activeTab === null ? null : h('span', { className: `dsl-dot ${dotClassForState(activeTab.state)}` }),
           h('span', { className: 'dsl-tab-picker-label' }, t('tabPicker')),
-          h('span', { className: 'dsl-tab-picker-count' }, t('tabPickerCount', { count: overflowTabs.length })),
+          h('span', { className: 'dsl-tab-picker-count' }, t('tabPickerCount', { count: tabs.length })),
           ChevronGlyph({ size: 14 }),
         ),
         h('div', {
@@ -13519,7 +13520,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           role: 'menu',
           style: { background: isDshDarkTheme() ? '#1c1c1e' : '#ffffff' },
         },
-          overflowTabs.map(session => h('button', {
+          tabs.map(session => h('button', {
             type: 'button',
             key: session.id,
             role: 'menuitem',
@@ -13532,6 +13533,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
             h('span', { className: `dsl-dot ${dotClassForState(session.state)}` }),
             h('span', { className: 'dsl-tab-picker-name' }, tabName(session)),
             h('span', { className: 'dsl-tab-picker-state' }, t(tagKeyForState(session.state))),
+            session.id === activeId ? h('span', { className: 'dsl-tab-picker-check' }, '✓') : null,
           )),
         ),
       ) : null;
@@ -13635,7 +13637,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       );
     }
 
-    function renderTerminal(t, snapshot, portSnapshot, logModel, focusSearch, refs, overflowIds, tabScrollRef) {
+    function renderTerminal(t, snapshot, portSnapshot, logModel, focusSearch, refs, tabScrollRef) {
       const sessions = snapshot.panes
         .map(id => snapshot.sessions.find(session => session.id === id) ?? null)
         .filter(session => session !== null);
@@ -13668,7 +13670,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           .map(session => renderTerminalPane(paneProps(session))),
       ];
       return h('main', { className: 'dsl-terminal-card' },
-        renderTabs(t, snapshot, logModel, overflowIds, tabScrollRef),
+        renderTabs(t, snapshot, logModel, tabScrollRef),
         sessions.length === 0
           ? renderTerminalEmpty(t, snapshot, logModel)
           : h('div', {
@@ -13814,48 +13816,17 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         return () => clearTimeout(timer);
       }, [logSnapshot.sendMode, logSnapshot.activeSessionId]);
       useEffectSafe(() => {
-        if (typeof document === 'undefined') return undefined;
-        const measure = () => {
-          const container = tabScrollRef.current;
-          if (container === null) {
-            logModel.setOverflowTabIds([]);
-            return;
-          }
-          const nodes = Array.from(container.querySelectorAll('.dsl-term-tab'));
-          // Measure with every tab visible, then hide the overflowing ones, so
-          // a half-visible tab moves into the picker instead of being clipped.
-          for (const node of nodes) node.style.display = '';
-          const bounds = container.getBoundingClientRect();
-          const overflowNodes = [];
-          const next = [];
-          for (const node of nodes) {
-            if (node.getBoundingClientRect().right > bounds.right + 0.5) {
-              const id = node.getAttribute('data-dsl-tab');
-              if (typeof id === 'string' && id !== '') next.push(id);
-              overflowNodes.push(node);
-            }
-          }
-          for (const node of overflowNodes) node.style.display = 'none';
-          logModel.setOverflowTabIds(next);
+        const node = tabScrollRef.current;
+        if (node === null || node === undefined || typeof node.addEventListener !== 'function') return undefined;
+        const onWheel = (event) => {
+          if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+          if (node.scrollWidth <= node.clientWidth) return;
+          node.scrollLeft += event.deltaY;
+          event.preventDefault();
         };
-        measure();
-        let observer = null;
-        if (typeof ResizeObserver === 'function') {
-          const container = tabScrollRef.current;
-          if (container !== null) {
-            observer = new ResizeObserver(() => measure());
-            observer.observe(container);
-          }
-        }
-        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
-          window.addEventListener('resize', measure);
-          return () => {
-            window.removeEventListener('resize', measure);
-            observer?.disconnect?.();
-          };
-        }
-        return () => observer?.disconnect?.();
-      }, [logSnapshot.tabs, logSnapshot.layout, logSnapshot.activeSessionId]);
+        node.addEventListener('wheel', onWheel, { passive: false });
+        return () => node.removeEventListener('wheel', onWheel);
+      }, [logSnapshot.tabs]);
       const focusSearch = () => {
         setTimeout(() => {
           const element = activeSearchInput;
@@ -13883,7 +13854,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               logRefs: logRefs.current,
               cliRefs: cliRefs.current,
               composerRefs: composerRefs.current,
-            }, logSnapshot.overflowTabIds ?? [], tabScrollRef),
+            }, tabScrollRef),
           ),
           renderSettingsSheet(t, logSnapshot, logModel),
           renderFilterSheet(t, logSnapshot, logModel),

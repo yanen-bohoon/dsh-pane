@@ -163,7 +163,9 @@ export class SerialWatchService {
       timeoutMs,
       maxMatches,
       cooldownMs,
-      notifyMode: options.notify === 'followup' ? 'followup' : 'none',
+      notifyMode: options.notify === 'none'
+        ? 'none'
+        : (options.notify === 'followup' ? 'followup' : (dshSessionId !== null ? 'followup' : 'none')),
       state: 'watching',
       matches: [],
       lastMatchAt: null,

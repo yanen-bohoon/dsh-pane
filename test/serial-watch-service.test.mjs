@@ -264,3 +264,62 @@ test('serial_watch: one watch per serial session, four per DSH session', () => {
 
   service.dispose();
 });
+
+test('serial_watch tool: takes the DSH session id from exec.agent.id first', async () => {
+  const { createSerialWatchTool } = await import('../host/serial-watch-tool.js');
+  const { service } = createService();
+  const tool = createSerialWatchTool({ watchService: service });
+
+  const created = await tool.execute(
+    { action: 'create', sessionId: 'serial-log-1', pattern: 'RX' },
+    { agent: { id: 'dsh-agent-1' }, dshSessionId: 'dsh-exec', sessionId: 'dsh-session-field' },
+  );
+
+  assert.equal(created.dshSessionId, 'dsh-agent-1');
+  service.dispose();
+});
+
+test('serial_watch tool: falls back to exec.agent.session.header.id', async () => {
+  const { createSerialWatchTool } = await import('../host/serial-watch-tool.js');
+  const { service } = createService();
+  const tool = createSerialWatchTool({ watchService: service });
+
+  const created = await tool.execute(
+    { action: 'create', sessionId: 'serial-log-1', pattern: 'RX' },
+    { agent: { session: { header: { id: 'dsh-header-1' } } } },
+  );
+
+  assert.equal(created.dshSessionId, 'dsh-header-1');
+  service.dispose();
+});
+
+test('serial_watch tool: explicit dshSessionId argument is the last fallback', async () => {
+  const { createSerialWatchTool } = await import('../host/serial-watch-tool.js');
+  const { service } = createService();
+  const tool = createSerialWatchTool({ watchService: service });
+
+  const created = await tool.execute(
+    { action: 'create', sessionId: 'serial-log-1', pattern: 'RX', dshSessionId: 'dsh-explicit' },
+    {},
+  );
+
+  assert.equal(created.dshSessionId, 'dsh-explicit');
+  service.dispose();
+});
+
+test('serial_watch: notify defaults to followup when a DSH session is known', () => {
+  const notifications = [];
+  const serial = createFakeSerial();
+  const service = new SerialWatchService({
+    serial,
+    notify: (payload) => notifications.push(payload),
+  });
+
+  service.create({ sessionId: 'serial-log-1', pattern: 'RX', dshSessionId: 'dsh-1' });
+  serial.emitLine('serial-log-1', { text: 'RX ready', hostTime: 1 });
+
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0].watch.dshSessionId, 'dsh-1');
+
+  service.dispose();
+});

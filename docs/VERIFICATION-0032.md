@@ -32,6 +32,19 @@
 
 ## Real environment
 
+**已实测（用户执行，2026-12-07）**：显式传 `dshSessionId` 时，timeout followup 成功——
+会话收到 `[IO Workbench serial-log-3] watch timeout after 3000ms; last: (none)`。
+这证明 notifier 与 `Agent.followup` 链路可用。
+
+**发现的缺陷（已修复）**：DSH 0.2.2 的 `ToolRunContext` 没有 `dshSessionId` / `sessionId` 字段，
+原先只从这两个字段取值，导致普通 `create` 返回 `dshSessionId: null`，`notify:"followup"` 不会自动通知。
+现改为优先取 `exec.agent.id`（其次 `exec.agent.session.header.id`、`exec.agent.session.id`），
+再回退到 `exec.dshSessionId` / `exec.sessionId` / `args.dshSessionId`；并让 `notify` 在有 `dshSessionId`
+时默认 `followup`。
+
+**待复测**：重载插件后在新会话里执行不传 `dshSessionId` 的 `create`，确认返回的 `dshSessionId`
+等于当前 DSH 会话 ID，并在 `RX_PKT` 到达时收到自动 followup。
+
 COM18 的实时流中确认存在 `RX_PKT`：`serial_log search` 找到 3 条，例如
 
 ```text

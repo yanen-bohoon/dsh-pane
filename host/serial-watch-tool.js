@@ -42,6 +42,34 @@ function failure(code, message) {
 }
 
 /**
+ * Resolve the DSH session that created the watch.
+ *
+ * DSH 0.2.2's ToolRunContext exposes neither `dshSessionId` nor `sessionId`;
+ * the live identity is on `exec.agent` (`agent.id`, with the session header as
+ * a secondary path). Explicit tool arguments stay last so callers can override.
+ *
+ * @param {object} exec
+ * @param {object} args
+ * @returns {string | null}
+ */
+export function resolveDshSessionId(exec = {}, args = {}) {
+  const agent = exec !== null && typeof exec === 'object' ? exec.agent : null;
+  const header = agent !== null && typeof agent === 'object' ? agent.session?.header : null;
+  const candidates = [
+    agent?.id,
+    header?.id,
+    agent?.session?.id,
+    exec?.dshSessionId,
+    exec?.sessionId,
+    args?.dshSessionId,
+  ];
+  for (const value of candidates) {
+    if (typeof value === 'string' && value.trim() !== '') return value.trim();
+  }
+  return null;
+}
+
+/**
  * Build the `serial_watch` tool: long-lived background subscriptions over the
  * plugin's serial line stream. `create` returns a watchId immediately; matches
  * and timeouts are delivered as DSH follow-up messages to the creating session.
@@ -69,6 +97,7 @@ export function createSerialWatchTool({ watchService = null } = {}) {
       const action = typeof args.action === 'string' ? args.action : '';
       try {
         if (action === 'create') {
+          const dshSessionId = resolveDshSessionId(exec, args);
           return {
             ok: true,
             action,
@@ -80,11 +109,7 @@ export function createSerialWatchTool({ watchService = null } = {}) {
               maxMatches: args.maxMatches,
               cooldownMs: args.cooldownMs,
               notify: args.notify,
-              dshSessionId: typeof exec?.dshSessionId === 'string'
-                ? exec.dshSessionId
-                : (typeof exec?.sessionId === 'string'
-                  ? exec.sessionId
-                  : (typeof args.dshSessionId === 'string' ? args.dshSessionId : null)),
+              dshSessionId,
             }),
           };
         }

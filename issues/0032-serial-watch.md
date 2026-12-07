@@ -28,6 +28,9 @@ serial_watch.action=create sessionId=serial-log-5 pattern="RX_PKT" timeoutMs=216
   - 串口关闭、会话结束或插件卸载时自动取消
   - **每个串口会话只允许一个 active watch**，重复创建返回 `watch/session-busy`
   - `notify: 'followup'` 通过 `ctx.agents.get(dshSessionId).followup(message)` 发送可回放通知
+  - `dshSessionId` 解析顺序：`exec.agent.id` → `exec.agent.session.header.id` →
+    `exec.agent.session.id` → `exec.dshSessionId` → `exec.sessionId` → 工具参数 `dshSessionId`
+  - `notify` 默认：**有 `dshSessionId` 时默认 `followup`**，只有显式传 `none` 才关闭
 - `serial_watch` 工具：`action: create | cancel | list`。
   - `create` 必须立即返回 `watchId` 与 `state: "watching"`
   - **不向 Agent 暴露 `wait`**；内部 `wait` 仅供测试，强制有界（`waitTimeoutMs` 最大 60 秒）
@@ -61,6 +64,8 @@ serial_watch.action=create sessionId=serial-log-5 pattern="RX_PKT" timeoutMs=216
 - [ ] 工具只暴露 `create` / `cancel` / `list`；`wait` 不在工具 schema 内。
 - [ ] 内部 `wait` 有界，`waitTimeoutMs` 最大 60 秒。
 - [ ] `notify: 'followup'` 通过 `ctx.agents.get(dshSessionId).followup()` 通知创建 watch 的会话。
+- [ ] 不传 `dshSessionId` 的 `create` 从 `exec.agent.id` 取到当前 DSH 会话；返回值中的 `dshSessionId` 等于当前会话 ID。
+- [ ] `notify` 未指定时，有 `dshSessionId` 默认 `followup`。
 - [ ] 用 COM18 的 `RX_PKT` 做一次真实会话验证，确认 followup 能唤醒创建 watch 的会话。
 - [ ] `npm test` 全绿。
 

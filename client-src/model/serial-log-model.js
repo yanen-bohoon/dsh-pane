@@ -21,6 +21,25 @@ import {
 } from '../lib/model-normalizers.js';
 import { SshProfileModel } from './ssh-profile-model.js';
 
+/**
+ * The Client state layer for the workbench.
+ *
+ * This class is still one object, but it holds six domains that do not share
+ * state. The banner comments below mark their boundaries, and this map is the
+ * ownership contract the next extraction slices follow:
+ *
+ *   Ports and drafts      #portModel, #drafts, #draftStates, #newSessionDraft
+ *   Session records       #sessions, #tabs, #closedTabIds, #openSocket, #handleFrame
+ *   Cards and layout      #activeCardId, #expandedCardId, #layout, #splitSessionId
+ *   SSH login form        #sshForm, #sshStatus, #sshError, #sshAvailable, #sshController
+ *   History and archive   #history, #historyOpen, #historyBrowser, #archiveView
+ *   Log view              #filterSessionId, selection, search, copy, export
+ *   Settings and approval #settings, #settingsDraft, #pendingApprovals
+ *
+ * Two boundaries are honest but not free: opening a card moves the layout, and
+ * opening a session writes a history record. Any slice that cuts these must
+ * first decide who owns `#expandedCardId` and `#history`.
+ */
 export class SerialLogModel {
   #portModel;
   #openSession;
@@ -200,6 +219,7 @@ export class SerialLogModel {
     };
   };
 
+  // ──── Ports and drafts ────────────────────────────────────────────────────────────
   refreshPorts = async () => {
     if (this.#disposed) return;
     await this.#portModel.refresh();
@@ -539,6 +559,7 @@ export class SerialLogModel {
     if (saved !== null) this.#history = this.#historyStore.list();
   }
 
+  // ──── Session records and stream frames ───────────────────────────────────────────
   #adopt(raw, options = {}) {
     const info = normalizeSessionInfo(raw);
     if (info === null) return null;
@@ -1141,6 +1162,7 @@ export class SerialLogModel {
 
   deleteSshProfile = (profileId) => this.#sshProfileModel.remove(profileId);
 
+  // ──── SSH login form ──────────────────────────────────────────────────────────────
   openSshLogin = () => {
     if (this.#disposed) return null;
     if (this.#sshProfileModel.canList) void this.refreshSshProfiles();
@@ -2047,6 +2069,7 @@ export class SerialLogModel {
     if (this.#activeCardId === null) this.#activeCardId = next;
   }
 
+  // ──── Cards, tabs and layout projection ───────────────────────────────────────────
   #cards() {
     const cards = [];
     const matchedStableIds = new Set();
@@ -2434,6 +2457,7 @@ toggleSession = (cardId) => {
     this.#publish();
   };
 
+  // ──── History and archive ─────────────────────────────────────────────────────────
   toggleHistory = () => {
     if (this.#disposed) return;
     this.#historyOpen = !this.#historyOpen;
@@ -3620,6 +3644,7 @@ toggleSession = (cardId) => {
     if (record !== null) record.approvalTimer = null;
   }
 
+  // ──── Send and write ──────────────────────────────────────────────────────────────
   updateSendDraft = (sessionId, patch) => {
     if (this.#disposed || patch === null || typeof patch !== 'object') return;
     const record = this.#target(sessionId);
@@ -3818,6 +3843,7 @@ toggleSession = (cardId) => {
     }
   };
 
+  // ──── Settings and approval ───────────────────────────────────────────────────────
   getSettings = () => this.#settings;
 
   getSettingsDraft = () => this.#settingsDraft;
@@ -3951,6 +3977,7 @@ toggleSession = (cardId) => {
     this.#listeners.clear();
   };
 
+  // ──── Log view: filter, search, selection, copy ───────────────────────────────────
   #visibleLines(record) {
     const visibleRaw = record.paused
       ? record.lines.slice(0, Math.max(0, record.lines.length - record.pendingLineCount))
@@ -4085,6 +4112,7 @@ toggleSession = (cardId) => {
     });
   }
 
+  // ──── Snapshot assembly ───────────────────────────────────────────────────────────
   #buildSnapshot() {
     this.#ensureExpanded();
     const cards = this.#cards();

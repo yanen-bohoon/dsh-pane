@@ -13020,6 +13020,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         'data-dsl-port': card.path,
         'data-dsl-origin': card.origin ?? 'unknown',
         'data-dsl-dsh-session-id': card.dshSessionId || undefined,
+        'data-dsl-session-id': card.sessionId ?? card.cardId,
         'data-dsl-connected': sessionCard ? 'true' : 'false',
         'data-dsl-presence': card.state === 'waiting-device' || card.state === 'ambiguous'
           ? card.state

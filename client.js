@@ -11017,6 +11017,7 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
       logRefs,
       cliRefs,
       composerRefs,
+      hidden = false,
     }) {
       const activate = () => {
         if (!active) logModel.activateSession(session.id);
@@ -11318,6 +11319,8 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         'data-dsl-pane': session.id,
         'data-dsl-transport': isSsh ? 'ssh' : 'serial',
         'data-dsl-active': active ? 'true' : 'false',
+        'data-dsl-hidden': hidden ? 'true' : undefined,
+        style: hidden ? { display: 'none' } : undefined,
         'data-dsl-presence': session.offlineExpected ? session.state : (session.restoredAt !== null ? 'restored' : 'online'),
         onPointerDown,
       },
@@ -13035,6 +13038,14 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       const sessions = snapshot.panes
         .map(id => snapshot.sessions.find(session => session.id === id) ?? null)
         .filter(session => session !== null);
+      // Keep every SSH terminal mounted, including tabs that are not in the
+      // current pane list: remounting xterm on each tab switch costs seconds
+      // and loses the input-attribution decorations.
+      const visibleIds = new Set(sessions.map(session => session.id));
+      const hiddenTerminals = snapshot.sessions.filter(session =>
+        session.transport === 'ssh'
+        && session.terminal === true
+        && !visibleIds.has(session.id));
       return h('main', { className: 'dsl-terminal-card' },
         renderTabs(t, snapshot, logModel),
         sessions.length === 0
@@ -13055,6 +13066,19 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               logRefs: refs.logRefs,
               cliRefs: refs.cliRefs,
               composerRefs: refs.composerRefs,
+            })),
+            hiddenTerminals.map(session => renderTerminalPane({
+              t,
+              logModel,
+              session,
+              active: false,
+              secondary: false,
+              sendMode: snapshot.sendMode,
+              focusSearch,
+              logRefs: refs.logRefs,
+              cliRefs: refs.cliRefs,
+              composerRefs: refs.composerRefs,
+              hidden: true,
             })),
           ),
       );

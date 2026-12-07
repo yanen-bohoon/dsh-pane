@@ -12800,9 +12800,12 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               : pointerY >= bounds.top && pointerY <= bounds.bottom;
             if (inside) {
               targetId = id;
+              // Insert on the side the pointer is travelling towards. Using
+              // the midpoint made a card dropped onto a short target land one
+              // slot above the intended position.
               targetAfter = horizontal
-                ? pointerX > bounds.left + bounds.width / 2
-                : pointerY > bounds.top + bounds.height / 2;
+                ? moveEvent.clientX > startX
+                : moveEvent.clientY > startY;
               break;
             }
           }

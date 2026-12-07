@@ -43,7 +43,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | AI flash default verify | default `verify:true` and no `--verify` flag | PASS | 315072 字节，`Hash of data verified`，`verification: passed`；会话恢复，接收端启动 |
 | Entry placement | header utilities button opens right-sidebar tab | PASS | `5ee8201`；slot 注册测试通过 |
 | Human observation during flash | panel stays mounted, same session id, flash source lines | PASS | 同一 session 记录 flash 计划、`flash` 源行、成功与恢复；接收端打印 `RX_KEEPALIVE READY` |
-| Copy AI summary | clipboard + visible status | NOT RUN | 仅单测，未做实机剪贴板验证 |
+| Copy log | clipboard + visible status, timestamps included | PASS (2026-12-07) | 「复制日志」复制可见/选中日志，每行带 HH:mm:ss.SSS；状态提示正常 |
 | Release | no P0/P1, docs, version | NOT READY | 仍有 NOT RUN 项：拔插 / 复位 / 深睡、UI 实机项 |
 
 ## 2026-12-06 更新

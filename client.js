@@ -164,6 +164,8 @@ window.__ModuleLoader__.load({
       historyHeading: '历史会话',
       historyShort: '历史',
       reusableDevices: '设备管理',
+      noDevices: '暂无设备',
+      resizeRail: '拖动调整上下区域高度',
       deleteDevice: '删除设备',
       deleteShort: '删除',
       connectDevice: '连接',
@@ -574,6 +576,8 @@ window.__ModuleLoader__.load({
       historyHeading: 'History',
       historyShort: 'History',
       reusableDevices: 'Device management',
+      noDevices: 'No devices',
+      resizeRail: 'Drag to resize the two sections',
       deleteDevice: 'Delete device',
       deleteShort: 'Delete',
       connectDevice: 'Connect',
@@ -6789,7 +6793,8 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-rail {
   min-width: 0;
   min-height: 0;
-  overflow: auto;
+  flex: 1 1 auto;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -6897,6 +6902,12 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-rail-subsection[data-dsl-reusable] { order: 1; }
 .dsl-session-list,
 .dsl-rail-empty { order: 2; }
+.dsl-rail-body { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.dsl-rail-pane { display: flex; flex-direction: column; flex: 0 0 50%; min-height: 0; overflow: hidden; }
+.dsl-rail-pane-head { display: flex; align-items: center; gap: 6px; padding: 4px 2px; flex: 0 0 auto; }
+.dsl-rail-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 2px; }
+.dsl-rail-splitter { flex: 0 0 6px; cursor: ns-resize; background: var(--dsl-line); opacity: .55; }
+.dsl-rail-splitter:hover { opacity: 1; }
 .dsl-rail-subtitle { color: var(--dsl-muted); font-size: 10px; font-weight: 600; letter-spacing: .03em; padding: 0 2px 4px; }
 .dsl-reusable-list { display: flex; flex-direction: column; gap: 2px; }
 .dsl-reusable-item {
@@ -12692,6 +12703,70 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         ? snapshot.recentHistory
         : (Array.isArray(snapshot.archivedHistory) ? snapshot.archivedHistory : []);
       const reusableDevices = Array.isArray(snapshot.reusableDevices) ? snapshot.reusableDevices : [];
+      const renderDeviceRow = (entry) => {
+        const endpoint = entry.transport === 'ssh'
+          ? `${entry.user}@${entry.host}:${entry.port}`
+          : (entry.currentPath || entry.stableId);
+        const deviceTitle = entry.transport === 'ssh'
+          ? (entry.deviceLabel || endpoint)
+          : deviceTitleForSerial(entry);
+        const busy = entry.transport !== 'ssh' && entry.inUse === true;
+        return h('div', {
+          key: entry.key,
+          className: 'dsl-reusable-item',
+          'data-dsl-reusable-key': entry.key,
+          'data-dsl-history-key': entry.key,
+          'data-dsl-reusable-connected': busy ? 'true' : undefined,
+        },
+          h('div', { className: 'dsl-reusable-main' },
+            h('b', null, deviceTitle),
+            h('span', null, entry.transport === 'ssh'
+              ? (deviceTitle === endpoint ? 'SSH' : endpoint)
+              : endpoint),
+          ),
+          h('div', { className: 'dsl-reusable-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn',
+              'data-dsl-action': 'reusable-connect',
+              disabled: busy,
+              'aria-disabled': busy ? 'true' : undefined,
+              onClick: () => { void logModel.startHistorySession(entry.key); },
+            }, busy ? t('stateConnected') : t('connectDevice')),
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn',
+              'data-dsl-action': 'reusable-delete',
+              onClick: () => { void logModel.deleteDeviceRecord(entry.key); },
+            }, t('deleteShort')),
+          ),
+        );
+      };
+      const startSplitDrag = (event) => {
+        if (event !== null && typeof event === 'object' && typeof event.preventDefault === 'function') {
+          event.preventDefault();
+        }
+        const body = event !== null && typeof event === 'object' && event.currentTarget !== null && event.currentTarget !== undefined
+          ? event.currentTarget.parentElement
+          : null;
+        if (body === null || typeof body.getBoundingClientRect !== 'function' || typeof document === 'undefined') return;
+        const rect = body.getBoundingClientRect();
+        const panes = typeof body.querySelectorAll === 'function' ? body.querySelectorAll('[data-dsl-pane]') : [];
+        const first = panes[0] ?? null;
+        const second = panes[1] ?? null;
+        if (first === null || second === null) return;
+        const move = (moveEvent) => {
+          const ratio = Math.min(0.85, Math.max(0.15, (moveEvent.clientY - rect.top) / rect.height));
+          first.style.flexBasis = `${ratio * 100}%`;
+          second.style.flexBasis = `${100 - ratio * 100}%`;
+        };
+        const up = () => {
+          document.removeEventListener('mousemove', move);
+          document.removeEventListener('mouseup', up);
+        };
+        document.addEventListener('mousemove', move);
+        document.addEventListener('mouseup', up);
+      };
       return h('aside', { className: 'dsl-rail', 'aria-label': t('sessionsHeading') },
         h('div', { className: 'dsl-rail-head' },
           h('span', { className: 'dsl-rail-title' }, t('sessionsHeading')),
@@ -12740,78 +12815,57 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               )),
             ),
           ),
-          h('button', {
-            type: 'button',
-            className: 'dsl-tab-new dsl-new-session-entry',
-            title: t('newSession'),
-            'aria-label': t('newSession'),
-            'data-dsl-action': 'new-session',
-            onClick: () => logModel.newSession(),
-          }, PlusGlyph({ size: 12 }), h('span', null, t('newSessionShort'))),
+          ),
+        h('div', { className: 'dsl-rail-body' },
+          h('div', { className: 'dsl-rail-pane', 'data-dsl-pane': 'devices' },
+            h('div', { className: 'dsl-rail-pane-head' },
+              h('span', { className: 'dsl-rail-subtitle' }, t('reusableDevices')),
+            ),
+            h('div', { className: 'dsl-rail-scroll', 'data-dsl-scroll': 'devices' },
+              reusableDevices.length === 0
+                ? h('div', { className: 'dsl-history-empty' }, t('noDevices'))
+                : h('div', { className: 'dsl-reusable-list' },
+                  reusableDevices.map(renderDeviceRow),
+                ),
+            ),
+          ),
+          h('div', {
+            className: 'dsl-rail-splitter',
+            'data-dsl-splitter': 'true',
+            title: t('resizeRail'),
+            onMouseDown: startSplitDrag,
+          }),
+          h('div', { className: 'dsl-rail-pane', 'data-dsl-pane': 'sessions' },
+            h('div', { className: 'dsl-rail-pane-head' },
+              h('span', { className: 'dsl-rail-subtitle' }, t('sessionsHeading')),
+              h('button', {
+                type: 'button',
+                className: 'dsl-tab-new dsl-new-session-entry',
+                title: t('newSession'),
+                'aria-label': t('newSession'),
+                'data-dsl-action': 'new-session',
+                onClick: () => logModel.newSession(),
+              }, PlusGlyph({ size: 12 }), h('span', null, t('newSessionShort'))),
+            ),
+            h('div', { className: 'dsl-rail-scroll', 'data-dsl-scroll': 'sessions' },
+              cards.length === 0
+                ? h('div', { className: 'dsl-rail-empty' },
+                  h('button', {
+                    type: 'button',
+                    className: 'dsl-rail-empty-card',
+                    'data-dsl-action': 'new-session-empty',
+                    onClick: () => logModel.newSession(),
+                  },
+                    h('span', { className: 'dsl-rail-empty-plus' }, PlusGlyph({ size: 16 })),
+                    h('span', { className: 'dsl-rail-empty-label' }, t('newSession')),
+                  ),
+                )
+                : h('div', { className: 'dsl-session-list' },
+                  cards.map(card => renderSessionCard(t, snapshot, portSnapshot, logModel, card)),
+                ),
+            ),
+          ),
         ),
-        cards.length === 0
-          ? h('div', { className: 'dsl-rail-empty' },
-            h('button', {
-              type: 'button',
-              className: 'dsl-rail-empty-card',
-              'data-dsl-action': 'new-session-empty',
-              onClick: () => logModel.newSession(),
-            },
-              h('span', { className: 'dsl-rail-empty-plus' }, PlusGlyph({ size: 16 })),
-              h('span', { className: 'dsl-rail-empty-label' }, t('newSession')),
-            ),
-          )
-          : h('div', { className: 'dsl-session-list' },
-            cards.map(card => renderSessionCard(t, snapshot, portSnapshot, logModel, card)),
-          ),
-        reusableDevices.length === 0
-          ? null
-          : h('div', { className: 'dsl-rail-subsection', 'data-dsl-reusable': 'true' },
-            h('div', { className: 'dsl-rail-subtitle' }, t('reusableDevices')),
-            h('div', { className: 'dsl-reusable-list' },
-              reusableDevices.map(entry => {
-                const endpoint = entry.transport === 'ssh'
-                  ? `${entry.user}@${entry.host}:${entry.port}`
-                  : (entry.currentPath || entry.stableId);
-                const deviceTitle = entry.transport === 'ssh'
-                  ? (entry.deviceLabel || endpoint)
-                  : deviceTitleForSerial(entry);
-                // Occupancy comes from the Host port snapshot (port.inUse):
-                // a COM port is busy only while a session actually holds it.
-                const busy = entry.transport !== 'ssh' && entry.inUse === true;
-                return h('div', {
-                  key: entry.key,
-                  className: 'dsl-reusable-item',
-                  'data-dsl-reusable-key': entry.key,
-                  'data-dsl-history-key': entry.key,
-                  'data-dsl-reusable-connected': busy ? 'true' : undefined,
-                },
-                  h('div', { className: 'dsl-reusable-main' },
-                    h('b', null, deviceTitle),
-                    h('span', null, entry.transport === 'ssh'
-                      ? (deviceTitle === endpoint ? 'SSH' : endpoint)
-                      : endpoint),
-                  ),
-                  h('div', { className: 'dsl-reusable-actions' },
-                    h('button', {
-                      type: 'button',
-                      className: 'dsl-btn',
-                      'data-dsl-action': 'reusable-connect',
-                      disabled: busy,
-                      'aria-disabled': busy ? 'true' : undefined,
-                      onClick: () => { void logModel.startHistorySession(entry.key); },
-                    }, busy ? t('stateConnected') : t('connectDevice')),
-                    h('button', {
-                      type: 'button',
-                      className: 'dsl-btn',
-                      'data-dsl-action': 'reusable-delete',
-                      onClick: () => { void logModel.deleteDeviceRecord(entry.key); },
-                    }, t('deleteShort')),
-                  ),
-                );
-              }),
-            ),
-          ),
       );
     }
 

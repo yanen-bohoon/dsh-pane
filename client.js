@@ -7523,7 +7523,7 @@ const PANEL_CSS = `.dsl-panel {
   min-height: 34px;
   height: 34px;
   padding: 0 6px;
-  border-top: 1px solid var(--dsl-line);
+  border-bottom: 1px solid var(--dsl-line);
   background: var(--dsl-surface-muted);
   color: var(--dsl-muted);
   font-size: 12px;
@@ -11304,9 +11304,6 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         presenceNode,
         approvalNode,
         errorNode,
-        terminalView !== null
-          ? terminalView
-          : renderLogViewport({ t, logModel, session, emptyNode, children: cliNode, logRefs }),
         h('div', {
           className: 'dsl-pane-actions',
           'data-dsl-pane-actions': session.id,
@@ -11403,6 +11400,9 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
             onClick: () => logModel.clear(session.id),
           }),
         ),
+        terminalView !== null
+          ? terminalView
+          : renderLogViewport({ t, logModel, session, emptyNode, children: cliNode, logRefs }),
         composerNode,
       );
     }

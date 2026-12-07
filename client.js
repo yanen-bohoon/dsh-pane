@@ -13430,7 +13430,9 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         .filter(session => session !== null);
       const activeId = snapshot.activeSessionId;
       const splitId = snapshot.layout === 'single' ? null : snapshot.splitSessionId;
-      const tabName = session => session.name || kindLabel(t, session.kind);
+      const tabName = session => session.transport === 'ssh'
+        ? `${session.user}@${session.host}`
+        : (session.path || session.name || kindLabel(t, session.kind));
       const activeTab = tabs.find(session => session.id === activeId) ?? tabs[0] ?? null;
       const selectTab = (event, sessionId) => {
         logModel.activateSession(sessionId);
@@ -13513,7 +13515,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                 onClick: event => event.stopPropagation(),
               }, '⠿') : null,
               h('span', { className: `dsl-dot ${dotClassForState(session.state)}` }),
-              h('span', { className: 'dsl-tab-port' }, session.path),
               h('span', { className: 'dsl-tab-name', title: name }, truncateTabName(name)),
               h('button', {
                 type: 'button',

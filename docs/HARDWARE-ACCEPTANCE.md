@@ -35,7 +35,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | Hot-plug / reset / deep sleep | reconnect within 2s | NOT RUN | 未执行：需要人工拔插 / 复位 / 深睡 |
 | 1 MB/s soak | 10 minutes, bounded memory, UI interactive | PARTIAL | 仅模拟 600 逻辑秒：100000 行 / 14.3 MB / 丢弃 4,268,000 行 / 峰值堆 292 MB（`scripts/soak-1mbps.mjs`）；无 10 分钟墙钟 UI soak |
 | Dark/light themes | visual readability | PASS | 2026-12-06 明暗主题可视检查通过 |
-| Chinese/English | all visible copy | NOT RUN | 未做实机语言切换 |
+| Chinese/English | all visible copy | PASS (2026-12-07) | 实机切换语言，面板文案完整跟随，无漏译 |
 | Error states | busy/driver-missing/not-found | PARTIAL (2026-12-07) | `session/already-active`（同端口重复打开）、`port/not-found`（COM99）已实测；端口被外部进程占用时 `port/busy: Access denied` 已观测；驱动缺失未测 |
 | AI tool | ports/tail/search/wait live | PASS | 2026-12-04：COM15/COM18；tail 33 行、search 7 匹配、wait 1 匹配，无丢行 |
 | COM15 binary burst | 400×64 B/s no-newline stream; Host CPU/memory bounded | PASS | 60 s 实测：24 个有界行片段、单行上限 64 KiB、CPU ≤3% 单核、RSS 45–53 MB、事件循环最大延迟 16 ms |

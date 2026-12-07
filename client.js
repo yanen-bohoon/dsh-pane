@@ -13442,6 +13442,32 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               onClick: () => {
                 logModel.activateSession(session.id);
               },
+              onMouseDown: event => {
+                if (event.button !== 0) return;
+                if (event.target !== null && typeof event.target.closest === 'function'
+                  && event.target.closest('.dsl-tab-close') !== null) return;
+                const tab = event.currentTarget;
+                const startX = event.clientX;
+                const startY = event.clientY;
+                const cleanup = () => {
+                  document.removeEventListener('pointermove', onMove);
+                  document.removeEventListener('pointerup', cleanup);
+                };
+                const onMove = moveEvent => {
+                  if (Math.abs(moveEvent.clientX - startX) + Math.abs(moveEvent.clientY - startY) < 6) return;
+                  cleanup();
+                  beginReorderDrag({
+                    currentTarget: tab,
+                    button: 0,
+                    clientX: startX,
+                    clientY: startY,
+                    preventDefault: () => {},
+                    stopPropagation: () => {},
+                  }, session.id, logModel);
+                };
+                document.addEventListener('pointermove', onMove);
+                document.addEventListener('pointerup', cleanup);
+              },
               onKeyDown: event => {
                 if (event.target !== event.currentTarget) return;
                 if (event.key === 'Enter' || event.key === ' ') {
@@ -13450,18 +13476,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                 }
               },
             },
-              h('span', {
-                className: 'dsl-drag-handle',
-                title: t('dragHandle'),
-                'aria-label': t('dragHandle'),
-                'data-dsl-drag-handle': 'true',
-                onMouseDown: event => {
-                  event.preventDefault();
-                  event.stopPropagation();
-                  beginReorderDrag(event, session.id, logModel);
-                },
-                onClick: event => event.stopPropagation(),
-              }, '⠿'),
               h('span', { className: `dsl-dot ${dotClassForState(session.state)}` }),
               h('span', { className: 'dsl-tab-name', title: name }, truncateTabName(name)),
               h('button', {

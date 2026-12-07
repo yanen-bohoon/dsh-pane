@@ -1062,13 +1062,7 @@ test('TX stream frames render with direction/source and stay inside their own se
   let pane2 = byClass(tree, 'dsl-pane').find(node => node.props['data-dsl-pane'] === 's2');
   let txRow = byClass(pane2, 'dsl-log-row').find(row => row.props['data-dsl-direction'] === 'tx');
   assert.ok(txRow);
-  assert.doesNotMatch(flattenText(txRow), /TX/i, 'direction column defaults to hidden');
-
-  booted.logModel.setShowDirection(true);
-  tree = renderPanel(booted).tree;
-  pane2 = byClass(tree, 'dsl-pane').find(node => node.props['data-dsl-pane'] === 's2');
-  txRow = byClass(pane2, 'dsl-log-row').find(row => row.props['data-dsl-direction'] === 'tx');
-  assert.match(flattenText(txRow), /TX/i);
+  assert.match(flattenText(txRow), /TX/i, 'direction column is always visible');
   assert.match(flattenText(txRow), /AT\+RST/);
   assert.ok(hasClass(txRow, 'dsl-log-line-human'));
   assert.equal(txRow.props['data-dsl-source'], 'human');
@@ -1260,7 +1254,7 @@ test('the appbar has one title, send/layout switches, settings, and no duplicate
   assert.equal(findAll(appbar, node => node.type === 'select').length, 0);
   assert.equal(findAll(appbar, node => node.props?.['data-dsl-action'] === 'ai-summary').length, 0);
   assert.equal(byClass(tree, 'dsl-log-time').length, 0, 'timestamps default to hidden');
-  assert.equal(byClass(tree, 'dsl-log-dir').length, 0, 'direction column defaults to hidden');
+  assert.equal(booted.logModel.getSnapshot().settings.showDirection, undefined, 'direction is not a setting');
   assert.equal(byClass(tree, 'dsl-log-level').length, 0, 'level column defaults to hidden');
 
   actionButton(tree, 'toggle-settings').props.onClick();
@@ -1269,24 +1263,23 @@ test('the appbar has one title, send/layout switches, settings, and no duplicate
   const dialog = singleton(byClass(withSettings, 'dsl-sheet'), () => true, 'settings sheet');
   assert.equal(dialog.props.role, 'dialog');
   const parsed = findAll(withSettings, node => node.props?.id === 'dsl-settings-parsed')[0];
-  const autoScroll = findAll(withSettings, node => node.props?.id === 'dsl-settings-auto-scroll')[0];
   const timestamps = findAll(withSettings, node => node.props?.id === 'dsl-settings-timestamps')[0];
-  const direction = findAll(withSettings, node => node.props?.id === 'dsl-settings-direction')[0];
   const level = findAll(withSettings, node => node.props?.id === 'dsl-settings-level')[0];
   assert.equal(parsed.props.checked, true);
-  assert.equal(autoScroll.props.checked, true);
   assert.equal(timestamps.props.checked, false);
-  assert.equal(direction.props.checked, false);
   assert.equal(level.props.checked, false);
+  assert.equal(findAll(withSettings, node => node.props?.id === 'dsl-settings-auto-scroll').length, 0);
+  assert.equal(findAll(withSettings, node => node.props?.id === 'dsl-settings-direction').length, 0);
+  const autoScrollButton = findAll(tree, node => node.props?.['data-dsl-action'] === 'autoscroll')[0];
+  assert.ok(autoScrollButton, 'auto-scroll lives in the pane action bar');
   parsed.props.onChange({ target: { checked: false } });
   timestamps.props.onChange({ target: { checked: true } });
-  direction.props.onChange({ target: { checked: true } });
   level.props.onChange({ target: { checked: true } });
   const save = actionButton(renderPanel(booted).tree, 'settings-save');
   save.props.onClick();
   assert.equal(booted.logModel.getSnapshot().settingsStatus.type, 'saved');
   assert.equal(booted.logModel.getSnapshot().settings.showTimestamps, true);
-  assert.equal(booted.logModel.getSnapshot().settings.showDirection, true);
+  assert.equal(booted.logModel.getSnapshot().settings.showDirection, undefined);
   assert.equal(booted.logModel.getSnapshot().settings.showLevel, true);
   assert.equal(booted.logModel.getSnapshot().settings.defaultRawMode, true);
   assert.equal(booted.logModel.getSnapshot().sessions.every(session => session.rawMode === true), true);

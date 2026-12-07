@@ -127,7 +127,7 @@ test('the model restores the last successful bridge port and baud selection', as
   assert.equal(snapshot.activeSessionId, null);
 });
 
-test('raw mode and auto-scroll preferences persist and apply to new sessions', async () => {
+test('raw mode persists globally and auto-scroll stays per session', async () => {
   const booted = await prepare(boot({ router: singleSession() }));
   const { logModel } = booted;
   logModel.setRawMode(true, 's1');
@@ -137,12 +137,12 @@ test('raw mode and auto-scroll preferences persist and apply to new sessions', a
   assert.equal(session.autoScroll, false);
   const stored = JSON.parse(booted.storage.getItem('dsh.serial-log.settings.v1'));
   assert.equal(stored.defaultRawMode, true);
-  assert.equal(stored.autoScroll, false);
+  assert.equal('autoScroll' in stored, false, 'auto-scroll is not a global setting');
 
   const reloaded = new booted.plugin.SerialLogSettingsStore(booted.storage);
   reloaded.load();
   assert.equal(reloaded.get().defaultRawMode, true);
-  assert.equal(reloaded.get().autoScroll, false);
+  assert.equal(reloaded.get().autoScroll, undefined);
 
   logModel.setRawMode(false, 's1');
   logModel.setAutoScroll(true, 's1');

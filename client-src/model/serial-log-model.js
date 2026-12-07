@@ -153,7 +153,6 @@ export class SerialLogModel {
       ...SETTINGS_DEFAULTS,
       ...stored,
       sendMode: stored.sendMode === 'cli' ? 'cli' : 'composer',
-      autoScroll: stored.autoScroll !== false,
       // A custom store or a stale in-memory value must never leave the
       // route switch in an unknown state.
       sshTerminalMode: normalizeSshTerminalMode(stored.sshTerminalMode),
@@ -598,7 +597,7 @@ export class SerialLogModel {
       lines: EMPTY_LINES,
       pendingLineCount: 0,
       paused: false,
-      autoScroll: this.#settings.autoScroll !== false,
+      autoScroll: true,
       droppedLines: 0,
       bytesPerSecond: 0,
       linesPerSecond: 0,
@@ -3015,21 +3014,13 @@ toggleSession = (cardId) => {
     const autoScroll = Boolean(value);
     if (autoScroll === record.autoScroll) return;
     record.autoScroll = autoScroll;
-    this.#persistPreference({ autoScroll });
     this.#publish();
   };
 
-  setGlobalAutoScroll = (value) => {
-    if (this.#disposed) return;
-    const autoScroll = Boolean(value);
-    if (autoScroll === (this.#settings.autoScroll !== false)) return;
-    this.#persistPreference({ autoScroll });
-    for (const record of this.#sessions.values()) record.autoScroll = autoScroll;
-    this.#publish();
-  };
-
-  toggleGlobalAutoScroll = () => {
-    this.setGlobalAutoScroll(this.#settings.autoScroll === false);
+  toggleAutoScroll = (sessionId) => {
+    const record = this.#target(sessionId);
+    if (record === null) return;
+    this.setAutoScroll(record.autoScroll === false, sessionId);
   };
 
   setShowTimestamps = (value) => {
@@ -3042,18 +3033,6 @@ toggleSession = (cardId) => {
 
   toggleShowTimestamps = () => {
     this.setShowTimestamps(this.#settings.showTimestamps === false);
-  };
-
-  setShowDirection = (value) => {
-    if (this.#disposed) return;
-    const showDirection = Boolean(value);
-    if (showDirection === (this.#settings.showDirection === true)) return;
-    this.#persistPreference({ showDirection });
-    this.#publish();
-  };
-
-  toggleShowDirection = () => {
-    this.setShowDirection(this.#settings.showDirection !== true);
   };
 
   setShowLevel = (value) => {
@@ -3731,9 +3710,7 @@ toggleSession = (cardId) => {
       maxBytes: numberOrValue(draft.maxBytes),
       autoReconnect: booleanValue(draft.autoReconnect),
       defaultRawMode: booleanValue(draft.defaultRawMode),
-      autoScroll: booleanValue(draft.autoScroll),
       showTimestamps: booleanValue(draft.showTimestamps),
-      showDirection: booleanValue(draft.showDirection),
       showLevel: booleanValue(draft.showLevel),
       sessionScope: draft.sessionScope === 'project' ? 'project' : 'all',
       sendMode: draft.sendMode === 'cli' ? 'cli' : 'composer',
@@ -3753,10 +3730,9 @@ toggleSession = (cardId) => {
     }
     this.#settings = result.value ?? (typeof this.#settingsStore.get === 'function' ? this.#settingsStore.get() : this.#settings);
     this.#settingsDraft = Object.freeze({ ...this.#settings });
-    const autoScroll = this.#settings.autoScroll !== false;
     const rawMode = this.#settings.defaultRawMode === true;
     for (const record of this.#sessions.values()) {
-      record.autoScroll = autoScroll;
+      record.autoScroll = true;
       record.rawMode = rawMode;
     }
     this.#settingsStatus = Object.freeze({ type: 'saved', message: '' });

@@ -48,9 +48,7 @@ export function settingsFieldErrorReason(key, value) {
             : 'must be an integer between 1048576 and 268435456 bytes';
         case 'autoReconnect':
         case 'defaultRawMode':
-        case 'autoScroll':
         case 'showTimestamps':
-        case 'showDirection':
         case 'showLevel':
           return typeof value === 'boolean' ? null : 'must be a boolean';
         case 'sessionScope':

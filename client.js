@@ -932,9 +932,7 @@ window.__ModuleLoader__.load({
           maxBytes: 33554432,
           autoReconnect: true,
           defaultRawMode: false,
-          autoScroll: true,
           showTimestamps: false,
-          showDirection: false,
           showLevel: false,
           sessionScope: 'all',
           sendMode: 'composer',
@@ -949,9 +947,7 @@ window.__ModuleLoader__.load({
           'maxBytes',
           'autoReconnect',
           'defaultRawMode',
-          'autoScroll',
           'showTimestamps',
-          'showDirection',
           'showLevel',
           'sessionScope',
           'sendMode',
@@ -1143,12 +1139,9 @@ window.__ModuleLoader__.load({
       resume: () => {},
       clear: () => {},
       setAutoScroll: () => {},
-      setGlobalAutoScroll: () => {},
-      toggleGlobalAutoScroll: () => {},
+      toggleAutoScroll: () => {},
       setShowTimestamps: () => {},
       toggleShowTimestamps: () => {},
-      setShowDirection: () => {},
-      toggleShowDirection: () => {},
       setShowLevel: () => {},
       toggleShowLevel: () => {},
       exportText: () => '',
@@ -1704,9 +1697,7 @@ window.__ModuleLoader__.load({
                 : 'must be an integer between 1048576 and 268435456 bytes';
             case 'autoReconnect':
             case 'defaultRawMode':
-            case 'autoScroll':
             case 'showTimestamps':
-            case 'showDirection':
             case 'showLevel':
               return typeof value === 'boolean' ? null : 'must be a boolean';
             case 'sessionScope':
@@ -2701,7 +2692,6 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           ...SETTINGS_DEFAULTS,
           ...stored,
           sendMode: stored.sendMode === 'cli' ? 'cli' : 'composer',
-          autoScroll: stored.autoScroll !== false,
           // A custom store or a stale in-memory value must never leave the
           // route switch in an unknown state.
           sshTerminalMode: normalizeSshTerminalMode(stored.sshTerminalMode),
@@ -3146,7 +3136,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           lines: EMPTY_LINES,
           pendingLineCount: 0,
           paused: false,
-          autoScroll: this.#settings.autoScroll !== false,
+          autoScroll: true,
           droppedLines: 0,
           bytesPerSecond: 0,
           linesPerSecond: 0,
@@ -5563,21 +5553,13 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         const autoScroll = Boolean(value);
         if (autoScroll === record.autoScroll) return;
         record.autoScroll = autoScroll;
-        this.#persistPreference({ autoScroll });
         this.#publish();
       };
 
-      setGlobalAutoScroll = (value) => {
-        if (this.#disposed) return;
-        const autoScroll = Boolean(value);
-        if (autoScroll === (this.#settings.autoScroll !== false)) return;
-        this.#persistPreference({ autoScroll });
-        for (const record of this.#sessions.values()) record.autoScroll = autoScroll;
-        this.#publish();
-      };
-
-      toggleGlobalAutoScroll = () => {
-        this.setGlobalAutoScroll(this.#settings.autoScroll === false);
+      toggleAutoScroll = (sessionId) => {
+        const record = this.#target(sessionId);
+        if (record === null) return;
+        this.setAutoScroll(record.autoScroll === false, sessionId);
       };
 
       setShowTimestamps = (value) => {
@@ -5590,18 +5572,6 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
 
       toggleShowTimestamps = () => {
         this.setShowTimestamps(this.#settings.showTimestamps === false);
-      };
-
-      setShowDirection = (value) => {
-        if (this.#disposed) return;
-        const showDirection = Boolean(value);
-        if (showDirection === (this.#settings.showDirection === true)) return;
-        this.#persistPreference({ showDirection });
-        this.#publish();
-      };
-
-      toggleShowDirection = () => {
-        this.setShowDirection(this.#settings.showDirection !== true);
       };
 
       setShowLevel = (value) => {
@@ -6279,9 +6249,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           maxBytes: numberOrValue(draft.maxBytes),
           autoReconnect: booleanValue(draft.autoReconnect),
           defaultRawMode: booleanValue(draft.defaultRawMode),
-          autoScroll: booleanValue(draft.autoScroll),
           showTimestamps: booleanValue(draft.showTimestamps),
-          showDirection: booleanValue(draft.showDirection),
           showLevel: booleanValue(draft.showLevel),
           sessionScope: draft.sessionScope === 'project' ? 'project' : 'all',
           sendMode: draft.sendMode === 'cli' ? 'cli' : 'composer',
@@ -6301,10 +6269,9 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         }
         this.#settings = result.value ?? (typeof this.#settingsStore.get === 'function' ? this.#settingsStore.get() : this.#settings);
         this.#settingsDraft = Object.freeze({ ...this.#settings });
-        const autoScroll = this.#settings.autoScroll !== false;
         const rawMode = this.#settings.defaultRawMode === true;
         for (const record of this.#sessions.values()) {
-          record.autoScroll = autoScroll;
+          record.autoScroll = true;
           record.rawMode = rawMode;
         }
         this.#settingsStatus = Object.freeze({ type: 'saved', message: '' });
@@ -7589,6 +7556,20 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-pane-actions .dsl-pane-search svg { top: 7px; left: 7px; width: 13px; height: 13px; }
 .dsl-pane-metric { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 12px; }
 .dsl-pane-metric b { color: var(--dsl-text); font: 600 12px/1 var(--dsl-font-mono); font-variant-numeric: tabular-nums; }
+.dsl-autoscroll-toggle {
+  border: 1px solid var(--dsl-line);
+  border-radius: 6px;
+  padding: 2px 8px;
+  background: transparent;
+  color: var(--dsl-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.dsl-autoscroll-toggle[aria-pressed="true"] {
+  color: var(--dsl-success-ink);
+  border-color: color-mix(in srgb, var(--dsl-success) 35%, var(--dsl-line));
+}
+.dsl-autoscroll-toggle[aria-pressed="false"] { opacity: .55; }
 .dsl-log {
   flex: 1 1 auto;
   min-height: 0;
@@ -7631,7 +7612,7 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-log-row.dsl-log-event .dsl-log-msg { color: var(--dsl-success-ink); }
 .dsl-log-time { color: var(--dsl-muted); padding-top: 1px; white-space: nowrap; }
 .dsl-log-dir { color: var(--dsl-muted); padding-top: 1px; font-size: 12px; white-space: nowrap; }
-.dsl-log-dir.dsl-rx { color: var(--dsl-accent-ink); }
+.dsl-log-dir.dsl-rx { color: var(--dsl-success-ink); }
 .dsl-log-dir.dsl-tx { color: var(--dsl-primary); }
 .dsl-log-dir.dsl-sys { color: var(--dsl-muted); }
 .dsl-log-level {
@@ -8665,7 +8646,7 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
     function renderLogLine(t, logModel, session, line, index) {
       const display = typeof logModel.getSettings === 'function' ? logModel.getSettings() : {};
       const showTime = display.showTimestamps === true;
-      const showDirection = display.showDirection === true;
+      const showDirection = true;
       const showLevel = display.showLevel === true;
       const columns = [
         showTime ? '96px' : null,
@@ -11319,6 +11300,16 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
             'RX ', h('b', null, formatRate(session.bytesPerSecond))),
           h('span', { className: 'dsl-pane-metric' },
             h('b', null, formatCount(session.lineCount)), ' ', t('rowsUnit')),
+          h('button', {
+            type: 'button',
+            className: 'dsl-autoscroll-toggle',
+            title: t('autoScroll'),
+            'aria-label': t('autoScroll'),
+            'aria-pressed': session.autoScroll === false ? 'false' : 'true',
+            'data-dsl-action': 'autoscroll',
+            'data-dsl-session-id': session.id,
+            onClick: () => logModel.toggleAutoScroll(session.id),
+          }, t('autoScroll')),
           copyStatusLabel(t, session) === ''
             ? null
             : h('span', { className: 'dsl-copy-status', 'aria-live': 'polite' }, copyStatusLabel(t, session)),
@@ -11481,30 +11472,12 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
               }),
             ),
             h('div', { className: 'dsl-field' },
-              h('label', { htmlFor: 'dsl-settings-auto-scroll' }, t('autoScroll')),
-              h('input', {
-                id: 'dsl-settings-auto-scroll',
-                type: 'checkbox',
-                checked: draft.autoScroll !== false,
-                onChange: event => update({ autoScroll: event.target.checked }),
-              }),
-            ),
-            h('div', { className: 'dsl-field' },
               h('label', { htmlFor: 'dsl-settings-timestamps' }, t('timestamps')),
               h('input', {
                 id: 'dsl-settings-timestamps',
                 type: 'checkbox',
                 checked: draft.showTimestamps === true,
                 onChange: event => update({ showTimestamps: event.target.checked }),
-              }),
-            ),
-            h('div', { className: 'dsl-field' },
-              h('label', { htmlFor: 'dsl-settings-direction' }, t('direction')),
-              h('input', {
-                id: 'dsl-settings-direction',
-                type: 'checkbox',
-                checked: draft.showDirection === true,
-                onChange: event => update({ showDirection: event.target.checked }),
               }),
             ),
             h('div', { className: 'dsl-field' },
@@ -11900,12 +11873,9 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       togglePause: () => {},
       clear: () => {},
       setAutoScroll: () => {},
-      setGlobalAutoScroll: () => {},
-      toggleGlobalAutoScroll: () => {},
+      toggleAutoScroll: () => {},
       setShowTimestamps: () => {},
       toggleShowTimestamps: () => {},
-      setShowDirection: () => {},
-      toggleShowDirection: () => {},
       setShowLevel: () => {},
       toggleShowLevel: () => {},
       exportText: () => '',

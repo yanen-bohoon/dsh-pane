@@ -8707,7 +8707,6 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
         'data-dsl-line': lineKey,
         'data-dsl-direction': direction,
         'data-dsl-source': source ?? 'device',
-        title: displayText,
         style: { gridTemplateColumns: columns },
         onClick: () => {
           const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function'

@@ -12841,6 +12841,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           style.transform = `translateY(${desired - (current === null ? rect.top : current.top)}px)`;
         }
       };
+      let lastReorderAt = horizontal ? startX : startY;
       const onMove = (moveEvent) => {
         const pointerY = moveEvent.clientY + offsetY;
         const pointerX = moveEvent.clientX + offsetX;
@@ -12886,10 +12887,20 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           targetId = card === null ? null : card.getAttribute('data-dsl-session-id');
         }
         if (targetId !== null && targetId !== '' && targetId !== sessionId) {
-          const before = snapshotRects();
-          if (targetAfter) logModel.moveSessionAfter(sessionId, targetId);
-          else logModel.moveSessionBefore(sessionId, targetId);
-          animateNeighbours(before);
+          const axis = horizontal ? moveEvent.clientX : moveEvent.clientY;
+          if (Math.abs(axis - lastReorderAt) >= 10) {
+            const order = logModel.getSnapshot().tabs;
+            const from = order.indexOf(sessionId);
+            const to = order.indexOf(targetId);
+            const alreadyThere = targetAfter ? to === from + 1 : to === from - 1;
+            if (from >= 0 && to >= 0 && !alreadyThere) {
+              const before = snapshotRects();
+              if (targetAfter) logModel.moveSessionAfter(sessionId, targetId);
+              else logModel.moveSessionBefore(sessionId, targetId);
+              animateNeighbours(before);
+              lastReorderAt = axis;
+            }
+          }
         }
         followPointer(moveEvent);
       };

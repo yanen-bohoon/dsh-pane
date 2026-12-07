@@ -46,3 +46,25 @@ test('SshTerminalModel: accepts explicit geometry and exposes subscribe', () => 
   unsubscribe();
   model.dispose();
 });
+
+test('SshTerminalModel: a shell exit without a code is a normal disconnect, not an error', () => {
+  const model = createModel();
+  model.handleSocketMessage(JSON.stringify({ type: 'exit', code: null, signal: null }));
+
+  const snapshot = model.getSnapshot();
+  assert.equal(snapshot.status, 'disconnected');
+  assert.equal(snapshot.connected, false);
+  assert.equal(snapshot.error, null);
+
+  model.dispose();
+});
+
+test('SshTerminalModel: a non-zero exit code is reported as an error', () => {
+  const model = createModel();
+  model.handleSocketMessage(JSON.stringify({ type: 'exit', code: 1, signal: null }));
+
+  assert.equal(model.getSnapshot().status, 'error');
+  assert.equal(model.getSnapshot().error.code, 'ssh/terminal-exit');
+
+  model.dispose();
+});

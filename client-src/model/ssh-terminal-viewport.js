@@ -536,6 +536,9 @@ export class SshTerminalViewport {
       } else {
         void this.#model.send(text);
       }
+      // Bracketed-paste markers contain control characters, so the generic
+      // onData path drops the attribution. Highlight the pasted text directly.
+      this.highlightHumanInput(text);
       return true;
     } catch {
       return false;

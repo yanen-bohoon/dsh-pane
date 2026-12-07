@@ -163,7 +163,8 @@ window.__ModuleLoader__.load({
       sessionCount: '{count} 个会话',
       historyHeading: '历史会话',
       historyShort: '历史',
-      reusableDevices: '可复用设备',
+      reusableDevices: '设备管理',
+      deleteDevice: '删除设备',
       noArchivedSessions: '暂无已归档会话',
       newSession: '新建会话',
       newSessionShort: '新建',
@@ -570,7 +571,8 @@ window.__ModuleLoader__.load({
       sessionCount: '{count} sessions',
       historyHeading: 'History',
       historyShort: 'History',
-      reusableDevices: 'Reusable devices',
+      reusableDevices: 'Device management',
+      deleteDevice: 'Delete device',
       noArchivedSessions: 'No archived sessions',
       newSession: 'New session',
       newSessionShort: 'New',
@@ -6838,7 +6840,7 @@ const PANEL_CSS = `.dsl-panel {
   cursor: pointer;
 }
 .dsl-reusable-item:hover { background: var(--dsl-surface-muted); }
-.dsl-reusable-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; flex: 1; }
+.dsl-reusable-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; flex: 1; border: 0; padding: 0; background: transparent; color: var(--dsl-text); text-align: left; cursor: pointer; }
 .dsl-reusable-main b,
 .dsl-reusable-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsl-reusable-main b { font: 600 11px/1.3 var(--dsl-font-mono); }
@@ -9708,6 +9710,9 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
           } else {
             void this.#model.send(text);
           }
+          // Bracketed-paste markers contain control characters, so the generic
+          // onData path drops the attribution. Highlight the pasted text directly.
+          this.highlightHumanInput(text);
           return true;
         } catch {
           return false;
@@ -10392,7 +10397,10 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
           if (frame.type === 'exit') {
             this.#exitReceived = true;
             this.#cancelReconnect();
-            const failed = frame.reason !== 'closed' && Number.isInteger(frame.code) && frame.code !== 0;
+            // A shell exit usually carries no exit code on Windows OpenSSH; only a
+            // non-zero code or an explicit error message is a failure.
+            const failed = typeof frame.message === 'string'
+              || (Number.isInteger(frame.code) && frame.code !== 0);
             this.#update({
               status: failed ? 'error' : 'disconnected',
               connected: false,
@@ -11992,28 +12000,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           ], event => logModel.updateSshForm({ authMode: event.target.value, profileId: '' })),
           draftSelect('profileId', t('sshProfile'), card.profileId ?? '', profileChoices,
             event => logModel.selectSshProfile(event.target.value)),
-          card.profileId ? h('div', { className: 'dsl-ssh-form-actions dsl-ssh-profile-actions' },
-            h('button', {
-              type: 'button',
-              className: 'dsl-btn',
-              'data-dsl-action': 'ssh-profile-update',
-              onClick: () => {
-                void logModel.updateSshProfile(card.profileId, {
-                  host: card.host,
-                  user: card.user,
-                  port: Number(card.port),
-                  identityFile: card.identityFile,
-                  name: card.name,
-                });
-              },
-            }, t('sshProfileUpdate')),
-            h('button', {
-              type: 'button',
-              className: 'dsl-btn',
-              'data-dsl-action': 'ssh-profile-delete',
-              onClick: () => { void logModel.deleteSshProfile(card.profileId); },
-            }, t('sshProfileDelete')),
-          ) : null,
           draftField('name', t('sessionName'), 'text', t('sessionNamePlaceholder')),
           draftField('host', t('sshHost'), 'text', t('sshHost')),
           draftField('user', t('sshUser'), 'text', t('sshUser')),
@@ -12702,21 +12688,34 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                 const deviceTitle = entry.transport === 'ssh'
                   ? (entry.deviceLabel || endpoint)
                   : deviceTitleForSerial(entry);
-                return h('button', {
-                  type: 'button',
+                return h('div', {
                   key: entry.key,
                   className: 'dsl-reusable-item',
-                  'data-dsl-action': 'reusable-open',
+                  'data-dsl-reusable-key': entry.key,
                   'data-dsl-history-key': entry.key,
-                  onClick: () => { void logModel.startHistorySession(entry.key); },
+                  'data-dsl-action': 'reusable-open',
                 },
-                  h('span', { className: 'dsl-reusable-main' },
+                  h('button', {
+                    type: 'button',
+                    className: 'dsl-reusable-main',
+                    'data-dsl-action': 'reusable-open',
+                    onClick: () => { void logModel.startHistorySession(entry.key); },
+                  },
                     h('b', null, deviceTitle),
                     h('span', null, entry.transport === 'ssh'
                       ? (deviceTitle === endpoint ? 'SSH' : endpoint)
                       : endpoint),
                   ),
-                  PlusGlyph({ size: 11 }),
+                  entry.transport === 'ssh' && entry.profileId
+                    ? h('button', {
+                      type: 'button',
+                      className: 'dsl-icon-btn',
+                      title: t('deleteDevice'),
+                      'aria-label': t('deleteDevice'),
+                      'data-dsl-action': 'reusable-delete',
+                      onClick: () => { void logModel.deleteSshProfile(entry.profileId); },
+                    }, CloseGlyph({ size: 12 }))
+                    : null,
                 );
               }),
             ),

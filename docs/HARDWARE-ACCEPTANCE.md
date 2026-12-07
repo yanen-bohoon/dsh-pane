@@ -72,9 +72,10 @@ Agent `ssh_terminal` was accepted separately on 2026-12-05, before this matrix c
 | xterm.js view | real SSH session renders, resizes, scrolls | PASS (2026-12-06) | real session rendered; resize reflowed; `seq 1 200` scrollback OK |
 | Tabs / split panes | single/split switch keeps sessions alive | PARTIAL (re-test 2026-12-07) | sessions survive; the first fix left only the first letter highlighted, and replay now coalesces per-keystroke events into one input |
 | Terminal search | open, match count, next/previous | PASS (2026-12-07) | Ctrl+Shift+F opens the search box with match navigation |
-| Copy / paste | selection copy, bracketed paste, no implicit Enter | CHANGED (pending re-test) | per user request the Ctrl+Shift+C/V shortcuts are removed: selecting text copies on mouseup and right-click pastes |
+| Copy / paste | selection copy, right-click paste, no implicit Enter | PASS (2026-12-07) | selection copies on mouseup; right-click pastes without an implicit Enter; pasted text now gets the human amber highlight again |
 | Themes | terminal colours readable in light and dark | PASS (2026-12-06) | light/dark switch recolours the terminal; text stays readable |
-| SSH profiles | create / edit / delete | FIXED (pending re-test) | create works; update and delete buttons added next to the profile picker |
+| Device management | connect + delete from the 设备管理 list; no reset/delete entries in the form | FIXED (pending re-test) | the rail section is renamed to 设备管理 and each row has connect and delete actions; the profile update/delete buttons were removed from the new-session form |
+| Shell exit | typing `exit` ends the session without an error banner | FIXED (pending re-test) | an exit frame without an exit code now maps to `disconnected` instead of `ssh/terminal-exit` |
 | Managed key bootstrap | generate Ed25519, install `authorized_keys`, verify | PASS (2026-12-06) | first-connect bootstrap completed and the session connected |
 | askpass password | in-memory only, never written to settings or logs | PASS (2026-12-06) | password used once for the session; not present in settings or logs |
 | Terminal archive | list, restore/delete, retention limit | FIXED (pending re-test) | the rail history picker now lists every recent session, not only archived ones, so a just-closed session stays visible |

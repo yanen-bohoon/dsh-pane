@@ -4716,7 +4716,13 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         const matchedStableIds = new Set();
         const matchedPaths = new Set();
         if (this.#newSessionOpen) cards.push(this.#cardForNewSession());
-        for (const record of this.#sessions.values()) {
+        const orderedIds = [...this.#tabs];
+        for (const id of this.#sessions.keys()) {
+          if (!orderedIds.includes(id)) orderedIds.push(id);
+        }
+        for (const id of orderedIds) {
+          const record = this.#sessions.get(id);
+          if (record === undefined) continue;
           if (record.stableId !== '') matchedStableIds.add(record.stableId);
           if (record.path !== '') matchedPaths.add(record.path);
           if (!this.#scopeAllows({ projectKey: record.projectKey, dshSessionId: record.dshSessionId })) continue;
@@ -5066,6 +5072,18 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         }
         void this.refreshPorts();
         return null;
+      };
+
+      moveSessionBefore = (sessionId, targetId) => {
+        if (this.#disposed) return;
+        if (typeof sessionId !== 'string' || typeof targetId !== 'string' || sessionId === targetId) return;
+        const from = this.#tabs.indexOf(sessionId);
+        const to = this.#tabs.indexOf(targetId);
+        if (from < 0 || to < 0) return;
+        this.#tabs.splice(from, 1);
+        const insertAt = from < to ? to - 1 : to;
+        this.#tabs.splice(insertAt, 0, sessionId);
+        this.#publish();
       };
 
       toggleHistory = () => {
@@ -7435,6 +7453,7 @@ const PANEL_CSS = `.dsl-panel {
   flex: none;
 }
 .dsl-tab-new:hover { border-color: var(--dsl-primary); color: var(--dsl-primary); }
+.dsl-dragging { opacity: .5; }
 .dsl-tab-new svg { width: 14px; height: 14px; }
 .dsl-history-button {
   display: inline-flex;
@@ -12515,7 +12534,11 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           'aria-controls': `${idBase}-body`,
           'data-dsl-action': 'toggle-session',
           'data-dsl-session-card': card.cardId,
-          onClick: () => logModel.toggleSession(card.cardId),
+          onClick: () => {
+            if (reorderClickSuppressed) return;
+            logModel.toggleSession(card.cardId);
+          },
+          onPointerDown: event => beginReorderDrag(event, card.sessionId ?? card.cardId, logModel),
         },
           h('span', {
             className: `dsl-dot ${dotClassForState(card.state)}`,
@@ -12666,6 +12689,59 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         ),
         body,
       );
+    }
+
+    let reorderClickSuppressed = false;
+
+    function beginReorderDrag(event, sessionId, logModel) {
+      if (typeof document === 'undefined') return;
+      if (event === null || typeof event !== 'object') return;
+      if (event.button !== undefined && event.button !== 0) return;
+      const element = event.currentTarget;
+      if (element === null || element === undefined || typeof element.classList?.add !== 'function') return;
+      const startX = Number.isFinite(event.clientX) ? event.clientX : 0;
+      const startY = Number.isFinite(event.clientY) ? event.clientY : 0;
+      let dragging = false;
+      let timer = null;
+      const removeListeners = () => {
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
+        if (timer !== null) clearTimeout(timer);
+        timer = null;
+      };
+      const onMove = (moveEvent) => {
+        if (!dragging) {
+          if (Math.abs((moveEvent.clientX ?? startX) - startX) > 6
+            || Math.abs((moveEvent.clientY ?? startY) - startY) > 6) {
+            removeListeners();
+          }
+          return;
+        }
+        const hit = typeof document.elementFromPoint === 'function'
+          ? document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)
+          : null;
+        const card = hit !== null && typeof hit.closest === 'function'
+          ? hit.closest('[data-dsl-session-id]')
+          : null;
+        const targetId = card === null ? null : card.getAttribute('data-dsl-session-id');
+        if (targetId !== null && targetId !== '' && targetId !== sessionId) {
+          logModel.moveSessionBefore(sessionId, targetId);
+        }
+      };
+      const onUp = () => {
+        if (dragging) {
+          reorderClickSuppressed = true;
+          element.classList.remove('dsl-dragging');
+          setTimeout(() => { reorderClickSuppressed = false; }, 0);
+        }
+        removeListeners();
+      };
+      timer = setTimeout(() => {
+        dragging = true;
+        element.classList.add('dsl-dragging');
+      }, 350);
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
     }
 
     function renderSessionCard(t, snapshot, portSnapshot, logModel, card) {
@@ -12841,7 +12917,11 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           'aria-controls': `${idBase}-body`,
           'data-dsl-action': 'toggle-session',
           'data-dsl-session-card': card.cardId,
-          onClick: () => logModel.toggleSession(card.cardId),
+          onClick: () => {
+            if (reorderClickSuppressed) return;
+            logModel.toggleSession(card.cardId);
+          },
+          onPointerDown: event => beginReorderDrag(event, card.sessionId ?? card.cardId, logModel),
         },
           h('span', {
             className: `dsl-dot ${dotClassForState(card.state)}`,
@@ -13228,7 +13308,11 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               'aria-selected': active ? 'true' : 'false',
               'data-dsl-tab': session.id,
               'data-dsl-transport': session.transport,
-              onClick: () => logModel.activateSession(session.id),
+              onClick: () => {
+                if (reorderClickSuppressed) return;
+                logModel.activateSession(session.id);
+              },
+              onPointerDown: event => beginReorderDrag(event, session.id, logModel),
               onKeyDown: event => {
                 if (event.target !== event.currentTarget) return;
                 if (event.key === 'Enter' || event.key === ' ') {

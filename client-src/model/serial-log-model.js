@@ -2162,7 +2162,13 @@ export class SerialLogModel {
     const matchedStableIds = new Set();
     const matchedPaths = new Set();
     if (this.#newSessionOpen) cards.push(this.#cardForNewSession());
-    for (const record of this.#sessions.values()) {
+    const orderedIds = [...this.#tabs];
+    for (const id of this.#sessions.keys()) {
+      if (!orderedIds.includes(id)) orderedIds.push(id);
+    }
+    for (const id of orderedIds) {
+      const record = this.#sessions.get(id);
+      if (record === undefined) continue;
       if (record.stableId !== '') matchedStableIds.add(record.stableId);
       if (record.path !== '') matchedPaths.add(record.path);
       if (!this.#scopeAllows({ projectKey: record.projectKey, dshSessionId: record.dshSessionId })) continue;
@@ -2512,6 +2518,18 @@ toggleSession = (cardId) => {
     }
     void this.refreshPorts();
     return null;
+  };
+
+  moveSessionBefore = (sessionId, targetId) => {
+    if (this.#disposed) return;
+    if (typeof sessionId !== 'string' || typeof targetId !== 'string' || sessionId === targetId) return;
+    const from = this.#tabs.indexOf(sessionId);
+    const to = this.#tabs.indexOf(targetId);
+    if (from < 0 || to < 0) return;
+    this.#tabs.splice(from, 1);
+    const insertAt = from < to ? to - 1 : to;
+    this.#tabs.splice(insertAt, 0, sessionId);
+    this.#publish();
   };
 
   toggleHistory = () => {

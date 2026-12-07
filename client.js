@@ -7164,6 +7164,15 @@ const PANEL_CSS = `.dsl-panel {
   box-shadow: var(--dsl-shadow);
   overflow: hidden;
 }
+.dsl-session.dsl-dragging-card,
+.dsl-term-tab.dsl-dragging-card {
+  position: relative;
+  z-index: 10000;
+  opacity: 1;
+  background: var(--dsl-surface) !important;
+  border-color: var(--dsl-primary);
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--dsl-text) 22%, transparent);
+}
 .dsl-session.dsl-expanded { border-color: color-mix(in srgb, var(--dsl-primary) 35%, var(--dsl-line)); }
 .dsl-session.dsl-active-session {
   border-color: color-mix(in srgb, var(--dsl-primary) 32%, var(--dsl-line));
@@ -12775,6 +12784,34 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       style.zIndex = '10000';
       style.pointerEvents = 'none';
       style.willChange = 'transform';
+      element.classList.add('dsl-dragging-card');
+      const snapshotRects = () => {
+        const rects = new Map();
+        if (typeof document.querySelectorAll !== 'function') return rects;
+        for (const node of document.querySelectorAll('[data-dsl-session-id]')) {
+          if (node === element || typeof node.getBoundingClientRect !== 'function') continue;
+          rects.set(node, node.getBoundingClientRect());
+        }
+        return rects;
+      };
+      const animateNeighbours = (before) => {
+        const schedule = typeof requestAnimationFrame === 'function'
+          ? requestAnimationFrame
+          : (callback => setTimeout(callback, 0));
+        schedule(() => {
+          for (const [node, oldRect] of before) {
+            if (!node.isConnected) continue;
+            const next = node.getBoundingClientRect();
+            const delta = horizontal ? oldRect.left - next.left : oldRect.top - next.top;
+            if (Math.abs(delta) < 1 || typeof node.animate !== 'function') continue;
+            const from = horizontal ? `translateX(${delta}px)` : `translateY(${delta}px)`;
+            node.animate(
+              [{ transform: from }, { transform: 'translateX(0) translateY(0)' }],
+              { duration: 170, easing: 'ease' },
+            );
+          }
+        });
+      };
       const followPointer = (moveEvent) => {
         style.transform = '';
         const current = typeof element.getBoundingClientRect === 'function'
@@ -12828,8 +12865,10 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           targetId = card === null ? null : card.getAttribute('data-dsl-session-id');
         }
         if (targetId !== null && targetId !== '' && targetId !== sessionId) {
+          const before = snapshotRects();
           if (targetAfter) logModel.moveSessionAfter(sessionId, targetId);
           else logModel.moveSessionBefore(sessionId, targetId);
+          animateNeighbours(before);
         }
         followPointer(moveEvent);
       };
@@ -12839,6 +12878,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         style.zIndex = previousStyle.zIndex;
         style.pointerEvents = previousStyle.pointerEvents;
         style.willChange = previousStyle.willChange;
+        element.classList.remove('dsl-dragging-card');
         setTimeout(() => { reorderClickSuppressed = false; }, 0);
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);

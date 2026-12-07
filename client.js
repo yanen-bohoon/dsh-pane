@@ -12752,23 +12752,37 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                 const deviceTitle = entry.transport === 'ssh'
                   ? (entry.deviceLabel || endpoint)
                   : deviceTitleForSerial(entry);
+                // Serial ports are exclusive: one live serial session disables
+                // reusing the same device. SSH sessions may open in parallel.
+                const liveSerial = entry.transport === 'ssh'
+                  ? null
+                  : (Array.isArray(snapshot.sessions) ? snapshot.sessions : []).find(session =>
+                    session.transport !== 'ssh'
+                    && session.state !== 'disconnected'
+                    && session.state !== 'error'
+                    && ((entry.stableId && session.stableId === entry.stableId)
+                      || (entry.path && session.path === entry.path)));
                 return h('div', {
                   key: entry.key,
                   className: 'dsl-reusable-item',
                   'data-dsl-reusable-key': entry.key,
                   'data-dsl-history-key': entry.key,
+                  'data-dsl-reusable-connected': liveSerial !== null ? 'true' : undefined,
                 },
                   h('div', { className: 'dsl-reusable-main' },
                     h('b', null, deviceTitle),
-                    h('span', null, entry.transport === 'ssh'
-                      ? (deviceTitle === endpoint ? 'SSH' : endpoint)
-                      : endpoint),
+                    h('span', null, liveSerial !== null
+                      ? `${endpoint} · ${t('stateConnected')}`
+                      : (entry.transport === 'ssh'
+                        ? (deviceTitle === endpoint ? 'SSH' : endpoint)
+                        : endpoint)),
                   ),
                   h('div', { className: 'dsl-reusable-actions' },
                     h('button', {
                       type: 'button',
                       className: 'dsl-btn',
                       'data-dsl-action': 'reusable-connect',
+                      disabled: liveSerial !== null,
                       onClick: () => { void logModel.startHistorySession(entry.key); },
                     }, t('connectDevice')),
                     h('button', {

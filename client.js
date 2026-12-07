@@ -7492,6 +7492,7 @@ const PANEL_CSS = `.dsl-panel {
   display: flex;
   align-items: center;
   gap: 6px;
+  position: relative;
   min-height: 40px;
   padding: 5px 8px;
   border-bottom: 1px solid var(--dsl-line);
@@ -7605,7 +7606,7 @@ const PANEL_CSS = `.dsl-panel {
   font-size: 12px;
 }
 .dsl-history-menu-item:hover { background: var(--dsl-surface-muted); }
-.dsl-tab-picker { display: block; position: relative; flex: 0 0 auto; min-width: 0; }
+.dsl-tab-picker { display: block; position: absolute; right: 6px; top: 50%; transform: translateY(-50%); z-index: 6; flex: none; min-width: 0; }
 .dsl-tab-picker-summary {
   display: flex;
   align-items: center;

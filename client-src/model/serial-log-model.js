@@ -90,6 +90,7 @@ export class SerialLogModel {
   #historyOpen = false;
   #historyBrowser = { open: false, selectedKey: null, archive: null, loading: false, error: null, archiveKey: null };
   #overflowTabIds = [];
+  #sshScopeOverride = null;
   #archiveView = null;
   #terminalArchive = null;
   #terminalArchiveNow = null;
@@ -1370,8 +1371,12 @@ export class SerialLogModel {
     const payload = { host, user, port, origin: 'human' };
     const sessionName = textValue(this.#sshForm.name);
     if (sessionName !== '') payload.name = sessionName;
-    if (this.#dshSessionId !== null) payload.dshSessionId = this.#dshSessionId;
-    if (this.#projectKey !== null) payload.projectKey = this.#projectKey;
+    const scope = this.#sshScopeOverride;
+    this.#sshScopeOverride = null;
+    const scopeSessionId = scope === null ? this.#dshSessionId : (scope.dshSessionId === '' ? null : scope.dshSessionId);
+    const scopeProjectKey = scope === null ? this.#projectKey : (scope.projectKey === '' ? null : scope.projectKey);
+    if (scopeSessionId !== null) payload.dshSessionId = scopeSessionId;
+    if (scopeProjectKey !== null) payload.projectKey = scopeProjectKey;
     if (authMode === 'managed') {
       if (profileId !== '') {
         payload.profileId = profileId;
@@ -2926,6 +2931,12 @@ toggleSession = (cardId) => {
       // Device-management SSH rows always open a fresh session; SSH is not
       // exclusive, so reuse would make the button look dead.
       this.openSshLogin();
+      // Profiles are scoped; open the one the entry was recorded in instead of
+      // the current project, otherwise a valid profile looks missing.
+      this.#sshScopeOverride = {
+        projectKey: typeof entry.projectKey === 'string' ? entry.projectKey : '',
+        dshSessionId: typeof entry.dshSessionId === 'string' ? entry.dshSessionId : '',
+      };
       this.updateSshForm({
         host: entry.host,
         user: entry.user,

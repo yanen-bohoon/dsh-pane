@@ -12763,6 +12763,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         width: fixedStyle.width,
         zIndex: fixedStyle.zIndex,
         pointerEvents: fixedStyle.pointerEvents,
+        background: fixedStyle.background,
       };
       // Lift the real card (no clone, no dimming) so it follows the pointer
       // while the list underneath reorders.
@@ -12772,6 +12773,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       fixedStyle.width = `${rect.width}px`;
       fixedStyle.zIndex = '10000';
       fixedStyle.pointerEvents = 'none';
+      fixedStyle.background = 'var(--dsl-surface)';
       const onMove = (moveEvent) => {
         if (horizontal) fixedStyle.left = `${rect.left + (moveEvent.clientX - startX)}px`;
         else fixedStyle.top = `${rect.top + (moveEvent.clientY - startY)}px`;
@@ -12822,6 +12824,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
         fixedStyle.width = previousStyle.width;
         fixedStyle.zIndex = previousStyle.zIndex;
         fixedStyle.pointerEvents = previousStyle.pointerEvents;
+        fixedStyle.background = previousStyle.background;
         setTimeout(() => { reorderClickSuppressed = false; }, 0);
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);

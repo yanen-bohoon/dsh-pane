@@ -811,8 +811,8 @@ test('tab clicks, left accordion and pane activation stay in sync; closing a tab
   booted.logModel.activateSession('s2');
   let snapshot = booted.logModel.getSnapshot();
   assert.equal(snapshot.activeSessionId, 's2');
-  assert.equal(snapshot.sessionCards.find(card => card.sessionId === 's2').expanded, true);
-  assert.equal(snapshot.sessionCards.filter(card => card.expanded).length, 1);
+  assert.equal(snapshot.sessionCards.find(card => card.sessionId === 's2').expanded, false, 'tab activation does not expand the rail card');
+  assert.equal(snapshot.sessionCards.find(card => card.sessionId === 's1').expanded, true, 'other cards keep their own state');
 
   let { tree } = renderPanel(booted);
   const tab2 = byClass(tree, 'dsl-term-tab').find(tab => tab.props['data-dsl-tab'] === 's2');

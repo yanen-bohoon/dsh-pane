@@ -2454,8 +2454,8 @@ toggleSession = (cardId) => {
     }
     this.#activeSessionId = sessionId;
     this.#activeCardId = sessionId;
-    this.#expandedCardId = sessionId;
-    this.#expandedTouched = true;
+    // Switching tabs must not expand the matching rail card; expansion is a
+    // card interaction only.
     this.#recomputeSplit();
     if (options.publish !== false) this.#publish();
     return true;

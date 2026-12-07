@@ -32,7 +32,7 @@ No CP210x, CH340, FTDI, ESP32-C3, or ESP32-S2 hardware is attached to this machi
 | FTDI bridge | — | OUT OF SCOPE | 2026-12-06 从验收矩阵移除（无对应硬件） |
 | Direct USB + hub | enumerate/connect | PASS | 2026-12-06 直连与经 USB Hub 两种方式均通过 |
 | Serial new session | create from 新建会话 with a selected port | PASS (2026-12-07) | COM18 从「新建会话」创建成功；空 stableId 不再触发 `session/validation-failed` |
-| Hot-plug / reset / deep sleep | reconnect within 2s | NOT RUN | 未执行：需要人工拔插 / 复位 / 深睡 |
+| Hot-plug / reset / deep sleep | reconnect within 2s | PASS (2026-12-07) | 拔插、复位、深睡唤醒均自动恢复；COM 路径变化由 stableId 处理，无需重建会话 |
 | 1 MB/s soak | 10 minutes, bounded memory, UI interactive | PARTIAL | 仅模拟 600 逻辑秒：100000 行 / 14.3 MB / 丢弃 4,268,000 行 / 峰值堆 292 MB（`scripts/soak-1mbps.mjs`）；无 10 分钟墙钟 UI soak |
 | Dark/light themes | visual readability | PASS | 2026-12-06 明暗主题可视检查通过 |
 | Chinese/English | all visible copy | PASS (2026-12-07) | 实机切换语言，面板文案完整跟随，无漏译 |

@@ -7706,7 +7706,8 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-export-menu-list {
   position: absolute;
   right: 0;
-  bottom: calc(100% + 4px);
+  top: calc(100% + 4px);
+  bottom: auto;
   z-index: 40;
   min-width: 170px;
   padding: 4px;

@@ -2901,6 +2901,22 @@ toggleSession = (cardId) => {
     this.#publish();
   };
 
+  openSshDevice = (entry) => {
+    if (this.#disposed || entry === null || typeof entry !== 'object') return Promise.resolve(null);
+    this.openSshLogin();
+    this.updateSshForm({
+      host: textValue(entry.host),
+      user: textValue(entry.user),
+      port: String(Number.isInteger(entry.port) ? entry.port : SSH_DEFAULT_PORT),
+      identityFile: textValue(entry.identityFile),
+      authMode: textValue(entry.profileId) !== ''
+        ? 'managed'
+        : (textValue(entry.identityFile) !== '' ? 'external' : 'legacy'),
+      profileId: textValue(entry.profileId),
+    });
+    return this.submitSshLogin();
+  };
+
   startHistorySession = (historyKey) => {
     if (this.#disposed) return Promise.resolve(null);
     const entry = this.#history.find(item => item.key === historyKey) ?? null;

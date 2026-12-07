@@ -7482,6 +7482,7 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-copy-status.dsl-send-error { color: var(--dsl-danger); }
 .dsl-split-area {
   display: grid;
+  position: relative;
   min-height: 0;
   gap: 6px;
   padding: 0;
@@ -11320,7 +11321,9 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         'data-dsl-transport': isSsh ? 'ssh' : 'serial',
         'data-dsl-active': active ? 'true' : 'false',
         'data-dsl-hidden': hidden ? 'true' : undefined,
-        style: hidden ? { display: 'none' } : undefined,
+        style: hidden
+          ? { position: 'absolute', inset: 0, visibility: 'hidden', pointerEvents: 'none', zIndex: -1 }
+          : undefined,
         'data-dsl-presence': session.offlineExpected ? session.state : (session.restoredAt !== null ? 'restored' : 'online'),
         onPointerDown,
       },

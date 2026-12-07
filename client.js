@@ -4312,6 +4312,8 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
               this.#expandedCardId = null;
               this.#expandedTouched = true;
               this.#activeCardId = record.id;
+              // Refresh the port catalogue so the device rail sees the new inUse flag.
+              void this.refreshPorts();
             }
             this.#persistPreference({ lastPortStableId: draft.stableId, lastBaudRate: draft.baudRate });
             this.#publish();
@@ -4508,6 +4510,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         }
         if (this.#filterSessionId === record.id) this.#filterSessionId = null;
         this.#recomputeSplit();
+        void this.refreshPorts();
         this.#publish();
       }
 

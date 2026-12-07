@@ -12788,6 +12788,14 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                       'aria-disabled': liveSerial !== null ? 'true' : undefined,
                       onClick: () => { void logModel.startHistorySession(entry.key); },
                     }, liveSerial !== null ? t('stateConnected') : t('connectDevice')),
+                    liveSerial !== null
+                      ? h('button', {
+                        type: 'button',
+                        className: 'dsl-btn',
+                        'data-dsl-action': 'reusable-disconnect',
+                        onClick: () => { void logModel.closeSession(liveSerial.id); },
+                      }, t('disconnect'))
+                      : null,
                     h('button', {
                       type: 'button',
                       className: 'dsl-btn',

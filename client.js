@@ -13313,6 +13313,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
 
     function renderTabs(t, snapshot, logModel) {
       const sessions = snapshot.sessions;
+      const canDragTabs = (snapshot.sessionCards ?? []).every(card => card.expanded !== true);
       if (sessions.length === 0) return null;
       const tabs = snapshot.tabs
         .map(id => sessions.find(session => session.id === id) ?? null)
@@ -13389,7 +13390,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                 }
               },
             },
-              h('span', {
+              canDragTabs ? h('span', {
                 className: 'dsl-drag-handle',
                 title: t('dragHandle'),
                 'aria-label': t('dragHandle'),
@@ -13400,7 +13401,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
                   beginReorderDrag(event, session.id, logModel);
                 },
                 onClick: event => event.stopPropagation(),
-              }, '⠿'),
+              }, '⠿') : null,
               h('span', { className: `dsl-dot ${dotClassForState(session.state)}` }),
               h('span', { className: 'dsl-tab-port' }, session.path),
               h('span', { className: 'dsl-tab-name' }, name),

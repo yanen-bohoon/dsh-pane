@@ -61,8 +61,7 @@ function createService(clock = createClock()) {
   return { serial, service, clock };
 }
 
-test('serial_watch: create returns immediately and a substring match settles wait', async () => {
-  const { serial, service } = createService();
+test('serial_watch: create returns immediately and a substring match settles wait', async () => {  const { serial, service } = createService();
   const created = service.create({ sessionId: 'serial-log-1', pattern: 'RX_PKT' });
 
   assert.equal(created.state, 'watching');
@@ -187,6 +186,81 @@ test('serial_watch: followup notify payload carries the DSH session id', () => {
   assert.equal(notifications.length, 1);
   assert.equal(notifications[0].kind, 'match');
   assert.equal(notifications[0].watch.dshSessionId, 'dsh-1');
+
+  service.dispose();
+});
+
+test('serial_watch: timeout defaults to six hours and rejects permanent watches', () => {
+  const { service } = createService();
+  const created = service.create({ sessionId: 'serial-log-1', pattern: 'RX' });
+
+  assert.equal(created.timeoutMs, 6 * 60 * 60 * 1000);
+  assert.throws(
+    () => service.create({ sessionId: 'serial-log-2', pattern: 'RX', timeoutMs: 0 }),
+    (error) => error.code === 'watch/invalid-timeout',
+  );
+  assert.throws(
+    () => service.create({ sessionId: 'serial-log-3', pattern: 'RX', timeoutMs: 8 * 24 * 60 * 60 * 1000 }),
+    (error) => error.code === 'watch/invalid-timeout',
+  );
+
+  service.dispose();
+});
+
+test('serial_watch: one active watch per serial session', () => {
+  const { service } = createService();
+  service.create({ sessionId: 'serial-log-1', pattern: 'RX' });
+
+  assert.throws(
+    () => service.create({ sessionId: 'serial-log-1', pattern: 'ERROR' }),
+    (error) => error.code === 'watch/session-busy',
+  );
+
+  service.dispose();
+});
+
+test('serial_watch: internal wait is capped at 60 seconds', async () => {
+  const clock = createClock();
+  const { service } = createService(clock);
+  const created = service.create({ sessionId: 'serial-log-1', pattern: 'RX' });
+
+  const pending = service.wait(created.watchId, { timeoutMs: 10 * 60 * 1000 });
+  clock.tick(60000);
+  const settled = await pending;
+
+  assert.equal(settled.waited, true);
+  assert.equal(settled.state, 'watching');
+
+  service.dispose();
+});
+
+test('serial_watch tool: wait is not exposed to agents', async () => {
+  const { createSerialWatchTool } = await import('../host/serial-watch-tool.js');
+  const tool = createSerialWatchTool({
+    watchService: { create() {}, cancel() {}, list() { return []; } },
+  });
+
+  const result = await tool.execute({ action: 'wait', watchId: 'watch-1' }, {});
+
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'watch/invalid-action');
+});
+
+test('serial_watch: one watch per serial session, four per DSH session', () => {
+  const { service } = createService();
+  const dsh = 'dsh-1';
+
+  for (let index = 1; index <= 4; index += 1) {
+    service.create({ sessionId: `serial-log-${index}`, pattern: 'RX', dshSessionId: dsh });
+  }
+  assert.throws(
+    () => service.create({ sessionId: 'serial-log-5', pattern: 'RX', dshSessionId: dsh }),
+    (error) => error.code === 'watch/dsh-session-limit',
+  );
+  assert.throws(
+    () => service.create({ sessionId: 'serial-log-1', pattern: 'ERROR', dshSessionId: 'dsh-2' }),
+    (error) => error.code === 'watch/session-busy',
+  );
 
   service.dispose();
 });

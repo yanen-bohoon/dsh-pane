@@ -16,7 +16,7 @@ const PARAMETERS = {
     action: {
       type: 'string',
       enum: ACTIONS,
-      description: 'open creates the active serial session; close disconnects it; status returns the active session or null; list returns every session; wait-online waits for an intermittent device to come online.',
+      description: 'open creates a serial session (multiple ports may stay open at once); close disconnects the given sessionId or the most recent session; status returns the active session or null; list returns every session; wait-online waits for an intermittent device to come online.',
     },
     portPath: {
       type: 'string',
@@ -357,12 +357,6 @@ export function createSerialSessionTool({ service } = {}) {
       }
 
       if (values.action === 'open') {
-        const active = typeof service.getActiveSession === 'function' ? service.getActiveSession() : null;
-        if (active !== null && active !== undefined) {
-          return failure('session/already-active', 'An active serial session already exists; close it explicitly before opening another port', {
-            session: sessionInfo(active),
-          });
-        }
         if (typeof service.open !== 'function') {
           return failure('session/unavailable', 'Serial Log service cannot open a session');
         }
@@ -377,15 +371,19 @@ export function createSerialSessionTool({ service } = {}) {
         }
       }
 
-      const active = typeof service.getActiveSession === 'function' ? service.getActiveSession() : null;
-      if (active === null || active === undefined) {
-        return failure('session/not-found', 'No active serial session');
+      const target = values.sessionId !== undefined
+        ? (typeof service.getSession === 'function' ? service.getSession(values.sessionId) : null)
+        : (typeof service.getActiveSession === 'function' ? service.getActiveSession() : null);
+      if (target === null || target === undefined) {
+        return failure('session/not-found', values.sessionId !== undefined
+          ? `No serial session ${values.sessionId}`
+          : 'No active serial session');
       }
       if (typeof service.close !== 'function') {
         return failure('session/unavailable', 'Serial Log service cannot close a session');
       }
       try {
-        const id = sessionInfo(active)?.id;
+        const id = sessionInfo(target)?.id;
         const closed = await service.close(id);
         if (closed === false) return failure('session/not-found', `No active session ${String(id)}`);
         return { ok: true, action: 'close', session: null, sessionId: id, closed: true };

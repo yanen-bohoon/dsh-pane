@@ -3,11 +3,14 @@ import { SerialWatchError } from './serial-watch-service.js';
 const PARAMETERS = {
   type: 'object',
   properties: {
-    action: { type: 'string', enum: ['create', 'cancel', 'list', 'wait'] },
+    action: { type: 'string', enum: ['create', 'cancel', 'list'] },
     sessionId: { type: 'string', description: 'Serial session id, e.g. serial-log-5' },
     pattern: { type: 'string', description: 'Substring or regular expression to match' },
     matchMode: { type: 'string', enum: ['substring', 'regex'] },
-    timeoutMs: { type: 'integer', minimum: 0, description: '0 means no watch timeout' },
+    timeoutMs: {
+      type: 'integer',
+      description: 'Watch lifetime in milliseconds. Defaults to 6 hours; maximum 7 days. 0 and permanent watches are rejected.',
+    },
     maxMatches: { type: 'integer', minimum: 1 },
     cooldownMs: { type: 'integer', minimum: 0 },
     notify: { type: 'string', enum: ['followup', 'none'] },
@@ -15,11 +18,6 @@ const PARAMETERS = {
     dshSessionId: {
       type: 'string',
       description: 'Optional DSH session to notify; defaults to the calling session when available',
-    },
-    waitTimeoutMs: {
-      type: 'integer',
-      minimum: 0,
-      description: '0 (default) waits until the watch is matched, times out or is cancelled; a positive value caps this wait call',
     },
   },
   required: ['action'],
@@ -44,9 +42,9 @@ function failure(code, message) {
 }
 
 /**
- * Build the `serial_watch` tool: long-lived pattern watches over the plugin's
- * serial line stream. `create` returns immediately; `wait` is a synchronous
- * fallback for callers that want to block until a match or timeout.
+ * Build the `serial_watch` tool: long-lived background subscriptions over the
+ * plugin's serial line stream. `create` returns a watchId immediately; matches
+ * and timeouts are delivered as DSH follow-up messages to the creating session.
  *
  * @param {{ watchService?: object }} deps
  */
@@ -54,9 +52,9 @@ export function createSerialWatchTool({ watchService = null } = {}) {
   return {
     name: 'serial_watch',
     description:
-      'Watch a serial session for a pattern or timeout. create returns a watchId immediately; '
-      + 'the watch keeps matching in the background. wait blocks until the watch settles unless '
-      + 'waitTimeoutMs is set. cancel/list manage watches.',
+      'Subscribe to a serial session in the background. create returns a watchId immediately and '
+      + 'ends the turn; matches and timeouts wake the creating DSH session with a follow-up message. '
+      + 'cancel/list manage watches. One active watch per serial session.',
     parameters: PARAMETERS,
     output: {
       schema: OUTPUT_SCHEMA,
@@ -95,13 +93,6 @@ export function createSerialWatchTool({ watchService = null } = {}) {
         }
         if (action === 'list') {
           return { ok: true, action, watches: watchService.list() };
-        }
-        if (action === 'wait') {
-          return {
-            ok: true,
-            action,
-            ...(await watchService.wait(args.watchId, { timeoutMs: args.waitTimeoutMs })),
-          };
         }
         return failure('watch/invalid-action', `unknown action ${JSON.stringify(action)}`);
       } catch (error) {

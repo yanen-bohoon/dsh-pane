@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 
 const DEFAULT_COOLDOWN_MS = 5000;
 const DEFAULT_MAX_MATCHES = 10;
-const DEFAULT_WAIT_TIMEOUT_MS = 0;
+const DEFAULT_TIMEOUT_MS = 6 * 60 * 60 * 1000;
+const MAX_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
+const MAX_WAIT_TIMEOUT_MS = 60 * 1000;
+const DEFAULT_WAIT_TIMEOUT_MS = MAX_WAIT_TIMEOUT_MS;
+const MAX_WATCHES_PER_DSH_SESSION = 4;
 const MATCH_BUFFER_LIMIT = 50;
 
 /** Error type with a stable code for tool-level error mapping. */
@@ -18,6 +22,30 @@ function positiveInteger(value, fallback, name) {
   if (value === undefined) return fallback;
   if (!Number.isInteger(value) || value < 0) {
     throw new SerialWatchError('watch/invalid-argument', `${name} must be a non-negative integer`);
+  }
+  return value;
+}
+
+/**
+ * A watch must have a bounded lifetime: 0, negative or non-integer values are
+ * rejected, and the upper bound caps a hung session at seven days.
+ *
+ * @param {unknown} value
+ * @returns {number}
+ */
+function watchTimeout(value) {
+  if (value === undefined) return DEFAULT_TIMEOUT_MS;
+  if (!Number.isInteger(value) || value <= 0) {
+    throw new SerialWatchError(
+      'watch/invalid-timeout',
+      'timeoutMs must be a positive integer; permanent watches are not allowed',
+    );
+  }
+  if (value > MAX_TIMEOUT_MS) {
+    throw new SerialWatchError(
+      'watch/invalid-timeout',
+      `timeoutMs must not exceed ${MAX_TIMEOUT_MS} (7 days)`,
+    );
   }
   return value;
 }
@@ -102,14 +130,33 @@ export class SerialWatchService {
       throw new SerialWatchError('watch/session-not-found', `serial session ${sessionId} is not open`);
     }
     const matcher = compileMatcher(options.pattern, options.matchMode === 'regex' ? 'regex' : 'substring');
-    const timeoutMs = positiveInteger(options.timeoutMs, 0, 'timeoutMs');
+    const timeoutMs = watchTimeout(options.timeoutMs);
     const maxMatches = positiveInteger(options.maxMatches, DEFAULT_MAX_MATCHES, 'maxMatches') || DEFAULT_MAX_MATCHES;
     const cooldownMs = positiveInteger(options.cooldownMs, DEFAULT_COOLDOWN_MS, 'cooldownMs');
+    const dshSessionId = typeof options.dshSessionId === 'string' && options.dshSessionId !== '' ? options.dshSessionId : null;
+    for (const existing of this.#watches.values()) {
+      if (existing.sessionId === sessionId && existing.state === 'watching') {
+        throw new SerialWatchError(
+          'watch/session-busy',
+          `serial session ${sessionId} already has an active watch ${existing.id}`,
+        );
+      }
+    }
+    if (dshSessionId !== null) {
+      const owned = [...this.#watches.values()]
+        .filter((existing) => existing.dshSessionId === dshSessionId && existing.state === 'watching').length;
+      if (owned >= MAX_WATCHES_PER_DSH_SESSION) {
+        throw new SerialWatchError(
+          'watch/dsh-session-limit',
+          `DSH session ${dshSessionId} already has ${owned} active watches; at most ${MAX_WATCHES_PER_DSH_SESSION} are allowed`,
+        );
+      }
+    }
 
     const watch = {
       id: `watch-${randomUUID()}`,
       sessionId,
-      dshSessionId: typeof options.dshSessionId === 'string' && options.dshSessionId !== '' ? options.dshSessionId : null,
+      dshSessionId,
       pattern: options.pattern,
       matchMode: matcher.mode,
       matcher,
@@ -156,25 +203,26 @@ export class SerialWatchService {
     return [...this.#watches.values()].map((watch) => this.#summary(watch));
   }
 
-  wait(watchId, { timeoutMs = DEFAULT_WAIT_TIMEOUT_MS } = {}) {
+  wait(watchId, { timeoutMs } = {}) {
     const watch = this.#watches.get(watchId);
     if (watch === undefined) {
       throw new SerialWatchError('watch/not-found', `watch ${watchId} was not found`);
     }
     if (watch.state !== 'watching' || watch.matches.length > 0) return Promise.resolve(this.#summary(watch));
+    const bounded = Number.isInteger(timeoutMs) && timeoutMs > 0
+      ? Math.min(timeoutMs, MAX_WAIT_TIMEOUT_MS)
+      : DEFAULT_WAIT_TIMEOUT_MS;
     return new Promise((resolve) => {
       const waiter = {
         resolve,
         timer: null,
       };
       watch.waiters.push(waiter);
-      if (timeoutMs > 0) {
-        waiter.timer = this.#setTimer(() => {
-          watch.waiters = watch.waiters.filter((item) => item !== waiter);
-          resolve({ ...this.#summary(watch), waited: true });
-        }, timeoutMs);
-        waiter.timer?.unref?.();
-      }
+      waiter.timer = this.#setTimer(() => {
+        watch.waiters = watch.waiters.filter((item) => item !== waiter);
+        resolve({ ...this.#summary(watch), waited: true });
+      }, bounded);
+      waiter.timer?.unref?.();
     });
   }
 

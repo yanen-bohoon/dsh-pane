@@ -83,20 +83,40 @@ test('serial_session open/close/status use the shared service without a human ga
   assert.equal(empty.session, null);
 });
 
-test('serial_session refuses to replace an existing active session and does not close it', async () => {
-  const service = createFakeService();
-  const existing = {
-    getInfo: () => ({ id: 'human-session', path: 'COM8', baudRate: 115200 }),
+test('serial_session opens another port without closing the existing session', async () => {
+  const sessions = new Map();
+  const calls = [];
+  const service = {
+    calls,
+    getActiveSession: () => null,
+    getSession: (id) => sessions.get(id) ?? null,
+    async open(options) {
+      const session = {
+        getInfo: () => ({ id: `s-${options.path}`, path: options.path, baudRate: options.baudRate }),
+      };
+      sessions.set(`s-${options.path}`, session);
+      calls.push(['service.open', options]);
+      return session;
+    },
+    async close(id) {
+      calls.push(['service.close', id]);
+      return sessions.delete(id);
+    },
   };
-  service.setActive(existing);
   const tool = createSerialSessionTool({ service });
 
-  const result = await tool.execute({ action: 'open', portPath: 'COM9' }, {});
+  const first = await tool.execute({ action: 'open', portPath: 'COM18' }, {});
+  const second = await tool.execute({ action: 'open', portPath: 'COM19' }, {});
 
-  assert.equal(result.ok, false);
-  assert.equal(result.error.code, 'session/already-active');
-  assert.equal(service.calls.length, 0);
-  assert.equal(service.getActiveSession(), existing);
+  assert.equal(first.ok, true);
+  assert.equal(second.ok, true);
+  assert.equal(sessions.size, 2);
+
+  const closed = await tool.execute({ action: 'close', sessionId: 's-COM19' }, {});
+  assert.equal(closed.ok, true);
+  assert.equal(closed.sessionId, 's-COM19');
+  assert.equal(sessions.has('s-COM18'), true);
+  assert.equal(sessions.has('s-COM19'), false);
 });
 
 test('serial_session registration is optional and uses the expected effect label', () => {

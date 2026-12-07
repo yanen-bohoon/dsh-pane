@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { SerialPort } from 'serialport';
 import { WebSocketServer } from 'ws';
 import { listPorts } from './host/port-catalog.js';
@@ -13,6 +12,7 @@ import { registerSerialSessionTool } from './host/session-tool.js';
 import { registerSerialFlashTool } from './host/flash-tool.js';
 import { registerSshTerminalTool } from './host/ssh-tool.js';
 import { SerialWatchService } from './host/serial-watch-service.js';
+import { createSerialWatchNotifier } from './host/serial-watch-notify.js';
 import { registerSerialWatchTool } from './host/serial-watch-tool.js';
 import { SshKeyStore } from './host/ssh-key-store.js';
 import { SshProfileStore } from './host/ssh-profile-store.js';
@@ -72,23 +72,7 @@ export function apply(ctx) {
 
   const watchService = new SerialWatchService({
     serial: service,
-    notify: ({ watch, kind }) => {
-      const dshSessionId = watch.dshSessionId;
-      if (typeof dshSessionId !== 'string' || dshSessionId === '') return false;
-      const agent = ctx.agents?.get?.(dshSessionId);
-      if (agent === null || agent === undefined || typeof agent.followup !== 'function') return false;
-      const prefix = `[IO Workbench ${watch.sessionId}]`;
-      const text = kind === 'timeout'
-        ? `${prefix} watch timeout after ${watch.timeoutMs}ms; last: ${watch.lastMatch ?? '(none)'}`
-        : `${prefix} ${watch.lastMatch ?? watch.pattern}`;
-      agent.followup({
-        id: randomUUID(),
-        role: 'user',
-        content: [{ type: 'text', text }],
-        source: { kind: 'user' },
-      });
-      return true;
-    },
+    notify: createSerialWatchNotifier({ agents: ctx.agents }),
   });
 
   const handler = createSerialLogRpcHandler({ catalog, service, sshProfileService });
@@ -134,3 +118,4 @@ export function apply(ctx) {
   registerSshTerminalTool(ctx, { service, sshProfileService });
   registerSerialWatchTool(ctx, { watchService });
 }
+

@@ -13335,8 +13335,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
               disabled: busy,
               'aria-disabled': busy ? 'true' : undefined,
               onClick: () => {
-                if (entry.transport === 'ssh') void logModel.openSshDevice(entry);
-                else void logModel.startHistorySession(entry.key);
+                void logModel.startHistorySession(entry.key);
               },
             }, busy ? t('stateConnected') : t('connectDevice')),
             h('button', {

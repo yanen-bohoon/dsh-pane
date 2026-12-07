@@ -1146,6 +1146,7 @@ window.__ModuleLoader__.load({
       clear: () => {},
       setAutoScroll: () => {},
       toggleAutoScroll: () => {},
+      toggleHexView: () => {},
       setShowTimestamps: () => {},
       toggleShowTimestamps: () => {},
       setShowLevel: () => {},
@@ -3180,6 +3181,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           pendingLineCount: 0,
           paused: false,
           autoScroll: true,
+          hexView: false,
           droppedLines: 0,
           bytesPerSecond: 0,
           linesPerSecond: 0,
@@ -5820,6 +5822,14 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
         this.setAutoScroll(record.autoScroll === false, sessionId);
       };
 
+      toggleHexView = (sessionId) => {
+        if (this.#disposed) return;
+        const record = this.#target(sessionId);
+        if (record === null) return;
+        record.hexView = record.hexView !== true;
+        this.#publish();
+      };
+
       setShowTimestamps = (value) => {
         if (this.#disposed) return;
         const showTimestamps = Boolean(value);
@@ -6711,6 +6721,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
           pendingLines: record.paused ? record.pendingLineCount : 0,
           paused: record.paused,
           autoScroll: record.autoScroll,
+          hexView: record.hexView === true,
           droppedLines: record.droppedLines,
           bytesPerSecond: record.bytesPerSecond,
           linesPerSecond: record.linesPerSecond,
@@ -6805,6 +6816,7 @@ const LAYOUTS = Object.freeze(['single', 'split-v', 'split-h']);
             pendingLines: activeView.pendingLines,
             paused: activeView.paused,
             autoScroll: activeView.autoScroll,
+          hexView: activeView.hexView === true,
             droppedLines: activeView.droppedLines,
             bytesPerSecond: activeView.bytesPerSecond,
             linesPerSecond: activeView.linesPerSecond,
@@ -7825,6 +7837,7 @@ const PANEL_CSS = `.dsl-panel {
 }
 .dsl-log-row,
 .dsl-log-msg { user-select: text; -webkit-user-select: text; }
+.dsl-log-hex { font-family: var(--dsl-font-mono); color: var(--dsl-accent); word-break: break-all; }
 .dsl-log-empty {
   padding: 28px 16px;
   text-align: center;
@@ -8940,6 +8953,18 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
       });
     }
 
+    function formatHexBytes(text) {
+      const bytes = typeof TextEncoder === 'function' ? new TextEncoder().encode(String(text ?? '')) : null;
+      if (bytes === null) return String(text ?? '');
+      const limit = Math.min(bytes.length, 2048);
+      let out = '';
+      for (let index = 0; index < limit; index += 1) {
+        out += bytes[index].toString(16).padStart(2, '0');
+        if (index !== limit - 1) out += ' ';
+      }
+      return bytes.length > limit ? `${out} …` : out;
+    }
+
     function renderLogLine(t, logModel, session, line, index) {
       const display = typeof logModel.getSettings === 'function' ? logModel.getSettings() : {};
       const showTime = display.showTimestamps === true;
@@ -8974,7 +8999,9 @@ const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ 
       if (source === 'human') classes.push('dsl-source-human', 'dsl-log-line-human');
       const pieces = [];
       if (source === 'flash') pieces.push(h('span', { className: 'dsl-tag dsl-tag-flash', key: 'source' }, t('flashSource')));
-      if (parsed !== null && parsed.parsed) {
+      if (session.hexView === true) {
+        pieces.push(h('span', { className: 'dsl-log-hex', key: 'hex' }, formatHexBytes(displayText)));
+      } else if (parsed !== null && parsed.parsed) {
         pieces.push(h('span', { className: 'dsl-tag', key: 'time-tag' }, `(${parsed.deviceTime})`));
         pieces.push(h('span', { className: 'dsl-log-tag-name', key: 'tag-name' },
           ...renderHighlightedText(`${parsed.tag}: `, session.search, 'tag')));
@@ -11604,6 +11631,16 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
             'data-dsl-session-id': session.id,
             onClick: () => logModel.toggleAutoScroll(session.id),
           }, t('autoScroll')),
+          h('button', {
+            type: 'button',
+            className: 'dsl-autoscroll-toggle',
+            title: t('hexMode'),
+            'aria-label': t('hexMode'),
+            'aria-pressed': session.hexView === true ? 'true' : 'false',
+            'data-dsl-action': 'hex-view',
+            'data-dsl-session-id': session.id,
+            onClick: () => logModel.toggleHexView(session.id),
+          }, t('hexMode')),
           copyStatusLabel(t, session) === ''
             ? null
             : h('span', { className: 'dsl-copy-status', 'aria-live': 'polite' }, copyStatusLabel(t, session)),

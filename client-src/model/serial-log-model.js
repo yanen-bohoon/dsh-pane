@@ -624,6 +624,7 @@ export class SerialLogModel {
       pendingLineCount: 0,
       paused: false,
       autoScroll: true,
+      hexView: false,
       droppedLines: 0,
       bytesPerSecond: 0,
       linesPerSecond: 0,
@@ -3264,6 +3265,14 @@ toggleSession = (cardId) => {
     this.setAutoScroll(record.autoScroll === false, sessionId);
   };
 
+  toggleHexView = (sessionId) => {
+    if (this.#disposed) return;
+    const record = this.#target(sessionId);
+    if (record === null) return;
+    record.hexView = record.hexView !== true;
+    this.#publish();
+  };
+
   setShowTimestamps = (value) => {
     if (this.#disposed) return;
     const showTimestamps = Boolean(value);
@@ -4155,6 +4164,7 @@ toggleSession = (cardId) => {
       pendingLines: record.paused ? record.pendingLineCount : 0,
       paused: record.paused,
       autoScroll: record.autoScroll,
+      hexView: record.hexView === true,
       droppedLines: record.droppedLines,
       bytesPerSecond: record.bytesPerSecond,
       linesPerSecond: record.linesPerSecond,
@@ -4249,6 +4259,7 @@ toggleSession = (cardId) => {
         pendingLines: activeView.pendingLines,
         paused: activeView.paused,
         autoScroll: activeView.autoScroll,
+      hexView: activeView.hexView === true,
         droppedLines: activeView.droppedLines,
         bytesPerSecond: activeView.bytesPerSecond,
         linesPerSecond: activeView.linesPerSecond,

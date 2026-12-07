@@ -1,6 +1,7 @@
 import { Client } from 'ssh2';
 import { normalizeSshOptions } from './ssh-session.js';
 import { computeHostKeyFingerprint } from './ssh-pty.js';
+import { SSH_FAILURE_CODES, classifySsh2Error } from './ssh-failure.js';
 
 /**
  * First-connection and recovery flows for managed SSH keys.
@@ -132,20 +133,6 @@ function truncateOutput(value) {
   return value.length <= MAX_COMMAND_OUTPUT ? value : value.slice(-MAX_COMMAND_OUTPUT);
 }
 
-function connectErrorCode(error) {
-  const level = typeof error?.level === 'string' ? error.level : '';
-  const code = typeof error?.code === 'string' ? error.code : '';
-  const message = errorMessage(error);
-  if (level === 'client-authentication') return 'ssh/authentication-failed';
-  if (level === 'handshake' && /host denied|verification failed/iu.test(message)) {
-    return 'ssh/host-key-verification-failed';
-  }
-  if (code === 'ENOTFOUND' || code === 'ECONNREFUSED' || code === 'EHOSTUNREACH' || code === 'ETIMEDOUT') {
-    return 'ssh/host-not-found';
-  }
-  return 'ssh/connect-failed';
-}
-
 /**
  * Default command runner backed by the pure-JS `ssh2` client. It is deliberately
  * narrow: connect with either a one-time password or an in-memory private key,
@@ -191,7 +178,7 @@ export class Ssh2CommandRunner {
     }
     const client = this.#clientFactory();
     if (client === null || typeof client !== 'object' || typeof client.connect !== 'function') {
-      throw new SshBootstrapError('ssh/connect-failed', 'SSH command client is unavailable');
+      throw new SshBootstrapError(SSH_FAILURE_CODES.CONNECTION_FAILED, 'SSH command client is unavailable');
     }
     // A rejected auth attempt may emit a late `error` event during teardown.
     // The structured error path below handles the failure; this sink prevents
@@ -224,7 +211,7 @@ export class Ssh2CommandRunner {
         ? Buffer.from(auth.privateKey)
         : Buffer.from(String(auth.privateKey), 'utf8');
     } else {
-      throw new SshBootstrapError('ssh/authentication-failed', 'SSH bootstrap requires a password or private key');
+      throw new SshBootstrapError(SSH_FAILURE_CODES.AUTH_FAILED, 'SSH bootstrap requires a password or private key');
     }
     if (typeof auth.hostVerifier === 'function') {
       config.hostVerifier = (keyBlob, verify) => {
@@ -304,7 +291,7 @@ export class Ssh2CommandRunner {
             return;
           }
           finish(new SshBootstrapError(
-            aborted ? 'ssh/bootstrap-cancelled' : connectErrorCode(error),
+            aborted ? 'ssh/bootstrap-cancelled' : classifySsh2Error(error),
             aborted ? 'SSH bootstrap was cancelled' : `SSH connection failed: ${errorMessage(error)}`,
           ));
         };
@@ -322,7 +309,7 @@ export class Ssh2CommandRunner {
         try {
           client.connect(config);
         } catch (error) {
-          finish(new SshBootstrapError('ssh/connect-failed', `SSH connection failed: ${errorMessage(error)}`));
+          finish(new SshBootstrapError(SSH_FAILURE_CODES.CONNECTION_FAILED, `SSH connection failed: ${errorMessage(error)}`));
         }
       });
 
@@ -334,11 +321,11 @@ export class Ssh2CommandRunner {
         let settled = false;
         let timer = null;
         const onClientError = (error) => {
-          finish(new SshBootstrapError('ssh/connect-failed', `SSH connection failed: ${errorMessage(error)}`));
+          finish(new SshBootstrapError(SSH_FAILURE_CODES.CONNECTION_FAILED, `SSH connection failed: ${errorMessage(error)}`));
         };
         const onClientClose = () => {
           if (!settled) {
-            finish(new SshBootstrapError('ssh/connect-failed', 'SSH connection closed before the command completed'));
+            finish(new SshBootstrapError(SSH_FAILURE_CODES.CONNECTION_FAILED, 'SSH connection closed before the command completed'));
           }
         };
         const finish = (error, value) => {
@@ -550,7 +537,7 @@ export class SshBootstrapService {
       });
     } catch (error) {
       if (hostKeyError !== null) throw hostKeyError;
-      if (error?.code === 'ssh/authentication-failed') {
+      if (error?.code === SSH_FAILURE_CODES.AUTH_FAILED) {
         throw new SshBootstrapError('ssh/key-not-authorized', 'The installed key could not authenticate to the target', {
           stage: 'verify',
         });

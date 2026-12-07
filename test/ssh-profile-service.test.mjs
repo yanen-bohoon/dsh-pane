@@ -47,14 +47,14 @@ class FakeSshTarget {
       if (permitted === false) throw Object.assign(new Error('host denied'), { code: 'ssh/host-key-verification-failed' });
     }
     if (typeof auth.password === 'string') {
-      if (auth.password !== this.password) throw Object.assign(new Error('password rejected'), { code: 'ssh/authentication-failed' });
+      if (auth.password !== this.password) throw Object.assign(new Error('password rejected'), { code: 'ssh/auth-failed' });
     } else if (auth.privateKey !== undefined) {
       const expected = publicKeyLineFromPrivateKey(auth.privateKey);
       if (!this.lines.some((line) => line.split(/\s+/u).slice(0, 2).join(' ') === expected)) {
-        throw Object.assign(new Error('key rejected'), { code: 'ssh/authentication-failed' });
+        throw Object.assign(new Error('key rejected'), { code: 'ssh/auth-failed' });
       }
     } else {
-      throw Object.assign(new Error('no credentials'), { code: 'ssh/authentication-failed' });
+      throw Object.assign(new Error('no credentials'), { code: 'ssh/auth-failed' });
     }
     if (command.includes('grep -vxF') && command.includes('authorized_keys')) {
       const match = /'(ssh-[a-z0-9-]+ [A-Za-z0-9+/=]+[^']*)'/.exec(command);

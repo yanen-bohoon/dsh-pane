@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { Client } from 'ssh2';
 import { normalizeSshOptions } from './ssh-session.js';
+import { SSH_FAILURE_CODES, classifySsh2Error } from './ssh-failure.js';
 
 /**
  * Replaceable raw SSH PTY transport.
@@ -294,10 +295,10 @@ export class Ssh2PtyTransport extends SshPtyTransport {
     try {
       client = this.#clientFactory();
     } catch (error) {
-      throw new SshPtyError('ssh/connect-failed', `SSH connection failed: ${errorMessage(error)}`);
+      throw new SshPtyError(SSH_FAILURE_CODES.CONNECTION_FAILED, `SSH connection failed: ${errorMessage(error)}`);
     }
     if (client === null || typeof client !== 'object' || typeof client.connect !== 'function') {
-      throw new SshPtyError('ssh/connect-failed', 'SSH client factory did not return a client');
+      throw new SshPtyError(SSH_FAILURE_CODES.CONNECTION_FAILED, 'SSH client factory did not return a client');
     }
     // Authentication failures can emit a late `error` event while `client.end()`
     // is being torn down. Keep a permanent sink so the Host process never dies
@@ -338,14 +339,8 @@ export class Ssh2PtyTransport extends SshPtyTransport {
           // The failed connection may already be gone.
         }
         const message = errorMessage(error);
-        let code = 'ssh/connect-failed';
-        if (typeof error?.level === 'string' && error.level === 'client-authentication') {
-          code = this.#privateKey !== null ? 'ssh/key-not-authorized' : 'ssh/auth-failed';
-        } else if (/host denied|verification failed/iu.test(message)) {
-          code = 'ssh/host-key-verification-failed';
-        }
         finish(new SshPtyError(
-          code,
+          classifySsh2Error(error, { privateKey: this.#privateKey !== null }),
           `SSH connection failed: ${message}`,
           { cause: error?.code },
         ));
@@ -355,7 +350,7 @@ export class Ssh2PtyTransport extends SshPtyTransport {
       try {
         client.connect(config);
       } catch (error) {
-        finish(new SshPtyError('ssh/connect-failed', `SSH connection failed: ${errorMessage(error)}`));
+        finish(new SshPtyError(SSH_FAILURE_CODES.CONNECTION_FAILED, `SSH connection failed: ${errorMessage(error)}`));
       }
     });
 

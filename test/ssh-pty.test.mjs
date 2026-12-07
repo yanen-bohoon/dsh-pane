@@ -127,7 +127,7 @@ test('Ssh2PtyTransport: connect and shell failures use stable codes and clean up
     },
   });
   await assert.rejects(transport.open(), (error) => {
-    assert.equal(error.code, 'ssh/connect-failed');
+    assert.equal(error.code, 'ssh/connection-failed');
     return true;
   });
 });

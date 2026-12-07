@@ -4,7 +4,6 @@ import {
   DEFAULT_SSH_PATH,
   SshSession,
   buildSshArgs,
-  classifySshFailure,
   maskControlCharacters,
   normalizeSshOptions,
 } from '../host/ssh-session.js';
@@ -310,17 +309,6 @@ test('SshSession: nonzero child exit becomes an error state, flushes the partial
   });
 
   await session.close();
-});
-
-test('classifySshFailure: maps the common OpenSSH failures to stable codes', () => {
-  assert.equal(
-    classifySshFailure('root@host: Permission denied (publickey,gssapi-keyex,gssapi-with-mic,password).'),
-    'ssh/auth-failed',
-  );
-  assert.equal(classifySshFailure('Host key verification failed.'), 'ssh/host-key-failed');
-  assert.equal(classifySshFailure('ssh: Could not resolve hostname hw.invalid'), 'ssh/host-not-found');
-  assert.equal(classifySshFailure('ssh: connect to host h port 22: Connection timed out'), 'ssh/connection-failed');
-  assert.equal(classifySshFailure('unknown failure'), 'ssh/connection-failed');
 });
 
 test('SshSession: child error events set an error state and a zero exit becomes disconnected', async () => {

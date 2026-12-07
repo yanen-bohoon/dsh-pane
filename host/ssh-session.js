@@ -2,6 +2,7 @@ import { spawn as nodeSpawn } from 'node:child_process';
 import { LineAssembler } from './line-assembler.js';
 import { LogRingBuffer } from './log-ring-buffer.js';
 import { createSshAskpass } from './ssh-askpass.js';
+import { classifySshStderr } from './ssh-failure.js';
 
 /**
  * Host-owned SSH terminal session.
@@ -268,27 +269,6 @@ function normalizeWriteData(data) {
 
 function normalizeSource(value) {
   return typeof value === 'string' && value.length > 0 ? value : 'human';
-}
-
-/**
- * Map OpenSSH's stderr to a stable error code so the panel can show an
- * actionable SSH error instead of the generic "log stream error" banner.
- */
-export function classifySshFailure(detail) {
-  const text = typeof detail === 'string' ? detail : String(detail ?? '');
-  if (/permission denied|authentication failed|no supported authentication methods/i.test(text)) {
-    return 'ssh/auth-failed';
-  }
-  if (/host key verification failed|remote host identification has changed/i.test(text)) {
-    return 'ssh/host-key-failed';
-  }
-  if (/could not resolve hostname|name or service not known|nodename nor servname/i.test(text)) {
-    return 'ssh/host-not-found';
-  }
-  if (/connection timed out|connection refused|network is unreachable|no route to host|connection reset/i.test(text)) {
-    return 'ssh/connection-failed';
-  }
-  return 'ssh/connection-failed';
 }
 
 /**
@@ -666,7 +646,7 @@ export class SshSession {
     const detail = this.#stderrSummary();
     const suffix = signal ? ` (${signal})` : '';
     const message = `ssh exited with code ${String(code)}${suffix}${detail.length > 0 ? `: ${detail}` : ''}`;
-    this.#setState('error', message, classifySshFailure(detail || message));
+    this.#setState('error', message, classifySshStderr(detail || message));
   }
 
   #disposeAskpass() {

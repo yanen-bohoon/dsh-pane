@@ -82,14 +82,14 @@ class FakeSshTarget {
 
     if (typeof auth.password === 'string') {
       if (auth.password !== this.password) {
-        throw new SshBootstrapError('ssh/authentication-failed', 'password rejected');
+        throw new SshBootstrapError('ssh/auth-failed', 'password rejected');
       }
     } else if (auth.privateKey !== undefined) {
       const expected = publicKeyLineFromPrivateKey(auth.privateKey);
       const authorized = this.lines.some((line) => line.split(/\s+/u).slice(0, 2).join(' ') === expected);
-      if (!authorized) throw new SshBootstrapError('ssh/authentication-failed', 'key rejected');
+      if (!authorized) throw new SshBootstrapError('ssh/auth-failed', 'key rejected');
     } else {
-      throw new SshBootstrapError('ssh/authentication-failed', 'no credentials');
+      throw new SshBootstrapError('ssh/auth-failed', 'no credentials');
     }
 
     if (command.includes('grep -vxF') && command.includes('authorized_keys')) {
@@ -202,7 +202,7 @@ test('SshBootstrapService: wrong password or failed key verification leaves no p
   await assert.rejects(
     wrongPassword.service.bootstrap({ projectKey: 'project-a', host: '10.0.0.1', user: 'root', password: 'wrong' }),
     (error) => {
-      assert.equal(error.code, 'ssh/authentication-failed');
+      assert.equal(error.code, 'ssh/auth-failed');
       assert.equal(error.details.cleanup.local, 'deleted');
       return true;
     },
@@ -469,7 +469,7 @@ test('Ssh2CommandRunner: a late authentication error during teardown is containe
   const runner = new Ssh2CommandRunner({ clientFactory: () => client });
   await assert.rejects(
     runner.run({ host: 'reject.example', user: 'dev', password: 'wrong' }, 'true'),
-    (error) => error.code === 'ssh/authentication-failed',
+    (error) => error.code === 'ssh/auth-failed',
   );
   await new Promise((resolve) => setTimeout(resolve, 20));
 });

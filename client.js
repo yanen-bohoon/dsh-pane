@@ -7200,14 +7200,6 @@ const PANEL_CSS = `.dsl-panel {
 .dsl-session:hover .dsl-drag-handle,
 .dsl-term-tab:hover .dsl-drag-handle { opacity: .75; }
 .dsl-drag-handle:active { cursor: grabbing; }
-.dsl-drag-ghost {
-  margin: 0;
-  border-radius: 8px;
-  background: var(--dsl-surface);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--dsl-text) 24%, transparent);
-  opacity: .92;
-  pointer-events: none;
-}
 .dsl-session-summary:focus-visible { outline-offset: -2px; }
 .dsl-session-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; flex: 1; }
 .dsl-session-main b {
@@ -12763,28 +12755,8 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       const offsetX = rect === null ? 0 : rect.width / 2 - (startX - rect.left);
       const horizontal = typeof element.hasAttribute === 'function' && element.hasAttribute('data-dsl-tab')
         || (typeof element.closest === 'function' && element.closest('[data-dsl-tab]') !== null);
-      let ghost = null;
-      if (rect !== null && typeof element.cloneNode === 'function' && document.documentElement !== null) {
-        try {
-          ghost = element.cloneNode(true);
-          ghost.classList.add('dsl-drag-ghost');
-          ghost.style.position = 'fixed';
-          ghost.style.left = `${rect.left}px`;
-          ghost.style.top = `${rect.top}px`;
-          ghost.style.width = `${rect.width}px`;
-          ghost.style.pointerEvents = 'none';
-          ghost.style.zIndex = '9999';
-          document.documentElement.insertBefore(ghost, null);
-        } catch {
-          ghost = null;
-        }
-      }
       element.classList.add('dsl-dragging');
       const onMove = (moveEvent) => {
-        if (ghost !== null) {
-          if (horizontal) ghost.style.left = `${rect.left + (moveEvent.clientX - startX)}px`;
-          else ghost.style.top = `${rect.top + (moveEvent.clientY - startY)}px`;
-        }
         const pointerY = moveEvent.clientY + offsetY;
         const pointerX = moveEvent.clientX + offsetX;
         let targetId = null;
@@ -12827,7 +12799,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       const onUp = () => {
         reorderClickSuppressed = true;
         element.classList.remove('dsl-dragging');
-        if (ghost !== null && typeof ghost.remove === 'function') ghost.remove();
         setTimeout(() => { reorderClickSuppressed = false; }, 0);
         document.removeEventListener('pointermove', onMove);
         document.removeEventListener('pointerup', onUp);

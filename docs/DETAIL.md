@@ -60,7 +60,7 @@ The `serial_log` tool is read-only: it never opens, closes, reconnects, or write
 
 `serial_flash` can prepare a probe/plan, and `flash`/`erase` run directly with the same rights as a human; there is no approval prompt. The Host temporarily suspends the same logical session, streams esptool output into the same log buffer with a `flash` source marker, and resumes the session in a `finally` path. The human panel stays open and observes the same session throughout; AI and human read the same buffer. AI never opens a separate COM port.
 
-`ssh_terminal` follows the same no-approval, equal-rights rule for SSH only. It opens a persistent remote-login session with key/agent authentication, writes with `source:'agent'`, and can interrupt/close it. `snapshot` and `read` (default `mode:"screen"`) return a bounded headless-screen view (visible rows, cursor, dimensions, `altScreen`, `title`) from the same `SshTerminalSession` that feeds the human xterm.js view; `read` with `mode:"transcript"` returns the shared bounded line log. AI never opens a second SSH connection. The human uses the same Host session through the IO Workbench rail/tabs; a human-opened session may authenticate with an identity file or an in-memory password. Input markers and remote output are both visible in the shared transcript. There is no local shell/local PTY path.
+`ssh_terminal` follows the same no-approval, equal-rights rule for SSH only. It opens a persistent remote-login session with key/agent authentication, writes with `source:'agent'`, and can interrupt/close it. `snapshot` and `read` (default `mode:"screen"`) return a bounded headless-screen view (visible rows, cursor, dimensions, `altScreen`, `title`) from the same `SshTerminalSession` that feeds the human xterm.js view; `read` with `mode:"transcript"` returns the shared bounded line log. AI never opens a second SSH connection. The human uses the same Host session through the IO Workbench rail/tabs; a human-opened session may authenticate with an identity file or an in-memory password. The transcript holds remote output only; human and agent input is recorded as a separate event list and returned with the archive, so who typed what stays auditable. There is no local shell/local PTY path.
 
 ## Limitations
 
@@ -121,7 +121,7 @@ IO 工作台是一个 DSH bundle：它在右侧栏添加「IO 工作台」标签
 
 ## 使用方式
 
-在 DSH 中安装并启用该 bundle 后，在会话标题栏右侧栏控件旁点击「IO 工作台」按钮（或在右侧栏打开「IO 工作台」标签）。连接或移除设备后点击「刷新端口」；点击 rail 顶部「+」打开新建会话卡，再选择「COM 口连接」（仅限检测到的端口）或「SSH 远程登录」。选择端口、为 UART 桥选择波特率，然后点击「连接」。「设置 → SSH 终端模式」可切换 xterm.js 终端（默认）与旧行日志；切换只影响下一次新登录，已打开会话保持不变，重连已有会话也保持其原有传输方式。点击 **+** 旁的历史按钮可查看并复用之前的会话；设置面板可切换全部会话/当前项目范围。人工 SSH 登录支持身份文件或可选密码；密码仅在该次活动会话的内存中使用，不写入设置或日志。可使用过滤栏、原始/解析切换、搜索、复制/保存、暂停、清空和设置。快捷键包括 `Ctrl/Cmd+K`（搜索）、`Ctrl/Cmd+Shift+P`（暂停/继续）、`Ctrl/Cmd+Shift+L`（清空）、`Ctrl/Cmd+S`（保存）和 `Ctrl/Cmd+Enter`（连接/断开）。
+在 DSH 中安装并启用该 bundle 后，在会话标题栏右侧栏控件旁点击「IO 工作台」按钮（或在右侧栏打开「IO 工作台」标签）。连接或移除设备后点击「刷新端口」；点击 rail 顶部「+」打开新建会话卡，再选择「COM 口连接」（仅限检测到的端口）或「SSH 远程登录」。选择端口、为 UART 桥选择波特率，然后点击「连接」。点击 **+** 旁的历史按钮可查看并复用之前的会话；设置面板可切换全部会话/当前项目范围。人工 SSH 登录支持身份文件或可选密码；密码仅在该次活动会话的内存中使用，不写入设置或日志。可使用过滤栏、原始/解析切换、搜索、复制/保存、暂停、清空和设置。快捷键包括 `Ctrl/Cmd+K`（搜索）、`Ctrl/Cmd+Shift+P`（暂停/继续）、`Ctrl/Cmd+Shift+L`（清空）、`Ctrl/Cmd+S`（保存）和 `Ctrl/Cmd+Enter`（连接/断开）。
 
 「复制 AI 摘要」会生成有界、可读的日志摘要，便于粘贴给 AI；Agent 的 `serial_log` 工具直接提供同样语义的只读访问。
 
@@ -135,7 +135,7 @@ IO 工作台是一个 DSH bundle：它在右侧栏添加「IO 工作台」标签
 
 `serial_flash` 可以生成探测/烧录计划；`flash`/`erase` 与人类同权直接执行，没有审批弹窗。Host 临时挂起同一个逻辑会话，把 esptool 输出以 `flash` 来源写回同一日志缓冲区，并在 `finally` 中恢复会话；人类面板全程保持打开并观察同一会话，AI 和人类读取同一缓冲区。AI 不另开 COM 口。
 
-`ssh_terminal` 对 SSH 范围同样无审批、人机同权：它用 key/agent 认证打开持久远程会话，以 `source:'agent'` 写入，并可 interrupt/close。`snapshot` 和 `read`（默认 `mode:"screen"`）从与人类 xterm.js 视图相同的 `SshTerminalSession` 返回有界 headless 屏幕（可见行、光标、尺寸、`altScreen`、`title`）；`read` 使用 `mode:"transcript"` 时返回共享的有界行日志。AI 不会另开第二条 SSH 连接。人类通过 IO 工作台同一会话卡和标签使用同一个 Host 会话；人工打开的会话可用身份文件或内存密码认证。输入标记和远端输出都出现在共享转录中。没有本机 shell/local PTY 路径。
+`ssh_terminal` 对 SSH 范围同样无审批、人机同权：它用 key/agent 认证打开持久远程会话，以 `source:'agent'` 写入，并可 interrupt/close。`snapshot` 和 `read`（默认 `mode:"screen"`）从与人类 xterm.js 视图相同的 `SshTerminalSession` 返回有界 headless 屏幕（可见行、光标、尺寸、`altScreen`、`title`）；`read` 使用 `mode:"transcript"` 时返回共享的有界行日志。AI 不会另开第二条 SSH 连接。人类通过 IO 工作台同一会话卡和标签使用同一个 Host 会话；人工打开的会话可用身份文件或内存密码认证。转录只含远端输出；人工与 Agent 的输入另存为独立事件列表，随归档一起返回，因此谁输入了什么仍可审计。没有本机 shell/local PTY 路径。
 
 ## 限制
 

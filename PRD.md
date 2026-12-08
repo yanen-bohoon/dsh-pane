@@ -135,7 +135,8 @@
 - **PortCatalog**：枚举 Windows 串口，读取 PNP 设备信息，输出端口描述、类型分类和稳定身份 `stableId`。它是深模块，UI 和会话层只依赖它的简单查询接口。
 - **SerialTransport**：串口传输抽象。生产实现 `ChildProcessSerialTransport` 在 fork 出的 worker 进程中持有 `SerialPort`；测试实现可注入字节流、延迟、断线和重连事件。它是核心测试缝。
 - **SerialSession**：管理一个串口会话的完整生命周期。负责打开、关闭、读取循环、状态机、自动重连、间歇设备 presence 状态和错误归一化。
-- **SshSession**：管理一个持久 `ssh.exe -tt` 远程登录会话，维护有界行转录、状态、输入来源标记和关闭超时。
+- **SshTerminalSession**：管理一个持久 `ssh2` PTY 远程登录会话。维护 headless 屏幕、有界行转录、原始字节回放、状态、输入事件和人类/Agent 输入仲裁。
+- **SSH 选项校验**（`host/ssh-options.js`）：所有 SSH 入口共用的目标校验与归一化，保证同一组参数在每个入口的接受与拒绝一致。
 - **LineAssembler**：把字节流组装成逻辑行。处理 CR/LF、跨读取块的 UTF-8、超长行和 ANSI 转义序列。
 - **LogRingBuffer**：按行数和字节数双上限保存最近日志。满了以后丢最旧行，并累计丢弃计数。
 - **EspLogParser**：识别 ESP-IDF 日志格式，提取级别、设备时间和 TAG；无法识别时原样返回。
@@ -274,7 +275,7 @@ Host 半注册四个 Agent 工具，让模型和人类共用同一批 Session �
 ### Agent Loop Observation Guarantee
 
 - 面向 agent loop 工作流：编码、构建、烧录、复位和运行都由 AI 发起，但人类必须能全程观察串口和烧录过程。
-- Host 是唯一串口所有者；AI 的 `serial_log`/`serial_session`/`serial_flash` 工具只能通过 Host 的同一个 `SerialSession` 操作，不允许 AI 另开 esptool/串口进程绕过该会话。SSH 会话同理，AI 只通过 Host 的 `SshSession` 操作。
+- Host 是唯一串口所有者；AI 的 `serial_log`/`serial_session`/`serial_flash` 工具只能通过 Host 的同一个 `SerialSession` 操作，不允许 AI 另开 esptool/串口进程绕过该会话。SSH 会话同理，AI 只通过 Host 的 `SshTerminalSession` 操作。
 - 日志行带来源：`serial`/`device`（设备串口）、`flash`（esptool/烧录输出）、`agent`（AI 计划/开始/结束/错误等时间线事件）、`human`（人工输入）。人类面板和 AI `serial_log` 看到同一份 buffer 和来源。
 - 面板在 `connected`、`reconnecting`、`flashing`、`resuming` 状态下都保持日志视口和会话 id，不因 AI 操作卸载或清空会话；只有显式 `close`（人类或 AI）才释放会话。
 - AI 的 `serial_flash` 直接生成计划并执行：`suspendForFlash()` → 烧录输出实时写回 → `resumeAfterFlash()`；失败、取消、AI 崩溃或工具超时都要在 `finally` 恢复会话。没有审批环节。
@@ -319,7 +320,7 @@ UI 对每类错误显示不同提示，而不是统一显示“连接失败”�
 - **LineAssembler**：`\r\n`、`\n`、单独 `\r`、跨块 UTF-8、超长行、ANSI 转义序列、空行。
 - **LogRingBuffer**：行数上限、字节上限、丢最旧行、丢弃计数、snapshot 内容、clear 行为。
 - **SerialSession**：打开参数、DTR/RTS 默认值、读取循环、断线状态、自动重连、手动断开不重连、COM 号变化后按身份恢复、间歇设备 `waiting-device`/`ambiguous` 状态。
-- **SshSession**：`ssh.exe` 参数、stdout/stderr 合并转录、输入标记、写失败、退出/关闭超时。
+- **SshTerminalSession**：PTY 字节流、headless 屏幕快照、有界行转录、原始字节回放、输入仲裁、写失败、退出/关闭超时。
 - **EspLogParser**：标准 ESP-IDF 行、无 TAG 行、bootloader 行、panic 行、无法解析时原文回退。
 - **SerialLogService**：端口列表、打开/关闭、多会话顺序、active session、流帧顺序、snapshot 后接 data、取消订阅后的资源释放。
 - **SerialLogModel**：过滤组合、搜索高亮、暂停时继续接收、自动滚动开关、错误状态转换、外部会话采纳。

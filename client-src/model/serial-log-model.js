@@ -337,6 +337,13 @@ export class SerialLogModel {
     const next = typeof sessionId === 'string' && sessionId.trim() !== '' ? sessionId.trim() : null;
     if (next === this.#dshSessionId) return;
     this.#dshSessionId = next;
+    // The Host derives the project from this id, so a new caller means a new
+    // scope: without re-listing, the previous project's sessions stay gone when
+    // the user switches back and nothing brings them in.
+    this.#listController?.abort();
+    this.#listController = null;
+    this.#listRequest = null;
+    void this.refreshSessions();
     this.#publish();
   };
 

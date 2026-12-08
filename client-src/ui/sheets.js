@@ -1,0 +1,500 @@
+// The panel sheets: settings, filters, the terminal archive, and history.
+//
+// Every sheet is a pure render function over the snapshot it is given. They
+// never mutate the model directly; the handlers they build call it.
+
+function renderSettingsSheet(t, snapshot, logModel) {
+  if (snapshot.settingsOpen !== true) return null;
+  const draft = snapshot.settingsDraft ?? SETTINGS_DEFAULTS;
+  const status = snapshot.settingsStatus ?? { type: 'idle', message: '' };
+  const loadErrors = Array.isArray(snapshot.settingsLoadErrors) ? snapshot.settingsLoadErrors : [];
+  const close = () => logModel.setSettingsOpen(false);
+  const update = patch => logModel.updateSettingsDraft(patch);
+  return h('div', {
+    className: 'dsl-scrim',
+    onClick: close,
+    'data-dsl-settings-scrim': 'true',
+  },
+    h('div', {
+      className: 'dsl-sheet',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': t('settingsHeading'),
+      'data-dsl-settings': 'true',
+      onClick: event => event.stopPropagation(),
+    },
+      h('div', { className: 'dsl-sheet-head' },
+        h(SettingsGlyph, { size: 16 }),
+        h('span', { className: 'dsl-sheet-title' }, t('settingsHeading')),
+        h('span', { className: 'dsl-spacer' }),
+        h('button', {
+          type: 'button',
+          className: 'dsl-icon-btn',
+          title: t('closeSettings'),
+          'aria-label': t('closeSettings'),
+          onClick: close,
+        }, h(CloseGlyph, { size: 13 })),
+      ),
+      h('div', { className: 'dsl-sheet-body' },
+        h('div', { className: 'dsl-field' },
+          h('label', { htmlFor: 'dsl-settings-lines' }, t('settingsMaxLines')),
+          h('input', {
+            id: 'dsl-settings-lines',
+            className: 'dsl-input',
+            type: 'number',
+            min: 1000,
+            max: 1000000,
+            value: draft.maxLines,
+            onChange: event => update({ maxLines: event.target.value }),
+          }),
+        ),
+        h('div', { className: 'dsl-field' },
+          h('label', { htmlFor: 'dsl-settings-bytes' }, t('settingsMaxBytes')),
+          h('input', {
+            id: 'dsl-settings-bytes',
+            className: 'dsl-input',
+            type: 'number',
+            min: 1048576,
+            max: 268435456,
+            value: draft.maxBytes,
+            onChange: event => update({ maxBytes: event.target.value }),
+          }),
+        ),
+        h('div', { className: 'dsl-field' },
+          h('label', { htmlFor: 'dsl-settings-parsed' }, t('parsedMode')),
+          h('input', {
+            id: 'dsl-settings-parsed',
+            type: 'checkbox',
+            checked: draft.defaultRawMode !== true,
+            onChange: event => update({ defaultRawMode: !event.target.checked }),
+          }),
+        ),
+        h('div', { className: 'dsl-field' },
+          h('label', { htmlFor: 'dsl-settings-timestamps' }, t('timestamps')),
+          h('input', {
+            id: 'dsl-settings-timestamps',
+            type: 'checkbox',
+            checked: draft.showTimestamps === true,
+            onChange: event => update({ showTimestamps: event.target.checked }),
+          }),
+        ),
+        h('div', { className: 'dsl-field' },
+          h('label', { htmlFor: 'dsl-settings-level' }, t('level')),
+          h('input', {
+            id: 'dsl-settings-level',
+            type: 'checkbox',
+            checked: draft.showLevel === true,
+            onChange: event => update({ showLevel: event.target.checked }),
+          }),
+        ),
+        h('div', { className: 'dsl-field' },
+          h('label', { htmlFor: 'dsl-settings-scope' }, t('sessionScope')),
+          h('select', {
+            id: 'dsl-settings-scope',
+            className: 'dsl-select',
+            value: draft.sessionScope === 'project' ? 'project' : 'all',
+            onChange: event => update({ sessionScope: event.target.value }),
+          },
+            h('option', { value: 'all' }, t('scopeAll')),
+            h('option', { value: 'project' }, t('scopeProject')),
+          ),
+        ),
+        loadErrors.length === 0 ? null : h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, t('settingsLoadWarning', { count: loadErrors.length })),
+        status.type === 'error'
+          ? h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, `${t('settingsSaveFailed')} ${status.message ?? ''}`)
+          : null,
+        status.type === 'saved'
+          ? h('p', { className: 'dsl-sheet-status' }, t('settingsSaved'))
+          : null,
+      ),
+      h('div', { className: 'dsl-sheet-actions' },
+        h('span', { className: 'dsl-spacer' }),
+        h('button', { type: 'button', className: 'dsl-btn', onClick: close }, t('closeSettings')),
+        h('button', {
+          type: 'button',
+          className: 'dsl-btn dsl-primary',
+          'data-dsl-action': 'settings-save',
+          onClick: () => logModel.saveSettings(),
+        }, t('settingsSave')),
+      ),
+    ),
+  );
+}
+
+function renderFilterSheet(t, snapshot, logModel) {
+  const session = snapshot.filterSession;
+  if (snapshot.filtersOpen !== true || session === null) return null;
+  const close = () => logModel.closeFilters();
+  const levels = [
+    ['I', 'levelInfo'],
+    ['W', 'levelWarn'],
+    ['E', 'levelError'],
+    ['D', 'levelDebug'],
+    ['V', 'levelVerbose'],
+  ];
+  const levelChecked = level => session.levelFilter.length === 0 || session.levelFilter.includes(level);
+  return h('div', { className: 'dsl-scrim', onClick: close, 'data-dsl-filters-scrim': 'true' },
+    h('div', {
+      className: 'dsl-sheet dsl-sheet-wide',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': t('filtersHeading'),
+      'data-dsl-filters': session.id,
+      onClick: event => event.stopPropagation(),
+    },
+      h('div', { className: 'dsl-sheet-head' },
+        h(FilterGlyph, { size: 16 }),
+        h('span', { className: 'dsl-sheet-title' }, t('filtersHeading')),
+        h('span', { className: 'dsl-sheet-subtitle' }, session.path),
+        h('span', { className: 'dsl-spacer' }),
+        h('button', {
+          type: 'button',
+          className: 'dsl-icon-btn',
+          title: t('filterClose'),
+          'aria-label': t('filterClose'),
+          onClick: close,
+        }, h(CloseGlyph, { size: 13 })),
+      ),
+      h('div', { className: 'dsl-sheet-body' },
+        h('div', { className: 'dsl-field' },
+          h('label', null, t('levelFilter')),
+          h('div', { className: 'dsl-level-row' },
+            levels.map(([level, key]) => h('label', { className: 'dsl-level-check', key: level },
+              h('input', {
+                type: 'checkbox',
+                checked: levelChecked(level),
+                'data-dsl-level': level,
+                onChange: () => logModel.toggleLevel(level, session.id),
+              }),
+              t(key),
+            )),
+          ),
+        ),
+        h('div', { className: 'dsl-field' },
+          h('label', { htmlFor: 'dsl-filter-tag' }, t('tagFilter')),
+          h('input', {
+            id: 'dsl-filter-tag',
+            className: 'dsl-input',
+            type: 'text',
+            value: session.tagFilter,
+            placeholder: t('tagPlaceholder'),
+            onChange: event => logModel.setTagFilter(event.target.value, undefined, session.id),
+          }),
+        ),
+        h('div', { className: 'dsl-field' },
+          h('label', { htmlFor: 'dsl-filter-tag-mode' }, t('tagMode')),
+          h('select', {
+            id: 'dsl-filter-tag-mode',
+            className: 'dsl-select',
+            value: session.tagMode,
+            onChange: event => logModel.setTagMode(event.target.value, session.id),
+          },
+            h('option', { value: 'prefix' }, t('tagPrefix')),
+            h('option', { value: 'exact' }, t('tagExact')),
+          ),
+        ),
+        h('div', { className: 'dsl-field' },
+          h('label', { htmlFor: 'dsl-filter-include' }, t('includeFilter')),
+          h('input', {
+            id: 'dsl-filter-include',
+            className: 'dsl-input',
+            type: 'text',
+            value: session.includeFilter,
+            placeholder: t('includePlaceholder'),
+            onChange: event => logModel.setIncludeFilter(event.target.value, session.id),
+          }),
+        ),
+        h('div', { className: 'dsl-field' },
+          h('label', { htmlFor: 'dsl-filter-exclude' }, t('excludeFilter')),
+          h('input', {
+            id: 'dsl-filter-exclude',
+            className: 'dsl-input',
+            type: 'text',
+            value: session.excludeFilter,
+            placeholder: t('excludePlaceholder'),
+            onChange: event => logModel.setExcludeFilter(event.target.value, session.id),
+          }),
+        ),
+        h('div', { className: 'dsl-field' },
+          h('label', { htmlFor: 'dsl-filter-search' }, t('search')),
+          h('input', {
+            id: 'dsl-filter-search',
+            className: 'dsl-input',
+            type: 'search',
+            value: session.search,
+            placeholder: t('searchPlaceholder'),
+            onChange: event => logModel.setSearch(event.target.value, session.id),
+          }),
+        ),
+      ),
+      h('div', { className: 'dsl-sheet-actions' },
+        h('button', {
+          type: 'button',
+          className: 'dsl-btn',
+          'data-dsl-action': 'filters-reset',
+          onClick: () => logModel.clearFilters(session.id),
+        }, t('filterReset')),
+        h('span', { className: 'dsl-spacer' }),
+        h('button', { type: 'button', className: 'dsl-btn', onClick: close }, t('filterClose')),
+      ),
+    ),
+  );
+}
+function plainAnsiText(value) {
+  return parseAnsiSegments(value).map(segment => segment.text).join('');
+}
+
+function renderArchiveAnsiLines(archive, keyPrefix = 'archive') {
+  const ansi = typeof archive?.ansi === 'string' ? archive.ansi.replace(/\r\n?/gu, '\n') : '';
+  const sourceLines = ansi.split('\n');
+  const pendingEvents = (Array.isArray(archive?.inputEvents) ? archive.inputEvents : [])
+    .filter(event => event !== null && typeof event === 'object' && typeof event.text === 'string')
+    .map(event => ({ ...event, text: event.text.replace(/[\r\n]+/gu, ' ').trim() }))
+    .filter(event => event.text !== '');
+  const actorsByLine = new Map();
+  for (let index = 0; index < sourceLines.length; index += 1) {
+    const plain = plainAnsiText(sourceLines[index]);
+    const eventIndex = pendingEvents.findIndex(event => event.text !== ''
+      && (plain.includes(event.text)
+        || (event.text.length >= 16 && plain.includes(event.text.slice(0, 48)))
+        || (event.text.split(/\s+/u)[0]?.length >= 3 && plain.includes(event.text.split(/\s+/u)[0]))));
+    if (eventIndex >= 0) {
+      actorsByLine.set(index, pendingEvents[eventIndex].actor);
+      pendingEvents.splice(eventIndex, 1);
+    }
+  }
+  return sourceLines.map((raw, index) => {
+    const actor = actorsByLine.get(index) ?? null;
+    const className = actor === 'agent'
+      ? 'dsl-archive-line dsl-archive-line-agent'
+      : (actor === 'human' ? 'dsl-archive-line dsl-archive-line-human' : 'dsl-archive-line');
+    return h('div', { key: `${keyPrefix}-ansi-${index}`, className },
+      raw === '' ? ' ' : renderAnsiText(raw, '', `${keyPrefix}-ansi-${index}`));
+  });
+}
+
+function renderArchiveLines(archive, keyPrefix = 'archive') {
+  const sourceLines = Array.isArray(archive?.lines) ? archive.lines : [];
+  const inputEvents = Array.isArray(archive?.inputEvents) ? archive.inputEvents : [];
+  const pendingEvents = inputEvents
+    .filter(event => event !== null && typeof event === 'object' && typeof event.text === 'string')
+    .map(event => ({ ...event }));
+  const actorsByLine = new Map();
+  for (let index = 0; index < sourceLines.length; index += 1) {
+    const raw = typeof sourceLines[index] === 'string' ? sourceLines[index] : '';
+    if (/^\[(?:AI|Human)\]/u.test(raw)) continue;
+    const text = raw.replace(/\r/gu, '');
+    const eventIndex = pendingEvents.findIndex(event => event.text !== ''
+      && (text.includes(event.text) || text.includes(event.text.replace(/[\r\n]+/gu, ' '))));
+    if (eventIndex >= 0) {
+      actorsByLine.set(index, pendingEvents[eventIndex].actor);
+      pendingEvents.splice(eventIndex, 1);
+    }
+  }
+  return sourceLines.map((line, index) => {
+    const raw = typeof line === 'string' ? line : String(line ?? '');
+    const synthetic = /^\[(?:AI|Human)\]/u.test(raw);
+    if (synthetic && actorsByLine.size > 0) return null;
+    const text = raw
+      .replace(/\r/gu, '')
+      .replace(/^\[Human\]\s?/u, '[Human] ')
+      .replace(/^\[AI\]\s?/u, '[AI] ');
+    const actor = actorsByLine.get(index) ?? (synthetic ? (/^\[AI\]/u.test(text) ? 'agent' : 'human') : null);
+    const className = actor === 'agent'
+      ? 'dsl-archive-line dsl-archive-line-agent'
+      : (actor === 'human' ? 'dsl-archive-line dsl-archive-line-human' : 'dsl-archive-line');
+    const style = actor === 'agent' || actor === 'human'
+      ? (() => {
+        const colors = sshAttributionColors();
+        return {
+          background: actor === 'agent' ? colors.agentBg : colors.humanBg,
+          color: actor === 'agent' ? colors.agentFg : colors.humanFg,
+        };
+      })()
+      : undefined;
+    return h('div', { key: `${keyPrefix}-${index}-${text.slice(0, 24)}`, className, style },
+      text === '' ? ' ' : (text.includes('\x1b') ? renderAnsiText(text, '', `${keyPrefix}-${index}`) : text));
+  }).filter(Boolean);
+}
+
+function SshTerminalArchiveView({ archive }) {
+  if (typeof archive?.ansi === 'string' && archive.ansi.length > 0) {
+    return h('div', { className: 'dsl-archive-lines dsl-archive-ansi-lines' },
+      renderArchiveAnsiLines(archive, 'archive'));
+  }
+  return h('div', { className: 'dsl-archive-lines' }, renderArchiveLines(archive, 'archive'));
+}
+
+function renderArchiveSheet(t, snapshot, logModel) {
+  const view = snapshot.archiveView;
+  if (view === null || typeof view !== 'object' || view.open !== true) return null;
+  const entry = view.entry ?? {};
+  const archive = view.archive ?? null;
+  const title = archive?.name || archive?.label || entry.name || entry.label || archive?.host || entry.host || t('sessionRecord');
+  const close = () => logModel.closeHistoryRecord();
+  return h('div', {
+    className: 'dsl-scrim',
+    onClick: close,
+    'data-dsl-archive-scrim': 'true',
+  },
+    h('div', {
+      className: 'dsl-sheet dsl-archive-sheet',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': t('sessionRecord'),
+      'data-dsl-archive': 'true',
+      onClick: event => event.stopPropagation(),
+    },
+      h('div', { className: 'dsl-sheet-head' },
+        h(HistoryGlyph, { size: 16 }),
+        h('span', { className: 'dsl-sheet-title' }, `${t('sessionRecord')} · ${title}`),
+        h('span', { className: 'dsl-spacer' }),
+        h('button', {
+          type: 'button',
+          className: 'dsl-icon-btn',
+          title: t('recordClose'),
+          'aria-label': t('recordClose'),
+          onClick: close,
+        }, h(CloseGlyph, { size: 13 })),
+      ),
+      h('div', { className: 'dsl-archive-meta' },
+        archive === null ? null : `${archive.user ?? ''}@${archive.host ?? ''}:${archive.port ?? ''}`,
+        archive?.closedAt ? ` · ${new Date(archive.closedAt).toLocaleString()}` : '',
+      ),
+      h('div', { className: 'dsl-archive-body' },
+        view.loading === true
+          ? h('div', { className: 'dsl-archive-empty' }, '…')
+          : (view.error !== null && view.error !== undefined
+            ? h('div', { className: 'dsl-archive-empty' }, view.error || t('recordUnavailable'))
+            : ((Array.isArray(archive?.lines) && archive.lines.length > 0)
+              || (typeof archive?.ansi === 'string' && archive.ansi.length > 0)
+              ? h(SshTerminalArchiveView, { archive, t })
+              : h('div', { className: 'dsl-archive-empty' }, t('recordEmpty')))),
+      ),
+      h('div', { className: 'dsl-sheet-actions' },
+        h('span', { className: 'dsl-spacer' }),
+        h('button', { type: 'button', className: 'dsl-btn', onClick: close }, t('recordClose')),
+      ),
+    ),
+  );
+}
+
+function formatHistoryBadge(value) {
+  if (!Number.isFinite(value)) return '';
+  const date = new Date(value);
+  const pad = number => String(number).padStart(2, '0');
+  return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function renderHistorySerialLog(entry, t) {
+  const lines = Array.isArray(entry.lines) ? entry.lines : [];
+  if (lines.length === 0) return h('div', { className: 'dsl-history-empty' }, t('recordEmpty'));
+  return h('div', { className: 'dsl-log dsl-history-log', 'data-dsl-history-log': 'true' },
+    lines.map((line, index) => {
+      const source = line.source === 'agent' || line.source === 'human' ? line.source : null;
+      const classes = ['dsl-log-row'];
+      if (source !== null) classes.push(`dsl-source-${source}`);
+      const text = String(line.text ?? '')
+        .replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '')
+        .replace(/\[[0-9;?]*[A-Za-z]/g, '')
+        .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+        .replace(/[\r\n]/g, ' ');
+      return h('div', { key: `history-${index}`, className: classes.join(' ') },
+        h('span', { className: 'dsl-log-msg' }, text));
+    }),
+  );
+}
+
+function renderHistoryBrowser(t, snapshot, logModel) {
+  const browser = snapshot.historyBrowser;
+  if (browser === null || typeof browser !== 'object' || browser.open !== true) return null;
+  const entries = Array.isArray(browser.entries) ? browser.entries : [];
+  const selected = entries.find(entry => entry.key === browser.selectedKey) ?? null;
+  const close = () => logModel.closeHistoryBrowser();
+  const entryTitle = entry => entry.name || entry.label || entry.path || entry.host || entry.key;
+  const entryMeta = entry => entry.transport === 'ssh'
+    ? `${entry.user}@${entry.host}:${entry.port}`
+    : entry.path;
+  const transcript = selected === null
+    ? ''
+    : (Array.isArray(selected.lines) && selected.lines.length > 0
+      ? selected.lines.map(line => line.text).join('\n')
+      : '');
+  const isTerminalEntry = selected !== null && selected.transport === 'ssh' && selected.terminal === true;
+  const rightPane = selected === null
+    ? h('div', { className: 'dsl-history-empty' }, t('recordEmpty'))
+    : isTerminalEntry
+      ? (browser.loading === true
+        ? h('div', { className: 'dsl-history-empty' }, '…')
+        : (browser.archive !== null && browser.archive !== undefined
+          ? h(SshTerminalArchiveView, { archive: browser.archive, t })
+          : h('div', { className: 'dsl-history-empty' }, browser.error || t('recordEmpty'))))
+      : (transcript !== ''
+        ? renderHistorySerialLog(selected, t)
+        : h('div', { className: 'dsl-history-empty' }, t('recordEmpty')));
+  return h('div', {
+    className: 'dsl-scrim',
+    onClick: close,
+    'data-dsl-history-scrim': 'true',
+  },
+    h('div', {
+      className: 'dsl-sheet dsl-history-sheet',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': t('historyHeading'),
+      onClick: event => event.stopPropagation(),
+    },
+      h('div', { className: 'dsl-sheet-head' },
+        h(HistoryGlyph, { size: 16 }),
+        h('span', { className: 'dsl-sheet-title' }, t('historyHeading')),
+        h('span', { className: 'dsl-spacer' }),
+        h('button', {
+          type: 'button',
+          className: 'dsl-icon-btn',
+          title: t('recordClose'),
+          'aria-label': t('recordClose'),
+          onClick: close,
+        }, h(CloseGlyph, { size: 13 })),
+      ),
+      h('div', { className: 'dsl-history-layout' },
+        h('div', { className: 'dsl-history-list' },
+          entries.length === 0
+            ? h('div', { className: 'dsl-history-empty' }, t('noArchivedSessions'))
+            : entries.map(entry => h('div', {
+              key: entry.key,
+              className: `dsl-history-entry${entry.key === browser.selectedKey ? ' dsl-active' : ''}`,
+              'data-dsl-history-entry': entry.key,
+              onClick: () => logModel.selectHistoryEntry(entry.key),
+            },
+              h('div', { className: 'dsl-history-entry-main' },
+                h('b', null, entryTitle(entry)),
+                h('span', null, entryMeta(entry)),
+              ),
+              h('span', {
+                className: 'dsl-history-badge',
+                title: entry.archivedAt !== null && entry.archivedAt !== undefined
+                  ? new Date(entry.archivedAt).toLocaleString()
+                  : (entry.lastUsedAt !== null && entry.lastUsedAt !== undefined ? new Date(entry.lastUsedAt).toLocaleString() : ''),
+              }, formatHistoryBadge(entry.archivedAt ?? entry.lastUsedAt)),
+              h('button', {
+                type: 'button',
+                className: 'dsl-icon-btn',
+                title: t('deleteShort'),
+                'aria-label': t('deleteShort'),
+                'data-dsl-action': 'history-delete',
+                onClick: event => {
+                  event.stopPropagation();
+                  logModel.deleteHistoryEntry(entry.key);
+                },
+              }, CloseGlyph({ size: 12 })),
+            )),
+        ),
+        h('div', { className: 'dsl-history-viewport', 'data-dsl-history-content': 'true' }, rightPane),
+      ),
+      h('div', { className: 'dsl-sheet-actions' },
+        h('span', { className: 'dsl-spacer' }),
+        h('button', { type: 'button', className: 'dsl-btn', onClick: close }, t('recordClose')),
+      ),
+    ),
+  );
+}

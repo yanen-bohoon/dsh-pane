@@ -1,0 +1,640 @@
+// The SSH terminal pane: xterm.js host, raw-key fallback, and the pane chrome.
+//
+// `renderTerminalPane` is the entry point the workbench calls. The view owns
+// no connection state: it renders the session the model already adopted and
+// forwards input through `logModel`.
+
+function SshRawKeyInput({ t, model }) {
+  const onKeyDown = (event) => {
+    const bytes = keyEventToBytes(event);
+    if (bytes === null) return;
+    if (typeof event.preventDefault === 'function') event.preventDefault();
+    void model.send(bytes);
+  };
+  const onPaste = (event) => {
+    const text = event?.clipboardData?.getData?.('text');
+    if (typeof text !== 'string' || text.length === 0) return;
+    if (typeof event.preventDefault === 'function') event.preventDefault();
+    void model.send(text);
+  };
+  return h('input', {
+    className: 'dsl-ssh-raw-input',
+    type: 'text',
+    placeholder: t('sshTerminalRawPlaceholder'),
+    'aria-label': t('sshTerminalRawHint'),
+    'data-dsl-terminal-raw-input': 'true',
+    spellCheck: false,
+    autoComplete: 'off',
+    onKeyDown,
+    onPaste,
+  });
+}
+
+/**
+ * React view for one SSH terminal session. Loads xterm.js from the Host's
+ * static routes, attaches a fit addon once, and delegates all input to the
+ * model without intercepting Tab, arrows, Enter or Ctrl combinations.
+ */
+const SSH_TERMINAL_ATTRIBUTION_LIMIT = 200;
+const sshTerminalAttributionHistory = new Map();
+function rememberTerminalAttribution(sessionId, event) {
+  if (typeof sessionId !== 'string' || sessionId === '') return;
+  if (event === null || typeof event !== 'object') return;
+  const list = sshTerminalAttributionHistory.get(sessionId) ?? [];
+  list.push(event);
+  if (list.length > SSH_TERMINAL_ATTRIBUTION_LIMIT) list.splice(0, list.length - SSH_TERMINAL_ATTRIBUTION_LIMIT);
+  sshTerminalAttributionHistory.set(sessionId, list);
+}
+
+function coalesceTerminalAttribution(events) {
+  const merged = [];
+  for (const event of events) {
+    if (event === null || typeof event !== 'object') continue;
+    const raw = typeof event.inputText === 'string' && event.inputText.length > 0 ? event.inputText : event.text;
+    const text = typeof raw === 'string' ? raw : '';
+    if (text.length === 0) continue;
+    const previous = merged[merged.length - 1];
+    const close = previous !== undefined
+      && previous.actor === event.actor
+      && Math.abs((event.at ?? 0) - (previous.at ?? 0)) < 2000
+      && !/[\r\n]/u.test(text);
+    if (close) {
+      previous.text += text;
+      previous.inputText = previous.text;
+      previous.at = event.at ?? previous.at;
+    } else {
+      merged.push({ ...event, text, inputText: text });
+    }
+  }
+  return merged;
+}
+
+function SshTerminalView({ t, session, logModel, loadXterm = defaultLoadXterm }) {
+  const containerRef = useRefSafe(null);
+  const modelRef = useRefSafe(null);
+  const viewportRef = useRefSafe(null);
+  const [viewport, setViewport] = useStateSafe(null);
+  if (modelRef.current === null) {
+    modelRef.current = new SshTerminalModel({
+      sessionId: session.id,
+      cols: session.cols,
+      rows: session.rows,
+      input: session.input ?? null,
+      openSocket: () => logModel.openTerminalStream(session.id),
+      sendInput: (payload) => logModel.sendTerminalInput(session.id, payload.data),
+      resize: (cols, rows) => logModel.resizeTerminal(session.id, cols, rows),
+    });
+  }
+  const model = modelRef.current;
+  const useSync = typeof React.useSyncExternalStore === 'function'
+    ? React.useSyncExternalStore
+    : null;
+  const snapshot = useSync !== null ? useSync(model.subscribe, model.getSnapshot) : model.getSnapshot();
+  useEffectSafe(() => {
+    let cancelled = false;
+    let terminal = null;
+    let themeObserver = null;
+    let documentKeyDownCleanup = null;
+    Promise.resolve()
+      .then(() => loadXterm())
+      .then(({ Terminal, FitAddon, SearchAddon = null }) => {
+        if (cancelled || model.getSnapshot().status === 'error') return;
+        const terminalTheme = isDshDarkTheme()
+          ? { foreground: '#e6edf3', background: '#0f1115' }
+          : readSshTerminalTheme(containerRef.current);
+        terminal = new Terminal(createSshTerminalOptions(terminalTheme));
+        if (containerRef.current !== null) containerRef.current.style.background = terminalTheme.background;
+        const applyTheme = () => {
+          if (cancelled || terminal === null) return;
+          const next = isDshDarkTheme()
+            ? { foreground: '#e6edf3', background: '#0f1115' }
+            : readSshTerminalTheme(containerRef.current);
+          if (terminal.options !== null && typeof terminal.options === 'object') {
+            terminal.options.theme = {
+              ...terminal.options.theme,
+              foreground: next.foreground,
+              background: next.background,
+              cursor: next.foreground,
+              cursorAccent: next.background,
+            };
+          }
+          if (containerRef.current !== null) containerRef.current.style.background = next.background;
+        };
+        if (typeof MutationObserver === 'function' && typeof document !== 'undefined') {
+          try {
+            themeObserver = new MutationObserver(applyTheme);
+            themeObserver.observe(document.documentElement, {
+              attributes: true,
+              attributeFilter: ['class', 'style', 'data-theme', 'data-color-scheme', 'data-ds-dark-theme'],
+            });
+            const body = document.querySelector('body');
+            if (body !== null) {
+              themeObserver.observe(body, {
+                attributes: true,
+                attributeFilter: ['class', 'style', 'data-theme', 'data-color-scheme', 'data-ds-dark-theme'],
+              });
+            }
+          } catch {
+            themeObserver = null;
+          }
+        }
+        const fitAddon = new FitAddon();
+        terminal.loadAddon(fitAddon);
+        let searchAddon = null;
+        if (typeof SearchAddon === 'function') {
+          try {
+            searchAddon = new SearchAddon();
+            terminal.loadAddon(searchAddon);
+          } catch {
+            searchAddon = null;
+          }
+        }
+        if (containerRef.current !== null) terminal.open(containerRef.current);
+        if (typeof terminal.focus === 'function') terminal.focus();
+        model.attach(terminal);
+        const controller = new SshTerminalViewport({
+          terminal,
+          fitAddon,
+          searchAddon,
+          model,
+        });
+        viewportRef.current = controller;
+        model.setInputEventHandler?.((event) => {
+          rememberTerminalAttribution(session.id, event);
+          controller.highlightInputEvent(event);
+        });
+        model.setHumanInputHandler?.((data) => {
+          const event = { actor: 'human', text: data, inputText: data, at: Date.now() };
+          rememberTerminalAttribution(session.id, event);
+          controller.highlightHumanInput(data);
+        });
+        // Replay attribution captured before this view was (re)mounted.
+        const attribution = coalesceTerminalAttribution(sshTerminalAttributionHistory.get(session.id) ?? []);
+        if (attribution.length > 0) controller.highlightInputEvents(attribution, { fromTop: true });
+        if (typeof terminal.attachCustomKeyEventHandler === 'function') {
+          terminal.attachCustomKeyEventHandler((event) => !controller.handleKeyDown(event));
+        }
+        // Capture-phase listener so Ctrl+Shift+F/C/V still work when the
+        // host shell or DSH chrome swallows the key before xterm sees it.
+        const onDocumentKeyDown = (event) => {
+          const container = containerRef.current;
+          if (container === null || event === null) return;
+          const active = typeof document === 'undefined' ? null : document.activeElement;
+          if (active !== container && !(container.contains && active !== null && container.contains(active))) return;
+          if (controller.handleKeyDown(event)) {
+            event.stopPropagation();
+          }
+        };
+        if (typeof document !== 'undefined') document.addEventListener('keydown', onDocumentKeyDown, true);
+        documentKeyDownCleanup = () => document.removeEventListener('keydown', onDocumentKeyDown, true);
+        if (containerRef.current !== null) controller.attachContainer(containerRef.current);
+        // Fit synchronously once the DOM container exists, then let the
+        // ResizeObserver/retry timer pick up later layout and font changes.
+        controller.fit();
+        setViewport(controller);
+      })
+      .catch((error) => {
+        if (!cancelled) model.fail('ssh/terminal-load-failed', errorMessage(error));
+      });
+    return () => {
+      cancelled = true;
+      try {
+        documentKeyDownCleanup?.();
+      } catch {
+        // Key listener cleanup is best effort.
+      }
+      documentKeyDownCleanup = null;
+      try {
+        viewportRef.current?.dispose();
+      } catch {
+        // Viewport cleanup is best effort.
+      }
+      viewportRef.current = null;
+      try {
+        themeObserver?.disconnect?.();
+      } catch {
+        // Theme observer cleanup is best effort.
+      }
+      themeObserver = null;
+      model.dispose();
+      try {
+        terminal?.dispose?.();
+      } catch {
+        // xterm disposal is best effort.
+      }
+    };
+  }, [session.id]);
+  useEffectSafe(() => {
+    viewport?.highlightInputEvents(snapshot.inputEvents);
+  }, [viewport, snapshot.inputEvents]);
+  const showBanner = snapshot.status === 'error';
+  return h('div', {
+    className: 'dsl-ssh-terminal',
+    'data-dsl-terminal-session': session.id,
+    'data-dsl-terminal-input-owner': snapshot.input?.owner ?? (snapshot.input?.humanActive === true ? 'human' : 'idle'),
+    'data-dsl-terminal-input-waiting': snapshot.input !== null && Array.isArray(snapshot.input.waiting)
+      ? snapshot.input.waiting.length
+      : 0,
+  },
+    h('link', { rel: 'stylesheet', href: XTERM_STYLESHEET_PATH }),
+    h('style', null, SSH_TERMINAL_CSS),
+    showBanner
+      ? h('div', { className: 'dsl-ssh-terminal-banner', role: 'alert' },
+        t('sshTerminalLoadFailed'), ' ',
+        h('code', null, snapshot.error?.code ?? ''))
+      : null,
+    h(SshTerminalControls, {
+      t,
+      viewport,
+      input: snapshot.input,
+      events: snapshot.inputEvents,
+      origin: session.origin,
+      onArchive: () => logModel.archiveActiveSession(),
+    }),
+    h('div', {
+      className: 'dsl-ssh-terminal-host',
+      ref: containerRef,
+      'data-dsl-terminal-host': session.id,
+      'aria-label': t('sshSession'),
+    }),
+    showBanner ? h(SshRawKeyInput, { t, model }) : null,
+  );
+}
+
+function renderTerminalPane({
+  t,
+  logModel,
+  session,
+  active,
+  secondary,
+  sendMode,
+  focusSearch,
+  logRefs,
+  cliRefs,
+  composerRefs,
+  hidden = false,
+  order = undefined,
+}) {
+  const activate = () => {
+    if (!active) logModel.activateSession(session.id);
+  };
+  const isSsh = session.transport === 'ssh';
+  const isTerminal = isSsh && session.terminal === true;
+  const paneSendMode = isSsh ? 'cli' : sendMode;
+  const sendError = sendErrorLabel(t, session);
+  const sendBlocked = session.sendDisabled === true;
+  const blockedTitle = action => (session.state === 'ambiguous'
+    ? t('presenceAmbiguousBlocked')
+    : t('offlineActionBlocked', { action }));
+  const sendBlockedTitle = sendBlocked ? blockedTitle(t('offlineActionSend')) : '';
+  const focusCli = () => {
+    const element = cliRefs instanceof Map ? cliRefs.get(session.id) : null;
+    if (element && typeof element.focus === 'function') element.focus();
+  };
+  const onPointerDown = (event) => {
+    const target = event !== null && typeof event === 'object' ? event.target : null;
+    const closest = typeof target?.closest === 'function' ? target.closest('button') : null;
+    if (closest !== null) return;
+    activate();
+    if (paneSendMode === 'cli') setTimeout(focusCli, 0);
+  };
+  const submitSend = () => {
+    void logModel.writeSession(session.id);
+  };
+  const onSendKeyDown = (event) => {
+    if (event && (event.key === 'Enter' || event.keyCode === 13) && event.shiftKey !== true) {
+      if (typeof event.preventDefault === 'function') event.preventDefault();
+      submitSend();
+    }
+  };
+  const closeExportMenu = event => {
+    const details = event !== null && typeof event?.currentTarget?.closest === 'function'
+      ? event.currentTarget.closest('details')
+      : null;
+    details?.removeAttribute?.('open');
+  };
+  const actionButton = (action, label, icon, options = {}) => h('button', {
+    type: 'button',
+    className: 'dsl-icon-btn',
+    title: label,
+    'aria-label': label,
+    'aria-pressed': options.pressed === undefined ? undefined : options.pressed,
+    disabled: options.disabled === true,
+    'data-dsl-action': action,
+    'data-dsl-session-id': session.id,
+    onClick: options.onClick,
+  }, icon);
+  let emptyText = t('logEmpty');
+  if (session.paused && session.pendingLines > 0) {
+    emptyText = t('pausedPending', { count: session.pendingLines });
+  } else if (session.lineCount > 0 && session.visibleLines.length === 0) {
+    emptyText = t('noFilteredLines');
+  } else if (session.state === 'waiting-device') {
+    emptyText = t('stateWaitingDevice');
+  } else if (session.state === 'ambiguous') {
+    emptyText = t('stateAmbiguous');
+  } else if (session.state === 'connected') {
+    emptyText = t('logWaiting');
+  }
+  const emptyNode = h('div', { className: 'dsl-log-empty' }, emptyText);
+  const errorInfo = session.error === null ? null : connectionErrorInfo(t, session.error.code);
+  const errorNode = errorInfo === null ? null : h('div', { className: 'dsl-pane-error', role: 'alert' },
+    h('b', null, errorInfo.title),
+    h('span', null, ` ${errorInfo.body}`),
+    h('code', null, ` ${session.error.code}${session.error.message ? ` · ${session.error.message}` : ''}`),
+    h('button', {
+      type: 'button',
+      className: 'dsl-btn dsl-small',
+      'data-dsl-action': 'retry',
+      'data-dsl-session-id': session.id,
+      onClick: () => { void logModel.retrySession(session.id); },
+    }, t('retry')),
+  );
+  const presenceBits = presenceStatusBits(t, session);
+  const presenceNode = (() => {
+    if (isSsh) return null;
+    if (session.state === 'waiting-device') {
+      return h('div', {
+        className: 'dsl-presence dsl-presence-offline',
+        role: 'status',
+        'data-dsl-presence': 'waiting-device',
+        'data-dsl-session-id': session.id,
+      },
+        h('span', { className: 'dsl-dot dsl-dot-amber' }),
+        h('div', { className: 'dsl-presence-main' },
+          h('b', null, t('stateWaitingDevice')),
+          presenceBits.map((bit, index) => h('span', { className: 'dsl-presence-bit', key: index }, bit)),
+        ),
+      );
+    }
+    if (session.state === 'ambiguous') {
+      return h('div', {
+        className: 'dsl-presence dsl-presence-ambiguous',
+        role: 'alert',
+        'data-dsl-presence': 'ambiguous',
+        'data-dsl-session-id': session.id,
+      },
+        h('span', { className: 'dsl-dot dsl-dot-red' }),
+        h('div', { className: 'dsl-presence-main' },
+          h('b', null, t('stateAmbiguous')),
+          presenceBits.map((bit, index) => h('span', { className: 'dsl-presence-bit', key: index }, bit)),
+        ),
+        h('button', {
+          type: 'button',
+          className: 'dsl-btn dsl-small',
+          'data-dsl-action': 'refresh-ports',
+          'data-dsl-session-id': session.id,
+          onClick: () => { void logModel.refreshPorts(); },
+        }, RefreshGlyph({ size: 13 }), ' ', t('refreshPorts')),
+      );
+    }
+    if (session.state === 'reconnecting') {
+      return h('div', {
+        className: 'dsl-presence dsl-presence-reconnecting',
+        role: 'status',
+        'data-dsl-presence': 'reconnecting',
+        'data-dsl-session-id': session.id,
+      },
+        h('span', { className: 'dsl-dot dsl-dot-blue' }),
+        h('div', { className: 'dsl-presence-main' },
+          h('b', null, t('presenceReconnecting')),
+          presenceBits.map((bit, index) => h('span', { className: 'dsl-presence-bit', key: index }, bit)),
+        ),
+      );
+    }
+    if (session.state === 'connected' && session.restoredAt !== null && session.restoredAt !== undefined) {
+      const restoredText = session.restoredFromPath !== '' && session.restoredFromPath !== session.path
+        ? t('presenceRestoredPath', { from: session.restoredFromPath, to: session.path })
+        : t('presenceRestoredPlain');
+      return h('div', {
+        className: 'dsl-presence dsl-presence-restored',
+        role: 'status',
+        'data-dsl-presence': 'restored',
+        'data-dsl-session-id': session.id,
+      },
+        h('span', { className: 'dsl-dot' }),
+        h('div', { className: 'dsl-presence-main' },
+          h('b', null, t('stateRestored')),
+          h('span', { className: 'dsl-presence-sub' }, restoredText),
+        ),
+      );
+    }
+    return null;
+  })();
+  const attachComposer = element => {
+    if (!(composerRefs instanceof Map)) return;
+    if (element) composerRefs.set(session.id, element);
+    else composerRefs.delete(session.id);
+  };
+  const attachCli = element => {
+    if (!(cliRefs instanceof Map)) return;
+    if (element) cliRefs.set(session.id, element);
+    else cliRefs.delete(session.id);
+  };
+  const composerNode = paneSendMode === 'composer' ? h('div', {
+    className: `dsl-term-composer${sendBlocked ? ' dsl-offline' : ''}`,
+    'data-dsl-session-id': session.id,
+  },
+    h('input', {
+      className: 'dsl-tc-input',
+      type: 'text',
+      ref: attachComposer,
+      value: session.sendDraft.text,
+      placeholder: t('sendPlaceholder'),
+      'aria-label': `${session.path} ${t('sendPlaceholder')}`,
+      title: sendBlocked ? sendBlockedTitle : undefined,
+      disabled: sendBlocked,
+      spellCheck: false,
+      onKeyDown: onSendKeyDown,
+      onChange: event => logModel.updateSendDraft(session.id, { text: event.target.value }),
+    }),
+    session.sendStatus === 'error'
+      ? h('span', { className: 'dsl-error dsl-tc-status', role: 'alert' },
+        session.sendError !== '' ? session.sendError : t('send'))
+      : null,
+    h('span', { className: 'dsl-tc-seg', role: 'group', 'aria-label': t('send') },
+      h('button', {
+        type: 'button',
+        className: session.sendDraft.mode === 'text' ? 'dsl-on' : '',
+        'data-dsl-send-format': 'text',
+        disabled: sendBlocked,
+        title: sendBlocked ? sendBlockedTitle : undefined,
+        onClick: () => logModel.updateSendDraft(session.id, { mode: 'text' }),
+      }, t('textMode')),
+      h('button', {
+        type: 'button',
+        className: session.sendDraft.mode === 'hex' ? 'dsl-on' : '',
+        'data-dsl-send-format': 'hex',
+        disabled: sendBlocked,
+        title: sendBlocked ? sendBlockedTitle : undefined,
+        onClick: () => logModel.updateSendDraft(session.id, { mode: 'hex' }),
+      }, t('hexMode')),
+    ),
+    h('select', {
+      className: 'dsl-tc-select',
+      'aria-label': t('lineEnding'),
+      title: t('lineEnding'),
+      value: session.sendDraft.lineEnding,
+      disabled: session.sendDraft.mode === 'hex' || sendBlocked,
+      title: sendBlocked ? sendBlockedTitle : undefined,
+      onChange: event => logModel.updateSendDraft(session.id, { lineEnding: event.target.value }),
+    },
+      h('option', { value: 'CRLF' }, t('crlf')),
+      h('option', { value: 'LF' }, t('lf')),
+      h('option', { value: 'CR' }, t('cr')),
+      h('option', { value: 'none' }, t('noLineEnding')),
+    ),
+    h('select', {
+      className: 'dsl-tc-select',
+      'aria-label': t('encoding'),
+      title: t('encoding'),
+      value: session.sendDraft.encoding,
+      disabled: session.sendDraft.mode === 'hex' || sendBlocked,
+      title: sendBlocked ? sendBlockedTitle : undefined,
+      onChange: event => logModel.updateSendDraft(session.id, { encoding: event.target.value }),
+    },
+      h('option', { value: 'UTF-8' }, t('encodingUtf8')),
+      h('option', { value: 'ASCII' }, t('encodingAscii')),
+    ),
+    h('button', {
+      type: 'button',
+      className: 'dsl-tc-send',
+      disabled: session.sendStatus === 'sending' || sendBlocked,
+      title: sendBlocked ? sendBlockedTitle : (sendError === '' ? t('send') : sendError),
+      'data-dsl-action': 'send',
+      'data-dsl-session-id': session.id,
+      onClick: submitSend,
+    }, t('send')),
+  ) : null;
+  const cliPlaceholder = isSsh ? t('sshCliPlaceholder') : t('cliPlaceholder');
+  const cliNode = paneSendMode === 'cli' ? h('div', {
+    className: `dsl-term-input-line${sendBlocked ? ' dsl-offline' : ''}`,
+  },
+    h('span', { className: 'dsl-term-prompt', 'aria-hidden': true }, '❯'),
+    h('input', {
+      className: 'dsl-term-entry',
+      type: 'text',
+      ref: attachCli,
+      value: session.sendDraft.text,
+      placeholder: cliPlaceholder,
+      'aria-label': `${session.path} ${cliPlaceholder}`,
+      title: sendBlocked ? sendBlockedTitle : undefined,
+      disabled: sendBlocked,
+      spellCheck: false,
+      'data-dsl-cli-input': session.id,
+      onKeyDown: onSendKeyDown,
+      onChange: event => logModel.updateSendDraft(session.id, { text: event.target.value }),
+    }),
+  ) : null;
+  const classes = ['dsl-pane'];
+  if (active) classes.push('dsl-pane-active');
+  if (secondary) classes.push('dsl-pane-secondary-split');
+  const terminalView = isTerminal
+    ? h(SshTerminalView, { key: `terminal-${session.id}`, t, session, logModel })
+    : null;
+  return h('div', {
+    className: classes.join(' '),
+    key: session.id,
+    'data-dsl-pane': session.id,
+    'data-dsl-transport': isSsh ? 'ssh' : 'serial',
+    'data-dsl-active': active ? 'true' : 'false',
+    'data-dsl-hidden': hidden ? 'true' : undefined,
+    style: hidden || order !== undefined
+      ? {
+        ...hidden
+          ? { position: 'absolute', inset: 0, visibility: 'hidden', pointerEvents: 'none', zIndex: -1 }
+          : {},
+        ...order !== undefined ? { order } : {},
+      }
+      : undefined,
+    'data-dsl-presence': session.offlineExpected ? session.state : (session.restoredAt !== null ? 'restored' : 'online'),
+    onPointerDown,
+  },
+    presenceNode,
+    errorNode,
+    h('div', {
+      className: 'dsl-pane-actions',
+      'data-dsl-pane-actions': session.id,
+    },
+      h('span', { className: 'dsl-pane-metric dsl-pane-metric-rate' },
+        'RX ', h('b', null, formatRate(session.bytesPerSecond))),
+      h('span', { className: 'dsl-pane-metric' },
+        h('b', null, formatCount(session.lineCount)), ' ', t('rowsUnit')),
+      h('button', {
+        type: 'button',
+        className: 'dsl-autoscroll-toggle',
+        title: t('autoScroll'),
+        'aria-label': t('autoScroll'),
+        'aria-pressed': session.autoScroll === false ? 'false' : 'true',
+        'data-dsl-action': 'autoscroll',
+        'data-dsl-session-id': session.id,
+        onClick: () => logModel.toggleAutoScroll(session.id),
+      }, t('autoScroll')),
+      h('button', {
+        type: 'button',
+        className: 'dsl-autoscroll-toggle',
+        title: t('hexMode'),
+        'aria-label': t('hexMode'),
+        'aria-pressed': session.hexView === true ? 'true' : 'false',
+        'data-dsl-action': 'hex-view',
+        'data-dsl-session-id': session.id,
+        onClick: () => logModel.toggleHexView(session.id),
+      }, t('hexMode')),
+      copyStatusLabel(t, session) === ''
+        ? null
+        : h('span', { className: 'dsl-copy-status', 'aria-live': 'polite' }, copyStatusLabel(t, session)),
+      sendError === ''
+        ? null
+        : h('span', {
+          className: 'dsl-copy-status dsl-send-error',
+          title: session.sendError,
+          'aria-live': 'polite',
+          'data-dsl-send-error': session.id,
+        }, sendError),
+      h('span', { className: 'dsl-spacer' }),
+      isTerminal
+        ? null
+        : h('div', { className: 'dsl-search dsl-pane-search' },
+          SearchGlyph({ size: 14 }),
+          h('input', {
+            type: 'search',
+            ref: element => { if (active && element) activeSearchInput = element; },
+            value: session.search,
+            placeholder: t('searchPlaceholder'),
+            'aria-label': t('search'),
+            'data-dsl-search': 'true',
+            onChange: event => logModel.setSearch(event.target.value, session.id),
+          }),
+        ),
+      h('button', {
+        type: 'button',
+        className: 'dsl-filter-summary',
+        title: t('filterOpen', { path: session.path }),
+        'aria-label': t('filterOpen', { path: session.path }),
+        'data-dsl-action': 'filter',
+        'data-dsl-session-id': session.id,
+        onClick: () => logModel.toggleFilters(session.id),
+      }, h(FilterGlyph, { size: 12 }), t('filterButton'), ' ',
+        h('b', null, session.filterCount)),
+      actionButton('copy-log', `${t('copyVisible')} ${session.path}`, h(CopyGlyph, { size: 14 }), {
+        onClick: () => {
+          const copied = copyLogText(logModel.copyTimestampedText(session.id));
+          logModel.setCopyStatus(copied ? 'copied' : 'failed', session.id);
+        },
+      }),
+      actionButton(
+        'pause',
+        `${session.paused ? t('resume') : t('pause')} ${session.path}`,
+        session.paused ? h(PlayGlyph, { size: 14 }) : h(PauseGlyph, { size: 14 }),
+        { onClick: () => logModel.togglePause(session.id), pressed: session.paused },
+      ),
+      actionButton('clear', `${t('clear')} ${session.path}`, h(ClearGlyph, { size: 14 }), {
+        onClick: () => logModel.clear(session.id),
+      }),
+    ),
+    terminalView !== null
+      ? terminalView
+      : renderLogViewport({ t, logModel, session, emptyNode, children: cliNode, logRefs }),
+    composerNode,
+  );
+}

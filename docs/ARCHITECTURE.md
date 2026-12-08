@@ -20,7 +20,7 @@ Host 半拥有设备能力，Client 半只能通过 RPC / WebSocket 观察和操
 | **L3 应用服务** | 会话集合、id 分配、烧录窗口、归档、profile 编排 | L0–L2 | `serial-service` `ssh-profile-service` |
 | **L4 驱动面** | 把能力暴露给外部调用者 | L0–L3 | `rpc` `stream` `ssh-terminal-stream` `xterm-assets` `serial-cli-bridge` `agent-tool` `session-tool` `flash-tool` `ssh-tool` |
 | **L5 组合根** | 唯一 `new` 所有东西的地方 | 全部 | `index.js` |
-| **C Client 半** | 状态层 + 界面，只通过 RPC / WebSocket 说话 | L0 的共享部分 | `client-src/lib/`（纯函数与常量）、`client-src/model/`（状态）、`client-src/ui/`（呈现）、`client.js`（外壳） |
+| **C Client 半** | 状态层 + 界面，只通过 RPC / WebSocket 说话 | L0 的共享部分 | `client-src/lib/`（纯函数与常量）、`client-src/model/`（状态）、`client-src/ui/`（呈现）、`client.js`（外壳 + 组合根，35 个生成区） |
 
 L0 大约 2,600 行，是**稳定核心**：它不含任何"怎么连设备"的知识，只含"日志长什么样、错误长什么样、终端屏幕怎么算"。换掉 `serialport` 或 `ssh2` 时 L0 一行都不用改。13 个模块里有 12 个**零 import**；`terminal-wait` 只 import `terminal-text`。
 
@@ -114,11 +114,13 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 
 ### 新增一个 Client 状态模块
 
-1. 有状态的放 `client-src/model/`，纯函数的放 `client-src/lib/`。
-2. 在 `scripts/build-client.mjs` 的 `REGIONS` 里登记 `{ id, file }`——**不登记就不会进 bundle**。
+1. 有状态的放 `client-src/model/`，纯函数的放 `client-src/lib/`，界面放 `client-src/ui/`。
+2. 在 `scripts/build-client.mjs` 的 `REGIONS` 里登记 `{ id, file }`——**不登记就不会进 bundle**，`test/architecture.test.mjs` 会拦。
 3. `client.js` 里只通过 `@client-src:<id>` 标记引用它，不要手写副本。
 4. 不 import `host/`（白名单除外）。需要共享纯逻辑就把源文件放进 `host/` 并登记成生成区。
 5. 单元测试直接 `import` 源文件，不必过 bundle。
+
+**`client.js` 里不该再有实现。** 它现在只剩三样东西：加载器外壳（3 行）、几行静态赋值与文档注释、以及插件注册（`inject` / `apply`，组合根）。新增界面一律进 `client-src/ui/`；如果发现自己在 `client.js` 里写函数，说明生成区还没建。
 
 ### 新增一个跨半共享的纯模块
 
@@ -173,7 +175,7 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 
 | # | 偏离 | 影响 |
 |---|---|---|
-| 1 | `client.js` 手写半仍有约 3,400 行：终端视图、各种 sheet、卡片、rail/tabs、`SerialLogPanel` 与插件注册还在同一个文件里 | i18n、样式表、错误文案、文本工具、图标、日志行渲染已移入 `client-src/`；**剩余部分按 `ui/terminal-view`、`ui/sheets`、`ui/cards`、`ui/panel` 继续切**。这仍是最大的腐化风险 |
+| 1 | ~~`client.js` 手写半没有文件边界~~ **已收敛**：`client.js` 现在只剩 3 行加载器外壳、约 11 行静态赋值与文档注释、102 行插件注册（组合根）；其余全是 `client-src/` 的 35 个生成区 | 组合根留在 `client.js` 是有意的——它必须知道全局 |
 | 2 | `serial-service.js` 是枢纽不是边界：会话集合、id 分配、meta、presence 计时、行 tap、归档、烧录窗口、终端输入都在一个类里 | 新增会话类型必须横切修改，见上文 |
 | 3 | 两条跨半共享通道并存 | 新人容易选错，需要本文第 3 节 |
 | 4 | `serial-log-model.js` 约 3,900 行，六个领域一个文件 | 已抽出 `card-layout-state` / `ssh-profile-model` / `history-browser-model`，剩余部分需要先定所有权再拆 |

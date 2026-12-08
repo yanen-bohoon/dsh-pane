@@ -44,6 +44,34 @@ export const CLIENT_REGIONS = Object.freeze([
     file: 'client-src/ui/log-view.js',
   }),
   Object.freeze({
+    id: 'ui/terminal-runtime',
+    file: 'client-src/ui/terminal-runtime.js',
+  }),
+  Object.freeze({
+    id: 'ui/terminal-input',
+    file: 'client-src/ui/terminal-input.js',
+  }),
+  Object.freeze({
+    id: 'ui/ui-state',
+    file: 'client-src/ui/ui-state.js',
+  }),
+  Object.freeze({
+    id: 'ui/terminal-view',
+    file: 'client-src/ui/terminal-view.js',
+  }),
+  Object.freeze({
+    id: 'ui/sheets',
+    file: 'client-src/ui/sheets.js',
+  }),
+  Object.freeze({
+    id: 'ui/cards',
+    file: 'client-src/ui/cards.js',
+  }),
+  Object.freeze({
+    id: 'ui/panel',
+    file: 'client-src/ui/panel.js',
+  }),
+  Object.freeze({
     id: 'lib/settings-constants',
     file: 'client-src/lib/settings-constants.js',
   }),

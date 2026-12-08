@@ -1207,6 +1207,143 @@ window.__ModuleLoader__.load({
       saveSettings: () => ({ ok: false, error: { code: 'serialLog/no-model', message: 'settings model unavailable' } }),
       dispose: () => {},
     });
+
+    // The workbench (as opposed to the sidebar pane) null objects.
+
+    const NO_WORKBENCH_SNAPSHOT = Object.freeze({
+      ...EMPTY_SERIAL_SNAPSHOT,
+      sessions: EMPTY_LINES,
+      sessionCards: EMPTY_LINES,
+      history: EMPTY_LINES,
+      archivedHistory: EMPTY_LINES,
+      reusableDevices: EMPTY_LINES,
+      historyOpen: false,
+      historyBrowser: Object.freeze({ open: false, selectedKey: null, entries: EMPTY_LINES }),
+      archiveView: null,
+      activeSessionId: null,
+      activeCardId: null,
+      tabs: EMPTY_LINES,
+      panes: EMPTY_LINES,
+      layout: 'single',
+      splitSessionId: null,
+      sendMode: 'composer',
+      railCollapsed: false,
+      settingsOpen: false,
+      filterSessionId: null,
+      filtersOpen: false,
+      filterSession: null,
+      ports: EMPTY_LINES,
+      portsStatus: 'idle',
+      portsError: null,
+      sessionListAvailable: null,
+    });
+
+    const NO_WORKBENCH_MODEL = Object.freeze({
+      subscribe: () => () => {},
+      getSnapshot: () => NO_WORKBENCH_SNAPSHOT,
+      refreshPorts: () => Promise.resolve(),
+      refreshSessions: () => Promise.resolve(null),
+      pollCurrentSession: () => Promise.resolve(null),
+      connect: () => Promise.resolve(),
+      connectCard: () => Promise.resolve(null),
+      openDraft: () => Promise.resolve(null),
+      openPort: () => Promise.resolve(null),
+      openSshLogin: () => null,
+      closeSshLogin: () => {},
+      toggleSshLogin: () => {},
+      updateSshForm: () => {},
+      submitSshLogin: () => Promise.resolve({ ok: false, error: { code: 'serialLog/no-model', message: 'model unavailable' } }),
+      closeSession: () => Promise.resolve(null),
+      disconnect: () => Promise.resolve(),
+      toggleSessionConnection: () => Promise.resolve(null),
+      retrySession: () => Promise.resolve(null),
+      writeSession: () => Promise.resolve({ ok: false, error: { code: 'serialLog/no-model', message: 'model unavailable' } }),
+      send: () => Promise.resolve({ ok: false, error: { code: 'serialLog/no-model', message: 'model unavailable' } }),
+      toggleSession: () => {},
+      setActiveCard: () => {},
+      activateSession: () => false,
+      openTab: () => false,
+      closeTab: () => false,
+      newTerminal: () => null,
+      newSession: () => null,
+      openNewSession: () => null,
+      toggleHistory: () => {},
+      closeHistory: () => {},
+      startHistorySession: () => Promise.resolve(null),
+      archiveActiveSession: () => Promise.resolve(null),
+      openHistoryRecord: () => Promise.resolve(null),
+      closeHistoryRecord: () => {},
+      openHistoryBrowser: () => {},
+      closeHistoryBrowser: () => {},
+      selectHistoryEntry: () => {},
+      deleteHistoryEntry: () => {},
+      closeNewSession: () => {},
+      chooseNewSessionKind: () => {},
+      selectNewSessionPort: () => {},
+      updateNewSessionDraft: () => {},
+      submitNewSession: () => Promise.resolve(null),
+      setRailCollapsed: () => {},
+      toggleRail: () => {},
+      setLayout: () => {},
+      setSendMode: () => {},
+      toggleSendMode: () => {},
+      setSettingsOpen: () => {},
+      toggleSettings: () => {},
+      toggleFilters: () => {},
+      openFilters: () => {},
+      closeFilters: () => {},
+      updateSessionDraft: () => {},
+      setBaudRate: () => {},
+      selectPort: () => {},
+      pause: () => {},
+      resume: () => {},
+      togglePause: () => {},
+      clear: () => {},
+      setAutoScroll: () => {},
+      toggleAutoScroll: () => {},
+      setShowTimestamps: () => {},
+      toggleShowTimestamps: () => {},
+      setShowLevel: () => {},
+      toggleShowLevel: () => {},
+      exportText: () => '',
+      exportVisibleText: () => '',
+      setRawMode: () => {},
+      setParsedMode: () => {},
+      setLevels: () => {},
+      setLevelFilter: () => {},
+      toggleLevel: () => {},
+      setTagFilter: () => {},
+      setTagMode: () => {},
+      setIncludeFilter: () => {},
+      setExcludeFilter: () => {},
+      setInclude: () => {},
+      setExclude: () => {},
+      setSearch: () => {},
+      clearSearch: () => {},
+      clearFilters: () => {},
+      toggleLine: () => {},
+      selectLine: () => {},
+      clearSelection: () => {},
+      selectedText: () => '',
+      copySelectedText: () => '',
+      copyText: () => '',
+      getAiSummary: () => [
+        'IO Workbench AI Summary',
+        'status: no-session',
+        'noActiveSession: true',
+      ].join('\n'),
+      setCopyStatus: () => {},
+      markSaved: () => {},
+      updateSendDraft: () => {},
+      setSessionDraft: () => {},
+      getSettings: () => SETTINGS_DEFAULTS,
+      getSettingsDraft: () => SETTINGS_DEFAULTS,
+      updateSettingsDraft: () => {},
+      saveSettings: () => ({ ok: false, error: { code: 'serialLog/no-model', message: 'settings unavailable' } }),
+      attachSession: () => false,
+      getCurrentSession: () => Promise.resolve(null),
+      dispose: () => {},
+    });
     // @client-src:end
     // @client-src:lib/values
     // Primitive normalisation shared by the Client state modules.
@@ -1525,13 +1662,6 @@ window.__ModuleLoader__.load({
     // @client-src:end
 
 
-    const ESP_LEVEL_LABEL_KEY = Object.freeze({
-      I: 'levelInfo',
-      W: 'levelWarn',
-      E: 'levelError',
-      D: 'levelDebug',
-      V: 'levelVerbose',
-    });
 
     // @esp-log:generated src="host/esp-log.js" sha256="95393e275a503869f6e86470a26e8f62cda06fea9d7020c82f1bc30a145f3e5c"
     // Generated by scripts/sync-esp-log.mjs — do not edit by hand.
@@ -9472,6 +9602,11 @@ window.__ModuleLoader__.load({
       return null;
     }
     // @client-src:end
+    // @client-src:ui/terminal-runtime
+    // xterm.js module loading, terminal theme derivation, and clipboard access.
+    //
+    // The only place that touches the vendored xterm modules and the browser
+    // clipboard. `SshTerminalView` receives `loadXterm` from here.
 
     let xtermModulePromise = null;
 
@@ -9635,7 +9770,7 @@ window.__ModuleLoader__.load({
       }
       return xtermModulePromise;
     }
-
+    // @client-src:end
     // @client-src:model/ssh-terminal-viewport
 
     /** Highlight colours for human/AI input attribution, keyed off the shared theme. */
@@ -10339,6 +10474,11 @@ window.__ModuleLoader__.load({
       }
     }
     // @client-src:end
+    // @client-src:ui/terminal-input
+    // Copy for the terminal input arbitration status bar.
+    //
+    // Turns the Host's `input` state (owner, waiting count, lease) and the
+    // input-event frames into the labels the status bar shows.
 
     /** Human-readable owner/waiting label for the terminal status bar. */
     function terminalInputStatusLabel(t, input) {
@@ -10506,6 +10646,7 @@ window.__ModuleLoader__.load({
      * retried against the same Host session id, so reconnect restores the
      * existing terminal screen instead of opening a second SSH connection.
      */
+    // @client-src:end
     // @client-src:model/ssh-terminal-model
 
     class SshTerminalModel {
@@ -11026,6 +11167,13 @@ window.__ModuleLoader__.load({
     // @client-src:end
 
     /** Raw-key fallback used only when the xterm.js module cannot load. */
+    // @client-src:ui/terminal-view
+    // The SSH terminal pane: xterm.js host, raw-key fallback, and the pane chrome.
+    //
+    // `renderTerminalPane` is the entry point the workbench calls. The view owns
+    // no connection state: it renders the session the model already adopted and
+    // forwards input through `logModel`.
+
     function SshRawKeyInput({ t, model }) {
       const onKeyDown = (event) => {
         const bytes = keyEventToBytes(event);
@@ -11660,6 +11808,13 @@ window.__ModuleLoader__.load({
         composerNode,
       );
     }
+    // @client-src:end
+
+    // @client-src:ui/sheets
+    // The panel sheets: settings, filters, the terminal archive, and history.
+    //
+    // Every sheet is a pure render function over the snapshot it is given. They
+    // never mutate the model directly; the handlers they build call it.
 
     function renderSettingsSheet(t, snapshot, logModel) {
       if (snapshot.settingsOpen !== true) return null;
@@ -12156,143 +12311,23 @@ window.__ModuleLoader__.load({
         ),
       );
     }
+    // @client-src:end
 
-const NO_WORKBENCH_SNAPSHOT = Object.freeze({
-      ...EMPTY_SERIAL_SNAPSHOT,
-      sessions: EMPTY_LINES,
-      sessionCards: EMPTY_LINES,
-      history: EMPTY_LINES,
-      archivedHistory: EMPTY_LINES,
-      reusableDevices: EMPTY_LINES,
-      historyOpen: false,
-      historyBrowser: Object.freeze({ open: false, selectedKey: null, entries: EMPTY_LINES }),
-      archiveView: null,
-      activeSessionId: null,
-      activeCardId: null,
-      tabs: EMPTY_LINES,
-      panes: EMPTY_LINES,
-      layout: 'single',
-      splitSessionId: null,
-      sendMode: 'composer',
-      railCollapsed: false,
-      settingsOpen: false,
-      filterSessionId: null,
-      filtersOpen: false,
-      filterSession: null,
-      ports: EMPTY_LINES,
-      portsStatus: 'idle',
-      portsError: null,
-      sessionListAvailable: null,
-    });
-
-    const NO_WORKBENCH_MODEL = Object.freeze({
-      subscribe: () => () => {},
-      getSnapshot: () => NO_WORKBENCH_SNAPSHOT,
-      refreshPorts: () => Promise.resolve(),
-      refreshSessions: () => Promise.resolve(null),
-      pollCurrentSession: () => Promise.resolve(null),
-      connect: () => Promise.resolve(),
-      connectCard: () => Promise.resolve(null),
-      openDraft: () => Promise.resolve(null),
-      openPort: () => Promise.resolve(null),
-      openSshLogin: () => null,
-      closeSshLogin: () => {},
-      toggleSshLogin: () => {},
-      updateSshForm: () => {},
-      submitSshLogin: () => Promise.resolve({ ok: false, error: { code: 'serialLog/no-model', message: 'model unavailable' } }),
-      closeSession: () => Promise.resolve(null),
-      disconnect: () => Promise.resolve(),
-      toggleSessionConnection: () => Promise.resolve(null),
-      retrySession: () => Promise.resolve(null),
-      writeSession: () => Promise.resolve({ ok: false, error: { code: 'serialLog/no-model', message: 'model unavailable' } }),
-      send: () => Promise.resolve({ ok: false, error: { code: 'serialLog/no-model', message: 'model unavailable' } }),
-      toggleSession: () => {},
-      setActiveCard: () => {},
-      activateSession: () => false,
-      openTab: () => false,
-      closeTab: () => false,
-      newTerminal: () => null,
-      newSession: () => null,
-      openNewSession: () => null,
-      toggleHistory: () => {},
-      closeHistory: () => {},
-      startHistorySession: () => Promise.resolve(null),
-      archiveActiveSession: () => Promise.resolve(null),
-      openHistoryRecord: () => Promise.resolve(null),
-      closeHistoryRecord: () => {},
-      openHistoryBrowser: () => {},
-      closeHistoryBrowser: () => {},
-      selectHistoryEntry: () => {},
-      deleteHistoryEntry: () => {},
-      closeNewSession: () => {},
-      chooseNewSessionKind: () => {},
-      selectNewSessionPort: () => {},
-      updateNewSessionDraft: () => {},
-      submitNewSession: () => Promise.resolve(null),
-      setRailCollapsed: () => {},
-      toggleRail: () => {},
-      setLayout: () => {},
-      setSendMode: () => {},
-      toggleSendMode: () => {},
-      setSettingsOpen: () => {},
-      toggleSettings: () => {},
-      toggleFilters: () => {},
-      openFilters: () => {},
-      closeFilters: () => {},
-      updateSessionDraft: () => {},
-      setBaudRate: () => {},
-      selectPort: () => {},
-      pause: () => {},
-      resume: () => {},
-      togglePause: () => {},
-      clear: () => {},
-      setAutoScroll: () => {},
-      toggleAutoScroll: () => {},
-      setShowTimestamps: () => {},
-      toggleShowTimestamps: () => {},
-      setShowLevel: () => {},
-      toggleShowLevel: () => {},
-      exportText: () => '',
-      exportVisibleText: () => '',
-      setRawMode: () => {},
-      setParsedMode: () => {},
-      setLevels: () => {},
-      setLevelFilter: () => {},
-      toggleLevel: () => {},
-      setTagFilter: () => {},
-      setTagMode: () => {},
-      setIncludeFilter: () => {},
-      setExcludeFilter: () => {},
-      setInclude: () => {},
-      setExclude: () => {},
-      setSearch: () => {},
-      clearSearch: () => {},
-      clearFilters: () => {},
-      toggleLine: () => {},
-      selectLine: () => {},
-      clearSelection: () => {},
-      selectedText: () => '',
-      copySelectedText: () => '',
-      copyText: () => '',
-      getAiSummary: () => [
-        'IO Workbench AI Summary',
-        'status: no-session',
-        'noActiveSession: true',
-      ].join('\n'),
-      setCopyStatus: () => {},
-      markSaved: () => {},
-      updateSendDraft: () => {},
-      setSessionDraft: () => {},
-      getSettings: () => SETTINGS_DEFAULTS,
-      getSettingsDraft: () => SETTINGS_DEFAULTS,
-      updateSettingsDraft: () => {},
-      saveSettings: () => ({ ok: false, error: { code: 'serialLog/no-model', message: 'settings unavailable' } }),
-      attachSession: () => false,
-      getCurrentSession: () => Promise.resolve(null),
-      dispose: () => {},
-    });
+    // @client-src:ui/ui-state
+    // Cross-view UI state that belongs to no model.
+    //
+    // `activeSearchInput` remembers the search box the panel last rendered so the
+    // terminal pane can restore focus after a re-render. It is intentionally a
+    // plain binding rather than a store: only two views touch it.
 
     let activeSearchInput = null;
+    // @client-src:end
+
+    // @client-src:ui/cards
+    // The session cards and the small switches above them.
+    //
+    // Cards are pure renders over `snapshot` plus the model they are handed; the
+    // drag handlers close over the model but never hold state of their own.
 
     function renderSendModeSwitch(t, snapshot, logModel) {
       return h('span', { className: 'dsl-send-mode', role: 'group', 'aria-label': t('sendModeLabel') },
@@ -13230,6 +13265,14 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       if (name !== '') return name;
       return stableId || entry.label || '';
     }
+    // @client-src:end
+
+    // @client-src:ui/panel
+    // The workbench shell: rail, tab strip, terminal area, and the panel component.
+    //
+    // `SerialLogPanel` is what the Host registers into the sidebar and the main
+    // slot. It owns no data: everything comes from `props.model` and
+    // `props.logModel`.
 
     function renderRail(t, snapshot, portSnapshot, logModel) {
       const cards = snapshot.sessionCards;
@@ -13707,28 +13750,29 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
     }
 
     const HEADER_CSS = `
-.dsl-header-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-layer-1);
-  color: var(--dsw-alias-label-secondary);
-  cursor: pointer;
-}
-.dsl-header-button:hover {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-primary);
-}
-.dsl-header-button:focus-visible {
-  outline: 2px solid var(--dsw-alias-state-business-primary);
-  outline-offset: 2px;
-}
-`;
+    .dsl-header-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid var(--dsw-alias-border-l1);
+      border-radius: 8px;
+      background: var(--dsw-alias-bg-layer-1);
+      color: var(--dsw-alias-label-secondary);
+      cursor: pointer;
+    }
+    .dsl-header-button:hover {
+      background: var(--dsw-alias-interactive-bg-hover);
+      color: var(--dsw-alias-label-primary);
+    }
+    .dsl-header-button:focus-visible {
+      outline: 2px solid var(--dsw-alias-state-business-primary);
+      outline-offset: 2px;
+    }
+    `;
+    // @client-src:end
 
     return {
       inject: ['slots', 'locale', 'connection', 'sidebarRight', 'sidebarRightTabs'],

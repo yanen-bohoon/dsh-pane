@@ -14026,22 +14026,6 @@ window.__ModuleLoader__.load({
         : null;
       const portSnapshot = useSync !== null ? useSync(portModel.subscribe, portModel.getSnapshot) : portModel.getSnapshot();
       const logSnapshot = useSync !== null ? useSync(logModel.subscribe, logModel.getSnapshot) : logModel.getSnapshot();
-      // The project is the Session's working directory: DSH identifies a Workspace
-      // by its path, and the Host scopes every session lookup by the same value.
-      // Slot props carry the Session store, so no import is needed.
-      const useSessions = props && typeof props.useSessions === 'function' ? props.useSessions : null;
-      const panelSessionId = props && typeof props.sessionId === 'string' ? props.sessionId : '';
-      const workspaceCwd = useSessions !== null
-        ? useSessions(sessions => (sessions && sessions.byId ? (sessions.byId[panelSessionId] || {}).cwd : undefined))
-        : undefined;
-      useEffectSafe(() => {
-        // Only a known workspace changes the scope. The `main` slot carries no
-        // Session, and letting its undefined cwd reset the key would undo what the
-        // sidebar occurrence just set on the shared model.
-        if (typeof workspaceCwd !== 'string' || workspaceCwd === '') return undefined;
-        logModel.setProjectKey(workspaceCwd);
-        return undefined;
-      }, [workspaceCwd, logModel]);
       const logRefs = useRefSafe(null);
       const cliRefs = useRefSafe(null);
       const composerRefs = useRefSafe(null);

@@ -145,6 +145,21 @@ test('architecture: host/ never imports scripts/', () => {
   assert.deepEqual(offenders, [], 'product code must not depend on development scripts');
 });
 
+test('architecture: session kind is asked of the registry, never sniffed off a session', () => {
+  const source = readFileSync(path.join(ROOT, 'host/serial-service.js'), 'utf8');
+  assert.ok(
+    source.includes("from './session-registry.js'"),
+    'SerialLogService must own its sessions through SessionRegistry',
+  );
+  const banned = /#is\w*Session\s*\(/g;
+  const found = [...source.matchAll(banned)].map((match) => match[0]);
+  assert.deepEqual(
+    found,
+    [],
+    'a per-call-site "is this an SSH session?" predicate is what SessionRegistry replaced; add a kind instead',
+  );
+});
+
 test('architecture: the documented L0 list matches the real core', () => {
   const doc = readFileSync(path.join(ROOT, 'docs/ARCHITECTURE.md'), 'utf8');
   const missing = L0_MODULES

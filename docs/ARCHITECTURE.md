@@ -17,7 +17,7 @@ Host 半拥有设备能力，Client 半只能通过 RPC / WebSocket 观察和操
 | **L0 领域核心** | 纯函数与纯数据结构。不碰 `fs`/`net`/`child_process`/串口/ssh2，也不 import 任何 npm 包 | 只有 L0 | `line-assembler` `log-ring-buffer` `esp-log` `operation-result` `ssh-failure` `ssh-options` `terminal-keys` `terminal-text` `terminal-wait` `terminal-shell-integration` `terminal-input-arbiter` `data-batcher` `serial-open-options` |
 | **L1 适配器** | 把外部世界翻译成 L0 的形状 | L0 与其他 L1 | `serial-transport` `serial-worker` `serial-native-close` `port-catalog` `ssh-pty` `ssh-askpass` `ssh-storage` `ssh-key-store` `ssh-profile-store` `ssh-bootstrap-service` `host-key-verifier` `ssh-terminal-archive` `terminal-screen` |
 | **L2 会话** | 一个资源生命周期：id、有界缓冲、订阅者、状态机 | L0 L1 | `serial-session` `ssh-terminal-session` |
-| **L3 应用服务** | 会话集合、id 分配、烧录窗口、归档、profile 编排 | L0–L2 | `serial-service` `ssh-profile-service` |
+| **L3 应用服务** | 会话集合、id 分配、烧录窗口、归档、profile 编排 | L0–L2 | `serial-service` `ssh-profile-service`；会话集合本身由 `session-registry` 承担 |
 | **L4 驱动面** | 把能力暴露给外部调用者 | L0–L3 | `rpc` `stream` `ssh-terminal-stream` `xterm-assets` `serial-cli-bridge` `agent-tool` `session-tool` `flash-tool` `ssh-tool` |
 | **L5 组合根** | 唯一 `new` 所有东西的地方 | 全部 | `index.js` |
 | **C Client 半** | 状态层 + 界面，只通过 RPC / WebSocket 说话 | L0 的共享部分 | `client-src/lib/`（纯函数与常量）、`client-src/model/`（状态）、`client-src/ui/`（呈现）、`client.js`（外壳 + 组合根，35 个生成区） |
@@ -134,9 +134,16 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 
 ### 新增第三种会话类型
 
-**目前没有扩展点。** 现在要改 `serial-service.js` 里 17 处会话谓词、`rpc.js`、一个驱动面工具和 `client-src` 模型——这是横切改动，不是增量接入。
+**已经有了扩展点的雏形，但不是完整的一条路。** 现在加一种会话要动：
 
-真要加第三种会话，先做前置重构：把 `serial-service.js` 的会话集合抽成 `SessionRegistry`（id 分配 + meta + 关闭 + 归档 + 活动指针），让每种会话自带 `kind` / `getInfo` / `close` / 可选能力声明，再谈新增。**先抽边界，再加能力。**
+1. `host/session-registry.js` 的 `SESSION_KINDS` 加一个种类；
+2. `host/serial-service.js` 加一个创建方法（像 `open` / `openSshTerminal`），注册时带上新种类；
+3. `listSessions` 加一个投影分支——这是**唯一**还按种类分支的地方，也是刻意保留的：不同种类的对外字段本来就不同；
+4. `host/rpc.js` 加路由、一个驱动面工具、`client-src` 加模型。
+
+`SerialLogService` 里的会话谓词已经没了：活动指针、查找、关闭、归档、presence 都走 `registry.active(kind)` / `registry.byKind(kind)` / `registry.get(id).kind`。所以第 2–3 步是**增量**，不是横切。
+
+还差的一步：`serial-service.js` 仍同时拥有烧录窗口、终端输入、归档编排。真要加第三种会话，这些也该按种类拆出去——但那是第二步，不是前置条件。
 
 ## 腐化防护
 
@@ -176,7 +183,7 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 | # | 偏离 | 影响 |
 |---|---|---|
 | 1 | ~~`client.js` 手写半没有文件边界~~ **已收敛**：`client.js` 现在只剩 3 行加载器外壳、约 11 行静态赋值与文档注释、102 行插件注册（组合根）；其余全是 `client-src/` 的 35 个生成区 | 组合根留在 `client.js` 是有意的——它必须知道全局 |
-| 2 | `serial-service.js` 是枢纽不是边界：会话集合、id 分配、meta、presence 计时、行 tap、归档、烧录窗口、终端输入都在一个类里 | 新增会话类型必须横切修改，见上文 |
+| 2 | `serial-service.js` 仍是会话集合以外的编排中心：烧录窗口、终端输入、归档、presence 都在同一个类里 | 会话簿记已经交给 `session-registry`（谓词从 17 处降到 0），但编排还没按种类拆。新增种类是增量，新增**能力**仍要动这个类 |
 | 3 | 两条跨半共享通道并存 | 新人容易选错，需要本文第 3 节 |
 | 4 | `serial-log-model.js` 约 3,900 行，六个领域一个文件 | 已抽出 `card-layout-state` / `ssh-profile-model` / `history-browser-model`，剩余部分需要先定所有权再拆 |
 | 5 | `ssh/screen-unavailable` 及若干防御分支在"只剩一种 SSH 会话"之后已不可达 | 无害，但会误导读者 |

@@ -1,5 +1,6 @@
 import { SerialSession, SerialSessionError } from './serial-session.js';
 import { ChildProcessSerialTransport } from './serial-transport.js';
+import { SessionRegistry, SESSION_KINDS } from './session-registry.js';
 import { normalizeSshOptions } from './ssh-options.js';
 import { SshTerminalSession, SshTerminalError } from './ssh-terminal-session.js';
 import { Ssh2PtyTransport } from './ssh-pty.js';
@@ -21,8 +22,7 @@ function normalizeSessionMeta({ origin, dshSessionId, projectKey, createdAt } = 
 }
 
 export class SerialLogService {
-  #sessions = new Map();
-  #sessionMeta = new Map();
+  #registry = new SessionRegistry();
   #nextId = 0;
   #nextSshId = 0;
   #writeQueues = new Map();
@@ -116,13 +116,6 @@ export class SerialLogService {
     this.sshProfileService = sshProfileService;
   }
 
-  #isSshTerminalSession(session) {
-    if (session === null || typeof session !== 'object') return false;
-    if (session.terminal === true) return true;
-    if (typeof session.getInfo !== 'function') return false;
-    return session.getInfo()?.terminal === true;
-  }
-
   #isProfileSshRequest(options) {
     return (typeof options.profileId === 'string' && options.profileId.trim() !== '')
       || options.managedKey === true;
@@ -130,11 +123,7 @@ export class SerialLogService {
 
   /** The most recently opened SERIAL session, or null when none is open. */
   getActiveSession() {
-    let active = null;
-    for (const session of this.#sessions.values()) {
-      if (!this.#isSshTerminalSession(session)) active = session;
-    }
-    return active;
+    return this.#registry.active(SESSION_KINDS.SERIAL)?.session ?? null;
   }
 
   /**
@@ -145,11 +134,10 @@ export class SerialLogService {
    */
   listSessions() {
     const sessions = [];
-    for (const session of this.#sessions.values()) {
+    for (const { kind: sessionKind, session, meta } of this.#registry.entries()) {
       const info = typeof session?.getInfo === 'function' ? session.getInfo() : {};
       const state = typeof session?.getState === 'function' ? session.getState() : null;
-      const meta = this.#sessionMeta.get(info.id) ?? {};
-      if (this.#isSshTerminalSession(session)) {
+      if (sessionKind === SESSION_KINDS.SSH_TERMINAL) {
         sessions.push({
           id: info.id,
           ...meta,
@@ -228,7 +216,7 @@ export class SerialLogService {
    * @returns {SerialSession | SshTerminalSession | null}
    */
   getSession(sessionId) {
-    return this.#sessions.get(sessionId) ?? null;
+    return this.#registry.session(sessionId);
   }
 
   /**
@@ -236,25 +224,16 @@ export class SerialLogService {
    * @returns {SshTerminalSession | null}
    */
   getSshTerminalSession(sessionId) {
-    const session = this.#sessions.get(sessionId);
-    return session !== undefined && this.#isSshTerminalSession(session) ? session : null;
+    return this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL);
   }
 
   /** The most recently opened SSH terminal session, or null when none is open. */
   getActiveSshTerminalSession() {
-    let active = null;
-    for (const session of this.#sessions.values()) {
-      if (this.#isSshTerminalSession(session)) active = session;
-    }
-    return active;
+    return this.#registry.active(SESSION_KINDS.SSH_TERMINAL)?.session ?? null;
   }
 
   #uniqueSessionIdFor(factory) {
-    let id = String(factory());
-    while (this.#sessions.has(id)) {
-      id = `${id}-${++this.#nextId}`;
-    }
-    return id;
+    return this.#registry.uniqueId(factory);
   }
 
   #uniqueSessionId() {
@@ -330,8 +309,7 @@ export class SerialLogService {
 
     if (hasPath) {
       const normalizedPath = path.trim().toUpperCase();
-      for (const existing of this.#sessions.values()) {
-        if (this.#isSshTerminalSession(existing)) continue;
+      for (const { session: existing } of this.#registry.byKind(SESSION_KINDS.SERIAL)) {
         const info = typeof existing.getInfo === 'function' ? existing.getInfo() : null;
         if (info === null || typeof info.path !== 'string' || info.path.length === 0) continue;
         if (info.path.trim().toUpperCase() !== normalizedPath) continue;
@@ -423,8 +401,12 @@ export class SerialLogService {
     if (waitForDeviceMs !== undefined) sessionOptions.waitForDeviceMs = waitForDeviceMs;
 
     const session = this.createSession(sessionOptions);
-    this.#sessions.set(sessionId, session);
-    this.#sessionMeta.set(sessionId, normalizeSessionMeta({ origin, dshSessionId, projectKey, createdAt }, this.#now));
+    this.#registry.add({
+      id: sessionId,
+      kind: SESSION_KINDS.SERIAL,
+      session,
+      meta: normalizeSessionMeta({ origin, dshSessionId, projectKey, createdAt }, this.#now),
+    });
 
     try {
       await session.open();
@@ -432,8 +414,7 @@ export class SerialLogService {
       this.#startPresenceWatch();
       return session;
     } catch (error) {
-      if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
-      this.#sessionMeta.delete(sessionId);
+      this.#registry.remove(sessionId);
       throw error;
     }
   }
@@ -444,12 +425,10 @@ export class SerialLogService {
    */
   findSerialSession({ sessionId, stableId } = {}) {
     if (typeof sessionId === 'string' && sessionId.length > 0) {
-      const session = this.#sessions.get(sessionId);
-      return session !== undefined && !this.#isSshTerminalSession(session) ? session : null;
+      return this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SERIAL);
     }
     if (typeof stableId === 'string' && stableId.length > 0) {
-      for (const session of this.#sessions.values()) {
-        if (this.#isSshTerminalSession(session)) continue;
+      for (const { session } of this.#registry.byKind(SESSION_KINDS.SERIAL)) {
         const info = typeof session.getInfo === 'function' ? session.getInfo() : null;
         if (info?.stableId === stableId) return session;
       }
@@ -569,20 +548,23 @@ export class SerialLogService {
       sessionOptions.profileId = options.profileId;
     }
     const session = this.createSshTerminalSession(sessionOptions);
-    this.#sessions.set(sessionId, session);
-    this.#sessionMeta.set(sessionId, normalizeSessionMeta({
-      origin: options.origin,
-      dshSessionId: options.dshSessionId,
-      projectKey: options.projectKey,
-      createdAt: options.createdAt,
-    }, this.#now));
+    this.#registry.add({
+      id: sessionId,
+      kind: SESSION_KINDS.SSH_TERMINAL,
+      session,
+      meta: normalizeSessionMeta({
+        origin: options.origin,
+        dshSessionId: options.dshSessionId,
+        projectKey: options.projectKey,
+        createdAt: options.createdAt,
+      }, this.#now),
+    });
 
     try {
       await session.open();
       return session;
     } catch (error) {
-      if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
-      this.#sessionMeta.delete(sessionId);
+      this.#registry.remove(sessionId);
       throw error;
     }
   }
@@ -597,8 +579,8 @@ export class SerialLogService {
    * @returns {() => void}
    */
   subscribeTerminal(sessionId, listener, options = {}) {
-    const session = this.#sessions.get(sessionId);
-    if (session === undefined || !this.#isSshTerminalSession(session)
+    const session = this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL);
+    if (session === null
       || typeof session.subscribeOutput !== 'function') {
       throw new SshTerminalError('session/not-found', `No active SSH terminal session ${sessionId}`);
     }
@@ -614,8 +596,8 @@ export class SerialLogService {
    * @returns {object}
    */
   getTerminalStats(sessionId) {
-    const session = this.#sessions.get(sessionId);
-    if (session === undefined || !this.#isSshTerminalSession(session)) {
+    const session = this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL);
+    if (session === null) {
       throw new SshTerminalError('session/not-found', `No active SSH terminal session ${sessionId}`);
     }
     return typeof session.getStats === 'function' ? session.getStats() : null;
@@ -630,8 +612,8 @@ export class SerialLogService {
    * @returns {boolean}
    */
   noteTerminalOutputDropped(sessionId, bytes) {
-    const session = this.#sessions.get(sessionId);
-    if (session === undefined || !this.#isSshTerminalSession(session)
+    const session = this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL);
+    if (session === null
       || typeof session.noteOutputDropped !== 'function') {
       return false;
     }
@@ -646,8 +628,8 @@ export class SerialLogService {
    * @returns {Promise<object>}
    */
   async getTerminalSnapshot(sessionId, options = {}) {
-    const session = this.#sessions.get(sessionId);
-    if (session === undefined || !this.#isSshTerminalSession(session)) {
+    const session = this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL);
+    if (session === null) {
       throw new SshTerminalError(
         'session/not-found',
         `No active SSH terminal session ${String(sessionId)}; a line-log session has no screen snapshot`,
@@ -671,8 +653,8 @@ export class SerialLogService {
    * @returns {Promise<{bytesWritten: number}>}
    */
   async writeTerminalInput(sessionId, data, options = {}) {
-    const session = this.#sessions.get(sessionId);
-    if (session === undefined || !this.#isSshTerminalSession(session)) {
+    const session = this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL);
+    if (session === null) {
       throw new SshTerminalError('session/not-found', `No active SSH terminal session ${sessionId}`);
     }
     // This service method is the human panel's raw input RPC. It can never be
@@ -691,8 +673,8 @@ export class SerialLogService {
    * @returns {{cols: number, rows: number, changed: boolean}}
    */
   resizeTerminal(sessionId, cols, rows) {
-    const session = this.#sessions.get(sessionId);
-    if (session === undefined || !this.#isSshTerminalSession(session)) {
+    const session = this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL);
+    if (session === null) {
       throw new SshTerminalError('session/not-found', `No active SSH terminal session ${sessionId}`);
     }
     return session.resize(cols, rows);
@@ -704,7 +686,7 @@ export class SerialLogService {
    */
   async #buildSshTerminalArchive(session) {
     const info = typeof session.getInfo === 'function' ? (session.getInfo() ?? {}) : {};
-    const meta = this.#sessionMeta.get(info.id) ?? {};
+    const meta = this.#registry.get(info.id)?.meta ?? {};
     let snapshot = null;
     let ansi = '';
     try {
@@ -768,8 +750,8 @@ export class SerialLogService {
 
   /** Archive the current terminal session without closing it. */
   async archiveSshTerminal(sessionId) {
-    const session = this.#sessions.get(sessionId);
-    if (session === undefined || !this.#isSshTerminalSession(session)) {
+    const session = this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL);
+    if (session === null) {
       throw new SshTerminalError('session/not-found', `No active SSH terminal session ${sessionId}`);
     }
     const archive = await this.#buildSshTerminalArchive(session);
@@ -795,11 +777,12 @@ export class SerialLogService {
    * @returns {Promise<boolean>}
    */
   async close(sessionId) {
-    const session = this.#sessions.get(sessionId);
-    if (session === undefined) return false;
+    const entry = this.#registry.get(sessionId);
+    if (entry === null) return false;
+    const { kind, session } = entry;
 
     let archive = null;
-    if (this.#isSshTerminalSession(session)) {
+    if (kind === SESSION_KINDS.SSH_TERMINAL) {
       try {
         archive = await this.#buildSshTerminalArchive(session);
       } catch {
@@ -814,8 +797,7 @@ export class SerialLogService {
         // Archiving is best effort; closing the live session must still succeed.
       }
     }
-    if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
-    this.#sessionMeta.delete(sessionId);
+    this.#registry.remove(sessionId);
     this.#detachLineTap(sessionId);
     this.#emitSessionEnd(sessionId);
     return true;
@@ -830,8 +812,8 @@ export class SerialLogService {
    * @returns {() => void}
    */
   subscribe(sessionId, listener) {
-    const session = this.#sessions.get(sessionId);
-    if (session === undefined) {
+    const session = this.#registry.session(sessionId);
+    if (session === null) {
       throw new SerialSessionError('session/not-found', `No active session ${sessionId}`);
     }
     return session.subscribe(listener);
@@ -846,8 +828,8 @@ export class SerialLogService {
    * @returns {Promise<{bytesWritten: number}>}
    */
   async write(sessionId, data, { source = 'human' } = {}) {
-    const session = this.#sessions.get(sessionId);
-    if (session === undefined) {
+    const session = this.#registry.session(sessionId);
+    if (session === null) {
       throw new SerialSessionError('session/not-found', `No active session ${sessionId}`);
     }
     // Writes to one port are serialised: several CLI readers/scripts may target
@@ -1051,8 +1033,8 @@ export class SerialLogService {
     const stableIds = new Set(ports
       .filter(port => port !== null && typeof port === 'object' && typeof port.stableId === 'string')
       .map(port => port.stableId));
-    for (const session of [...this.#sessions.values()]) {
-      if (this.#isSshTerminalSession(session) || typeof session.noteDeviceLost !== 'function') continue;
+    for (const { session } of this.#registry.byKind(SESSION_KINDS.SERIAL)) {
+      if (typeof session.noteDeviceLost !== 'function') continue;
       const info = typeof session.getInfo === 'function' ? session.getInfo() : null;
       if (info === null || (info.state !== 'connected' && info.state !== 'connecting')) continue;
       // The open handle belongs to one COM path; if that path is gone the
@@ -1073,11 +1055,9 @@ export class SerialLogService {
       clearInterval(this.#presenceTimer);
       this.#presenceTimer = null;
     }
-    const sessions = [...this.#sessions.values()];
-    this.#sessions.clear();
-    this.#sessionMeta.clear();
-    for (const session of sessions) {
-      const sessionId = typeof session.getInfo === 'function' ? session.getInfo()?.id : null;
+    const entries = this.#registry.entries();
+    this.#registry.clear();
+    for (const { id: sessionId, session } of entries) {
       if (typeof sessionId === 'string') {
         this.#detachLineTap(sessionId);
         this.#emitSessionEnd(sessionId);

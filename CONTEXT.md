@@ -6,6 +6,7 @@ IO Workbench（IO 工作台）的领域词汇。工程类技能在写 issue、�
 
 - **Host 半 / Client 半** — 插件分两半。Host 半运行在 DSH 本机 Node 进程里，拥有串口与 SSH 能力；Client 半是右侧栏的界面，只能通过 RPC 与 WebSocket 与 Host 通信。
 - **会话（Session）** — 一个受 Host 管理的资源生命周期，带 id、有界缓冲和订阅者。分两种：串口会话、SSH 终端会话。
+- **会话注册表（SessionRegistry）** — Host 里唯一知道"哪些会话开着"的地方：id 分配、打开顺序、按种类查活动会话。会话注册时带上种类（`serial` / `ssh-terminal`），服务不再靠检查会话对象来猜它是什么。唯一实现在 `host/session-registry.js`；新增会话种类 = 加一个种类和一个投影，不是改每个调用点的谓词。
 - **端口目录（PortCatalog）** — 枚举本机 COM 口并分类为原生 USB / UART 桥 / 未知串口，提供稳定身份 `stableId`。
 - **行装配（LineAssembler）** — 把字节流切成逻辑行，处理 CR/LF、跨块 UTF-8 与 ANSI 转义。
 - **环形缓冲（LogRingBuffer）** — 按行数与字节数双上限保存最近的日志，满了丢最旧行并累计丢弃数。

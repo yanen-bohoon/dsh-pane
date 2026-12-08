@@ -9170,18 +9170,19 @@ window.__ModuleLoader__.load({
         height: size,
         fill: 'none',
         stroke: 'currentColor',
-        strokeWidth: 1.8,
+        strokeWidth: 1.5,
         strokeLinecap: 'round',
         strokeLinejoin: 'round',
         'aria-hidden': true,
         focusable: false,
         style: { display: 'block', flex: '0 0 auto', opacity: active ? 1 : 0.85 },
       },
-        h('rect', { x: 2.75, y: 4, width: 11.5, height: 9, rx: 2 }),
-        h('path', { d: 'm6 7 2 2-2 2' }),
-        h('path', { d: 'M10 11h2' }),
-        h('path', { d: 'M16.5 7.5c2 1.2 3.2 3.2 3.2 5.5s-1.2 4.3-3.2 5.5' }),
-        h('path', { d: 'M18.5 10.2c.8.8 1.2 1.7 1.2 2.8s-.4 2-1.2 2.8' }),
+        // dsh-pane: a pane of glass with a signal on one side and a human cursor
+        // on the other. The plugin icon carries the fine scale marks; at tab size
+        // they would only turn into noise.
+        h('rect', { x: 2.6, y: 4.2, width: 18.8, height: 15.6, rx: 3.2, fill: 'none' }),
+        h('path', { d: 'M4.8 14.6h1.8l1.1-2.7 1.6 4.6 1.4-3.3 1 1.4h1.6', fill: 'none' }),
+        h('path', { d: 'M15.4 9.6v7.5l1.9-1.7 1.1 2.4 1.4-.6-1.1-2.4h2.3z', fill: 'currentColor', stroke: 'none' }),
       );
     }
 

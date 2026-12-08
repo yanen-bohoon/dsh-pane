@@ -408,6 +408,17 @@ export function renderHistoryBrowser(t, snapshot, logModel) {
   const entryMeta = entry => entry.transport === 'ssh'
     ? `${entry.user}@${entry.host}:${entry.port}`
     : entry.path;
+  /** Short stamp for the badge, full local time on hover — used by the list and the detail head. */
+  const entryStamp = entry => {
+    const at = entry.archivedAt ?? entry.lastUsedAt;
+    const full = entry.archivedAt !== null && entry.archivedAt !== undefined
+      ? entry.archivedAt
+      : (entry.lastUsedAt !== null && entry.lastUsedAt !== undefined ? entry.lastUsedAt : null);
+    return {
+      text: formatHistoryBadge(at),
+      title: full === null ? '' : new Date(full).toLocaleString(),
+    };
+  };
   const transcript = selected === null
     ? ''
     : (Array.isArray(selected.lines) && selected.lines.length > 0
@@ -427,10 +438,8 @@ export function renderHistoryBrowser(t, snapshot, logModel) {
     ),
     h('span', {
       className: 'dsl-history-badge',
-      title: entry.archivedAt !== null && entry.archivedAt !== undefined
-        ? new Date(entry.archivedAt).toLocaleString()
-        : (entry.lastUsedAt !== null && entry.lastUsedAt !== undefined ? new Date(entry.lastUsedAt).toLocaleString() : ''),
-    }, formatHistoryBadge(entry.archivedAt ?? entry.lastUsedAt)),
+      title: entryStamp(entry).title,
+    }, entryStamp(entry).text),
     h('button', {
       type: 'button',
       className: 'dsl-icon-btn',
@@ -500,6 +509,12 @@ export function renderHistoryBrowser(t, snapshot, logModel) {
           h('div', { className: 'dsl-history-detail-head' },
             h('span', { className: 'dsl-history-detail-title' }, selected === null ? '' : entryTitle(selected)),
             h('span', { className: 'dsl-spacer' }),
+            selected === null
+              ? null
+              : h('span', {
+                className: 'dsl-history-badge',
+                title: entryStamp(selected).title,
+              }, entryStamp(selected).text),
             selected === null || selected.transport === 'ssh'
               ? null
               : h('div', { className: 'dsl-switch-field' },

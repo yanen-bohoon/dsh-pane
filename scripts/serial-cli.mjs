@@ -187,6 +187,16 @@ async function main() {
     console.log(JSON.stringify(body));
     return body.ok === true ? 0 : 1;
   }
+  if (command === 'ssh-write') {
+    const { body } = await rpc(endpoint, {
+      action: 'ssh-write',
+      sessionId: flags.session,
+      data: flags.data,
+      dshSessionId: flags['dsh-session'],
+    });
+    console.log(JSON.stringify(body));
+    return body.ok === true ? 0 : 1;
+  }
   if (command === 'flash') {
     let args = {};
     if (typeof flags.json === 'string') args = JSON.parse(flags.json);
@@ -198,7 +208,7 @@ async function main() {
     return tail(endpoint, flags);
   }
 
-  console.error('usage: serial-cli.mjs <status|open|close|read|write|tail|flash> [--flag value]');
+  console.error('usage: serial-cli.mjs <status|open|close|read|write|ssh-open|ssh-write|tail|flash> [--flag value]');
   return 64;
 }
 

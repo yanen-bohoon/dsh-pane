@@ -76,7 +76,7 @@ Agent 不需要、也不能另开一个 COM 口或第二条 SSH 连接：所有�
 `scripts/serial-cli.mjs` 通过 `127.0.0.1` 上带 token 的本地 JSON-RPC 代理执行操作，适合 Agent 的后台脚本，不产生聊天通知：
 
 ```text
-status  open  ssh-open  close  read  write  tail  flash
+status  open  ssh-open  ssh-write  close  read  write  tail  flash
 ```
 
 所有动作由插件 Host 进程执行，脚本不直接打开 COM 口。

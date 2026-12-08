@@ -222,6 +222,26 @@ export function createSerialCliBridge({
         });
         return { ok: true, action, sessionId: payload.sessionId, ...result };
       }
+      if (action === 'ssh-write') {
+        const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId.trim() : '';
+        if (sessionId === '') return failure('cli/validation-failed', 'ssh-write requires a sessionId');
+        if (typeof service.getSshTerminalSession !== 'function') {
+          return failure('ssh/unavailable', 'ssh terminal service is unavailable');
+        }
+        const projectKey = typeof payload.projectKey === 'string' && payload.projectKey !== ''
+          ? payload.projectKey
+          : undefined;
+        const session = service.getSshTerminalSession(sessionId, projectKey === undefined ? {} : { projectKey });
+        if (session === null) return failure('session/not-found', `no SSH terminal session ${sessionId}`);
+        const data = typeof payload.data === 'string' ? payload.data : '';
+        const result = await session.write(data, {
+          source: 'agent',
+          actor: 'agent',
+          kind: 'input',
+          transcriptText: data,
+        });
+        return { ok: true, action, sessionId, bytesWritten: result?.bytesWritten ?? data.length };
+      }
       if (action === 'flash') {
         if (flashTool === null || typeof flashTool.execute !== 'function') {
           return failure('flash/unavailable', 'flash tool is unavailable');

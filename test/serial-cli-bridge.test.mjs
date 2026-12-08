@@ -10,6 +10,7 @@ function createFakeService() {
   const lineListeners = new Set();
   let writeActive = 0;
   const writeEvents = [];
+  const sshWrites = [];
   const service = {
     listSessions: () => [...sessions.values()].map((session) => session.getInfo()),
     getSession: (id) => sessions.get(id) ?? null,
@@ -42,6 +43,15 @@ function createFakeService() {
     },
     emit(sessionId, text) {
       for (const listener of [...lineListeners]) listener({ sessionId, line: { text } });
+    },
+    getSshTerminalSession: (id) => (id === 'ssh-1' ? {
+      async write(data, options) {
+        sshWrites.push({ data, options });
+        return { bytesWritten: String(data).length };
+      },
+    } : null),
+    get sshWrites() {
+      return sshWrites;
     },
     get writeActive() {
       return writeActive;
@@ -102,6 +112,28 @@ test('serial CLI bridge: open/read/write/close round-trip through the plugin', a
     const closed = await rpc(endpoint, { action: 'close', sessionId: id });
     assert.equal(closed.body.closed, true);
     assert.equal(service.getSession(id), null);
+  } finally {
+    await bridge.dispose();
+  }
+});
+
+test('serial CLI bridge: ssh-write records agent input on the shared terminal', async () => {
+  const { bridge, endpoint, service } = await boot();
+  try {
+    const result = await rpc(endpoint, {
+      action: 'ssh-write',
+      sessionId: 'ssh-1',
+      data: 'uname -a\r',
+    });
+    assert.equal(result.body.ok, true);
+    assert.equal(result.body.bytesWritten, 9);
+    assert.equal(service.sshWrites[0].data, 'uname -a\r');
+    assert.equal(service.sshWrites[0].options.source, 'agent');
+    assert.equal(service.sshWrites[0].options.actor, 'agent');
+
+    const missing = await rpc(endpoint, { action: 'ssh-write', sessionId: 'ssh-404', data: 'x' });
+    assert.equal(missing.body.ok, false);
+    assert.equal(missing.body.error.code, 'session/not-found');
   } finally {
     await bridge.dispose();
   }

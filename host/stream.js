@@ -39,7 +39,7 @@ function closeWithoutSession(ws) {
  * }} options
  * @returns {() => void}
  */
-export function registerSerialLogStream({ webServer, connection, service, WebSocketServer } = {}) {
+export function registerSerialLogStream({ webServer, connection, service, WebSocketServer, resolveCallerScope = null } = {}) {
   if (webServer === null || typeof webServer !== 'object' || typeof webServer.registerUpgrade !== 'function') {
     throw new TypeError('registerSerialLogStream requires webServer.registerUpgrade');
   }
@@ -88,7 +88,12 @@ export function registerSerialLogStream({ webServer, connection, service, WebSoc
     try {
       const url = new URL(request.url ?? '/', 'http://localhost');
       sessionId = url.searchParams.get('sessionId');
-      projectKey = url.searchParams.get('projectKey');
+      // The caller names a DSH Session; the Host derives the project from it so
+      // a client that sends no key, or a stale one, cannot stream across projects.
+      const derived = typeof resolveCallerScope === 'function'
+        ? resolveCallerScope(url.searchParams.get('dshSessionId'))
+        : null;
+      projectKey = typeof derived === 'string' && derived !== '' ? derived : url.searchParams.get('projectKey');
     } catch {
       sessionId = null;
       projectKey = null;

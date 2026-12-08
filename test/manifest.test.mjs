@@ -135,7 +135,7 @@ test('index.js exports the connection-injected Host plugin and its apply functio
   const mod = await import(moduleUrl);
 
   assert.deepEqual(Object.keys(mod).sort(), ['apply', 'inject'], 'index.js must export apply and inject');
-  assert.deepEqual(mod.inject, ['connection', 'webServer', 'credentials'], 'the Host plugin must inject connection, webServer and credentials');
+  assert.deepEqual(mod.inject, ['connection', 'webServer', 'credentials', 'sessions'], 'the Host plugin must inject connection, webServer and credentials');
   assert.equal(typeof mod.apply, 'function');
   assert.equal(mod.apply.length, 1, 'apply must accept the plugin context');
 });

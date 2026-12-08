@@ -3579,7 +3579,7 @@ window.__ModuleLoader__.load({
             let result = null;
             if (this.#listSessions !== null) {
               try {
-                result = await Promise.resolve().then(() => this.#listSessions({ projectKey: this.#scopeKey() }, controller.signal));
+                result = await Promise.resolve().then(() => this.#listSessions(this.#scopeRequest(), controller.signal));
               } catch (error) {
                 result = { ok: false, error: errorFromThrow(error) };
               }
@@ -3756,6 +3756,23 @@ window.__ModuleLoader__.load({
       /** The scope this panel acts in, resolved so it never widens to "all". */
       #scopeKey() {
         return resolveProjectKey(this.#projectKey);
+      }
+
+      /**
+       * The scope an RPC carries. `dshSessionId` is the authoritative half: the Host
+       * derives the project from its own session store, so a panel that never
+       * learned its workspace still acts in the right one.
+       */
+      #scopeRequest() {
+        const request = { projectKey: this.#scopeKey() };
+        if (this.#dshSessionId !== null) request.dshSessionId = this.#dshSessionId;
+        return request;
+      }
+
+      /** The same scope, as a stream query string. */
+      #scopeQuery() {
+        const query = `&projectKey=${encodeURIComponent(this.#scopeKey())}`;
+        return this.#dshSessionId === null ? query : `${query}&dshSessionId=${encodeURIComponent(this.#dshSessionId)}`;
       }
 
       #historyKeyOf(record) {
@@ -4124,7 +4141,7 @@ window.__ModuleLoader__.load({
         let socket;
         try {
           socket = this.#openWebSocket('/serialLog/stream?sessionId=' + encodeURIComponent(record.id)
-            + '&projectKey=' + encodeURIComponent(this.#scopeKey()));
+            + this.#scopeQuery());
         } catch (error) {
           record.error = normalizeError({
             code: 'serialLog/stream-open-failed',
@@ -6924,7 +6941,7 @@ window.__ModuleLoader__.load({
         // and lets the Host skip the legacy raw replay for this subscriber.
         return this.#openWebSocket(
           `${SSH_TERMINAL_STREAM_PATH}?sessionId=${encodeURIComponent(sessionId)}&screen=1`
-            + `&projectKey=${encodeURIComponent(this.#scopeKey())}`,
+            + this.#scopeQuery(),
         );
       };
 

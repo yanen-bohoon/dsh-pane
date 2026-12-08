@@ -24,9 +24,10 @@ import {
   createSerialLogRpcHandler,
   SERIAL_LOG_ROUTES,
 } from './host/rpc.js';
+import { createCallerScopeResolver } from './host/caller-scope.js';
 
 /** Host half of the IO Workbench bundle; the Client module owns the sidebar entry and panel UI. */
-export const inject = ['connection', 'webServer', 'credentials'];
+export const inject = ['connection', 'webServer', 'credentials', 'sessions'];
 
 export function apply(ctx) {
   const catalog = {
@@ -73,7 +74,8 @@ export function apply(ctx) {
   const flashTool = createSerialFlashTool({ service });
   const cliBridge = createSerialCliBridge({ service, flashTool });
 
-  const handler = createSerialLogRpcHandler({ catalog, service, sshProfileService });
+  const resolveCallerScope = createCallerScopeResolver({ sessions: ctx.sessions });
+  const handler = createSerialLogRpcHandler({ catalog, service, sshProfileService, resolveCallerScope });
 
   for (const route of SERIAL_LOG_ROUTES) {
     const fetchHandler = createSerialLogFetchHandler({
@@ -94,6 +96,7 @@ export function apply(ctx) {
     connection: ctx.connection,
     service,
     WebSocketServer,
+    resolveCallerScope,
   }), 'serial-log: stream');
 
   ctx.effect(() => registerSshTerminalStream({
@@ -101,6 +104,7 @@ export function apply(ctx) {
     connection: ctx.connection,
     service,
     WebSocketServer,
+    resolveCallerScope,
   }), 'serial-log: ssh terminal stream');
 
   ctx.effect(() => registerXtermAssets({ webServer: ctx.webServer }), 'serial-log: xterm assets');

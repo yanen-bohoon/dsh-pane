@@ -645,7 +645,7 @@ function validateWritePayload(payload) {
  * }} options
  * @returns {(endpoint: string, payload: unknown, signal: AbortSignal | undefined, peer: unknown) => Promise<object>}
  */
-export function createSerialLogRpcHandler({ catalog, service, sshProfileService = null } = {}) {
+export function createSerialLogRpcHandler({ catalog, service, sshProfileService = null, resolveCallerScope = null } = {}) {
   if (catalog !== undefined && (catalog === null || typeof catalog.list !== 'function')) {
     throw new TypeError('createSerialLogRpcHandler catalog must provide a list function');
   }
@@ -661,6 +661,14 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
   const profileServiceOf = () => service?.sshProfileService ?? sshProfileService;
 
   return async function handleSerialLogRpc(endpoint, payload, signal, peer) {
+    // Scope is decided once, here, for every endpoint below. The caller names a
+    // DSH Session; the Host turns that into a project key from its own session
+    // store, so no endpoint has to trust a client-supplied key and no new
+    // endpoint can forget to apply one.
+    if (payload !== null && typeof payload === 'object' && typeof resolveCallerScope === 'function') {
+      const derived = resolveCallerScope(payload.dshSessionId);
+      if (typeof derived === 'string' && derived !== '') payload.projectKey = derived;
+    }
     switch (endpoint) {
       case 'ports/list': {
         if (catalog === undefined) return failure(LIST_FAILED, 'No port catalog is available');

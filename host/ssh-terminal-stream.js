@@ -109,6 +109,7 @@ export function registerSshTerminalStream({
   service,
   WebSocketServer,
   maxBufferedBytes,
+  resolveCallerScope = null,
   statsIntervalMs,
   maxFrameBytes,
   now,
@@ -161,9 +162,14 @@ export function registerSshTerminalStream({
 
     let sessionId = null;
     let screen = false;
+    let projectKey = null;
     try {
       const params = new URL(request.url ?? '/', 'http://localhost').searchParams;
       sessionId = params.get('sessionId');
+      const derived = typeof resolveCallerScope === 'function'
+        ? resolveCallerScope(params.get('dshSessionId'))
+        : null;
+      projectKey = typeof derived === 'string' && derived !== '' ? derived : params.get('projectKey');
       // Upgraded clients ask for the serialized screen and skip raw replay.
       // Old clients omit the flag and keep the pre-0022 replay behaviour.
       screen = params.get('screen') === '1' || params.get('snapshot') === '1';
@@ -305,7 +311,7 @@ export function registerSshTerminalStream({
               return;
             }
             sendJson(ws, frame);
-          }, { screen });
+          }, { screen, projectKey });
         } catch {
           closeWithoutSession(ws);
           cleanup();

@@ -580,7 +580,9 @@ export class SerialLogService {
    * @returns {() => void}
    */
   subscribeTerminal(sessionId, listener, options = {}) {
-    const session = this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL);
+    // A stream is a read: the same scope that hides a session from the list must
+    // keep its output from being streamed to a caller who guessed the id.
+    const session = this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL, { scope: options.projectKey });
     if (session === null
       || typeof session.subscribeOutput !== 'function') {
       throw new SshTerminalError('session/not-found', `No active SSH terminal session ${sessionId}`);

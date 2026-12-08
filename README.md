@@ -11,7 +11,9 @@
 
 dsh-pane（中文名「明窗」——一块透明的玻璃，设备在动，你看得见）是 DeepSeek Harness（DSH）的串口 / SSH 工作台插件。它把 Agent 对串口与 SSH 的调用收口到同一组会话里：人和 AI 看到的是同一条字节流、同一个终端、同一份记录。人不用事后翻日志，AI 也不用另开一条连接。
 
-![dsh-pane 面板](docs/preview.png)
+![Agent 与人工输入配色](docs/input-colors.png)
+
+Agent 输入（紫色）与人工输入（琥珀色）在同一个终端里一眼可分。
 
 ## 它解决什么
 
@@ -31,10 +33,6 @@ dsh-pane（中文名「明窗」——一块透明的玻璃，设备在动，你
 - ESP-IDF 日志解析：`I/W/E/D/V (time) TAG: message`；原始 / 解析双视图，级别、TAG、include/exclude、搜索组合过滤。
 - 有界缓冲：默认 100,000 行 / 32 MiB，超出丢最旧行并计数；实时字节/行速率、丢弃行数。
 - 深浅色跟随 DSH 主题；中英文界面；快捷键 `Ctrl/Cmd+K` 搜索、`Ctrl/Cmd+Shift+P` 暂停/继续、`Ctrl/Cmd+Shift+L` 清空、`Ctrl/Cmd+S` 保存、`Ctrl/Cmd+Enter` 连接/断开。
-
-Agent 输入（紫色）与人工输入（琥珀色）在同一个终端里一眼可分：
-
-![Agent 与人工输入配色](docs/input-colors.png)
 
 ### 历史（Pane Trace）：复盘
 

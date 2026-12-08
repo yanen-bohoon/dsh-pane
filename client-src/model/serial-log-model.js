@@ -261,7 +261,7 @@ export class SerialLogModel {
         let result = null;
         if (this.#listSessions !== null) {
           try {
-            result = await Promise.resolve().then(() => this.#listSessions(controller.signal));
+            result = await Promise.resolve().then(() => this.#listSessions({ projectKey: this.#scopeKey() }, controller.signal));
           } catch (error) {
             result = { ok: false, error: errorFromThrow(error) };
           }
@@ -340,12 +340,24 @@ export class SerialLogModel {
     this.#publish();
   };
 
+  /**
+   * The panel's project. The Host's `session/list` filters by it, so a change
+   * has to re-list: `#reconcileSessions` then drops every record the Host no
+   * longer reports for the new scope, which is what stops the previous
+   * project's sessions from lingering in the rail and tab strip.
+   */
   setProjectKey = (projectKey) => {
     if (this.#disposed) return;
     const next = typeof projectKey === 'string' && projectKey.trim() !== '' ? projectKey.trim() : null;
     if (next === this.#projectKey) return;
     this.#projectKey = next;
     this.#sshProfileModel.setProjectKey(next);
+    // A list already in flight was asked with the old scope; drop it rather
+    // than letting its answer reconcile against the new one.
+    this.#listController?.abort();
+    this.#listController = null;
+    this.#listRequest = null;
+    void this.refreshSessions();
     this.#publish();
   };
 

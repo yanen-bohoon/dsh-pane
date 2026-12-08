@@ -23,6 +23,7 @@ function createModel(overrides = {}) {
       lastUpdated: null,
     }),
     subscribe: () => () => {},
+    refresh: () => {},
   };
   return new SerialLogModel({
     portModel,
@@ -122,6 +123,45 @@ test('SerialLogModel: the history browser hides rows that could never render', (
 
   const keys = model.getSnapshot().historyBrowser.entries.map((entry) => entry.key).sort();
   assert.deepEqual(keys, ['serial:with-lines', 'ssh:has-record']);
+
+  model.dispose();
+});
+
+test('SerialLogModel: session/list carries the resolved project key', async () => {
+  const calls = [];
+  const model = createModel({
+    projectKey: 'C:/work/a',
+    listSessions: async (request) => {
+      calls.push(request);
+      return { ok: true, value: { sessions: [] } };
+    },
+  });
+
+  await model.refreshSessions();
+  assert.deepEqual(calls[0], { projectKey: 'C:/work/a' });
+
+  model.dispose();
+});
+
+test('SerialLogModel: switching project drops sessions the Host no longer reports', async () => {
+  let sessions = [{
+    id: 's1', transport: 'serial', path: 'COM18', state: 'connected', baudRate: 115200, projectKey: 'C:/work/a',
+  }];
+  const model = createModel({
+    projectKey: 'C:/work/a',
+    listSessions: async () => ({ ok: true, value: { sessions } }),
+  });
+
+  await model.refreshSessions();
+  assert.deepEqual(model.getSnapshot().sessions.map((session) => session.id), ['s1']);
+
+  // The Host now answers for another workspace, so the old record is gone.
+  sessions = [];
+  model.setProjectKey('C:/work/b');
+  await new Promise((resolve) => { setTimeout(resolve, 0); });
+
+  assert.deepEqual(model.getSnapshot().sessions, []);
+  assert.deepEqual(model.getSnapshot().tabs, []);
 
   model.dispose();
 });

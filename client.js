@@ -1255,6 +1255,8 @@ window.__ModuleLoader__.load({
       selectedText: () => '',
       copySelectedText: () => '',
       copyText: () => '',
+      setProjectKey: () => {},
+      toggleHistoryHex: () => {},
       attachSession: () => false,
       getCurrentSession: () => Promise.resolve(null),
       pollCurrentSession: () => Promise.resolve(null),
@@ -1409,6 +1411,8 @@ window.__ModuleLoader__.load({
       getSettingsDraft: () => SETTINGS_DEFAULTS,
       updateSettingsDraft: () => {},
       saveSettings: () => ({ ok: false, error: { code: 'serialLog/no-model', message: 'settings unavailable' } }),
+      setProjectKey: () => {},
+      toggleHistoryHex: () => {},
       attachSession: () => false,
       getCurrentSession: () => Promise.resolve(null),
       dispose: () => {},
@@ -3575,7 +3579,7 @@ window.__ModuleLoader__.load({
             let result = null;
             if (this.#listSessions !== null) {
               try {
-                result = await Promise.resolve().then(() => this.#listSessions(controller.signal));
+                result = await Promise.resolve().then(() => this.#listSessions({ projectKey: this.#scopeKey() }, controller.signal));
               } catch (error) {
                 result = { ok: false, error: errorFromThrow(error) };
               }
@@ -3654,12 +3658,24 @@ window.__ModuleLoader__.load({
         this.#publish();
       };
 
+      /**
+       * The panel's project. The Host's `session/list` filters by it, so a change
+       * has to re-list: `#reconcileSessions` then drops every record the Host no
+       * longer reports for the new scope, which is what stops the previous
+       * project's sessions from lingering in the rail and tab strip.
+       */
       setProjectKey = (projectKey) => {
         if (this.#disposed) return;
         const next = typeof projectKey === 'string' && projectKey.trim() !== '' ? projectKey.trim() : null;
         if (next === this.#projectKey) return;
         this.#projectKey = next;
         this.#sshProfileModel.setProjectKey(next);
+        // A list already in flight was asked with the old scope; drop it rather
+        // than letting its answer reconcile against the new one.
+        this.#listController?.abort();
+        this.#listController = null;
+        this.#listRequest = null;
+        void this.refreshSessions();
         this.#publish();
       };
 
@@ -14000,6 +14016,22 @@ window.__ModuleLoader__.load({
         : null;
       const portSnapshot = useSync !== null ? useSync(portModel.subscribe, portModel.getSnapshot) : portModel.getSnapshot();
       const logSnapshot = useSync !== null ? useSync(logModel.subscribe, logModel.getSnapshot) : logModel.getSnapshot();
+      // The project is the Session's working directory: DSH identifies a Workspace
+      // by its path, and the Host scopes every session lookup by the same value.
+      // Slot props carry the Session store, so no import is needed.
+      const useSessions = props && typeof props.useSessions === 'function' ? props.useSessions : null;
+      const panelSessionId = props && typeof props.sessionId === 'string' ? props.sessionId : '';
+      const workspaceCwd = useSessions !== null
+        ? useSessions(sessions => (sessions && sessions.byId ? (sessions.byId[panelSessionId] || {}).cwd : undefined))
+        : undefined;
+      useEffectSafe(() => {
+        // Only a known workspace changes the scope. The `main` slot carries no
+        // Session, and letting its undefined cwd reset the key would undo what the
+        // sidebar occurrence just set on the shared model.
+        if (typeof workspaceCwd !== 'string' || workspaceCwd === '') return undefined;
+        logModel.setProjectKey(workspaceCwd);
+        return undefined;
+      }, [workspaceCwd, logModel]);
       const logRefs = useRefSafe(null);
       const cliRefs = useRefSafe(null);
       const composerRefs = useRefSafe(null);
@@ -14141,7 +14173,7 @@ window.__ModuleLoader__.load({
           settingsStore,
           historyStore,
           projectKey,
-          listSessions: signal => ctx.connection.rpc.call('/api', 'serialLog/session/list', {}, signal),
+          listSessions: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/list', request, signal),
           getCurrentSession: signal => ctx.connection.rpc.call('/api', 'serialLog/session/current', {}, signal),
           openSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/open', request, signal),
           sshTerminalOpen: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/open', request, signal),

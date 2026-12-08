@@ -126,7 +126,7 @@ async function main() {
   const endpoint = readEndpoint();
 
   if (command === 'status') {
-    const { body } = await rpc(endpoint, { action: 'status' });
+    const { body } = await rpc(endpoint, { action: 'status', dshSessionId: flags['dsh-session'] });
     console.log(JSON.stringify(body));
     return body.ok === true ? 0 : 1;
   }

@@ -72,7 +72,7 @@ export function apply(ctx) {
   service.setSshProfileService(sshProfileService);
 
   const flashTool = createSerialFlashTool({ service });
-  const cliBridge = createSerialCliBridge({ service, flashTool });
+  const cliBridge = createSerialCliBridge({ service, flashTool, resolveCallerScope });
 
   const resolveCallerScope = createCallerScopeResolver({ sessions: ctx.sessions });
   const handler = createSerialLogRpcHandler({ catalog, service, sshProfileService, resolveCallerScope });

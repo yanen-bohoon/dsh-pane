@@ -71,6 +71,7 @@ function readBody(request) {
 export function createSerialCliBridge({
   service,
   flashTool = null,
+  resolveCallerScope = null,
   host = '127.0.0.1',
   port = 0,
   token = randomUUID(),
@@ -125,7 +126,19 @@ export function createSerialCliBridge({
     try {
       if (action === 'status') {
         const sessions = typeof service.listSessions === 'function' ? service.listSessions() : [];
-        return { ok: true, action, sessions };
+        // `--dsh-session` reports what the Host resolved that caller to, which is
+        // the only way to see the derivation from outside the Host process.
+        const dshSessionId = typeof payload.dshSessionId === 'string' ? payload.dshSessionId : '';
+        if (dshSessionId === '' || typeof resolveCallerScope !== 'function') {
+          return { ok: true, action, sessions };
+        }
+        return {
+          ok: true,
+          action,
+          sessions,
+          dshSessionId,
+          resolvedProjectKey: resolveCallerScope(dshSessionId),
+        };
       }
       if (action === 'open') {
         if (typeof service.open !== 'function') return failure('session/unavailable', 'serial service cannot open');

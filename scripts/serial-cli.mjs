@@ -141,6 +141,21 @@ async function main() {
     console.log(JSON.stringify(body));
     return body.ok === true ? 0 : 1;
   }
+  if (command === 'ssh-open') {
+    const { body } = await rpc(endpoint, {
+      action: 'ssh-open',
+      host: flags.host,
+      user: flags.user,
+      port: flags.port === undefined ? undefined : Number(flags.port),
+      identityFile: flags['identity-file'],
+      password: flags.password,
+      profileId: flags.profile,
+      dshSessionId: flags['dsh-session'],
+      projectKey: flags['project-key'],
+    });
+    console.log(JSON.stringify(body));
+    return body.ok === true ? 0 : 1;
+  }
   if (command === 'close') {
     const { body } = await rpc(endpoint, { action: 'close', sessionId: flags.session });
     console.log(JSON.stringify(body));

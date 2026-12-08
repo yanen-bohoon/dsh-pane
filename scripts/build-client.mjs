@@ -132,6 +132,10 @@ export const CLIENT_REGIONS = Object.freeze([
     file: 'host/terminal-keys.js',
   }),
   Object.freeze({
+    id: 'host/project-scope',
+    file: 'host/project-scope.js',
+  }),
+  Object.freeze({
     id: 'model/card-layout-state',
     file: 'client-src/model/card-layout-state.js',
   }),

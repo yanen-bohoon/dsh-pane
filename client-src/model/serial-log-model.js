@@ -1,4 +1,5 @@
 import { normalizeLevel, parseEspLogLine, ESP_LEVELS } from '../../host/esp-log.js';
+import { scopeAllows } from '../../host/project-scope.js';
 import { textValue } from '../lib/values.js';
 import { normalizeError, errorFromResult, errorFromThrow, normalizePorts } from '../lib/errors.js';
 import { errorMessage, defaultSshDraftStorage } from '../lib/settings-helpers.js';
@@ -173,6 +174,13 @@ export class SerialLogModel {
       entries: () => this.#historyBrowserEntries(),
       fetchArchive: this.#terminalArchive,
       onChange: () => this.#publish(),
+      // The Host reported the record gone, so the row goes too instead of
+      // sitting there opening onto "record not found" forever.
+      onMissing: (key) => {
+        if (this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
+          this.#historyStore.remove(key);
+        }
+      },
     });
     this.#historyStore = options.historyStore ?? new SerialLogHistoryStore(null);
     if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
@@ -421,16 +429,31 @@ export class SerialLogModel {
       : `serial:${record.id || record.stableId || record.path}`;
   }
 
+  /**
+   * Project isolation is a hard rule, not a preference: a session recorded in
+   * another project must never be listed, opened or reused here. Both sides are
+   * resolved through the Host's `project-scope` so an absent key lands in the
+   * default project instead of matching everything.
+   */
   #scopeAllows(entry) {
     if (entry === null || typeof entry !== 'object') return false;
-    if ((this.#settings.sessionScope ?? 'all') !== 'project') return true;
-    if (this.#projectKey === null && this.#dshSessionId === null) return true;
-    return (this.#projectKey !== null && entry.projectKey !== '' && entry.projectKey === this.#projectKey)
-      || (this.#dshSessionId !== null && entry.dshSessionId !== '' && entry.dshSessionId === this.#dshSessionId);
+    return scopeAllows(entry.projectKey, this.#projectKey);
   }
 
   #visibleHistory() {
     return this.#historyEntries().filter(entry => this.#scopeAllows(entry));
+  }
+
+  /**
+   * An entry that can never produce a detail pane does not belong in the
+   * history list. This gate is deliberately on the browser projection, not on
+   * `#visibleHistory()`: the rail's reusable-device list reads the same
+   * records and must keep a device the moment it is seen, whether or not the
+   * session ever produced output.
+   */
+  #historyIsDisplayable(entry) {
+    if (entry.transport === 'ssh' && entry.terminal === true) return entry.lastSessionId !== '';
+    return Array.isArray(entry.lines) && entry.lines.length > 0;
   }
 
   #visibleArchivedHistory() {
@@ -440,8 +463,9 @@ export class SerialLogModel {
   /** History browser shows closed sessions only; a live session is not history. */
   #historyBrowserEntries() {
     return this.#visibleHistory().filter(entry =>
-      entry.archivedAt !== null
-      || (entry.lastSessionId !== '' && !this.#sessions.has(entry.lastSessionId)));
+      this.#historyIsDisplayable(entry)
+      && (entry.archivedAt !== null
+        || (entry.lastSessionId !== '' && !this.#sessions.has(entry.lastSessionId))));
   }
 
   #reusableDevices() {
@@ -3616,7 +3640,6 @@ toggleSession = (cardId) => {
       defaultRawMode: booleanValue(draft.defaultRawMode),
       showTimestamps: booleanValue(draft.showTimestamps),
       showLevel: booleanValue(draft.showLevel),
-      sessionScope: draft.sessionScope === 'project' ? 'project' : 'all',
       sendMode: draft.sendMode === 'cli' ? 'cli' : 'composer',
     };
     const result = typeof this.#settingsStore.save === 'function'

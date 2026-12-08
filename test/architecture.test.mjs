@@ -39,7 +39,7 @@ const L0_MODULES = Object.freeze([
  * module the Client reaches into: the build inlines it into `client.js`, so the
  * import is stripped exactly like a `client-src` one.
  */
-const SHARED_KERNEL = Object.freeze(['host/esp-log.js', 'host/terminal-keys.js']);
+const SHARED_KERNEL = Object.freeze(['host/esp-log.js', 'host/terminal-keys.js', 'host/project-scope.js']);
 
 const toPosix = (value) => value.split(path.sep).join('/');
 const relOf = (absolute) => toPosix(path.relative(ROOT, absolute));

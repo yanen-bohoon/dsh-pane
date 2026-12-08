@@ -12,6 +12,7 @@ export class HistoryBrowserModel {
   #entries;
   #fetchArchive;
   #onChange;
+  #onMissing;
   #disposed = false;
   #open = false;
   #selectedKey = null;
@@ -20,10 +21,11 @@ export class HistoryBrowserModel {
   #error = null;
   #archiveKey = null;
 
-  constructor({ entries = null, fetchArchive = null, onChange = null } = {}) {
+  constructor({ entries = null, fetchArchive = null, onChange = null, onMissing = null } = {}) {
     this.#entries = typeof entries === 'function' ? entries : () => [];
     this.#fetchArchive = typeof fetchArchive === 'function' ? fetchArchive : null;
     this.#onChange = typeof onChange === 'function' ? onChange : () => {};
+    this.#onMissing = typeof onMissing === 'function' ? onMissing : null;
   }
 
   get isOpen() {
@@ -130,6 +132,19 @@ export class HistoryBrowserModel {
     try {
       const result = await Promise.resolve(this.#fetchArchive({ sessionId }));
       if (this.#disposed || this.#selectedKey !== key) return;
+      // The Host knows when a record is gone rather than merely unreadable. Only
+      // that verdict prunes the entry; a transport failure must not delete
+      // someone's history.
+      if (result?.ok === false && result.error?.code === 'ssh/archive-not-found') {
+        this.#loading = false;
+        this.#archive = null;
+        this.#archiveKey = key;
+        this.#error = null;
+        this.#selectedKey = null;
+        this.#onMissing?.(key);
+        this.#onChange();
+        return;
+      }
       const archive = result?.value?.archive ?? result?.archive ?? null;
       this.#loading = false;
       this.#error = archive === null ? '没有找到这次会话的记录' : null;

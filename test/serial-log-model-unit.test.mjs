@@ -102,3 +102,46 @@ test('SerialLogModel: subscribe emits the current snapshot once and unsubscribes
   unsubscribe();
   model.dispose();
 });
+
+const LINE = Object.freeze({ text: 'boot', hostTime: null, source: null, kind: null });
+
+function seedHistory(items) {
+  const store = new SerialLogHistoryStore(createStorage());
+  for (const item of items) store.remember(item);
+  return store;
+}
+
+test('SerialLogModel: the history browser hides rows that could never render', () => {
+  const historyStore = seedHistory([
+    { key: 'serial:with-lines', transport: 'serial', path: 'COM7', archivedAt: 1, lines: [LINE] },
+    { key: 'serial:empty', transport: 'serial', path: 'COM8', archivedAt: 1, lines: [] },
+    { key: 'ssh:no-record', transport: 'ssh', terminal: true, host: 'h', user: 'u', port: 22, archivedAt: 1, lastSessionId: '', lines: [] },
+    { key: 'ssh:has-record', transport: 'ssh', terminal: true, host: 'h', user: 'u', port: 22, archivedAt: 1, lastSessionId: 's-9', lines: [] },
+  ]);
+  const model = createModel({ historyStore });
+
+  const keys = model.getSnapshot().historyBrowser.entries.map((entry) => entry.key).sort();
+  assert.deepEqual(keys, ['serial:with-lines', 'ssh:has-record']);
+
+  model.dispose();
+});
+
+test('SerialLogModel: history is scoped to the caller project, never to "all"', () => {
+  const historyStore = seedHistory([
+    { key: 'serial:a', transport: 'serial', path: 'COM7', projectKey: 'proj-a', archivedAt: 1, lines: [LINE] },
+    { key: 'serial:b', transport: 'serial', path: 'COM8', projectKey: 'proj-b', archivedAt: 1, lines: [LINE] },
+    { key: 'serial:unscoped', transport: 'serial', path: 'COM9', archivedAt: 1, lines: [LINE] },
+  ]);
+
+  const scoped = createModel({ historyStore, projectKey: 'proj-a' });
+  assert.deepEqual(scoped.getSnapshot().recentHistory.map((entry) => entry.key), ['serial:a']);
+  scoped.dispose();
+
+  const anonymous = createModel({ historyStore });
+  assert.deepEqual(
+    anonymous.getSnapshot().recentHistory.map((entry) => entry.key),
+    ['serial:unscoped'],
+    'an agent that names no project gets the default project, not every project',
+  );
+  anonymous.dispose();
+});

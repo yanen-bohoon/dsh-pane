@@ -112,3 +112,36 @@ test('HistoryBrowserModel: a failed archive fetch becomes a readable error, not 
   assert.equal(snapshot.archive, null);
   assert.equal(typeof snapshot.error, 'string');
 });
+
+test('HistoryBrowserModel: the Host saying "record gone" prunes the entry', async () => {
+  const missing = [];
+  const model = new HistoryBrowserModel({
+    entries: () => [entry('a')],
+    fetchArchive: async () => ({ ok: false, error: { code: 'ssh/archive-not-found', message: 'gone' } }),
+    onMissing: (key) => missing.push(key),
+  });
+
+  model.open();
+  await Promise.resolve();
+  await Promise.resolve();
+
+  assert.deepEqual(missing, ['a']);
+  assert.equal(model.getSnapshot().historyBrowser.selectedKey, null);
+  assert.equal(model.getSnapshot().historyBrowser.error, null, 'a pruned entry is not an error to show');
+});
+
+test('HistoryBrowserModel: a transport failure keeps the entry', async () => {
+  const missing = [];
+  const model = new HistoryBrowserModel({
+    entries: () => [entry('a')],
+    fetchArchive: async () => ({ ok: false, error: { code: 'ssh/archive-failed', message: 'io' } }),
+    onMissing: (key) => missing.push(key),
+  });
+
+  model.open();
+  await Promise.resolve();
+  await Promise.resolve();
+
+  assert.deepEqual(missing, [], 'a flaky RPC must not delete someone history');
+  assert.equal(typeof model.getSnapshot().historyBrowser.error, 'string');
+});

@@ -51,10 +51,6 @@ export function settingsFieldErrorReason(key, value) {
         case 'showTimestamps':
         case 'showLevel':
           return typeof value === 'boolean' ? null : 'must be a boolean';
-        case 'sessionScope':
-          return value === 'all' || value === 'project'
-            ? null
-            : "must be 'all' or 'project'";
         case 'sendMode':
           return value === 'composer' || value === 'cli'
             ? null

@@ -92,18 +92,6 @@ export function renderSettingsSheet(t, snapshot, logModel) {
             onChange: event => update({ showLevel: event.target.checked }),
           }),
         ),
-        h('div', { className: 'dsl-field' },
-          h('label', { htmlFor: 'dsl-settings-scope' }, t('sessionScope')),
-          h('select', {
-            id: 'dsl-settings-scope',
-            className: 'dsl-select',
-            value: draft.sessionScope === 'project' ? 'project' : 'all',
-            onChange: event => update({ sessionScope: event.target.value }),
-          },
-            h('option', { value: 'all' }, t('scopeAll')),
-            h('option', { value: 'project' }, t('scopeProject')),
-          ),
-        ),
         loadErrors.length === 0 ? null : h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, t('settingsLoadWarning', { count: loadErrors.length })),
         status.type === 'error'
           ? h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, `${t('settingsSaveFailed')} ${status.message ?? ''}`)

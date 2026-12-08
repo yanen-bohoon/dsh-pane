@@ -76,9 +76,11 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 | 通道 | 适用 | 一致性保证 | 例子 |
 |---|---|---|---|
 | **逐字块** | 必须字节级一致，不能被重排或缩进 | `scripts/sync-esp-log.mjs` 复制 + `test/esp-log-drift.test.mjs` 哈希比对 | `host/esp-log.js` → `client.js` 的 `@esp-log:generated` 块 |
-| **生成区** | 只需逻辑一致，可以被剥 `import`、剥 `export`、重缩进 | `scripts/build-client.mjs` 的 `REGIONS` 登记 + seam guard | `client-src/**` 全部；`host/terminal-keys.js` |
+| **生成区** | 只需逻辑一致，可以被剥 `import`、剥 `export`、重缩进 | `scripts/build-client.mjs` 的 `REGIONS` 登记 + seam guard | `client-src/**` 全部；`host/terminal-keys.js`；`host/project-scope.js` |
 
 选哪条：**有漂移哈希测试用逐字块，否则用生成区。** 新增生成区必须同时改 `REGIONS` 和本文的清单。
+
+一个 L0 模块被两半同时使用时（`project-scope` 就是这样），它必须**注册成生成区**，否则 `renderRegion` 剥掉客户端的 `import` 之后符号在产物里不存在——测试会以 `X is not defined` 的形式告诉你漏了这一步。同时要加进 `test/architecture.test.mjs` 的 `SHARED_KERNEL`，否则 seam guard 会把客户端对 `host/` 的引用判为越界。
 
 ### 加载器边界
 

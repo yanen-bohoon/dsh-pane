@@ -1,6 +1,85 @@
 window.__ModuleLoader__.load({
   id: '@local/dsh-serial-log',
   factory(require) {
+    // @client-src:host/project-scope
+    /**
+     * One definition of "which project does this belong to".
+     *
+     * The SSH half is project-scoped: a profile, a session, an archive record and a
+     * host-key change all carry a project key, and a caller only sees records from
+     * its own scope. Before this module the rule was written three times — once as
+     * a strict validator in the profile store, once as a lenient resolver in the
+     * profile service — and the session registry had no rule at all, which is how a
+     * session opened in one project stayed visible from every other.
+     *
+     * This module owns the vocabulary. Callers keep their own error types: the
+     * profile store and the bootstrap service wrap `projectKeyProblem` in their own
+     * error, the profile service resolves with a fallback. All three used to carry
+     * their own copy of the rule — with three different sets of checks.
+     */
+
+    /** Everything that did not declare a project lands here, never in "all". */
+    const DEFAULT_PROJECT_KEY = 'io-workbench-default';
+
+    const MAX_PROJECT_KEY_LENGTH = 512;
+
+    /**
+     * A project key becomes an object key in the persisted profile document, so
+     * these are refused rather than escaped.
+     */
+    const RESERVED_PROJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+    /**
+     * Why `value` is not a usable project key, or null when it is.
+     *
+     * @param {unknown} value
+     * @returns {string | null}
+     */
+    function projectKeyProblem(value) {
+      if (typeof value !== 'string') return 'projectKey must be a non-empty string';
+      const trimmed = value.trim();
+      if (trimmed.length === 0) return 'projectKey must be a non-empty string';
+      if (trimmed.length > MAX_PROJECT_KEY_LENGTH) return 'projectKey is too long';
+      if (RESERVED_PROJECT_KEYS.has(trimmed)) return 'projectKey is not allowed';
+      return null;
+    }
+
+    /**
+     * The scope a caller acts in. An absent or empty key is *not* "all projects":
+     * it falls back to the default project, so omitting the key can never widen
+     * what the caller sees.
+     *
+     * @param {unknown} value
+     * @param {string} [fallback]
+     * @returns {string}
+     */
+    function resolveProjectKey(value, fallback = DEFAULT_PROJECT_KEY) {
+      // Absent means "this caller did not say", which is the default project.
+      // A wrong *type* is a bug, not an absence: silently defaulting it would
+      // change the caller's scope without telling anyone.
+      if (value !== undefined && value !== null && typeof value !== 'string') {
+        throw new TypeError('projectKey must be a non-empty string');
+      }
+      const source = typeof value === 'string' && value.trim().length > 0 ? value : fallback;
+      const problem = projectKeyProblem(source);
+      if (problem !== null) throw new TypeError(problem);
+      return source.trim();
+    }
+
+    /**
+     * Does a record scoped to `entryScope` belong to a caller in `callerScope`?
+     *
+     * Both sides resolve first, so a record stored without a key and a caller
+     * without a key meet in the default project instead of matching everything.
+     *
+     * @param {unknown} entryScope
+     * @param {unknown} callerScope
+     * @returns {boolean}
+     */
+    function scopeAllows(entryScope, callerScope) {
+      return resolveProjectKey(entryScope) === resolveProjectKey(callerScope);
+    }
+    // @client-src:end
     // @client-src:lib/i18n
     // Locale dictionaries for the IO Workbench Client.
     //
@@ -159,9 +238,6 @@ window.__ModuleLoader__.load({
       noArchivedSessions: '暂无已归档会话',
       newSession: '新建会话',
       newSessionShort: '新建',
-      sessionScope: '会话范围',
-      scopeAll: '全部',
-      scopeProject: '当前项目',
       originAi: 'Agent',
       originHuman: 'Human',
       originUnknown: 'External',
@@ -560,9 +636,6 @@ window.__ModuleLoader__.load({
       noArchivedSessions: 'No archived sessions',
       newSession: 'New session',
       newSessionShort: 'New',
-      sessionScope: 'Session scope',
-      scopeAll: 'All',
-      scopeProject: 'Current project',
       originAi: 'Agent',
       originHuman: 'Human',
       originUnknown: 'External',
@@ -964,7 +1037,6 @@ window.__ModuleLoader__.load({
           defaultRawMode: false,
           showTimestamps: false,
           showLevel: false,
-          sessionScope: 'all',
           sendMode: 'composer',
           lastPortStableId: null,
           lastBaudRate: null,
@@ -978,7 +1050,6 @@ window.__ModuleLoader__.load({
           'defaultRawMode',
           'showTimestamps',
           'showLevel',
-          'sessionScope',
           'sendMode',
           'lastPortStableId',
           'lastBaudRate',
@@ -1830,10 +1901,6 @@ window.__ModuleLoader__.load({
             case 'showTimestamps':
             case 'showLevel':
               return typeof value === 'boolean' ? null : 'must be a boolean';
-            case 'sessionScope':
-              return value === 'all' || value === 'project'
-                ? null
-                : "must be 'all' or 'project'";
             case 'sendMode':
               return value === 'composer' || value === 'cli'
                 ? null
@@ -2966,6 +3033,7 @@ window.__ModuleLoader__.load({
       #entries;
       #fetchArchive;
       #onChange;
+      #onMissing;
       #disposed = false;
       #open = false;
       #selectedKey = null;
@@ -2974,10 +3042,11 @@ window.__ModuleLoader__.load({
       #error = null;
       #archiveKey = null;
 
-      constructor({ entries = null, fetchArchive = null, onChange = null } = {}) {
+      constructor({ entries = null, fetchArchive = null, onChange = null, onMissing = null } = {}) {
         this.#entries = typeof entries === 'function' ? entries : () => [];
         this.#fetchArchive = typeof fetchArchive === 'function' ? fetchArchive : null;
         this.#onChange = typeof onChange === 'function' ? onChange : () => {};
+        this.#onMissing = typeof onMissing === 'function' ? onMissing : null;
       }
 
       get isOpen() {
@@ -3084,6 +3153,19 @@ window.__ModuleLoader__.load({
         try {
           const result = await Promise.resolve(this.#fetchArchive({ sessionId }));
           if (this.#disposed || this.#selectedKey !== key) return;
+          // The Host knows when a record is gone rather than merely unreadable. Only
+          // that verdict prunes the entry; a transport failure must not delete
+          // someone's history.
+          if (result?.ok === false && result.error?.code === 'ssh/archive-not-found') {
+            this.#loading = false;
+            this.#archive = null;
+            this.#archiveKey = key;
+            this.#error = null;
+            this.#selectedKey = null;
+            this.#onMissing?.(key);
+            this.#onChange();
+            return;
+          }
           const archive = result?.value?.archive ?? result?.archive ?? null;
           this.#loading = false;
           this.#error = archive === null ? '没有找到这次会话的记录' : null;
@@ -3381,6 +3463,13 @@ window.__ModuleLoader__.load({
           entries: () => this.#historyBrowserEntries(),
           fetchArchive: this.#terminalArchive,
           onChange: () => this.#publish(),
+          // The Host reported the record gone, so the row goes too instead of
+          // sitting there opening onto "record not found" forever.
+          onMissing: (key) => {
+            if (this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
+              this.#historyStore.remove(key);
+            }
+          },
         });
         this.#historyStore = options.historyStore ?? new SerialLogHistoryStore(null);
         if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
@@ -3629,16 +3718,31 @@ window.__ModuleLoader__.load({
           : `serial:${record.id || record.stableId || record.path}`;
       }
 
+      /**
+       * Project isolation is a hard rule, not a preference: a session recorded in
+       * another project must never be listed, opened or reused here. Both sides are
+       * resolved through the Host's `project-scope` so an absent key lands in the
+       * default project instead of matching everything.
+       */
       #scopeAllows(entry) {
         if (entry === null || typeof entry !== 'object') return false;
-        if ((this.#settings.sessionScope ?? 'all') !== 'project') return true;
-        if (this.#projectKey === null && this.#dshSessionId === null) return true;
-        return (this.#projectKey !== null && entry.projectKey !== '' && entry.projectKey === this.#projectKey)
-          || (this.#dshSessionId !== null && entry.dshSessionId !== '' && entry.dshSessionId === this.#dshSessionId);
+        return scopeAllows(entry.projectKey, this.#projectKey);
       }
 
       #visibleHistory() {
         return this.#historyEntries().filter(entry => this.#scopeAllows(entry));
+      }
+
+      /**
+       * An entry that can never produce a detail pane does not belong in the
+       * history list. This gate is deliberately on the browser projection, not on
+       * `#visibleHistory()`: the rail's reusable-device list reads the same
+       * records and must keep a device the moment it is seen, whether or not the
+       * session ever produced output.
+       */
+      #historyIsDisplayable(entry) {
+        if (entry.transport === 'ssh' && entry.terminal === true) return entry.lastSessionId !== '';
+        return Array.isArray(entry.lines) && entry.lines.length > 0;
       }
 
       #visibleArchivedHistory() {
@@ -3648,8 +3752,9 @@ window.__ModuleLoader__.load({
       /** History browser shows closed sessions only; a live session is not history. */
       #historyBrowserEntries() {
         return this.#visibleHistory().filter(entry =>
-          entry.archivedAt !== null
-          || (entry.lastSessionId !== '' && !this.#sessions.has(entry.lastSessionId)));
+          this.#historyIsDisplayable(entry)
+          && (entry.archivedAt !== null
+            || (entry.lastSessionId !== '' && !this.#sessions.has(entry.lastSessionId))));
       }
 
       #reusableDevices() {
@@ -6824,7 +6929,6 @@ window.__ModuleLoader__.load({
           defaultRawMode: booleanValue(draft.defaultRawMode),
           showTimestamps: booleanValue(draft.showTimestamps),
           showLevel: booleanValue(draft.showLevel),
-          sessionScope: draft.sessionScope === 'project' ? 'project' : 'all',
           sendMode: draft.sendMode === 'cli' ? 'cli' : 'composer',
         };
         const result = typeof this.#settingsStore.save === 'function'
@@ -11957,18 +12061,6 @@ window.__ModuleLoader__.load({
                 checked: draft.showLevel === true,
                 onChange: event => update({ showLevel: event.target.checked }),
               }),
-            ),
-            h('div', { className: 'dsl-field' },
-              h('label', { htmlFor: 'dsl-settings-scope' }, t('sessionScope')),
-              h('select', {
-                id: 'dsl-settings-scope',
-                className: 'dsl-select',
-                value: draft.sessionScope === 'project' ? 'project' : 'all',
-                onChange: event => update({ sessionScope: event.target.value }),
-              },
-                h('option', { value: 'all' }, t('scopeAll')),
-                h('option', { value: 'project' }, t('scopeProject')),
-              ),
             ),
             loadErrors.length === 0 ? null : h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, t('settingsLoadWarning', { count: loadErrors.length })),
             status.type === 'error'

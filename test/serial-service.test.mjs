@@ -646,11 +646,12 @@ test('SerialLogService: stableId resolves the current path through the catalog',
   assert.equal(await session.options.resolvePort(), null);
 });
 
-class FakeSshSession {
+class FakeSshTerminalSession {
   constructor(options, events = []) {
     this.options = options;
     this.events = events;
     this.transport = 'ssh';
+    this.terminal = true;
     this.state = 'disconnected';
     this.closed = false;
     this.opened = false;
@@ -662,6 +663,7 @@ class FakeSshSession {
     return {
       id: this.options.id,
       transport: 'ssh',
+      terminal: true,
       host: this.options.host,
       user: this.options.user,
       port: this.options.port,
@@ -702,29 +704,30 @@ class FakeSshSession {
   }
 }
 
-test('SerialLogService: openSsh stores SSH sessions without replacing the active serial session', async () => {
+test('SerialLogService: openSshTerminal stores SSH sessions without replacing the active serial session', async () => {
   const events = [];
   const service = new SerialLogService({
     createSession: (options) => new FakeSession(options, events),
-    createSshSession: (options) => new FakeSshSession(options, events),
+    createSshTerminalSession: (options) => new FakeSshTerminalSession(options, events),
   });
 
   const serial = await service.open({ path: 'COM1', baudRate: 115200 });
-  const firstSsh = await service.openSsh({ host: 'example.com', user: 'alice' });
-  const secondSsh = await service.openSsh({ host: '10.0.0.2', user: 'bob', port: 2222 });
+  const firstSsh = await service.openSshTerminal({ host: 'example.com', user: 'alice' });
+  const secondSsh = await service.openSshTerminal({ host: '10.0.0.2', user: 'bob', port: 2222 });
 
   assert.equal(firstSsh.getInfo().id, 'ssh-1');
   assert.equal(secondSsh.getInfo().id, 'ssh-2');
-  assert.equal(service.getSshSession('ssh-1'), firstSsh);
-  assert.equal(service.getSshSession('ssh-2'), secondSsh);
-  assert.equal(service.getSshSession(serial.getInfo().id), null);
+  assert.equal(service.getSshTerminalSession('ssh-1'), firstSsh);
+  assert.equal(service.getSshTerminalSession('ssh-2'), secondSsh);
+  assert.equal(service.getSshTerminalSession(serial.getInfo().id), null);
   assert.equal(service.getSession('ssh-2'), secondSsh);
-  assert.equal(service.getActiveSshSession(), secondSsh);
+  assert.equal(service.getActiveSshTerminalSession(), secondSsh);
   assert.equal(service.getActiveSession(), serial, 'the latest serial session stays active for serial tools');
   assert.equal(service.listSessions()[0].transport, undefined, 'serial entries keep their existing shape');
   assert.deepEqual(service.listSessions()[1], {
     id: 'ssh-1',
     transport: 'ssh',
+    terminal: true,
     host: 'example.com',
     user: 'alice',
     port: 22,
@@ -734,6 +737,7 @@ test('SerialLogService: openSsh stores SSH sessions without replacing the active
   assert.deepEqual(service.listSessions()[2], {
     id: 'ssh-2',
     transport: 'ssh',
+    terminal: true,
     host: '10.0.0.2',
     user: 'bob',
     port: 2222,
@@ -744,7 +748,7 @@ test('SerialLogService: openSsh stores SSH sessions without replacing the active
   assert.equal(await service.close(secondSsh.getInfo().id), true);
   assert.equal(secondSsh.closed, true);
   assert.equal(service.getActiveSession(), serial);
-  assert.equal(service.getActiveSshSession(), firstSsh);
+  assert.equal(service.getActiveSshTerminalSession(), firstSsh);
 
   await service.dispose();
   assert.equal(serial.closed, true);
@@ -754,9 +758,9 @@ test('SerialLogService: openSsh stores SSH sessions without replacing the active
 test('SerialLogService: SSH subscriptions and writes reuse the per-session API', async () => {
   const service = new SerialLogService({
     createSession: (options) => new FakeSession(options, []),
-    createSshSession: (options) => new FakeSshSession(options, []),
+    createSshTerminalSession: (options) => new FakeSshTerminalSession(options, []),
   });
-  const ssh = await service.openSsh({ host: 'h', user: 'u' });
+  const ssh = await service.openSshTerminal({ host: 'h', user: 'u' });
   const id = ssh.getInfo().id;
 
   const frames = [];
@@ -772,73 +776,6 @@ test('SerialLogService: SSH subscriptions and writes reuse the per-session API',
   await assert.rejects(service.write('missing', 'x'), (error) => error.code === 'session/not-found');
   assert.throws(() => service.subscribe('missing', () => {}), (error) => error.code === 'session/not-found');
   await service.dispose();
-});
-
-test('SerialLogService: openSsh applies defaults, forwards limits, and rejects invalid options', async () => {
-  let sessionOptions = null;
-  const service = new SerialLogService({
-    createSession: (options) => new FakeSession(options, []),
-    createSshSession: (options) => {
-      sessionOptions = options;
-      return new FakeSshSession(options);
-    },
-  });
-
-  await service.openSsh({
-    host: ' h ',
-    user: ' u ',
-    identityFile: 'C:\\keys\\id',
-    password: 'secret',
-    maxLines: 500,
-    maxBytes: 65536,
-  });
-  assert.deepEqual(sessionOptions, {
-    id: 'ssh-1',
-    host: 'h',
-    user: 'u',
-    port: 22,
-    connectTimeoutMs: 10000,
-    cols: 120,
-    rows: 30,
-    identityFile: 'C:\\keys\\id',
-    password: 'secret',
-    maxLines: 500,
-    maxBytes: 65536,
-  });
-
-  await assert.rejects(service.openSsh({ host: '', user: 'u' }), (error) => {
-    assert.equal(error.code, 'ssh/validation-failed');
-    return true;
-  });
-  await assert.rejects(service.openSsh({ host: 'h', user: 'u', maxLines: 0 }), (error) => {
-    assert.equal(error.code, 'ssh/validation-failed');
-    return true;
-  });
-  await assert.rejects(service.openSsh(null), (error) => {
-    assert.equal(error.code, 'ssh/validation-failed');
-    return true;
-  });
-  assert.deepEqual(service.listSessions().map((session) => session.id), ['ssh-1']);
-});
-
-test('SerialLogService: a failed openSsh removes the session and rethrows its code', async () => {
-  const service = new SerialLogService({
-    createSession: (options) => new FakeSession(options, []),
-    createSshSession: (options) => ({
-      ...new FakeSshSession(options),
-      async open() {
-        throw Object.assign(new Error('Permission denied (publickey)'), { code: 'ssh/auth-failed' });
-      },
-    }),
-  });
-
-  await assert.rejects(service.openSsh({ host: 'h', user: 'u' }), (error) => {
-    assert.equal(error.code, 'ssh/auth-failed');
-    return true;
-  });
-  assert.equal(service.getSession('ssh-1'), null);
-  assert.equal(service.getActiveSshSession(), null);
-  assert.deepEqual(service.listSessions(), []);
 });
 
 test('SerialLogService: onLine forwards data frames only and onSessionEnd fires on close', async () => {

@@ -1015,7 +1015,7 @@ window.__ModuleLoader__.load({
       'device/stable-id-required': { title: 'errorStableIdTitle', body: 'errorStableIdBody', action: 'refresh' },
       'ssh/validation-failed': { title: 'sshInvalidTitle', body: 'sshInvalidBody', action: 'retry' },
       'serialLog/ssh-invalid': { title: 'sshInvalidTitle', body: 'sshInvalidBody', action: 'retry' },
-      'ssh/open-failed': { title: 'sshOpenFailedTitle', body: 'sshOpenFailedBody', action: 'retry' },
+      'ssh/terminal-open-failed': { title: 'sshOpenFailedTitle', body: 'sshOpenFailedBody', action: 'retry' },
       'serialLog/ssh-open-failed': { title: 'sshOpenFailedTitle', body: 'sshOpenFailedBody', action: 'retry' },
       'serialLog/ssh-unavailable': { title: 'sshUnavailableTitle', body: 'sshUnavailableBody', action: 'retry' },
       'ssh/auth-failed': { title: 'sshAuthFailedTitle', body: 'sshAuthFailedBody', action: 'retry' },
@@ -1494,10 +1494,6 @@ window.__ModuleLoader__.load({
         }
     // @client-src:end
 
-    // A Host that predates the terminal route answers an unknown endpoint or an
-    // unavailable method. Those are the only failures that should transparently
-    // fall back to the legacy line-log `ssh/open`; authentication and transport
-    // errors must surface unchanged.
     function normalizeSession(value) {
       if (value === null || typeof value !== 'object') return null;
       const id = textValue(value.id);
@@ -4391,7 +4387,7 @@ window.__ModuleLoader__.load({
             if (info === null || info.transport !== 'ssh') {
               const error = normalizeError({
                 code: 'serialLog/ssh-open-failed',
-                message: 'ssh/open returned an invalid session',
+                message: 'ssh/terminal/open returned an invalid session',
               }, 'serialLog/ssh-open-failed');
               this.#sshStatus = 'error';
               this.#sshError = error;

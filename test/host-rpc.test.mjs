@@ -674,11 +674,11 @@ test('session/current returns the active session info or null', async () => {
   assert.deepEqual(empty, { ok: true, value: { session: null } });
 });
 
-test('ssh/open validates and forwards normalized SSH options and returns the session', async () => {
+test('ssh/terminal/open validates and forwards normalized SSH options and returns the session', async () => {
   let openedOptions;
   const handler = createSerialLogRpcHandler({
     service: {
-      async openSsh(options) {
+      async openSshTerminal(options) {
         openedOptions = options;
         return {
           getInfo: () => ({
@@ -695,7 +695,7 @@ test('ssh/open validates and forwards normalized SSH options and returns the ses
     },
   });
 
-  const result = await handler('ssh/open', {
+  const result = await handler('ssh/terminal/open', {
     host: ' example.com ',
     user: ' alice ',
     port: 2222,
@@ -732,11 +732,11 @@ test('ssh/open validates and forwards normalized SSH options and returns the ses
   });
 });
 
-test('ssh/open rejects malformed hosts, users, ports, identity files, and limits', async () => {
+test('ssh/terminal/open rejects malformed hosts, users, ports, identity files, and limits', async () => {
   let called = false;
   const handler = createSerialLogRpcHandler({
     service: {
-      async openSsh() {
+      async openSshTerminal() {
         called = true;
         throw new Error('must not be called');
       },
@@ -765,73 +765,39 @@ test('ssh/open rejects malformed hosts, users, ports, identity files, and limits
   ];
 
   for (const payload of invalidPayloads) {
-    const result = await handler('ssh/open', payload, undefined, {});
+    const result = await handler('ssh/terminal/open', payload, undefined, {});
     assert.equal(result.ok, false, JSON.stringify(payload));
     assert.equal(result.error.code, 'ssh/validation-failed', JSON.stringify(payload));
   }
   assert.equal(called, false);
 });
 
-test('ssh/open passes through SSH error codes and reports unavailable or unknown failures', async () => {
+test('ssh/terminal/open passes through SSH error codes and reports unavailable or unknown failures', async () => {
   const authFailure = createSerialLogRpcHandler({
     service: {
-      async openSsh() {
+      async openSshTerminal() {
         throw Object.assign(new Error('Permission denied (publickey)'), { code: 'ssh/auth-failed' });
       },
     },
   });
-  const auth = await authFailure('ssh/open', { host: 'h', user: 'u' }, undefined, {});
+  const auth = await authFailure('ssh/terminal/open', { host: 'h', user: 'u' }, undefined, {});
   assert.equal(auth.ok, false);
   assert.equal(auth.error.code, 'ssh/auth-failed');
   assert.match(auth.error.message, /Permission denied/);
 
   const genericFailure = createSerialLogRpcHandler({
     service: {
-      async openSsh() {
+      async openSshTerminal() {
         throw new Error('spawn failed');
       },
     },
   });
-  const generic = await genericFailure('ssh/open', { host: 'h', user: 'u' }, undefined, {});
-  assert.equal(generic.error.code, 'ssh/open-failed');
+  const generic = await genericFailure('ssh/terminal/open', { host: 'h', user: 'u' }, undefined, {});
+  assert.equal(generic.error.code, 'ssh/terminal-open-failed');
 
   const noService = createSerialLogRpcHandler({ catalog: { list: async () => PORTS } });
-  const unavailable = await noService('ssh/open', { host: 'h', user: 'u' }, undefined, {});
-  assert.equal(unavailable.error.code, 'ssh/open-failed');
-});
-
-test('ssh/open Fetch route dispatches the short ssh/open endpoint', async () => {
-  const handler = createSerialLogRpcHandler({
-    service: {
-      async openSsh(options) {
-        return { getInfo: () => ({ id: 'ssh-route', transport: 'ssh', ...options }) };
-      },
-    },
-  });
-  const fetchRoute = createSerialLogFetchHandler({
-    handler,
-    method: 'serialLog/ssh/open',
-    endpoint: 'ssh/open',
-  });
-
-  const response = await fetchRoute(new Request('http://localhost/api/serialLog/ssh/open', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({
-      type: 'client-request',
-      rpcId: 'rpc-ssh-open',
-      method: 'serialLog/ssh/open',
-      payload: { host: 'h', user: 'u' },
-    }),
-  }));
-
-  assert.equal(response.status, 200);
-  const body = await response.json();
-  assert.equal(body.type, 'server-response');
-  assert.equal(body.rpcId, 'rpc-ssh-open');
-  assert.equal(body.result.ok, true);
-  assert.equal(body.result.value.session.id, 'ssh-route');
-  assert.equal(body.result.value.session.transport, 'ssh');
+  const unavailable = await noService('ssh/terminal/open', { host: 'h', user: 'u' }, undefined, {});
+  assert.equal(unavailable.error.code, 'ssh/terminal-open-failed');
 });
 
 test('the Host plugin registers every exact Fetch route and both upgrade streams', async () => {
@@ -880,7 +846,6 @@ test('the Host plugin registers every exact Fetch route and both upgrade streams
       '/api/serialLog/session/open',
       '/api/serialLog/session/write',
       '/api/serialLog/ssh/host-key/changes',
-      '/api/serialLog/ssh/open',
       '/api/serialLog/ssh/profiles/audit',
       '/api/serialLog/ssh/profiles/create',
       '/api/serialLog/ssh/profiles/delete',
@@ -917,7 +882,6 @@ test('the Host plugin registers every exact Fetch route and both upgrade streams
     }));
   assert.equal(malformed.status, 400);
   assert.ok(effects.some((entry) => entry.label === 'serial-log: rpc ports/list'));
-  assert.ok(effects.some((entry) => entry.label === 'serial-log: rpc ssh/open'));
   assert.ok(effects.some((entry) => entry.label === 'serial-log: rpc ssh/terminal/open'));
   assert.ok(effects.some((entry) => entry.label === 'serial-log: stream'));
   assert.ok(effects.some((entry) => entry.label === 'serial-log: ssh terminal stream'));

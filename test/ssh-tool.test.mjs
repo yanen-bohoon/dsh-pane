@@ -10,7 +10,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createSshTerminalTool, registerSshTerminalTool } from '../host/ssh-tool.js';
 
-class FakeSshSession {
+class FakeSshTerminalSession {
   constructor({
     id = 'ssh-1',
     host = 'h',
@@ -194,10 +194,10 @@ function createFakeService({ sessions = [], openError = null } = {}) {
   const service = {
     calls,
     sessions: open,
-    async openSsh(options) {
-      calls.push(['openSsh', options]);
+    async openSshTerminal(options) {
+      calls.push(['openSshTerminal', options]);
       if (openError !== null) throw openError;
-      const session = new FakeSshSession({
+      const session = new FakeSshTerminalSession({
         ...options,
         id: `ssh-${sessions.length + open.length + 1}`,
       });
@@ -207,13 +207,13 @@ function createFakeService({ sessions = [], openError = null } = {}) {
     listSessions() {
       return [...sessions, ...open].map((session) => session.getInfo());
     },
-    getSshSession(id) {
+    getSshTerminalSession(id) {
       return [...sessions, ...open].find((session) => session.id === id) ?? null;
     },
     getSession(id) {
       return [...sessions, ...open].find((session) => session.id === id) ?? null;
     },
-    getActiveSshSession() {
+    getActiveSshTerminalSession() {
       const all = [...sessions, ...open];
       return all.length > 0 ? all[all.length - 1] : null;
     },
@@ -241,7 +241,7 @@ test('ssh_terminal: definition exposes the SSH actions and no local shell action
   assert.equal(tool.name, 'ssh_terminal');
   assert.match(tool.description, /SSH remote-login/);
   assert.match(tool.description, /never starts a local shell/);
-  assert.match(tool.description, /BatchMode=yes/);
+  assert.match(tool.description, /connects through ssh2/);
   assert.match(tool.description, /full-screen TUI/);
   assert.deepEqual(tool.parameters.required, ['action']);
   assert.deepEqual(tool.parameters.properties.action.enum, [
@@ -278,10 +278,9 @@ test('ssh_terminal open: forwards only supplied options and returns the SSH sess
   const minimal = await tool.execute({ action: 'open', host: ' example.com ', user: ' alice ' }, {});
   assert.equal(minimal.ok, true);
   assert.equal(minimal.action, 'open');
-  assert.deepEqual(service.calls[0], ['openSsh', {
+  assert.deepEqual(service.calls[0], ['openSshTerminal', {
     host: 'example.com',
     user: 'alice',
-    terminal: true,
     origin: 'ai',
   }]);
   assert.deepEqual(minimal.session, {
@@ -305,7 +304,7 @@ test('ssh_terminal open: forwards only supplied options and returns the SSH sess
     rows: 40,
   }, {});
   assert.equal(full.ok, true);
-  assert.deepEqual(service.calls[1], ['openSsh', {
+  assert.deepEqual(service.calls[1], ['openSshTerminal', {
     host: '10.0.0.2',
     user: 'bob',
     port: 2222,
@@ -313,7 +312,6 @@ test('ssh_terminal open: forwards only supplied options and returns the SSH sess
     connectTimeoutMs: 5000,
     cols: 100,
     rows: 40,
-    terminal: true,
     origin: 'ai',
   }]);
 });
@@ -348,17 +346,17 @@ test('ssh_terminal open: validates required fields and maps service errors', asy
     service: createFakeService({ openError: new Error('spawn failed') }),
   });
   const generic = await genericTool.execute({ action: 'open', host: 'h', user: 'u' }, {});
-  assert.equal(generic.error.code, 'ssh/open-failed');
+  assert.equal(generic.error.code, 'ssh/terminal-open-failed');
 });
 
 test('ssh_terminal list: returns SSH sessions only and the latest active SSH id', async () => {
   const serialInfo = { id: 'serial-log-1', path: 'COM3', baudRate: 115200, kind: 'native', state: 'connected' };
-  const first = new FakeSshSession({ id: 'ssh-1', host: 'a', user: 'alice' });
-  const second = new FakeSshSession({ id: 'ssh-2', host: 'b', user: 'bob', port: 2222 });
+  const first = new FakeSshTerminalSession({ id: 'ssh-1', host: 'a', user: 'alice' });
+  const second = new FakeSshTerminalSession({ id: 'ssh-2', host: 'b', user: 'bob', port: 2222 });
   const service = {
     listSessions: () => [serialInfo, first.getInfo(), second.getInfo()],
-    getActiveSshSession: () => second,
-    getSshSession: (id) => (id === 'ssh-1' ? first : id === 'ssh-2' ? second : null),
+    getActiveSshTerminalSession: () => second,
+    getSshTerminalSession: (id) => (id === 'ssh-1' ? first : id === 'ssh-2' ? second : null),
   };
   const tool = createSshTerminalTool({ service });
 
@@ -373,7 +371,7 @@ test('ssh_terminal list: returns SSH sessions only and the latest active SSH id'
 });
 
 test('ssh_terminal write: appends the requested line ending and uses source agent', async () => {
-  const session = new FakeSshSession();
+  const session = new FakeSshTerminalSession();
   const service = createFakeService({ sessions: [session] });
   const tool = createSshTerminalTool({ service });
 
@@ -412,7 +410,7 @@ test('ssh_terminal read: returns the newest bounded lines, state, dropped count,
     hostTime: index,
     source: 'device',
   }));
-  const session = new FakeSshSession({ lines });
+  const session = new FakeSshTerminalSession({ lines });
   const service = createFakeService({ sessions: [session] });
   const tool = createSshTerminalTool({ service });
 
@@ -513,7 +511,7 @@ test('ssh_terminal snapshot: validates bounds, reports unknown sessions and line
   assert.equal(missing.ok, false);
   assert.equal(missing.error.code, 'ssh/not-found');
 
-  const legacy = new FakeSshSession({ id: 'ssh-legacy' });
+  const legacy = new FakeSshTerminalSession({ id: 'ssh-legacy' });
   const legacyTool = createSshTerminalTool({ service: createFakeService({ sessions: [legacy] }) });
   const unavailable = await legacyTool.execute({ action: 'snapshot' });
   assert.equal(unavailable.ok, false);
@@ -541,7 +539,7 @@ test('ssh_terminal read: defaults to the screen and keeps transcript available e
 });
 
 test('ssh_terminal wait: finds buffered substring and regex matches immediately', async () => {
-  const session = new FakeSshSession({
+  const session = new FakeSshTerminalSession({
     lines: [
       { text: 'boot ready', hostTime: 1, source: 'device' },
       { text: 'ERROR: panic 42', hostTime: 2, source: 'device' },
@@ -564,7 +562,7 @@ test('ssh_terminal wait: finds buffered substring and regex matches immediately'
 });
 
 test('ssh_terminal wait: watches live data frames and cleans up on a match', async () => {
-  const session = new FakeSshSession();
+  const session = new FakeSshTerminalSession();
   const tool = createSshTerminalTool({ service: createFakeService({ sessions: [session] }) });
 
   const pending = tool.execute({ action: 'wait', query: 'done', timeoutMs: 1000 }, {});
@@ -583,7 +581,7 @@ test('ssh_terminal wait: watches live data frames and cleans up on a match', asy
 });
 
 test('ssh_terminal wait: returns timeout and cleans up when no line matches', async () => {
-  const session = new FakeSshSession();
+  const session = new FakeSshTerminalSession();
   const tool = createSshTerminalTool({ service: createFakeService({ sessions: [session] }) });
 
   const result = await tool.execute({ action: 'wait', query: 'never', timeoutMs: 1000 }, {});
@@ -596,7 +594,7 @@ test('ssh_terminal wait: returns timeout and cleans up when no line matches', as
 });
 
 test('ssh_terminal wait: ends on a disconnected state, honors abort, and requires a query', async () => {
-  const session = new FakeSshSession();
+  const session = new FakeSshTerminalSession();
   const tool = createSshTerminalTool({ service: createFakeService({ sessions: [session] }) });
 
   const pending = tool.execute({ action: 'wait', query: 'never', timeoutMs: 1000 }, {});
@@ -622,14 +620,14 @@ test('ssh_terminal wait: ends on a disconnected state, honors abort, and require
   const noQuery = await tool.execute({ action: 'wait' }, {});
   assert.equal(noQuery.error.code, 'tool/invalid-arguments');
 
-  const errored = new FakeSshSession({ state: 'error' });
+  const errored = new FakeSshTerminalSession({ state: 'error' });
   const errorTool = createSshTerminalTool({ service: createFakeService({ sessions: [errored] }) });
   const dead = await errorTool.execute({ action: 'wait', query: 'x', timeoutMs: 1000 }, {});
   assert.equal(dead.error.code, 'ssh/disconnected');
 });
 
 test('ssh_terminal interrupt: sends Ctrl+C as agent input', async () => {
-  const session = new FakeSshSession();
+  const session = new FakeSshTerminalSession();
   const tool = createSshTerminalTool({ service: createFakeService({ sessions: [session] }) });
 
   const result = await tool.execute({ action: 'interrupt' }, {});
@@ -644,8 +642,8 @@ test('ssh_terminal interrupt: sends Ctrl+C as agent input', async () => {
 });
 
 test('ssh_terminal close: closes by id or the active SSH session and reports unknown ids', async () => {
-  const first = new FakeSshSession({ id: 'ssh-1' });
-  const second = new FakeSshSession({ id: 'ssh-2' });
+  const first = new FakeSshTerminalSession({ id: 'ssh-1' });
+  const second = new FakeSshTerminalSession({ id: 'ssh-2' });
   const service = createFakeService({ sessions: [first, second] });
   const tool = createSshTerminalTool({ service });
 

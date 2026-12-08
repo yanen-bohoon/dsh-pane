@@ -1,26 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SSH_FAILURE_CODES, classifySsh2Error, classifySshStderr } from '../host/ssh-failure.js';
-
-test('classifySshStderr: OpenSSH prose maps to the canonical codes', () => {
-  const cases = [
-    ['root@host: Permission denied (publickey,gssapi-keyex,gssapi-with-mic,password).', SSH_FAILURE_CODES.AUTH_FAILED],
-    ['No supported authentication methods available', SSH_FAILURE_CODES.AUTH_FAILED],
-    ['Host key verification failed.', SSH_FAILURE_CODES.HOST_KEY_VERIFICATION_FAILED],
-    ['WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!', SSH_FAILURE_CODES.HOST_KEY_VERIFICATION_FAILED],
-    ['ssh: Could not resolve hostname hw.invalid', SSH_FAILURE_CODES.HOST_NOT_FOUND],
-    ['ssh: connect to host h port 22: Connection timed out', SSH_FAILURE_CODES.CONNECTION_FAILED],
-    ['ssh: connect to host h port 22: Connection refused', SSH_FAILURE_CODES.CONNECTION_FAILED],
-    ['something nobody has seen before', SSH_FAILURE_CODES.CONNECTION_FAILED],
-  ];
-
-  for (const [detail, expected] of cases) {
-    assert.equal(classifySshStderr(detail), expected, detail);
-  }
-
-  assert.equal(classifySshStderr(undefined), SSH_FAILURE_CODES.CONNECTION_FAILED);
-  assert.equal(classifySshStderr(null), SSH_FAILURE_CODES.CONNECTION_FAILED);
-});
+import { SSH_FAILURE_CODES, classifySsh2Error } from '../host/ssh-failure.js';
 
 test('classifySsh2Error: a rejected password is auth-failed, a rejected key is repairable', () => {
   const rejected = Object.assign(new Error('All configured authentication methods failed'), {

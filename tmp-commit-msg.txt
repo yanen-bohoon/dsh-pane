@@ -1,0 +1,27 @@
+refactor(host): delete the legacy ssh.exe line-log transport
+
+Every SSH session is now the ssh2 PTY terminal. The ssh.exe child, its
+argv builder and the `ssh/open` RPC route are gone, along with the shared
+helpers that only it used.
+
+- delete `host/ssh-session.js` and `test/ssh-session.test.mjs`
+- `SerialLogService`: drop `openSsh`, `getSshSession`,
+  `getActiveSshSession`, `#isSshSession`, and the `createSshSession` /
+  `sshSessionFactory` constructor hooks. The six remaining
+  `#isSshSession` call sites meant "is an SSH session", which is now
+  exactly `#isSshTerminalSession`
+- `rpc.js`: drop the `ssh/open` route and `SSH_OPEN_FAILED`. The shared
+  `validateSshOpenPayload` stays and keeps serving `ssh/terminal/open`
+- `ssh-tool.js`: `open` calls `openSshTerminal`; drop the legacy session
+  lookups, the duplicated `options.port` assignment and the stale
+  `ssh.exe` wording
+- `ssh-failure.js`: drop `classifySshStderr` (only the ssh.exe child used
+  it) and the three text patterns only it read
+- rename the generic open failure code to `ssh/terminal-open-failed` and
+  register it in the Client error table
+- retarget or delete the affected tests; option-validation coverage moves
+  to `ssh/terminal/open`, where the same validator runs
+- CONTEXT/PRD/README/DETAIL: one session kind, two ssh2 transports, and
+  the Host's own host-key verifier instead of StrictHostKeyChecking
+
+600 tests pass.

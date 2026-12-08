@@ -1,7 +1,6 @@
 import { SerialSession, SerialSessionError } from './serial-session.js';
 import { ChildProcessSerialTransport } from './serial-transport.js';
-import { SshSession } from './ssh-session.js';
-import { SshSessionError, normalizeSshOptions } from './ssh-options.js';
+import { normalizeSshOptions } from './ssh-options.js';
 import { SshTerminalSession, SshTerminalError } from './ssh-terminal-session.js';
 import { Ssh2PtyTransport } from './ssh-pty.js';
 
@@ -10,7 +9,7 @@ import { Ssh2PtyTransport } from './ssh-pty.js';
  * in open order. `getActiveSession()` deliberately returns the most recently
  * opened SERIAL session so every existing serial tool and flash workflow keeps
  * its meaning; SSH sessions are addressed by id or through
- * `getActiveSshSession()`.
+ * `getActiveSshTerminalSession()`.
  */
 function normalizeSessionMeta({ origin, dshSessionId, projectKey, createdAt } = {}, now = Date.now()) {
   const meta = {};
@@ -37,8 +36,6 @@ export class SerialLogService {
   constructor({
     createSession,
     sessionFactory,
-    createSshSession,
-    sshSessionFactory,
     createSshTerminalSession,
     sshTerminalSessionFactory,
     idFactory,
@@ -53,12 +50,6 @@ export class SerialLogService {
     }
     if (sessionFactory !== undefined && typeof sessionFactory !== 'function') {
       throw new TypeError('sessionFactory must be a function');
-    }
-    if (createSshSession !== undefined && typeof createSshSession !== 'function') {
-      throw new TypeError('createSshSession must be a function');
-    }
-    if (sshSessionFactory !== undefined && typeof sshSessionFactory !== 'function') {
-      throw new TypeError('sshSessionFactory must be a function');
     }
     if (createSshTerminalSession !== undefined && typeof createSshTerminalSession !== 'function') {
       throw new TypeError('createSshTerminalSession must be a function');
@@ -87,7 +78,6 @@ export class SerialLogService {
       ...options,
       transportFactory: transportFactory ?? ((transportOptions) => new ChildProcessSerialTransport(transportOptions)),
     }));
-    this.createSshSession = createSshSession ?? sshSessionFactory ?? ((options) => new SshSession(options));
     this.createSshTerminalSession = createSshTerminalSession
       ?? sshTerminalSessionFactory
       ?? ((options) => new SshTerminalSession({
@@ -126,13 +116,6 @@ export class SerialLogService {
     this.sshProfileService = sshProfileService;
   }
 
-  #isSshSession(session) {
-    if (session === null || typeof session !== 'object') return false;
-    if (session.transport === 'ssh') return true;
-    if (typeof session.getInfo !== 'function') return false;
-    return session.getInfo()?.transport === 'ssh';
-  }
-
   #isSshTerminalSession(session) {
     if (session === null || typeof session !== 'object') return false;
     if (session.terminal === true) return true;
@@ -149,16 +132,7 @@ export class SerialLogService {
   getActiveSession() {
     let active = null;
     for (const session of this.#sessions.values()) {
-      if (!this.#isSshSession(session)) active = session;
-    }
-    return active;
-  }
-
-  /** The most recently opened SSH line-log session, or null when none is open. */
-  getActiveSshSession() {
-    let active = null;
-    for (const session of this.#sessions.values()) {
-      if (this.#isSshSession(session) && !this.#isSshTerminalSession(session)) active = session;
+      if (!this.#isSshTerminalSession(session)) active = session;
     }
     return active;
   }
@@ -175,7 +149,7 @@ export class SerialLogService {
       const info = typeof session?.getInfo === 'function' ? session.getInfo() : {};
       const state = typeof session?.getState === 'function' ? session.getState() : null;
       const meta = this.#sessionMeta.get(info.id) ?? {};
-      if (this.#isSshSession(session)) {
+      if (this.#isSshTerminalSession(session)) {
         sessions.push({
           id: info.id,
           ...meta,
@@ -251,21 +225,10 @@ export class SerialLogService {
 
   /**
    * @param {string} sessionId
-   * @returns {SerialSession | SshSession | null}
+   * @returns {SerialSession | SshTerminalSession | null}
    */
   getSession(sessionId) {
     return this.#sessions.get(sessionId) ?? null;
-  }
-
-  /**
-   * @param {string} sessionId
-   * @returns {SshSession | null}
-   */
-  getSshSession(sessionId) {
-    const session = this.#sessions.get(sessionId);
-    return session !== undefined && this.#isSshSession(session) && !this.#isSshTerminalSession(session)
-      ? session
-      : null;
   }
 
   /**
@@ -368,7 +331,7 @@ export class SerialLogService {
     if (hasPath) {
       const normalizedPath = path.trim().toUpperCase();
       for (const existing of this.#sessions.values()) {
-        if (this.#isSshSession(existing)) continue;
+        if (this.#isSshTerminalSession(existing)) continue;
         const info = typeof existing.getInfo === 'function' ? existing.getInfo() : null;
         if (info === null || typeof info.path !== 'string' || info.path.length === 0) continue;
         if (info.path.trim().toUpperCase() !== normalizedPath) continue;
@@ -482,11 +445,11 @@ export class SerialLogService {
   findSerialSession({ sessionId, stableId } = {}) {
     if (typeof sessionId === 'string' && sessionId.length > 0) {
       const session = this.#sessions.get(sessionId);
-      return session !== undefined && !this.#isSshSession(session) ? session : null;
+      return session !== undefined && !this.#isSshTerminalSession(session) ? session : null;
     }
     if (typeof stableId === 'string' && stableId.length > 0) {
       for (const session of this.#sessions.values()) {
-        if (this.#isSshSession(session)) continue;
+        if (this.#isSshTerminalSession(session)) continue;
         const info = typeof session.getInfo === 'function' ? session.getInfo() : null;
         if (info?.stableId === stableId) return session;
       }
@@ -507,74 +470,9 @@ export class SerialLogService {
   }
 
   /**
-   * Open a new SSH remote-login session while keeping every existing session
-   * open. The session is stored in the same map as serial sessions, but it
-   * never becomes the "active serial" session.
-   *
-   * @param {{
-   *   host: string,
-   *   user: string,
-   *   port?: number,
-   *   identityFile?: string,
-   *   connectTimeoutMs?: number,
-   *   cols?: number,
-   *   rows?: number,
-   *   maxLines?: number,
-   *   maxBytes?: number,
-   * }} options
-   * @returns {Promise<SshSession>}
-   */
-  async openSsh(options = {}) {
-    if (options === null || typeof options !== 'object' || Array.isArray(options)) {
-      throw new SshSessionError('ssh/validation-failed', 'ssh open options must be an object');
-    }
-    // Profile/managed-key requests always need the real PTY path: the legacy
-    // line-log transport only knows identity files, while managed private keys
-    // exist solely in Host memory and are never written as a temp file.
-    if (this.#isProfileSshRequest(options)) {
-      return this.openSshTerminal(options);
-    }
-    // Compatibility extension: an explicit terminal request uses the real PTY
-    // session, while the default remains the legacy line-log session.
-    if (options.terminal === true) {
-      return this.openSshTerminal(options);
-    }
-    const normalized = normalizeSshOptions(options);
-    for (const name of ['maxLines', 'maxBytes']) {
-      const value = options[name];
-      if (value !== undefined && (!Number.isInteger(value) || value <= 0)) {
-        throw new SshSessionError('ssh/validation-failed', `${name} must be a positive integer`);
-      }
-    }
-
-    const sessionId = this.#uniqueSessionIdFor(this.sshIdFactory);
-    const sessionOptions = { id: sessionId, ...normalized };
-    if (options.maxLines !== undefined) sessionOptions.maxLines = options.maxLines;
-    if (options.maxBytes !== undefined) sessionOptions.maxBytes = options.maxBytes;
-
-    const session = this.createSshSession(sessionOptions);
-    this.#sessions.set(sessionId, session);
-    this.#sessionMeta.set(sessionId, normalizeSessionMeta({
-      origin: options.origin,
-      dshSessionId: options.dshSessionId,
-      projectKey: options.projectKey,
-      createdAt: options.createdAt,
-    }, this.#now));
-
-    try {
-      await session.open();
-      return session;
-    } catch (error) {
-      if (this.#sessions.get(sessionId) === session) this.#sessions.delete(sessionId);
-      this.#sessionMeta.delete(sessionId);
-      throw error;
-    }
-  }
-
-  /**
-   * Open a real SSH terminal session (raw PTY + xterm.js) without changing the
-   * legacy line-log `openSsh` path. Both kinds live in the same session map so
-   * session/list, close, and transcript readers keep one id space.
+   * Open a real SSH terminal session (raw PTY + xterm.js). Sessions live in the
+   * same map as serial sessions so session/list, close, and transcript readers
+   * keep one id space.
    *
    * @param {{
    *   host: string,
@@ -1154,7 +1052,7 @@ export class SerialLogService {
       .filter(port => port !== null && typeof port === 'object' && typeof port.stableId === 'string')
       .map(port => port.stableId));
     for (const session of [...this.#sessions.values()]) {
-      if (this.#isSshSession(session) || typeof session.noteDeviceLost !== 'function') continue;
+      if (this.#isSshTerminalSession(session) || typeof session.noteDeviceLost !== 'function') continue;
       const info = typeof session.getInfo === 'function' ? session.getInfo() : null;
       if (info === null || (info.state !== 'connected' && info.state !== 'connecting')) continue;
       // The open handle belongs to one COM path; if that path is gone the

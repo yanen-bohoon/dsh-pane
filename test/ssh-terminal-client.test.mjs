@@ -209,7 +209,6 @@ test('a Host terminal session renders the xterm terminal entry and no legacy inl
 
 test('SSH login adopts terminal:true and sends host/user/port/identity/password', async () => {
   let openedPayload = null;
-  let legacyCalls = 0;
   const router = makeRouter({
     'serialLog/ssh/terminal/open': (payload) => {
       openedPayload = payload;
@@ -231,10 +230,6 @@ test('SSH login adopts terminal:true and sends host/user/port/identity/password'
         },
       };
     },
-    'serialLog/ssh/open': () => {
-      legacyCalls += 1;
-      return { ok: false, error: { code: 'ssh/open-failed', message: 'must not be used' } };
-    },
   });
   const booted = await prepare(boot({ router }));
   booted.logModel.openSshLogin();
@@ -247,7 +242,6 @@ test('SSH login adopts terminal:true and sends host/user/port/identity/password'
   });
   const result = await booted.logModel.submitSshLogin();
   assert.equal(result.ok, true);
-  assert.equal(legacyCalls, 0, 'the removed line-log route is never called');
   assert.deepEqual({ ...openedPayload }, {
     host: 'buildbox.example',
     user: 'dev',

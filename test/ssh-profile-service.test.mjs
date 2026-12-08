@@ -425,24 +425,9 @@ test('Host RPC: profile routes list/create/update/delete/repair/rotate/host-key 
   assert.equal(opened.value.session.terminal, true);
   assert.equal(opened.value.session.profileId, bootstrapped.profile.id);
   assert.equal(JSON.stringify(opened).includes('PRIVATE KEY'), false);
-
-  let legacyOpenPayload = null;
-  const legacyOpenHandler = createSerialLogRpcHandler({
-    service: {
-      async openSsh(options) {
-        legacyOpenPayload = options;
-        return { getInfo: () => ({ id: 'ssh-legacy-profile', transport: 'ssh', terminal: true, host: 'h', user: 'root', port: 22, state: 'connected' }) };
-      },
-    },
-  });
-  const legacyOpened = await legacyOpenHandler('ssh/open', { profileId: bootstrapped.profile.id, projectKey: 'project-a' }, undefined, {});
-  assert.equal(legacyOpened.ok, true);
-  assert.equal(legacyOpenPayload.profileId, bootstrapped.profile.id);
-  assert.equal(legacyOpenPayload.projectKey, 'project-a');
-  assert.equal(Object.hasOwn(legacyOpenPayload, 'host'), false);
 });
 
-test('SerialLogService: profileId/managedKey requests delegate to the profile service, including the legacy ssh/open entry', async () => {
+test('SerialLogService: profileId/managedKey requests delegate to the profile service', async () => {
   const opened = [];
   const profileService = {
     async openTerminal(options) {
@@ -477,10 +462,6 @@ test('SerialLogService: profileId/managedKey requests delegate to the profile se
   assert.equal(opened[0].profileId, 'profile-boot');
   assert.equal(opened[0].origin, 'ai');
 
-  const byLegacyOpen = await service.openSsh({ profileId: 'profile-boot', projectKey: 'project-a' });
-  assert.equal(byLegacyOpen.terminal, true);
-  assert.equal(opened[1].profileId, 'profile-boot');
-
   const bootstrapped = await service.openSshTerminal({
     managedKey: true,
     host: '10.0.0.30',
@@ -491,8 +472,8 @@ test('SerialLogService: profileId/managedKey requests delegate to the profile se
   });
   assert.equal(bootstrapped.terminal, true);
   assert.equal(bootstrapped.profile.keyStatus, 'managed');
-  assert.equal(opened[2].bootstrap, true);
-  assert.equal(opened[2].password, 'secret');
+  assert.equal(opened[1].bootstrap, true);
+  assert.equal(opened[1].password, 'secret');
 
   await assert.rejects(
     service.openSshTerminal({ managedKey: true, host: '10.0.0.30', user: 'root', port: 22, projectKey: 'project-a' }),

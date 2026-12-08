@@ -165,21 +165,6 @@ test('ssh terminal: fake PTY end to end — open, raw in<Tab>, output, snapshot,
   unsubscribe();
 });
 
-test('ssh/open with terminal:true opens a terminal session through the legacy entry', async () => {
-  const fake = createFakeTerminalTransportFactory();
-  const service = new SerialLogService({
-    createSshTerminalSession: (options) => new SshTerminalSession({
-      ...options,
-      transportFactory: fake.factory,
-    }),
-  });
-  const handler = createSerialLogRpcHandler({ service });
-  const result = await handler('ssh/open', { host: 'h', user: 'u', terminal: true }, undefined, {});
-  assert.equal(result.ok, true);
-  assert.equal(result.value.session.terminal, true);
-  await service.close(result.value.session.id);
-});
-
 test('ssh/terminal/open Fetch route dispatches the short endpoint', async () => {
   const handler = createSerialLogRpcHandler({
     service: {

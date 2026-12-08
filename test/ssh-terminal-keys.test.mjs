@@ -235,9 +235,7 @@ test('ssh_terminal type/keys: line-log sessions reject keyboard actions instead 
   };
   const service = {
     listSessions: () => [legacy.getInfo()],
-    getSshSession: () => legacy,
     getSession: () => legacy,
-    getActiveSshSession: () => legacy,
   };
   const tool = createSshTerminalTool({ service });
 
@@ -249,5 +247,5 @@ test('ssh_terminal type/keys: line-log sessions reject keyboard actions instead 
     assert.equal(result.ok, false, JSON.stringify(args));
     assert.equal(result.error.code, 'ssh/screen-unavailable', JSON.stringify(args));
   }
-  assert.deepEqual(writes, [], 'line-log keyboard actions must not fall back to SshSession.write [input] markers');
+  assert.deepEqual(writes, [], 'keyboard actions must never fall back to a transcript write');
 });

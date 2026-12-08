@@ -187,7 +187,7 @@ Host 向 Client 推送的日志流包含以下帧类型：
 Client 通过 DSH Connection RPC 调用 Host 的端点：
 
 - `serialLog/ports/list`、`serialLog/session/open`、`serialLog/session/close`、`serialLog/session/current`、`serialLog/session/list`、`serialLog/session/write`；
-- `serialLog/ssh/open`；
+- `serialLog/ssh/terminal/open`、`serialLog/ssh/terminal/input`、`serialLog/ssh/terminal/resize`、`serialLog/ssh/terminal/archive`、`serialLog/ssh/terminal/archive-now`；
 
 暂停、过滤、搜索、清空视图等操作只在 Client 侧处理，不能停止 Host 的串口读取，否则会反压设备或丢失数据。
 
@@ -299,7 +299,7 @@ UI 对每类错误显示不同提示，而不是统一显示“连接失败”�
 
 - **v0.1（已交付）**：插件壳、端口枚举与分类、单活动串口会话、USB-UART 桥与 ESP32 原生 USB、实时原始日志、主机时间戳、暂停/清空/保存、自动重连、错误诊断、有界缓冲、ESP-IDF 解析、设置持久化、明暗主题/中英文。
 - **v0.2（已交付）**：右侧栏 IO 工作台 tab、多并发串口会话、串口发送（text/HEX + CLI）、UI 重构；AI 工具 `serial_log`/`serial_session`/无审批 `serial_flash` 早期形态。
-- **v0.3（已交付）**：SSH 共享终端（`ssh_terminal` + `serialLog/ssh/open`）。
+- **v0.3（已交付）**：SSH 共享终端（`ssh_terminal` + `serialLog/ssh/terminal/open`）。
 - **v0.4（当前）**：间歇在线设备（`presencePolicy`/`stableId`）、AI/human session 生命周期一致、worker 串口隔离与原生句柄释放。
 - **发布门禁**：完成 issue 0011 的串口硬件矩阵与 SSH 验收（Agent 工具链 + 人类 UI）后发布 v0.4.0。
 

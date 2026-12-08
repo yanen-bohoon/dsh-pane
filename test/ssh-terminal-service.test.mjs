@@ -19,7 +19,7 @@ function createTerminalService(overrides = {}) {
   return { service, fake };
 }
 
-test('SerialLogService: openSshTerminal lists terminal metadata and keeps the line-log factory separate', async () => {
+test('SerialLogService: openSshTerminal lists terminal metadata', async () => {
   const { service, fake } = createTerminalService();
   const session = await service.openSshTerminal({ host: 'h', user: 'u', port: 2222, cols: 100, rows: 40 });
   assert.equal(session.getInfo().terminal, true);
@@ -33,10 +33,8 @@ test('SerialLogService: openSshTerminal lists terminal metadata and keeps the li
   assert.equal(listed[0].cols, 100);
   assert.equal(listed[0].rows, 40);
 
-  assert.equal(service.getSshSession(session.id), null, 'the legacy ssh_terminal path must not treat a terminal session as a line session');
   assert.equal(service.getSshTerminalSession(session.id), session);
   assert.equal(service.getActiveSshTerminalSession(), session);
-  assert.equal(service.getActiveSshSession(), null);
 
   const frames = [];
   const unsubscribe = service.subscribeTerminal(session.id, (frame) => frames.push(frame));
@@ -72,15 +70,6 @@ test('SerialLogService: ssh_terminal list exposes terminal sessions for AI snaps
   assert.equal(result.sessions[0].title, '');
 });
 
-test('SerialLogService: openSsh({terminal:true}) is a compatibility entry to the real terminal session', async () => {
-  const { service } = createTerminalService();
-  const session = await service.openSsh({ host: 'h', user: 'u', terminal: true });
-  assert.equal(session.terminal, true);
-  assert.equal(service.getSshSession(session.id), null);
-  assert.equal(service.getSshTerminalSession(session.id), session);
-  await service.close(session.id);
-});
-
 test('SerialLogService: getTerminalSnapshot returns bounded screen data and rejects unknown/non-terminal sessions', async () => {
   const { service, fake } = createTerminalService();
   const session = await service.openSshTerminal({ host: 'h', user: 'u', cols: 40, rows: 6 });
@@ -97,31 +86,6 @@ test('SerialLogService: getTerminalSnapshot returns bounded screen data and reje
     service.getTerminalSnapshot('missing'),
     (error) => error.code === 'session/not-found',
   );
-
-  const legacy = new SerialLogService({
-    createSshSession: (options) => ({
-      id: options.id,
-      transport: 'ssh',
-      terminal: false,
-      async open() {},
-      async close() {},
-      getInfo() {
-        return {
-          id: options.id, transport: 'ssh', host: 'h', user: 'u', port: 22, state: 'connected',
-        };
-      },
-      getState() {
-        return 'connected';
-      },
-    }),
-    sshIdFactory: () => 'ssh-legacy-1',
-  });
-  const legacySession = await legacy.openSsh({ host: 'h', user: 'u' });
-  await assert.rejects(
-    legacy.getTerminalSnapshot(legacySession.id),
-    (error) => error.code === 'session/not-found',
-  );
-  await legacy.dispose();
 });
 
 test('SerialLogService + ssh_terminal: snapshot and transcript read share one fake PTY session', async () => {

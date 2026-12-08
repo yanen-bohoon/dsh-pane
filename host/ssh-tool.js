@@ -28,7 +28,7 @@ const MAX_REGEX_CHARS = 512;
 const MAX_COMMAND_CHARS = 8000;
 
 
-const TOOL_DESCRIPTION = 'Open or use an SSH remote-login terminal shared by the human panel and AI. `open` always creates a real interactive terminal; the legacy line-log path has been removed. Scope is SSH remote login only: the tool never starts a local shell, local PTY, ConPTY, or local command. `open` accepts either host/user/identityFile or a `profileId` for a managed SSH profile; with `profileId` the Host resolves and decrypts the managed key internally, so no private key, password, or encrypted key blob ever appears in tool arguments, results, or transcripts. Authentication is key/agent only because Host spawns ssh.exe or ssh2 with BatchMode=yes; password prompts never appear. `snapshot` and `read` with mode="screen" (the default) return a bounded headless-screen view with rows, cursor, terminal dimensions, altScreen, title, and visible text with ANSI/OSC control sequences removed. `read` with mode="transcript" returns the bounded line transcript tee. `type` sends UTF-8 text to the same PTY with an optional Enter (`submit`); `keys` sends stable key names such as Tab, Enter, arrows, PageUp/PageDown, Delete and Ctrl combinations. Neither adds a local [input] marker: remote echo appears on the human terminal and every agent command/key event is recorded in the transcript as source="agent". `wait` supports screenRegex (visible screen text), prompt (shell-integration prompt or promptRegex), idleMs (output quiet) and timeoutMs, and returns the bounded screen snapshot at match time. `exec` sends one command to the same remote shell and waits for shell-integration prompt markers when available, otherwise for a POSIX sentinel carrying the exit code or an explicit promptRegex; it returns exitCode, screen and elapsedMs. Timeouts, Ctrl+C and SSH disconnects end the tool call with explicit error codes instead of hanging. This means full-screen TUI applications are visible through the same headless screen used by the human terminal. AI and the human share one SSH session: no second connection and no hidden terminal. Human and AI input is arbitrated: human keystrokes take priority, agent type/keys/exec operations execute one at a time, and an agent write attempted while the human is actively typing returns terminal/busy instead of inserting bytes into the human command line. AI and the human have the same rights: no DSH approval is required.';
+const TOOL_DESCRIPTION = 'Open or use an SSH remote-login terminal shared by the human panel and AI. `open` always creates a real interactive terminal; the legacy line-log path has been removed. Scope is SSH remote login only: the tool never starts a local shell, local PTY, ConPTY, or local command. `open` accepts either host/user/identityFile or a `profileId` for a managed SSH profile; with `profileId` the Host resolves and decrypts the managed key internally, so no private key, password, or encrypted key blob ever appears in tool arguments, results, or transcripts. Authentication is key/agent only: the Host connects through ssh2 and never prompts for a password. `snapshot` and `read` with mode="screen" (the default) return a bounded headless-screen view with rows, cursor, terminal dimensions, altScreen, title, and visible text with ANSI/OSC control sequences removed. `read` with mode="transcript" returns the bounded line transcript tee. `type` sends UTF-8 text to the same PTY with an optional Enter (`submit`); `keys` sends stable key names such as Tab, Enter, arrows, PageUp/PageDown, Delete and Ctrl combinations. Neither adds a local [input] marker: remote echo appears on the human terminal and every agent command/key event is recorded in the transcript as source="agent". `wait` supports screenRegex (visible screen text), prompt (shell-integration prompt or promptRegex), idleMs (output quiet) and timeoutMs, and returns the bounded screen snapshot at match time. `exec` sends one command to the same remote shell and waits for shell-integration prompt markers when available, otherwise for a POSIX sentinel carrying the exit code or an explicit promptRegex; it returns exitCode, screen and elapsedMs. Timeouts, Ctrl+C and SSH disconnects end the tool call with explicit error codes instead of hanging. This means full-screen TUI applications are visible through the same headless screen used by the human terminal. AI and the human share one SSH session: no second connection and no hidden terminal. Human and AI input is arbitrated: human keystrokes take priority, agent type/keys/exec operations execute one at a time, and an agent write attempted while the human is actively typing returns terminal/busy instead of inserting bytes into the human command line. AI and the human have the same rights: no DSH approval is required.';
 
 const PARAMETERS = {
   type: 'object',
@@ -612,8 +612,8 @@ function sshSessionInfos(service) {
   try {
     const sessions = service.listSessions();
     if (!Array.isArray(sessions)) return [];
-    // Both legacy line-log sessions and real terminal sessions share one SSH
-    // session id space, so `list` must expose terminal sessions to AI too.
+    // Terminal sessions are the only SSH sessions, and `list` exposes them
+    // to AI through the same id space as serial sessions.
     return sessions.filter((info) => info !== null
       && typeof info === 'object'
       && info.transport === 'ssh');
@@ -626,14 +626,9 @@ function resolveSession(service, sessionId) {
   if (service === null || typeof service !== 'object') return null;
 
   if (sessionId !== null) {
-    // Prefer the real terminal session when both kinds share an id space.
     if (typeof service.getSshTerminalSession === 'function') {
       const terminal = service.getSshTerminalSession(sessionId);
       if (terminal !== null && terminal !== undefined) return terminal;
-    }
-    if (typeof service.getSshSession === 'function') {
-      const session = service.getSshSession(sessionId);
-      if (session !== null && session !== undefined) return session;
     }
     const session = typeof service.getSession === 'function' ? service.getSession(sessionId) : null;
     if (session === null || session === undefined) return null;
@@ -641,18 +636,14 @@ function resolveSession(service, sessionId) {
     return info?.transport === 'ssh' ? session : null;
   }
 
-  // No id: resolve the most recently opened SSH session of either kind so the
-  // AI automatically attaches to a human-opened terminal session.
+  // No id: resolve the most recently opened SSH session so the AI
+  // automatically attaches to a human-opened terminal session.
   const infos = sshSessionInfos(service);
   if (infos.length > 0) {
     const id = infos[infos.length - 1].id;
     if (typeof service.getSshTerminalSession === 'function') {
       const terminal = service.getSshTerminalSession(id);
       if (terminal !== null && terminal !== undefined) return terminal;
-    }
-    if (typeof service.getSshSession === 'function') {
-      const session = service.getSshSession(id);
-      if (session !== null && session !== undefined) return session;
     }
     if (typeof service.getSession === 'function') {
       const session = service.getSession(id);
@@ -664,16 +655,11 @@ function resolveSession(service, sessionId) {
     const activeTerminal = service.getActiveSshTerminalSession();
     if (activeTerminal !== null && activeTerminal !== undefined) return activeTerminal;
   }
-  if (typeof service.getActiveSshSession === 'function') {
-    const active = service.getActiveSshSession();
-    if (active !== null && active !== undefined) return active;
-  }
   return null;
 }
 
 function openOptions(values) {
-  const options = { host: values.host, user: values.user, terminal: true };
-  if (values.port !== undefined) options.port = values.port;
+  const options = { host: values.host, user: values.user };
   if (values.port !== undefined) options.port = values.port;
   if (values.identityFile !== undefined) options.identityFile = values.identityFile;
   if (values.name !== undefined && values.name !== '') options.name = values.name;
@@ -864,20 +850,20 @@ function buildTool({ service, sshProfileService = null }) {
             });
             return { ok: true, action: 'open', profileId: values.profileId, session: sessionInfo(session) };
           } catch (error) {
-            return failure(serviceErrorCode(error, 'ssh/open-failed'), error instanceof Error ? error.message : String(error));
+            return failure(serviceErrorCode(error, 'ssh/terminal-open-failed'), error instanceof Error ? error.message : String(error));
           }
         }
-        if (service === null || typeof service !== 'object' || typeof service.openSsh !== 'function') {
+        if (service === null || typeof service !== 'object' || typeof service.openSshTerminal !== 'function') {
           return failure('ssh/unavailable', 'SSH session service is unavailable');
         }
         try {
-          const session = await service.openSsh({
+          const session = await service.openSshTerminal({
             ...openOptions(values),
             ...executionSessionMeta(exec),
           });
           return { ok: true, action: 'open', session: sessionInfo(session) };
         } catch (error) {
-          return failure(serviceErrorCode(error, 'ssh/open-failed'), error instanceof Error ? error.message : String(error));
+          return failure(serviceErrorCode(error, 'ssh/terminal-open-failed'), error instanceof Error ? error.message : String(error));
         }
       }
 

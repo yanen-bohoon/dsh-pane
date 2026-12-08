@@ -3,7 +3,6 @@ import { errorMessage, failure, serviceErrorCode, sessionInfo } from './operatio
 
 const LIST_FAILED = 'port/list-failed';
 const OPEN_FAILED = 'session/open-failed';
-const SSH_OPEN_FAILED = 'ssh/open-failed';
 const SSH_VALIDATION_FAILED = 'ssh/validation-failed';
 const CLOSE_FAILED = 'session/close-failed';
 const VALIDATION_FAILED = 'session/validation-failed';
@@ -38,11 +37,6 @@ export const SERIAL_LOG_ROUTES = Object.freeze([
     path: '/api/serialLog/session/open',
     method: 'serialLog/session/open',
     endpoint: 'session/open',
-  }),
-  Object.freeze({
-    path: '/api/serialLog/ssh/open',
-    method: 'serialLog/ssh/open',
-    endpoint: 'ssh/open',
   }),
   Object.freeze({
     path: '/api/serialLog/ssh/terminal/open',
@@ -271,7 +265,7 @@ function validateOpenPayload(payload) {
 
 function validateSshOpenPayload(payload) {
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
-    return { ok: false, code: SSH_VALIDATION_FAILED, message: 'ssh/open payload must be an object' };
+    return { ok: false, code: SSH_VALIDATION_FAILED, message: 'ssh open payload must be an object' };
   }
 
   const profileId = typeof payload.profileId === 'string' ? payload.profileId.trim() : '';
@@ -685,26 +679,6 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
           return { ok: true, value: { session: sessionInfo(session) } };
         } catch (error) {
           return failure(serviceErrorCode(error, OPEN_FAILED), errorMessage(error));
-        }
-      }
-
-      case 'ssh/open': {
-        const validation = validateSshOpenPayload(payload);
-        if (!validation.ok) return failure(validation.code ?? SSH_VALIDATION_FAILED, validation.message);
-        if (service === undefined || typeof service.openSsh !== 'function') {
-          return failure(SSH_OPEN_FAILED, 'No SSH session service is available');
-        }
-        try {
-          const session = await service.openSsh(validation.value);
-          const value = { session: sessionInfo(session) };
-          if (session?.profile !== undefined && session.profile !== null) value.profile = session.profile;
-          return { ok: true, value };
-        } catch (error) {
-          const code = typeof error?.code === 'string'
-            && (error.code.startsWith('ssh/') || error.code.startsWith('session/'))
-            ? error.code
-            : SSH_OPEN_FAILED;
-          return failure(code, errorMessage(error));
         }
       }
 

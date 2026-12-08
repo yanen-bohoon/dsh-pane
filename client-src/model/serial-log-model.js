@@ -1429,7 +1429,7 @@ export class SerialLogModel {
         if (info === null || info.transport !== 'ssh') {
           const error = normalizeError({
             code: 'serialLog/ssh-open-failed',
-            message: 'ssh/open returned an invalid session',
+            message: 'ssh/terminal/open returned an invalid session',
           }, 'serialLog/ssh-open-failed');
           this.#sshStatus = 'error';
           this.#sshError = error;

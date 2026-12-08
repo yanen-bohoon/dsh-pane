@@ -378,9 +378,7 @@ test('ssh_terminal wait/exec: validate new conditions and reject legacy line-log
   };
   const legacyService = {
     listSessions: () => [legacy.getInfo()],
-    getSshSession: () => legacy,
     getSession: () => legacy,
-    getActiveSshSession: () => legacy,
   };
   const legacyTool = createSshTerminalTool({ service: legacyService });
   for (const args of [

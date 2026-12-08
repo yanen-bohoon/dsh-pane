@@ -5,7 +5,7 @@ IO Workbench（IO 工作台）的领域词汇。工程类技能在写 issue、�
 ## 系统
 
 - **Host 半 / Client 半** — 插件分两半。Host 半运行在 DSH 本机 Node 进程里，拥有串口与 SSH 能力；Client 半是右侧栏的界面，只能通过 RPC 与 WebSocket 与 Host 通信。
-- **会话（Session）** — 一个受 Host 管理的资源生命周期，带 id、有界缓冲和订阅者。分三种：串口会话、SSH 行日志会话、SSH 终端会话。
+- **会话（Session）** — 一个受 Host 管理的资源生命周期，带 id、有界缓冲和订阅者。分两种：串口会话、SSH 终端会话。
 - **端口目录（PortCatalog）** — 枚举本机 COM 口并分类为原生 USB / UART 桥 / 未知串口，提供稳定身份 `stableId`。
 - **行装配（LineAssembler）** — 把字节流切成逻辑行，处理 CR/LF、跨块 UTF-8 与 ANSI 转义。
 - **环形缓冲（LogRingBuffer）** — 按行数与字节数双上限保存最近的日志，满了丢最旧行并累计丢弃数。
@@ -27,8 +27,8 @@ IO Workbench（IO 工作台）的领域词汇。工程类技能在写 issue、�
 - **headless 屏幕（TerminalScreen）** — 终端会话维护的可见屏幕镜像（可见行、光标、尺寸、altScreen、title），同时支撑人类 xterm.js 视图与 AI `snapshot`。
 - **输入仲裁（TerminalInputArbiter）** — 人类与 agent 对同一终端的输入所有权、租约与队列。
 - **按键编码（terminal keys）** — 命名键到 xterm 字节的唯一映射表，源文件 `host/terminal-keys.js`，由构建脚本生成进 Client；`keysToBytes`（Buffer）留在 Host，`keyEventToBytes`（KeyboardEvent）两侧共用。
-- **SSH 连接失败码（ssh failure codes）** — 三种传输（`ssh.exe`、`ssh2` 命令、`ssh2` PTY）共用的失败词汇：`ssh/auth-failed`、`ssh/key-not-authorized`、`ssh/host-key-verification-failed`、`ssh/host-not-found`、`ssh/connection-failed`。唯一实现在 `host/ssh-failure.js`；新增码必须同时加进 Client 的错误表，否则会退化成通用"连接失败"横幅。
-- **SSH 选项校验（ssh options）** — 什么是合法的 SSH 目标：host/user 字符集、端口范围、超时与终端尺寸边界，以及控制字符的 caret 转义。唯一实现在 `host/ssh-options.js`，行日志传输、PTY 终端传输、档案库、bootstrap 探测与 RPC 入口共用，保证同一组参数在每个入口的接受与拒绝一致。新增 SSH 入口必须走它，不得自己校验。
+- **SSH 连接失败码（ssh failure codes）** — 两种 `ssh2` 传输（命令执行、PTY）共用的失败词汇：`ssh/auth-failed`、`ssh/key-not-authorized`、`ssh/host-key-verification-failed`、`ssh/host-not-found`、`ssh/connection-failed`。唯一实现在 `host/ssh-failure.js`；新增码必须同时加进 Client 的错误表，否则会退化成通用"连接失败"横幅。
+- **SSH 选项校验（ssh options）** — 什么是合法的 SSH 目标：host/user 字符集、端口范围、超时与终端尺寸边界，以及控制字符的 caret 转义。唯一实现在 `host/ssh-options.js`，PTY 终端传输、档案库、bootstrap 探测与 RPC 入口共用，保证同一组参数在每个入口的接受与拒绝一致。新增 SSH 入口必须走它，不得自己校验。
 
 ## 烧录
 

@@ -134,7 +134,7 @@ test('failure: a non-object details value is dropped instead of serialised', () 
 test('ssh_terminal: a device/ code from the service reaches the caller', async () => {
   const tool = createSshTerminalTool({
     service: {
-      async openSsh() {
+      async openSshTerminal() {
         throw Object.assign(new Error('the device went away'), { code: 'device/offline' });
       },
     },

@@ -3,7 +3,7 @@ import { readFile as nodeReadFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { Client } from 'ssh2';
-import { normalizeSshOptions } from './ssh-session.js';
+import { normalizeSshOptions } from './ssh-options.js';
 import { SSH_FAILURE_CODES, classifySsh2Error } from './ssh-failure.js';
 
 /**

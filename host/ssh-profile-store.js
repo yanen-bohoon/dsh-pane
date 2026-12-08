@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import { normalizeSshOptions } from './ssh-session.js';
+import { normalizeSshOptions } from './ssh-options.js';
 import { normalizeSha256Fingerprint } from './ssh-key-store.js';
 import { JsonFileDocumentStore, SshStorageError } from './ssh-storage.js';
 

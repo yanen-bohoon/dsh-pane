@@ -1,4 +1,4 @@
-import { normalizeSshOptions } from './ssh-session.js';
+import { normalizeSshOptions } from './ssh-options.js';
 import { errorMessage, failure, serviceErrorCode, sessionInfo } from './operation-result.js';
 
 const LIST_FAILED = 'port/list-failed';

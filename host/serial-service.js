@@ -1,6 +1,7 @@
 import { SerialSession, SerialSessionError } from './serial-session.js';
 import { ChildProcessSerialTransport } from './serial-transport.js';
-import { SshSession, SshSessionError, normalizeSshOptions } from './ssh-session.js';
+import { SshSession } from './ssh-session.js';
+import { SshSessionError, normalizeSshOptions } from './ssh-options.js';
 import { SshTerminalSession, SshTerminalError } from './ssh-terminal-session.js';
 import { Ssh2PtyTransport } from './ssh-pty.js';
 

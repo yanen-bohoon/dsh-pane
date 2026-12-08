@@ -4,9 +4,8 @@ import {
   DEFAULT_SSH_PATH,
   SshSession,
   buildSshArgs,
-  maskControlCharacters,
-  normalizeSshOptions,
 } from '../host/ssh-session.js';
+import { maskControlCharacters, normalizeSshOptions } from '../host/ssh-options.js';
 import { createFakeSpawn, waitFor } from './ssh-harness.mjs';
 
 function validationError(error) {

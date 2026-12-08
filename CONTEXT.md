@@ -28,6 +28,7 @@ IO Workbench（IO 工作台）的领域词汇。工程类技能在写 issue、�
 - **输入仲裁（TerminalInputArbiter）** — 人类与 agent 对同一终端的输入所有权、租约与队列。
 - **按键编码（terminal keys）** — 命名键到 xterm 字节的唯一映射表，源文件 `host/terminal-keys.js`，由构建脚本生成进 Client；`keysToBytes`（Buffer）留在 Host，`keyEventToBytes`（KeyboardEvent）两侧共用。
 - **SSH 连接失败码（ssh failure codes）** — 三种传输（`ssh.exe`、`ssh2` 命令、`ssh2` PTY）共用的失败词汇：`ssh/auth-failed`、`ssh/key-not-authorized`、`ssh/host-key-verification-failed`、`ssh/host-not-found`、`ssh/connection-failed`。唯一实现在 `host/ssh-failure.js`；新增码必须同时加进 Client 的错误表，否则会退化成通用"连接失败"横幅。
+- **SSH 选项校验（ssh options）** — 什么是合法的 SSH 目标：host/user 字符集、端口范围、超时与终端尺寸边界，以及控制字符的 caret 转义。唯一实现在 `host/ssh-options.js`，行日志传输、PTY 终端传输、档案库、bootstrap 探测与 RPC 入口共用，保证同一组参数在每个入口的接受与拒绝一致。新增 SSH 入口必须走它，不得自己校验。
 
 ## 烧录
 

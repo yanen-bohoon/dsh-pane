@@ -1,6 +1,6 @@
 import { LineAssembler } from './line-assembler.js';
 import { LogRingBuffer } from './log-ring-buffer.js';
-import { maskControlCharacters, normalizeSshOptions } from './ssh-session.js';
+import { maskControlCharacters, normalizeSshOptions } from './ssh-options.js';
 import { TerminalInputArbiter } from './terminal-input-arbiter.js';
 import { ShellIntegrationTracker } from './terminal-shell-integration.js';
 import { TerminalScreen } from './terminal-screen.js';

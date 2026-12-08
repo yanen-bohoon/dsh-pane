@@ -1,5 +1,5 @@
 import { Client } from 'ssh2';
-import { normalizeSshOptions } from './ssh-session.js';
+import { normalizeSshOptions } from './ssh-options.js';
 import { computeHostKeyFingerprint } from './ssh-pty.js';
 import { SSH_FAILURE_CODES, classifySsh2Error } from './ssh-failure.js';
 

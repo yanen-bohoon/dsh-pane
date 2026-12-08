@@ -338,7 +338,7 @@ export function renderAnsiText(text, search, keyPrefix = 'ansi') {
   });
 }
 
-function formatHexBytes(text) {
+export function formatHexBytes(text) {
   const bytes = typeof TextEncoder === 'function' ? new TextEncoder().encode(String(text ?? '')) : null;
   if (bytes === null) return String(text ?? '');
   const limit = Math.min(bytes.length, 2048);

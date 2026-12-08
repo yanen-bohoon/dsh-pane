@@ -2456,6 +2456,8 @@ toggleSession = (cardId) => {
 
   closeHistory = () => this.#historyBrowserModel.close();
 
+  toggleHistoryHex = (key) => this.#historyBrowserModel.toggleHex(key);
+
   openNewSession = () => {
     if (this.#disposed) return null;
     if (!this.#newSessionOpen) return this.newSession();

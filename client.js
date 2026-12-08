@@ -3041,6 +3041,8 @@ window.__ModuleLoader__.load({
       #loading = false;
       #error = null;
       #archiveKey = null;
+      /** Serial entries the person asked to read as bytes. Per entry, not global. */
+      #hexKeys = new Set();
 
       constructor({ entries = null, fetchArchive = null, onChange = null, onMissing = null } = {}) {
         this.#entries = typeof entries === 'function' ? entries : () => [];
@@ -3068,6 +3070,7 @@ window.__ModuleLoader__.load({
             loading: this.#loading,
             error: this.#error,
             archiveKey: this.#archiveKey,
+            hexKeys: Object.freeze([...this.#hexKeys]),
           }),
         });
       }
@@ -3137,6 +3140,28 @@ window.__ModuleLoader__.load({
         this.#loading = false;
         this.#error = null;
         this.#archiveKey = null;
+      }
+
+      /**
+       * Hex is a per-entry reading mode: two records can be read differently, so the
+       * flag lives on the key rather than on the browser. Turning it on selects the
+       * row, otherwise the switch would flip with nothing visible happening.
+       */
+      toggleHex(key) {
+        if (this.#disposed || typeof key !== 'string' || key === '') return;
+        const entry = this.#entries().find((item) => item.key === key) ?? null;
+        if (entry === null || entry.transport === 'ssh') return;
+        if (this.#hexKeys.has(key)) {
+          this.#hexKeys.delete(key);
+        } else {
+          this.#hexKeys.add(key);
+          this.#selectedKey = key;
+        }
+        this.#onChange();
+      }
+
+      isHex(key) {
+        return this.#hexKeys.has(key);
       }
 
       async #load(entry) {
@@ -5745,6 +5770,8 @@ window.__ModuleLoader__.load({
 
       closeHistory = () => this.#historyBrowserModel.close();
 
+      toggleHistoryHex = (key) => this.#historyBrowserModel.toggleHex(key);
+
       openNewSession = () => {
         if (this.#disposed) return null;
         if (!this.#newSessionOpen) return this.newSession();
@@ -8122,7 +8149,7 @@ window.__ModuleLoader__.load({
     }
     .dsl-log-row,
     .dsl-log-msg { user-select: text; -webkit-user-select: text; }
-    .dsl-log-hex { font-family: var(--dsl-font-mono); color: var(--dsl-accent); word-break: break-all; }
+    .dsl-log-hex { font-family: var(--dsl-font-mono); color: var(--dsl-accent-ink); word-break: break-all; }
     .dsl-log-empty {
       padding: 28px 16px;
       text-align: center;
@@ -8417,6 +8444,30 @@ window.__ModuleLoader__.load({
       height: min(60vh, 600px);
       min-height: 320px;
     }
+    .dsl-history-detail {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+      min-height: 0;
+    }
+    .dsl-history-detail-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      min-height: 24px;
+    }
+    .dsl-history-detail-title {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--dsl-muted);
+      font-size: 11px;
+    }
+    .dsl-switch-field { display: flex; align-items: center; gap: 6px; flex: none; }
+    .dsl-switch-label { color: var(--dsl-muted); font-size: 11px; }
     .dsl-history-list {
       overflow: auto;
       min-height: 0;
@@ -8441,6 +8492,59 @@ window.__ModuleLoader__.load({
     /* The tinted row would otherwise drop the muted secondary text below 4.5:1. */
     .dsl-history-entry.dsl-active .dsl-history-entry-main span,
     .dsl-history-entry.dsl-active .dsl-history-badge { color: var(--dsl-text); }
+    .dsl-history-entry.dsl-active .dsl-icon-btn { color: var(--dsl-text); }
+    .dsl-history-group + .dsl-history-group { border-top: 1px solid var(--dsl-edge); }
+    .dsl-history-group-head {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 4px 8px;
+      background: var(--dsl-layer);
+      border-bottom: 1px solid var(--dsl-divider);
+      color: var(--dsl-muted);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .06em;
+    }
+    /* Sliding switch. The button is a 26x24 hit target; the track is drawn by
+       ::before at 26x16 so the control stays visually small without being a
+       sub-24px tap target. */
+    .dsl-switch {
+      position: relative;
+      flex: 0 0 auto;
+      width: 26px;
+      height: 24px;
+      padding: 0;
+      border: 0;
+      background: transparent;
+    }
+    .dsl-switch::before {
+      content: '';
+      position: absolute;
+      top: 4px;
+      left: 0;
+      width: 26px;
+      height: 16px;
+      border: 1px solid var(--dsl-edge);
+      border-radius: 999px;
+      background: var(--dsl-surface);
+      transition: background .15s ease, border-color .15s ease;
+    }
+    .dsl-switch-knob {
+      position: absolute;
+      top: 7px;
+      left: 3px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--dsl-muted);
+      transition: transform .15s ease, background .15s ease;
+    }
+    .dsl-switch-on::before {
+      background: color-mix(in srgb, var(--dsl-primary) 20%, var(--dsl-surface));
+      border-color: var(--dsl-primary);
+    }
+    .dsl-switch-on .dsl-switch-knob { transform: translateX(11px); background: var(--dsl-primary); }
     .dsl-history-entry-main { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
     .dsl-history-entry-main b,
     .dsl-history-entry-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -8469,6 +8573,7 @@ window.__ModuleLoader__.load({
     .dsl-history-viewport {
       min-width: 0;
       min-height: 0;
+      flex: 1 1 auto;
       overflow: auto;
       border: 1px solid var(--dsl-edge);
       border-radius: 8px;
@@ -12360,7 +12465,7 @@ window.__ModuleLoader__.load({
       return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
     }
 
-    function renderHistorySerialLog(entry, t) {
+    function renderHistorySerialLog(entry, t, hex = false) {
       const lines = Array.isArray(entry.lines) ? entry.lines : [];
       if (lines.length === 0) return h('div', { className: 'dsl-history-empty' }, t('recordEmpty'));
       return h('div', { className: 'dsl-log dsl-history-log', 'data-dsl-history-log': 'true' },
@@ -12374,7 +12479,7 @@ window.__ModuleLoader__.load({
             .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
             .replace(/[\r\n]/g, ' ');
           return h('div', { key: `history-${index}`, className: classes.join(' ') },
-            h('span', { className: 'dsl-log-msg' }, text));
+            h('span', { className: hex ? 'dsl-log-hex' : 'dsl-log-msg' }, hex ? formatHexBytes(text) : text));
         }),
       );
     }
@@ -12394,6 +12499,44 @@ window.__ModuleLoader__.load({
         : (Array.isArray(selected.lines) && selected.lines.length > 0
           ? selected.lines.map(line => line.text).join('\n')
           : '');
+      const hexKeys = Array.isArray(browser.hexKeys) ? browser.hexKeys : [];
+      const isHex = key => hexKeys.includes(key);
+      const renderHistoryEntry = entry => h('div', {
+        key: entry.key,
+        className: `dsl-history-entry${entry.key === browser.selectedKey ? ' dsl-active' : ''}`,
+        'data-dsl-history-entry': entry.key,
+        onClick: () => logModel.selectHistoryEntry(entry.key),
+      },
+        h('div', { className: 'dsl-history-entry-main' },
+          h('b', null, entryTitle(entry)),
+          h('span', null, entryMeta(entry)),
+        ),
+        h('span', {
+          className: 'dsl-history-badge',
+          title: entry.archivedAt !== null && entry.archivedAt !== undefined
+            ? new Date(entry.archivedAt).toLocaleString()
+            : (entry.lastUsedAt !== null && entry.lastUsedAt !== undefined ? new Date(entry.lastUsedAt).toLocaleString() : ''),
+        }, formatHistoryBadge(entry.archivedAt ?? entry.lastUsedAt)),
+        h('button', {
+          type: 'button',
+          className: 'dsl-icon-btn',
+          title: t('deleteShort'),
+          'aria-label': t('deleteShort'),
+          'data-dsl-action': 'history-delete',
+          onClick: event => {
+            event.stopPropagation();
+            logModel.deleteHistoryEntry(entry.key);
+          },
+        }, CloseGlyph({ size: 12 })),
+      );
+      const renderHistoryGroup = (label, list) => list.length === 0 ? null : h('div', {
+        className: 'dsl-history-group',
+        key: label,
+        'data-dsl-history-group': label.toLowerCase(),
+      },
+        h('div', { className: 'dsl-history-group-head' }, label),
+        list.map(renderHistoryEntry),
+      );
       const isTerminalEntry = selected !== null && selected.transport === 'ssh' && selected.terminal === true;
       const rightPane = selected === null
         ? h('div', { className: 'dsl-history-empty' }, t('recordEmpty'))
@@ -12404,7 +12547,7 @@ window.__ModuleLoader__.load({
               ? h(SshTerminalArchiveView, { archive: browser.archive, t })
               : h('div', { className: 'dsl-history-empty' }, browser.error || t('recordEmpty'))))
           : (transcript !== ''
-            ? renderHistorySerialLog(selected, t)
+            ? renderHistorySerialLog(selected, t, isHex(selected.key))
             : h('div', { className: 'dsl-history-empty' }, t('recordEmpty')));
       return h('div', {
         className: 'dsl-scrim',
@@ -12434,36 +12577,33 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dsl-history-list' },
               entries.length === 0
                 ? h('div', { className: 'dsl-history-empty' }, t('noArchivedSessions'))
-                : entries.map(entry => h('div', {
-                  key: entry.key,
-                  className: `dsl-history-entry${entry.key === browser.selectedKey ? ' dsl-active' : ''}`,
-                  'data-dsl-history-entry': entry.key,
-                  onClick: () => logModel.selectHistoryEntry(entry.key),
-                },
-                  h('div', { className: 'dsl-history-entry-main' },
-                    h('b', null, entryTitle(entry)),
-                    h('span', null, entryMeta(entry)),
-                  ),
-                  h('span', {
-                    className: 'dsl-history-badge',
-                    title: entry.archivedAt !== null && entry.archivedAt !== undefined
-                      ? new Date(entry.archivedAt).toLocaleString()
-                      : (entry.lastUsedAt !== null && entry.lastUsedAt !== undefined ? new Date(entry.lastUsedAt).toLocaleString() : ''),
-                  }, formatHistoryBadge(entry.archivedAt ?? entry.lastUsedAt)),
-                  h('button', {
-                    type: 'button',
-                    className: 'dsl-icon-btn',
-                    title: t('deleteShort'),
-                    'aria-label': t('deleteShort'),
-                    'data-dsl-action': 'history-delete',
-                    onClick: event => {
-                      event.stopPropagation();
-                      logModel.deleteHistoryEntry(entry.key);
-                    },
-                  }, CloseGlyph({ size: 12 })),
-                )),
+                : [
+                  renderHistoryGroup('COM', entries.filter(entry => entry.transport !== 'ssh')),
+                  renderHistoryGroup('SSH', entries.filter(entry => entry.transport === 'ssh')),
+                ],
             ),
-            h('div', { className: 'dsl-history-viewport', 'data-dsl-history-content': 'true' }, rightPane),
+            h('div', { className: 'dsl-history-detail' },
+              h('div', { className: 'dsl-history-detail-head' },
+                h('span', { className: 'dsl-history-detail-title' }, selected === null ? '' : entryTitle(selected)),
+                h('span', { className: 'dsl-spacer' }),
+                selected === null || selected.transport === 'ssh'
+                  ? null
+                  : h('div', { className: 'dsl-switch-field' },
+                    h('span', { className: 'dsl-switch-label' }, t('hexMode')),
+                    h('button', {
+                      type: 'button',
+                      className: `dsl-switch${isHex(selected.key) ? ' dsl-switch-on' : ''}`,
+                      role: 'switch',
+                      'aria-checked': isHex(selected.key) ? 'true' : 'false',
+                      title: t('hexMode'),
+                      'aria-label': t('hexMode'),
+                      'data-dsl-action': 'history-hex',
+                      onClick: () => logModel.toggleHistoryHex(selected.key),
+                    }, h('span', { className: 'dsl-switch-knob' })),
+                  ),
+              ),
+              h('div', { className: 'dsl-history-viewport', 'data-dsl-history-content': 'true' }, rightPane),
+            ),
           ),
           h('div', { className: 'dsl-sheet-actions' },
             h('span', { className: 'dsl-spacer' }),

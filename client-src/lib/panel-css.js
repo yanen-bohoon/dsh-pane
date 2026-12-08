@@ -932,7 +932,7 @@ export const PANEL_CSS = `.dsl-panel {
 }
 .dsl-log-row,
 .dsl-log-msg { user-select: text; -webkit-user-select: text; }
-.dsl-log-hex { font-family: var(--dsl-font-mono); color: var(--dsl-accent); word-break: break-all; }
+.dsl-log-hex { font-family: var(--dsl-font-mono); color: var(--dsl-accent-ink); word-break: break-all; }
 .dsl-log-empty {
   padding: 28px 16px;
   text-align: center;
@@ -1227,6 +1227,30 @@ export const PANEL_CSS = `.dsl-panel {
   height: min(60vh, 600px);
   min-height: 320px;
 }
+.dsl-history-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+}
+.dsl-history-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 24px;
+}
+.dsl-history-detail-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsl-muted);
+  font-size: 11px;
+}
+.dsl-switch-field { display: flex; align-items: center; gap: 6px; flex: none; }
+.dsl-switch-label { color: var(--dsl-muted); font-size: 11px; }
 .dsl-history-list {
   overflow: auto;
   min-height: 0;
@@ -1251,6 +1275,59 @@ export const PANEL_CSS = `.dsl-panel {
 /* The tinted row would otherwise drop the muted secondary text below 4.5:1. */
 .dsl-history-entry.dsl-active .dsl-history-entry-main span,
 .dsl-history-entry.dsl-active .dsl-history-badge { color: var(--dsl-text); }
+.dsl-history-entry.dsl-active .dsl-icon-btn { color: var(--dsl-text); }
+.dsl-history-group + .dsl-history-group { border-top: 1px solid var(--dsl-edge); }
+.dsl-history-group-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px 8px;
+  background: var(--dsl-layer);
+  border-bottom: 1px solid var(--dsl-divider);
+  color: var(--dsl-muted);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .06em;
+}
+/* Sliding switch. The button is a 26x24 hit target; the track is drawn by
+   ::before at 26x16 so the control stays visually small without being a
+   sub-24px tap target. */
+.dsl-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.dsl-switch::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 0;
+  width: 26px;
+  height: 16px;
+  border: 1px solid var(--dsl-edge);
+  border-radius: 999px;
+  background: var(--dsl-surface);
+  transition: background .15s ease, border-color .15s ease;
+}
+.dsl-switch-knob {
+  position: absolute;
+  top: 7px;
+  left: 3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--dsl-muted);
+  transition: transform .15s ease, background .15s ease;
+}
+.dsl-switch-on::before {
+  background: color-mix(in srgb, var(--dsl-primary) 20%, var(--dsl-surface));
+  border-color: var(--dsl-primary);
+}
+.dsl-switch-on .dsl-switch-knob { transform: translateX(11px); background: var(--dsl-primary); }
 .dsl-history-entry-main { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
 .dsl-history-entry-main b,
 .dsl-history-entry-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1279,6 +1356,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-history-viewport {
   min-width: 0;
   min-height: 0;
+  flex: 1 1 auto;
   overflow: auto;
   border: 1px solid var(--dsl-edge);
   border-radius: 8px;

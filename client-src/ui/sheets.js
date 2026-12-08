@@ -6,7 +6,7 @@ import { parseAnsiSegments } from '../lib/model-helpers.js';
 import { SETTINGS_DEFAULTS } from '../lib/settings-constants.js';
 import { sshAttributionColors } from '../model/ssh-terminal-viewport.js';
 import { CloseGlyph, FilterGlyph, HistoryGlyph, SettingsGlyph } from './glyphs.js';
-import { renderAnsiText } from './log-view.js';
+import { formatHexBytes, renderAnsiText } from './log-view.js';
 
 export function renderSettingsSheet(t, snapshot, logModel) {
   if (snapshot.settingsOpen !== true) return null;
@@ -379,7 +379,7 @@ function formatHistoryBadge(value) {
   return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function renderHistorySerialLog(entry, t) {
+function renderHistorySerialLog(entry, t, hex = false) {
   const lines = Array.isArray(entry.lines) ? entry.lines : [];
   if (lines.length === 0) return h('div', { className: 'dsl-history-empty' }, t('recordEmpty'));
   return h('div', { className: 'dsl-log dsl-history-log', 'data-dsl-history-log': 'true' },
@@ -393,7 +393,7 @@ function renderHistorySerialLog(entry, t) {
         .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
         .replace(/[\r\n]/g, ' ');
       return h('div', { key: `history-${index}`, className: classes.join(' ') },
-        h('span', { className: 'dsl-log-msg' }, text));
+        h('span', { className: hex ? 'dsl-log-hex' : 'dsl-log-msg' }, hex ? formatHexBytes(text) : text));
     }),
   );
 }
@@ -413,6 +413,44 @@ export function renderHistoryBrowser(t, snapshot, logModel) {
     : (Array.isArray(selected.lines) && selected.lines.length > 0
       ? selected.lines.map(line => line.text).join('\n')
       : '');
+  const hexKeys = Array.isArray(browser.hexKeys) ? browser.hexKeys : [];
+  const isHex = key => hexKeys.includes(key);
+  const renderHistoryEntry = entry => h('div', {
+    key: entry.key,
+    className: `dsl-history-entry${entry.key === browser.selectedKey ? ' dsl-active' : ''}`,
+    'data-dsl-history-entry': entry.key,
+    onClick: () => logModel.selectHistoryEntry(entry.key),
+  },
+    h('div', { className: 'dsl-history-entry-main' },
+      h('b', null, entryTitle(entry)),
+      h('span', null, entryMeta(entry)),
+    ),
+    h('span', {
+      className: 'dsl-history-badge',
+      title: entry.archivedAt !== null && entry.archivedAt !== undefined
+        ? new Date(entry.archivedAt).toLocaleString()
+        : (entry.lastUsedAt !== null && entry.lastUsedAt !== undefined ? new Date(entry.lastUsedAt).toLocaleString() : ''),
+    }, formatHistoryBadge(entry.archivedAt ?? entry.lastUsedAt)),
+    h('button', {
+      type: 'button',
+      className: 'dsl-icon-btn',
+      title: t('deleteShort'),
+      'aria-label': t('deleteShort'),
+      'data-dsl-action': 'history-delete',
+      onClick: event => {
+        event.stopPropagation();
+        logModel.deleteHistoryEntry(entry.key);
+      },
+    }, CloseGlyph({ size: 12 })),
+  );
+  const renderHistoryGroup = (label, list) => list.length === 0 ? null : h('div', {
+    className: 'dsl-history-group',
+    key: label,
+    'data-dsl-history-group': label.toLowerCase(),
+  },
+    h('div', { className: 'dsl-history-group-head' }, label),
+    list.map(renderHistoryEntry),
+  );
   const isTerminalEntry = selected !== null && selected.transport === 'ssh' && selected.terminal === true;
   const rightPane = selected === null
     ? h('div', { className: 'dsl-history-empty' }, t('recordEmpty'))
@@ -423,7 +461,7 @@ export function renderHistoryBrowser(t, snapshot, logModel) {
           ? h(SshTerminalArchiveView, { archive: browser.archive, t })
           : h('div', { className: 'dsl-history-empty' }, browser.error || t('recordEmpty'))))
       : (transcript !== ''
-        ? renderHistorySerialLog(selected, t)
+        ? renderHistorySerialLog(selected, t, isHex(selected.key))
         : h('div', { className: 'dsl-history-empty' }, t('recordEmpty')));
   return h('div', {
     className: 'dsl-scrim',
@@ -453,36 +491,33 @@ export function renderHistoryBrowser(t, snapshot, logModel) {
         h('div', { className: 'dsl-history-list' },
           entries.length === 0
             ? h('div', { className: 'dsl-history-empty' }, t('noArchivedSessions'))
-            : entries.map(entry => h('div', {
-              key: entry.key,
-              className: `dsl-history-entry${entry.key === browser.selectedKey ? ' dsl-active' : ''}`,
-              'data-dsl-history-entry': entry.key,
-              onClick: () => logModel.selectHistoryEntry(entry.key),
-            },
-              h('div', { className: 'dsl-history-entry-main' },
-                h('b', null, entryTitle(entry)),
-                h('span', null, entryMeta(entry)),
-              ),
-              h('span', {
-                className: 'dsl-history-badge',
-                title: entry.archivedAt !== null && entry.archivedAt !== undefined
-                  ? new Date(entry.archivedAt).toLocaleString()
-                  : (entry.lastUsedAt !== null && entry.lastUsedAt !== undefined ? new Date(entry.lastUsedAt).toLocaleString() : ''),
-              }, formatHistoryBadge(entry.archivedAt ?? entry.lastUsedAt)),
-              h('button', {
-                type: 'button',
-                className: 'dsl-icon-btn',
-                title: t('deleteShort'),
-                'aria-label': t('deleteShort'),
-                'data-dsl-action': 'history-delete',
-                onClick: event => {
-                  event.stopPropagation();
-                  logModel.deleteHistoryEntry(entry.key);
-                },
-              }, CloseGlyph({ size: 12 })),
-            )),
+            : [
+              renderHistoryGroup('COM', entries.filter(entry => entry.transport !== 'ssh')),
+              renderHistoryGroup('SSH', entries.filter(entry => entry.transport === 'ssh')),
+            ],
         ),
-        h('div', { className: 'dsl-history-viewport', 'data-dsl-history-content': 'true' }, rightPane),
+        h('div', { className: 'dsl-history-detail' },
+          h('div', { className: 'dsl-history-detail-head' },
+            h('span', { className: 'dsl-history-detail-title' }, selected === null ? '' : entryTitle(selected)),
+            h('span', { className: 'dsl-spacer' }),
+            selected === null || selected.transport === 'ssh'
+              ? null
+              : h('div', { className: 'dsl-switch-field' },
+                h('span', { className: 'dsl-switch-label' }, t('hexMode')),
+                h('button', {
+                  type: 'button',
+                  className: `dsl-switch${isHex(selected.key) ? ' dsl-switch-on' : ''}`,
+                  role: 'switch',
+                  'aria-checked': isHex(selected.key) ? 'true' : 'false',
+                  title: t('hexMode'),
+                  'aria-label': t('hexMode'),
+                  'data-dsl-action': 'history-hex',
+                  onClick: () => logModel.toggleHistoryHex(selected.key),
+                }, h('span', { className: 'dsl-switch-knob' })),
+              ),
+          ),
+          h('div', { className: 'dsl-history-viewport', 'data-dsl-history-content': 'true' }, rightPane),
+        ),
       ),
       h('div', { className: 'dsl-sheet-actions' },
         h('span', { className: 'dsl-spacer' }),

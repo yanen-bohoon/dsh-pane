@@ -113,6 +113,31 @@ test('HistoryBrowserModel: a failed archive fetch becomes a readable error, not 
   assert.equal(typeof snapshot.error, 'string');
 });
 
+test('HistoryBrowserModel: hex is per serial entry and selects the row it turns on', () => {
+  const serial = (key) => entry(key, { transport: 'serial', terminal: false, lastSessionId: '' });
+  const model = new HistoryBrowserModel({
+    entries: () => [serial('a'), serial('b')],
+  });
+
+  model.toggleHex('a');
+  assert.deepEqual(model.getSnapshot().historyBrowser.hexKeys, ['a']);
+  assert.equal(model.getSnapshot().historyBrowser.selectedKey, 'a', 'turning hex on shows its effect');
+
+  model.toggleHex('b');
+  assert.deepEqual([...model.getSnapshot().historyBrowser.hexKeys].sort(), ['a', 'b'], 'each row keeps its own mode');
+
+  model.toggleHex('a');
+  assert.deepEqual(model.getSnapshot().historyBrowser.hexKeys, ['b']);
+});
+
+test('HistoryBrowserModel: hex is refused for a terminal entry', () => {
+  const model = new HistoryBrowserModel({ entries: () => [entry('t')] });
+
+  model.toggleHex('t');
+  assert.deepEqual(model.getSnapshot().historyBrowser.hexKeys, [], 'a terminal has no log lines to read as bytes');
+  assert.equal(model.getSnapshot().historyBrowser.selectedKey, null);
+});
+
 test('HistoryBrowserModel: the Host saying "record gone" prunes the entry', async () => {
   const missing = [];
   const model = new HistoryBrowserModel({

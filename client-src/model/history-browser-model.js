@@ -20,6 +20,8 @@ export class HistoryBrowserModel {
   #loading = false;
   #error = null;
   #archiveKey = null;
+  /** Serial entries the person asked to read as bytes. Per entry, not global. */
+  #hexKeys = new Set();
 
   constructor({ entries = null, fetchArchive = null, onChange = null, onMissing = null } = {}) {
     this.#entries = typeof entries === 'function' ? entries : () => [];
@@ -47,6 +49,7 @@ export class HistoryBrowserModel {
         loading: this.#loading,
         error: this.#error,
         archiveKey: this.#archiveKey,
+        hexKeys: Object.freeze([...this.#hexKeys]),
       }),
     });
   }
@@ -116,6 +119,28 @@ export class HistoryBrowserModel {
     this.#loading = false;
     this.#error = null;
     this.#archiveKey = null;
+  }
+
+  /**
+   * Hex is a per-entry reading mode: two records can be read differently, so the
+   * flag lives on the key rather than on the browser. Turning it on selects the
+   * row, otherwise the switch would flip with nothing visible happening.
+   */
+  toggleHex(key) {
+    if (this.#disposed || typeof key !== 'string' || key === '') return;
+    const entry = this.#entries().find((item) => item.key === key) ?? null;
+    if (entry === null || entry.transport === 'ssh') return;
+    if (this.#hexKeys.has(key)) {
+      this.#hexKeys.delete(key);
+    } else {
+      this.#hexKeys.add(key);
+      this.#selectedKey = key;
+    }
+    this.#onChange();
+  }
+
+  isHex(key) {
+    return this.#hexKeys.has(key);
   }
 
   async #load(entry) {

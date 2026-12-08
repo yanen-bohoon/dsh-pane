@@ -5517,7 +5517,10 @@ window.__ModuleLoader__.load({
           if (record === undefined) continue;
           if (record.stableId !== '') matchedStableIds.add(record.stableId);
           if (record.path !== '') matchedPaths.add(record.path);
-          if (!this.#scopeAllows({ projectKey: record.projectKey, dshSessionId: record.dshSessionId })) continue;
+          // No scope filter here. `#sessions` only ever receives what the Host
+          // already scoped (`session/list`) or what this panel opened itself, so a
+          // second check adds nothing — and with no client-side project key it
+          // hides the card of a session whose terminal is right there streaming.
           cards.push(this.#cardForSession(record));
         }
         for (const draft of this.#drafts.values()) {

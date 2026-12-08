@@ -349,6 +349,12 @@ export class SerialLogModel {
     const next = typeof sessionId === 'string' && sessionId.trim() !== '' ? sessionId.trim() : null;
     if (next === this.#dshSessionId) return;
     this.#dshSessionId = next;
+    // A different caller can live in a different project. Drop the key before
+    // re-listing: sending the previous project's key would let the Host fall
+    // back to it whenever it cannot resolve the new session, and every local
+    // consumer would keep showing the previous project until the answer lands.
+    this.#projectKey = null;
+    this.#sshProfileModel.setProjectKey(null);
     // The Host derives the project from this id, so a new caller means a new
     // scope: without re-listing, the previous project's sessions stay gone when
     // the user switches back and nothing brings them in.

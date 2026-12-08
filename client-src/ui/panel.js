@@ -13,6 +13,29 @@ import { renderArchiveSheet, renderFilterSheet, renderHistoryBrowser, renderSett
 import { renderTerminalPane } from './terminal-view.js';
 import { activeSearchInput } from './ui-state.js';
 
+/**
+ * The session the main view is showing, from the client sessions store.
+ *
+ * `retainedBy.mainView` is how the shell marks the conversation on screen; the
+ * workbench is a long-lived panel, so it has to read that instead of keeping
+ * the session id it was injected with.
+ */
+function selectActiveSessionId(state) {
+  const byId = state !== null && typeof state === 'object'
+    && state.byId !== null && typeof state.byId === 'object'
+    ? state.byId
+    : null;
+  if (byId === null) return null;
+  for (const session of Object.values(byId)) {
+    if (session !== null && typeof session === 'object'
+      && session.retainedBy !== null && typeof session.retainedBy === 'object'
+      && session.retainedBy.mainView > 0) {
+      return typeof session.id === 'string' && session.id !== '' ? session.id : null;
+    }
+  }
+  return null;
+}
+
 function renderRail(t, snapshot, portSnapshot, logModel) {
   const cards = snapshot.sessionCards;
   const canDragCards = cards.every(card => card.expanded !== true);
@@ -402,6 +425,19 @@ function SerialLogPanel(props) {
     && typeof props.logModel.toggleSession === 'function'
     ? props.logModel
     : NO_WORKBENCH_MODEL;
+  // The workbench follows the conversation the main view is showing. The slot
+  // gives every panel the sessions store as `useSessions`; a panel opened once
+  // cannot keep the session id it was born with, or switching away and back
+  // leaves it scoped to the conversation it last saw.
+  const useSessionsProp = props && typeof props.useSessions === 'function' ? props.useSessions : null;
+  const activeSessionId = useSessionsProp !== null
+    ? useSessionsProp(selectActiveSessionId)
+    : (props && typeof props.dshSessionId === 'string' && props.dshSessionId !== ''
+      ? props.dshSessionId
+      : null);
+  useEffectSafe(() => {
+    logModel.setDshSessionId(activeSessionId);
+  }, [activeSessionId]);
   const useSync = typeof React.useSyncExternalStore === 'function'
     ? React.useSyncExternalStore
     : null;

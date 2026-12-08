@@ -3738,6 +3738,12 @@ window.__ModuleLoader__.load({
         const next = typeof sessionId === 'string' && sessionId.trim() !== '' ? sessionId.trim() : null;
         if (next === this.#dshSessionId) return;
         this.#dshSessionId = next;
+        // A different caller can live in a different project. Drop the key before
+        // re-listing: sending the previous project's key would let the Host fall
+        // back to it whenever it cannot resolve the new session, and every local
+        // consumer would keep showing the previous project until the answer lands.
+        this.#projectKey = null;
+        this.#sshProfileModel.setProjectKey(null);
         // The Host derives the project from this id, so a new caller means a new
         // scope: without re-listing, the previous project's sessions stay gone when
         // the user switches back and nothing brings them in.
@@ -13771,6 +13777,29 @@ window.__ModuleLoader__.load({
     // slot. It owns no data: everything comes from `props.model` and
     // `props.logModel`.
 
+    /**
+     * The session the main view is showing, from the client sessions store.
+     *
+     * `retainedBy.mainView` is how the shell marks the conversation on screen; the
+     * workbench is a long-lived panel, so it has to read that instead of keeping
+     * the session id it was injected with.
+     */
+    function selectActiveSessionId(state) {
+      const byId = state !== null && typeof state === 'object'
+        && state.byId !== null && typeof state.byId === 'object'
+        ? state.byId
+        : null;
+      if (byId === null) return null;
+      for (const session of Object.values(byId)) {
+        if (session !== null && typeof session === 'object'
+          && session.retainedBy !== null && typeof session.retainedBy === 'object'
+          && session.retainedBy.mainView > 0) {
+          return typeof session.id === 'string' && session.id !== '' ? session.id : null;
+        }
+      }
+      return null;
+    }
+
     function renderRail(t, snapshot, portSnapshot, logModel) {
       const cards = snapshot.sessionCards;
       const canDragCards = cards.every(card => card.expanded !== true);
@@ -14160,6 +14189,19 @@ window.__ModuleLoader__.load({
         && typeof props.logModel.toggleSession === 'function'
         ? props.logModel
         : NO_WORKBENCH_MODEL;
+      // The workbench follows the conversation the main view is showing. The slot
+      // gives every panel the sessions store as `useSessions`; a panel opened once
+      // cannot keep the session id it was born with, or switching away and back
+      // leaves it scoped to the conversation it last saw.
+      const useSessionsProp = props && typeof props.useSessions === 'function' ? props.useSessions : null;
+      const activeSessionId = useSessionsProp !== null
+        ? useSessionsProp(selectActiveSessionId)
+        : (props && typeof props.dshSessionId === 'string' && props.dshSessionId !== ''
+          ? props.dshSessionId
+          : null);
+      useEffectSafe(() => {
+        logModel.setDshSessionId(activeSessionId);
+      }, [activeSessionId]);
       const useSync = typeof React.useSyncExternalStore === 'function'
         ? React.useSyncExternalStore
         : null;
@@ -14346,20 +14388,14 @@ window.__ModuleLoader__.load({
           name: 'sidebar.right.pane.tab',
           key: TAB_ID,
           locale: NS,
-          inject: (sessionId) => {
-            logModel.setDshSessionId(sessionId);
-            return { model: portModel, logModel, t };
-          },
+          inject: (sessionId) => ({ model: portModel, logModel, t, dshSessionId: sessionId }),
         }, SerialLogPanel)), 'serial-log: sidebar-right tab body');
         ctx.effect(() => ctx.slots.inject('conversation.session.header.utilities', () => ctx.slots.register({
           name: 'conversation.session.header.utilities',
           id: 'serial-log',
           order: 20,
           locale: NS,
-          inject: (sessionId) => {
-            logModel.setDshSessionId(sessionId);
-            return { t };
-          },
+          inject: () => ({ t }),
         }, HeaderButton)), 'serial-log: header button');
       },
     };

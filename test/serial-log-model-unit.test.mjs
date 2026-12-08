@@ -226,6 +226,52 @@ test('SerialLogModel: a session the Host reports keeps its card and device under
   model.dispose();
 });
 
+test('SerialLogModel: switching sessions re-lists and restores the original project', async () => {
+  const projects = { 'session-a': 'C:/work/a', 'session-b': 'C:/work/b' };
+  const sessions = [{
+    id: 'ssh-a',
+    transport: 'ssh',
+    host: 'h',
+    user: 'u',
+    port: 22,
+    terminal: true,
+    state: 'connected',
+    projectKey: 'C:/work/a',
+  }];
+  const model = createModel({
+    dshSessionId: 'session-a',
+    listSessions: async (request) => {
+      const projectKey = projects[request.dshSessionId] ?? 'io-workbench-default';
+      return {
+        ok: true,
+        value: {
+          projectKey,
+          sessions: sessions.filter((session) => session.projectKey === projectKey),
+        },
+      };
+    },
+  });
+
+  await model.refreshSessions();
+  assert.deepEqual(model.getSnapshot().sessions.map((session) => session.id), ['ssh-a']);
+
+  model.setDshSessionId('session-b');
+  await new Promise((resolve) => { setTimeout(resolve, 0); });
+  assert.deepEqual(model.getSnapshot().sessions, []);
+  assert.deepEqual(model.getSnapshot().reusableDevices, []);
+
+  model.setDshSessionId('session-a');
+  await new Promise((resolve) => { setTimeout(resolve, 0); });
+  assert.deepEqual(model.getSnapshot().sessions.map((session) => session.id), ['ssh-a']);
+  assert.deepEqual(
+    model.getSnapshot().reusableDevices.map((entry) => entry.lastSessionId),
+    ['ssh-a'],
+    'coming back to a session restores its card and its device',
+  );
+
+  model.dispose();
+});
+
 test('SerialLogModel: history is scoped to the caller project, never to "all"', async () => {
   const historyStore = seedHistory([
     { key: 'serial:a', transport: 'serial', path: 'COM7', projectKey: 'proj-a', archivedAt: 1, lines: [LINE] },

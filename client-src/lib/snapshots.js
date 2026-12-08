@@ -1,6 +1,6 @@
 // Empty snapshot used as the initial state of Client models.
 
-import { DEFAULT_BAUD_RATE, DEFAULT_SSH_TERMINAL_MODE, EMPTY_LINES, SETTINGS_DEFAULTS } from './settings-constants.js';
+import { DEFAULT_BAUD_RATE, EMPTY_LINES, SETTINGS_DEFAULTS } from './settings-constants.js';
 import { SSH_LOGIN_DRAFT } from './model-constants.js';
 
 export const EMPTY_SNAPSHOT = Object.freeze({
@@ -41,7 +41,6 @@ export const EMPTY_SERIAL_SNAPSHOT = Object.freeze({
       externalSessionAttached: false,
       settings: SETTINGS_DEFAULTS,
       settingsDraft: SETTINGS_DEFAULTS,
-      sshTerminalMode: DEFAULT_SSH_TERMINAL_MODE,
       settingsStatus: Object.freeze({ type: 'idle', message: '' }),
       settingsError: '',
       settingsLoadErrors: EMPTY_LINES,

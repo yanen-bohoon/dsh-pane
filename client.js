@@ -246,10 +246,6 @@ window.__ModuleLoader__.load({
       sshSpawnFailedBody: 'Host 无法启动系统 ssh.exe；请确认 OpenSSH 客户端已安装且路径可用。',
       sshSession: 'SSH 会话',
       sshSessionFallback: 'SSH 远程',
-      sshTerminalMode: 'SSH 终端模式',
-      sshTerminalModeTerminal: '终端（xterm.js）',
-      sshTerminalModeLegacy: '旧行日志',
-      sshTerminalModeHint: '对下一次 SSH 登录生效；已有会话保持原视图，仍可查看和关闭。',
       sshNotSet: '未设置（使用 SSH 默认密钥）',
       sshNoIdentity: '未设置',
       sshTransport: 'SSH',
@@ -650,10 +646,6 @@ window.__ModuleLoader__.load({
       sshSpawnFailedBody: 'The Host could not start the system ssh.exe; verify that the OpenSSH client is installed and available.',
       sshSession: 'SSH session',
       sshSessionFallback: 'SSH remote',
-      sshTerminalMode: 'SSH terminal mode',
-      sshTerminalModeTerminal: 'Terminal (xterm.js)',
-      sshTerminalModeLegacy: 'Legacy line log',
-      sshTerminalModeHint: 'Applies to the next SSH login; open sessions keep their current view and stay viewable/closable.',
       sshNotSet: 'Not set (SSH default keys)',
       sshNoIdentity: 'Not set',
       sshTransport: 'SSH',
@@ -933,10 +925,6 @@ window.__ModuleLoader__.load({
 
     const HISTORY_LINES_PER_SESSION = 100;
 
-    const SSH_TERMINAL_MODES = Object.freeze(['terminal', 'legacy']);
-
-    const DEFAULT_SSH_TERMINAL_MODE = 'terminal';
-
     const SSH_TERMINAL_SCROLLBACK = 10000;
 
     const SETTINGS_DEFAULTS = Object.freeze({
@@ -949,7 +937,6 @@ window.__ModuleLoader__.load({
           showLevel: false,
           sessionScope: 'all',
           sendMode: 'composer',
-          sshTerminalMode: DEFAULT_SSH_TERMINAL_MODE,
           lastPortStableId: null,
           lastBaudRate: null,
         });
@@ -964,7 +951,6 @@ window.__ModuleLoader__.load({
           'showLevel',
           'sessionScope',
           'sendMode',
-          'sshTerminalMode',
           'lastPortStableId',
           'lastBaudRate',
         ]);
@@ -1092,7 +1078,6 @@ window.__ModuleLoader__.load({
           externalSessionAttached: false,
           settings: SETTINGS_DEFAULTS,
           settingsDraft: SETTINGS_DEFAULTS,
-          sshTerminalMode: DEFAULT_SSH_TERMINAL_MODE,
           settingsStatus: Object.freeze({ type: 'idle', message: '' }),
           settingsError: '',
           settingsLoadErrors: EMPTY_LINES,
@@ -1249,18 +1234,6 @@ window.__ModuleLoader__.load({
             if (text.charCodeAt(index) > 0x7F) return false;
           }
           return true;
-        }
-
-    function terminalRouteUnavailable(result) {
-          if (result !== null && typeof result === 'object' && result.ok === true) return false;
-          const code = result !== null && typeof result === 'object' && typeof result.error?.code === 'string'
-            ? result.error.code
-            : '';
-          return /unknown|unsupported|not-impl|unavailable|no-route|method-not-found/i.test(code);
-        }
-
-    function normalizeSshTerminalMode(value) {
-          return value === 'legacy' ? 'legacy' : DEFAULT_SSH_TERMINAL_MODE;
         }
 
     /**
@@ -1721,12 +1694,6 @@ window.__ModuleLoader__.load({
               return value === 'composer' || value === 'cli'
                 ? null
                 : 'must be composer or cli';
-            case 'sshTerminalMode': {
-              const mode = typeof value === 'string' ? value.trim().toLowerCase() : '';
-              return SSH_TERMINAL_MODES.includes(mode)
-                ? null
-                : "must be 'terminal' or 'legacy'";
-            }
             case 'lastPortStableId':
               return value === null || (typeof value === 'string' && value.trim() !== '')
                 ? null
@@ -1745,9 +1712,6 @@ window.__ModuleLoader__.load({
             if (typeof value !== 'string') return value;
             const trimmed = value.trim();
             return trimmed === '' ? null : trimmed;
-          }
-          if (key === 'sshTerminalMode') {
-            return typeof value === 'string' ? value.trim().toLowerCase() : value;
           }
           return value;
         }
@@ -3046,7 +3010,6 @@ window.__ModuleLoader__.load({
       #openSession;
       #closeSession;
       #writeSession = null;
-      #sshOpen = null;
       #sshTerminalOpen = null;
       #terminalInput = null;
       #terminalResize = null;
@@ -3126,9 +3089,6 @@ window.__ModuleLoader__.load({
         this.#closeSession = options.closeSession;
         this.#openWebSocket = options.openWebSocket;
         this.#writeSession = typeof options.writeSession === 'function' ? options.writeSession : null;
-        this.#sshOpen = typeof options.sshOpen === 'function'
-          ? options.sshOpen
-          : (typeof options.openSsh === 'function' ? options.openSsh : null);
         this.#sshTerminalOpen = typeof options.sshTerminalOpen === 'function'
           ? options.sshTerminalOpen
           : (typeof options.openSshTerminal === 'function' ? options.openSshTerminal : null);
@@ -3172,9 +3132,6 @@ window.__ModuleLoader__.load({
           ...SETTINGS_DEFAULTS,
           ...stored,
           sendMode: stored.sendMode === 'cli' ? 'cli' : 'composer',
-          // A custom store or a stale in-memory value must never leave the
-          // route switch in an unknown state.
-          sshTerminalMode: normalizeSshTerminalMode(stored.sshTerminalMode),
         });
         this.#settings = settings;
         this.#settingsDraft = Object.freeze({ ...settings });
@@ -4219,7 +4176,7 @@ window.__ModuleLoader__.load({
         if (!Number.isInteger(port) || port < SSH_PORT_MIN || port > SSH_PORT_MAX) {
           return this.#failSshValidation(`port must be an integer between ${SSH_PORT_MIN} and ${SSH_PORT_MAX}`);
         }
-        if (this.#sshOpen === null && this.#sshTerminalOpen === null) {
+        if (this.#sshTerminalOpen === null) {
           const error = normalizeError({
             code: 'serialLog/ssh-unavailable',
             message: 'SSH login endpoint is unavailable',
@@ -4281,10 +4238,10 @@ window.__ModuleLoader__.load({
               this.#publish();
               return { ok: false, error };
             }
-            return this.#startSshOpen(payload, 'terminal');
+            return this.#startSshOpen(payload);
           })();
         }
-        return this.#startSshOpen(payload, authMode === 'managed' ? 'terminal' : null);
+        return this.#startSshOpen(payload);
       };
 
       #restoreSshDraft() {
@@ -4389,8 +4346,8 @@ window.__ModuleLoader__.load({
         return normalizeError({ code: 'serialLog/ssh-open-failed', message }, 'serialLog/ssh-open-failed');
       }
 
-      #startSshOpen(options, modeOverride = null) {
-        if (this.#sshOpen === null && this.#sshTerminalOpen === null) {
+      #startSshOpen(options) {
+        if (this.#sshTerminalOpen === null) {
           const error = normalizeError({
             code: 'serialLog/ssh-unavailable',
             message: 'SSH login endpoint is unavailable',
@@ -4403,16 +4360,6 @@ window.__ModuleLoader__.load({
           this.#publish();
           return Promise.resolve({ ok: false, error });
         }
-        // The rollout switch is evaluated for every login/reconnect. Existing
-        // sessions are never converted: their recorded `terminal` flag keeps
-        // driving the pane view (xterm.js vs. legacy line log) until close.
-        const profileRequest = typeof options.profileId === 'string' && options.profileId !== ''
-          || options.managedKey === true;
-        const mode = profileRequest
-          ? 'terminal'
-          : (modeOverride === 'terminal' || modeOverride === 'legacy'
-            ? modeOverride
-            : normalizeSshTerminalMode(this.#settings.sshTerminalMode));
         const controller = new AbortController();
         this.#sshController = controller;
         this.#sshStatus = 'connecting';
@@ -4423,28 +4370,10 @@ window.__ModuleLoader__.load({
         const promise = (async () => {
           try {
             let result = null;
-            if (mode === 'legacy') {
-              if (this.#sshOpen !== null) {
-                result = await Promise.resolve().then(() => this.#sshOpen(options, controller.signal));
-                // An old Host may expose no legacy route; the terminal route is
-                // still a valid fallback in that direction.
-                if (terminalRouteUnavailable(result) && this.#sshTerminalOpen !== null) {
-                  result = await Promise.resolve().then(() => this.#sshTerminalOpen(options, controller.signal));
-                }
-              } else {
-                result = await Promise.resolve().then(() => this.#sshTerminalOpen(options, controller.signal));
-              }
-            } else if (this.#sshTerminalOpen !== null) {
-              try {
-                result = await Promise.resolve().then(() => this.#sshTerminalOpen(options, controller.signal));
-              } catch (error) {
-                result = { ok: false, error: errorFromThrow(error) };
-              }
-              if (terminalRouteUnavailable(result) && this.#sshOpen !== null) {
-                result = await Promise.resolve().then(() => this.#sshOpen(options, controller.signal));
-              }
-            } else {
-              result = await Promise.resolve().then(() => this.#sshOpen(options, controller.signal));
+            try {
+              result = await Promise.resolve().then(() => this.#sshTerminalOpen(options, controller.signal));
+            } catch (error) {
+              result = { ok: false, error: errorFromThrow(error) };
             }
             if (this.#disposed || controller.signal.aborted) return null;
             if (result === null || typeof result !== 'object' || result.ok !== true) {
@@ -4822,10 +4751,7 @@ window.__ModuleLoader__.load({
           }
           const closed = await this.closeSession(record.id);
           if (!closed || closed.ok !== true) return closed;
-          // Reconnecting an existing session keeps its original transport: a
-          // legacy card must not silently become an xterm.js session (or vice
-          // versa) after the rollout setting changed.
-          return this.#startSshOpen(options, record.terminal === true ? 'terminal' : 'legacy');
+          return this.#startSshOpen(options);
         }
         const payload = {
           path: record.path,
@@ -6607,9 +6533,6 @@ window.__ModuleLoader__.load({
 
       getSettingsDraft = () => this.#settingsDraft;
 
-      /** Current SSH rollout mode: `terminal` or `legacy`. */
-      getSshTerminalMode = () => normalizeSshTerminalMode(this.#settings.sshTerminalMode);
-
       updateSettingsDraft = (patch) => {
         if (this.#disposed || patch === null || typeof patch !== 'object') return;
         const next = { ...this.#settingsDraft };
@@ -6643,7 +6566,6 @@ window.__ModuleLoader__.load({
           showLevel: booleanValue(draft.showLevel),
           sessionScope: draft.sessionScope === 'project' ? 'project' : 'all',
           sendMode: draft.sendMode === 'cli' ? 'cli' : 'composer',
-          sshTerminalMode: normalizeSshTerminalMode(draft.sshTerminalMode),
         };
         const result = typeof this.#settingsStore.save === 'function'
           ? this.#settingsStore.save(patch)
@@ -6985,7 +6907,6 @@ window.__ModuleLoader__.load({
           ...this.#sshProfileModel.getSnapshot(),
           settings: this.#settings,
           settingsDraft: this.#settingsDraft,
-          sshTerminalMode: normalizeSshTerminalMode(this.#settings.sshTerminalMode),
           settingsStatus: this.#settingsStatus,
           settingsError: this.#settingsError,
           settingsLoadErrors: Object.freeze([...(Array.isArray(this.#settingsLoadErrors) ? this.#settingsLoadErrors : EMPTY_LINES)]),
@@ -11789,19 +11710,6 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
                 h('option', { value: 'project' }, t('scopeProject')),
               ),
             ),
-            h('div', { className: 'dsl-field' },
-              h('label', { htmlFor: 'dsl-settings-ssh-terminal-mode' }, t('sshTerminalMode')),
-              h('select', {
-                id: 'dsl-settings-ssh-terminal-mode',
-                className: 'dsl-select',
-                title: t('sshTerminalModeHint'),
-                value: draft.sshTerminalMode === 'legacy' ? 'legacy' : 'terminal',
-                onChange: event => update({ sshTerminalMode: event.target.value }),
-              },
-                h('option', { value: 'terminal' }, t('sshTerminalModeTerminal')),
-                h('option', { value: 'legacy' }, t('sshTerminalModeLegacy')),
-              ),
-            ),
             loadErrors.length === 0 ? null : h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, t('settingsLoadWarning', { count: loadErrors.length })),
             status.type === 'error'
               ? h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, `${t('settingsSaveFailed')} ${status.message ?? ''}`)
@@ -13813,7 +13721,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           listSessions: signal => ctx.connection.rpc.call('/api', 'serialLog/session/list', {}, signal),
           getCurrentSession: signal => ctx.connection.rpc.call('/api', 'serialLog/session/current', {}, signal),
           openSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/open', request, signal),
-          openSsh: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/open', request, signal),
           sshTerminalOpen: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/open', request, signal),
           sshProfilesList: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/list', request, signal),
           sshProfileUpdate: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/update', request, signal),

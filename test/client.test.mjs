@@ -920,7 +920,7 @@ test('an SSH draft survives the 2-second session-list refresh', async () => {
   assert.equal(snapshot.sshForm.password, 'secret');
 });
 
-test('the SSH login action opens a draft card in the same list and ssh/open carries host/user/port/identity', async () => {
+test('the SSH login action opens a draft card in the same list and ssh/terminal/open carries host/user/port/identity', async () => {
   const booted = await prepare(boot({
     router: makeRouter({
       'serialLog/session/list': { ok: true, value: { sessions: sessionList() } },
@@ -961,7 +961,7 @@ test('the SSH login action opens a draft card in the same list and ssh/open carr
   actionButton(tree, 'ssh-login-submit').props.onClick();
   await new Promise(resolve => setTimeout(resolve, 10));
 
-  const openCall = booted.calls.filter(call => call.endpoint === 'serialLog/ssh/open').at(-1);
+  const openCall = booted.calls.filter(call => call.endpoint === 'serialLog/ssh/terminal/open').at(-1);
   assert.equal(openCall.channel, '/api');
   assert.deepEqual({ ...openCall.payload }, {
     host: 'buildbox.example',
@@ -1058,11 +1058,11 @@ test('a new COM session still requires selecting a detected port', async () => {
 test('SSH login validates host/user/port and feature-detects an unavailable route', async () => {
   let sshCalls = 0;
   const router = makeRouter({
-    'serialLog/ssh/open': () => {
+    'serialLog/ssh/terminal/open': () => {
       sshCalls += 1;
       return {
         ok: false,
-        error: { code: 'serialLog/unknown-endpoint', message: 'unknown serialLog/ssh/open' },
+        error: { code: 'serialLog/unknown-endpoint', message: 'unknown serialLog/ssh/terminal/open' },
       };
     },
   });
@@ -1129,13 +1129,13 @@ test('serial and SSH sessions share tabs and both split panes', async () => {
   ));
 });
 
-test('an SSH card reconnects a disconnected session through ssh/open', async () => {
+test('an SSH card reconnects a disconnected session through ssh/terminal/open', async () => {
   const router = makeRouter({
     'serialLog/session/list': {
       ok: true,
       value: { sessions: [sshSession('ssh-1', { state: 'disconnected' })] },
     },
-    'serialLog/ssh/open': payload => ({
+    'serialLog/ssh/terminal/open': payload => ({
       ok: true,
       value: {
         session: {
@@ -1159,7 +1159,7 @@ test('an SSH card reconnects a disconnected session through ssh/open', async () 
 
   const closeCall = booted.calls.filter(call => call.endpoint === 'serialLog/session/close').at(-1);
   assert.equal(closeCall.payload.sessionId, 'ssh-1');
-  const openCall = booted.calls.filter(call => call.endpoint === 'serialLog/ssh/open').at(-1);
+  const openCall = booted.calls.filter(call => call.endpoint === 'serialLog/ssh/terminal/open').at(-1);
   assert.deepEqual({ ...openCall.payload }, {
     host: 'buildbox.example',
     user: 'dev',

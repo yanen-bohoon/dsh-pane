@@ -1,6 +1,5 @@
 import { splitFilterTerms, textValue } from './values.js';
 import { normalizeLevel, parseEspLogLine, ESP_LEVELS } from '../../host/esp-log.js';
-import { DEFAULT_SSH_TERMINAL_MODE, SSH_TERMINAL_MODES } from './settings-constants.js';
 import { LINE_ENDINGS, MAX_LOG_LINES } from './model-constants.js';
 
 export function isAsciiText(value) {
@@ -9,18 +8,6 @@ export function isAsciiText(value) {
         if (text.charCodeAt(index) > 0x7F) return false;
       }
       return true;
-    }
-
-export function terminalRouteUnavailable(result) {
-      if (result !== null && typeof result === 'object' && result.ok === true) return false;
-      const code = result !== null && typeof result === 'object' && typeof result.error?.code === 'string'
-        ? result.error.code
-        : '';
-      return /unknown|unsupported|not-impl|unavailable|no-route|method-not-found/i.test(code);
-    }
-
-export function normalizeSshTerminalMode(value) {
-      return value === 'legacy' ? 'legacy' : DEFAULT_SSH_TERMINAL_MODE;
     }
 
 /**

@@ -10,10 +10,6 @@ export const SESSION_HISTORY_LIMIT = 50;
 
 export const HISTORY_LINES_PER_SESSION = 100;
 
-export const SSH_TERMINAL_MODES = Object.freeze(['terminal', 'legacy']);
-
-export const DEFAULT_SSH_TERMINAL_MODE = 'terminal';
-
 export const SSH_TERMINAL_SCROLLBACK = 10000;
 
 export const SETTINGS_DEFAULTS = Object.freeze({
@@ -26,7 +22,6 @@ export const SETTINGS_DEFAULTS = Object.freeze({
       showLevel: false,
       sessionScope: 'all',
       sendMode: 'composer',
-      sshTerminalMode: DEFAULT_SSH_TERMINAL_MODE,
       lastPortStableId: null,
       lastBaudRate: null,
     });
@@ -41,7 +36,6 @@ export const SETTINGS_KEYS = Object.freeze([
       'showLevel',
       'sessionScope',
       'sendMode',
-      'sshTerminalMode',
       'lastPortStableId',
       'lastBaudRate',
     ]);

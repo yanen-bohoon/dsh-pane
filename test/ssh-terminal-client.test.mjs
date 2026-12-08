@@ -207,7 +207,7 @@ test('a Host terminal session renders the xterm terminal entry and no legacy inl
   assert.equal(byClass(tree, 'dsl-ssh-raw-input').length, 0, 'raw fallback appears only after a real load failure');
 });
 
-test('SSH login tries the terminal route first, adopts terminal:true, and sends host/user/port/identity/password', async () => {
+test('SSH login adopts terminal:true and sends host/user/port/identity/password', async () => {
   let openedPayload = null;
   let legacyCalls = 0;
   const router = makeRouter({
@@ -247,7 +247,7 @@ test('SSH login tries the terminal route first, adopts terminal:true, and sends 
   });
   const result = await booted.logModel.submitSshLogin();
   assert.equal(result.ok, true);
-  assert.equal(legacyCalls, 0, 'a terminal-capable Host must not fall back to the line-log route');
+  assert.equal(legacyCalls, 0, 'the removed line-log route is never called');
   assert.deepEqual({ ...openedPayload }, {
     host: 'buildbox.example',
     user: 'dev',
@@ -261,39 +261,4 @@ test('SSH login tries the terminal route first, adopts terminal:true, and sends 
   assert.equal(session.terminal, true);
   assert.equal(session.cols, 120);
   assert.equal(session.rows, 30);
-});
-
-test('SSH login falls back to legacy ssh/open only when the terminal route is unavailable', async () => {
-  let terminalCalls = 0;
-  let legacyCalls = 0;
-  const router = makeRouter({
-    'serialLog/ssh/terminal/open': () => {
-      terminalCalls += 1;
-      return { ok: false, error: { code: 'serialLog/unknown-endpoint', message: 'unknown' } };
-    },
-    'serialLog/ssh/open': (payload) => {
-      legacyCalls += 1;
-      return {
-        ok: true,
-        value: {
-          session: {
-            id: 'ssh-legacy',
-            transport: 'ssh',
-            host: payload.host,
-            user: payload.user,
-            port: payload.port,
-            state: 'connected',
-          },
-        },
-      };
-    },
-  });
-  const booted = await prepare(boot({ router }));
-  booted.logModel.openSshLogin();
-  booted.logModel.updateSshForm({ host: 'h', user: 'u', port: '22' });
-  const result = await booted.logModel.submitSshLogin();
-  assert.equal(result.ok, true);
-  assert.equal(terminalCalls, 1);
-  assert.equal(legacyCalls, 1);
-  assert.equal(booted.logModel.getSnapshot().sessions.find(item => item.id === 'ssh-legacy').terminal, false);
 });

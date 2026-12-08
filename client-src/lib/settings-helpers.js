@@ -1,4 +1,4 @@
-import { DEFAULT_BAUD_RATE, SETTINGS_DEFAULTS, SETTINGS_KEYS, SSH_TERMINAL_MODES, DEFAULT_SSH_TERMINAL_MODE } from './settings-constants.js';
+import { DEFAULT_BAUD_RATE, SETTINGS_DEFAULTS, SETTINGS_KEYS } from './settings-constants.js';
 
 export function errorMessage(error) {
       if (error && typeof error === 'object' && typeof error.message === 'string') return error.message;
@@ -59,12 +59,6 @@ export function settingsFieldErrorReason(key, value) {
           return value === 'composer' || value === 'cli'
             ? null
             : 'must be composer or cli';
-        case 'sshTerminalMode': {
-          const mode = typeof value === 'string' ? value.trim().toLowerCase() : '';
-          return SSH_TERMINAL_MODES.includes(mode)
-            ? null
-            : "must be 'terminal' or 'legacy'";
-        }
         case 'lastPortStableId':
           return value === null || (typeof value === 'string' && value.trim() !== '')
             ? null
@@ -83,9 +77,6 @@ export function normalizeSettingsValue(key, value) {
         if (typeof value !== 'string') return value;
         const trimmed = value.trim();
         return trimmed === '' ? null : trimmed;
-      }
-      if (key === 'sshTerminalMode') {
-        return typeof value === 'string' ? value.trim().toLowerCase() : value;
       }
       return value;
     }

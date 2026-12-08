@@ -235,7 +235,7 @@ export function makeRouter(overrides = {}) {
           return { ok: true, value: { closed: true } };
         case 'serialLog/session/write':
           return { ok: true, value: { bytesWritten: String(payload.data ?? '').length } };
-        case 'serialLog/ssh/open': {
+        case 'serialLog/ssh/terminal/open': {
           openCounter += 1;
           const label = `${payload.user}@${payload.host}`;
           return {

@@ -24,6 +24,12 @@ function normalizeSessionMeta({ origin, dshSessionId, projectKey, createdAt } = 
 
 export class SerialLogService {
   #registry = new SessionRegistry();
+  /**
+   * Turns a caller session id into the project it belongs to. Injected so the
+   * record carries a key whichever transport created it: the RPC funnel, the
+   * CLI bridge and the agent tools all end up here.
+   */
+  #callerScope = null;
   #nextId = 0;
   #nextSshId = 0;
   #writeQueues = new Map();
@@ -110,6 +116,18 @@ export class SerialLogService {
    *
    * @param {object | null} sshProfileService
    */
+  setCallerScopeResolver(resolve) {
+    this.#callerScope = typeof resolve === 'function' ? resolve : null;
+  }
+
+  /** The project to record for a session, or undefined when it cannot be known. */
+  #projectKeyOf(projectKey, dshSessionId) {
+    if (typeof projectKey === 'string' && projectKey.trim() !== '') return projectKey.trim();
+    if (this.#callerScope === null) return projectKey;
+    const derived = this.#callerScope(dshSessionId);
+    return typeof derived === 'string' && derived !== '' ? derived : projectKey;
+  }
+
   setSshProfileService(sshProfileService) {
     if (sshProfileService !== null && typeof sshProfileService !== 'object') {
       throw new TypeError('sshProfileService must be an object or null');
@@ -406,7 +424,12 @@ export class SerialLogService {
       id: sessionId,
       kind: SESSION_KINDS.SERIAL,
       session,
-      meta: normalizeSessionMeta({ origin, dshSessionId, projectKey, createdAt }, this.#now),
+      meta: normalizeSessionMeta({
+        origin,
+        dshSessionId,
+        projectKey: this.#projectKeyOf(projectKey, dshSessionId),
+        createdAt,
+      }, this.#now),
     });
 
     try {
@@ -515,7 +538,7 @@ export class SerialLogService {
         });
         const session = await this.sshProfileService.openTerminal({
           profileId: options.profileId,
-          projectKey: options.projectKey,
+          projectKey: this.#projectKeyOf(options.projectKey, options.dshSessionId),
           origin: options.origin ?? 'human',
           dshSessionId: options.dshSessionId,
           cols: options.cols,
@@ -556,7 +579,7 @@ export class SerialLogService {
       meta: normalizeSessionMeta({
         origin: options.origin,
         dshSessionId: options.dshSessionId,
-        projectKey: options.projectKey,
+        projectKey: this.#projectKeyOf(options.projectKey, options.dshSessionId),
         createdAt: options.createdAt,
       }, this.#now),
     });

@@ -75,6 +75,7 @@ export function apply(ctx) {
   // Declared before every consumer: the CLI bridge, the RPC handler and both
   // upgrade streams all resolve the caller's project through this one function.
   const resolveCallerScope = createCallerScopeResolver({ sessions: ctx.sessions });
+  service.setCallerScopeResolver(resolveCallerScope);
   const cliBridge = createSerialCliBridge({ service, flashTool, resolveCallerScope });
 
   const handler = createSerialLogRpcHandler({ catalog, service, sshProfileService, resolveCallerScope });

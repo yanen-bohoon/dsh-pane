@@ -1,5 +1,5 @@
 import { normalizeLevel, parseEspLogLine, ESP_LEVELS } from '../../host/esp-log.js';
-import { entryVisible, normalizeScopeLevel, resolveProjectKey, scopeAllows } from '../../host/project-scope.js';
+import { entryVisible, normalizeScopeLevel } from '../../host/project-scope.js';
 import { textValue } from '../lib/values.js';
 import { normalizeError, errorFromResult, errorFromThrow, normalizePorts } from '../lib/errors.js';
 import { errorMessage, defaultSshDraftStorage } from '../lib/settings-helpers.js';
@@ -273,11 +273,7 @@ export class SerialLogModel {
           // and reports it back. Adopt it: otherwise the client compares
           // `session/list` results against a key it never learned and rejects
           // sessions the Host just approved.
-          if (typeof value.projectKey === 'string' && value.projectKey !== ''
-            && value.projectKey !== this.#projectKey) {
-            this.#projectKey = value.projectKey;
-            this.#sshProfileModel.setProjectKey(value.projectKey);
-          }
+          this.#adoptProjectKey(value);
           const sessions = Array.isArray(value.sessions)
             ? value.sessions
             : (value.session === null || value.session === undefined ? [] : [value.session]);
@@ -318,9 +314,16 @@ export class SerialLogModel {
         }
         if (currentResult !== null && currentResult.ok === true) {
           const value = currentResult.value ?? {};
+          // `session/current` is the fallback when `session/list` is missing: it
+          // can teach the key, but it must never override the authoritative one.
+          if (this.#projectKey === null) this.#adoptProjectKey(value);
           const raw = value.session === undefined ? value.activeSession : value.session;
           if (raw !== null && raw !== undefined) {
-            this.#adopt(raw, { external: true, activateOnFirst: true });
+            this.#adopt(raw, {
+              external: true,
+              activateOnFirst: true,
+              projectKey: value.projectKey,
+            });
             this.#ensureExpanded();
           }
           this.#publish();
@@ -451,25 +454,35 @@ export class SerialLogModel {
     }
   }
 
-  /** The scope this panel acts in, resolved so it never widens to "all". */
-  #scopeKey() {
-    return resolveProjectKey(this.#projectKey);
+  /**
+   * Adopt the project key the Host reported for this caller. This is the only
+   * way `#projectKey` becomes known (besides an explicit `setProjectKey`): the
+   * client never derives one from the browser environment.
+   */
+  #adoptProjectKey(value) {
+    if (value === null || typeof value !== 'object') return;
+    const projectKey = value.projectKey;
+    if (typeof projectKey !== 'string' || projectKey === '' || projectKey === this.#projectKey) return;
+    this.#projectKey = projectKey;
+    this.#sshProfileModel.setProjectKey(projectKey);
   }
 
   /**
    * The scope an RPC carries. `dshSessionId` is the authoritative half: the Host
    * derives the project from its own session store, so a panel that never
-   * learned its workspace still acts in the right one.
+   * learned its workspace still acts in the right one. The key is only sent
+   * once the Host has reported it — the client never invents one.
    */
   #scopeRequest() {
-    const request = { projectKey: this.#scopeKey(), scopeLevel: normalizeScopeLevel(this.#settings.scopeLevel) };
+    const request = { scopeLevel: normalizeScopeLevel(this.#settings.scopeLevel) };
+    if (this.#projectKey !== null) request.projectKey = this.#projectKey;
     if (this.#dshSessionId !== null) request.dshSessionId = this.#dshSessionId;
     return request;
   }
 
   /** The same scope, as a stream query string. */
   #scopeQuery() {
-    const query = `&projectKey=${encodeURIComponent(this.#scopeKey())}`;
+    const query = this.#projectKey === null ? '' : `&projectKey=${encodeURIComponent(this.#projectKey)}`;
     return this.#dshSessionId === null ? query : `${query}&dshSessionId=${encodeURIComponent(this.#dshSessionId)}`;
   }
 
@@ -481,21 +494,27 @@ export class SerialLogModel {
 
   /**
    * Project isolation is a hard rule, not a preference: a session recorded in
-   * another project must never be listed, opened or reused here. Both sides are
-   * resolved through the Host's `project-scope` so an absent key lands in the
-   * default project instead of matching everything.
+   * another project must never be listed, opened or reused here.
+   *
+   * `#projectKey` is a Host fact, adopted from `session/list`. Until it has
+   * arrived the panel cannot tell whose records it is holding, so it shows
+   * none: an unknown scope is never widened to the default project or to
+   * every project. This is the one predicate every consumer goes through;
+   * none of them handles "unknown" on its own.
    */
-  #scopeAllows(entry) {
+  #visibleInScope(entry) {
     if (entry === null || typeof entry !== 'object') return false;
+    const level = normalizeScopeLevel(this.#settings.scopeLevel);
+    if (level === 'project' && this.#projectKey === null) return false;
     return entryVisible(entry, {
-      level: normalizeScopeLevel(this.#settings.scopeLevel),
+      level,
       projectKey: this.#projectKey,
       dshSessionId: this.#dshSessionId,
     });
   }
 
   #visibleHistory() {
-    return this.#historyEntries().filter(entry => this.#scopeAllows(entry));
+    return this.#historyEntries().filter(entry => this.#visibleInScope(entry));
   }
 
   /**
@@ -650,22 +669,20 @@ export class SerialLogModel {
 
   // ──── Session records and stream frames ───────────────────────────────────────────
   #adopt(raw, options = {}) {
-    const info = normalizeSessionInfo(raw);
-    if (info === null) return null;
-    // A session this panel just opened is exempt from the scope guard. The Host
-    // does not echo `projectKey` back on an open response, and the request
-    // already carried this panel's scope, so the guard would reject our own
-    // session and the card the human just created would vanish.
-    const owned = options.external === false;
-    // Defence in depth: the Host already filters `session/list`, but a session
-    // reaching the client from any other path must not be adopted, streamed or
-    // displayed when it belongs to another project.
-    //
-    // The client only re-filters when it knows its own project. It learns that
-    // from configuration, not from the Host, so a panel that never received one
-    // has `null` here — and comparing `null` against the Host's answer would
-    // reject every session the Host just approved for this caller.
-    if (!owned && this.#projectKey !== null && !scopeAllows(info.projectKey ?? raw?.projectKey, this.#projectKey)) return null;
+    const normalized = normalizeSessionInfo(raw);
+    if (normalized === null) return null;
+    let projectKey = normalized.projectKey;
+    if (projectKey === '') {
+      // An open response describes the device, not its provenance: a session
+      // this panel opened inherits the scope it was opened in. Any other
+      // response has to state the key itself.
+      if (options.openedHere === true) projectKey = this.#projectKey ?? '';
+      else if (typeof options.projectKey === 'string') projectKey = options.projectKey;
+    }
+    const info = { ...normalized, projectKey };
+    // One predicate for every path into the model — list, current, attach,
+    // open — so no path can skip project isolation.
+    if (!this.#visibleInScope(info)) return null;
     const external = options.external === true;
     let record = this.#sessions.get(info.id) ?? null;
     let created = false;
@@ -675,11 +692,6 @@ export class SerialLogModel {
       created = true;
     } else {
       this.#mergeRecordInfo(record, info);
-    }
-    // The card projection filters by the record's own key, so a locally opened
-    // session has to carry the scope it was opened in.
-    if (owned && (typeof record.projectKey !== 'string' || record.projectKey === '')) {
-      record.projectKey = this.#projectKey || '';
     }
     if (created) this.#rememberRecord(record);
     if (options.tab !== false
@@ -1553,7 +1565,7 @@ export class SerialLogModel {
           ...info,
           identityFile: info.identityFile || options.identityFile || '',
           state: 'connected',
-        }, { external: false, tab: true, activate: true });
+        }, { external: false, openedHere: true, tab: true, activate: true });
         if (record !== null) {
           record.identityFile = info.identityFile || options.identityFile || '';
           record.profileId = info.profileId || options.profileId || '';
@@ -1566,7 +1578,6 @@ export class SerialLogModel {
           record.error = null;
           record.origin = info.origin === 'unknown' ? 'human' : info.origin;
           record.dshSessionId = record.dshSessionId || this.#dshSessionId || '';
-          record.projectKey = record.projectKey || this.#projectKey || '';
           this.#rememberRecord(record);
           this.#cardLayout.expandedId = null;
           this.#cardLayout.touched = true;
@@ -1732,7 +1743,7 @@ export class SerialLogModel {
           stableId: info.stableId === '' ? draft.stableId : info.stableId,
           presencePolicy,
           state: adoptedState,
-        }, { external: false, tab: true, activate: true });
+        }, { external: false, openedHere: true, tab: true, activate: true });
         if (record !== null) {
           record.dataBits = draft.dataBits;
           record.parity = draft.parity;
@@ -1753,7 +1764,6 @@ export class SerialLogModel {
           record.error = null;
           record.origin = info.origin === 'unknown' ? 'human' : info.origin;
           record.dshSessionId = record.dshSessionId || this.#dshSessionId || '';
-          record.projectKey = record.projectKey || this.#projectKey || '';
           this.#rememberRecord(record);
           this.#draftStates.delete(cardId);
           this.#cardLayout.expandedId = null;

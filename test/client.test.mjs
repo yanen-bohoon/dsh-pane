@@ -970,6 +970,7 @@ test('the SSH login action opens a draft card in the same list and ssh/terminal/
     identityFile: '~/.ssh/id_ed25519',
     password: 'secret',
     origin: 'human',
+    projectKey: 'io-workbench-default',
   });
 
   snapshot = booted.logModel.getSnapshot();

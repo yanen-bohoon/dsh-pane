@@ -380,14 +380,42 @@ test('session/list returns every open session and reports an empty list without 
 
   assert.deepEqual(await handler('session/list', {}, undefined, {}), {
     ok: true,
-    value: { sessions },
+    value: { projectKey: 'io-workbench-default', sessions },
   });
   assert.equal(calls, 1);
 
   const noService = createSerialLogRpcHandler({ catalog: { list: async () => PORTS } });
   assert.deepEqual(await noService('session/list', {}, undefined, {}), {
     ok: true,
-    value: { sessions: [] },
+    value: { projectKey: 'io-workbench-default', sessions: [] },
+  });
+});
+
+test('session/list reports the project key it resolved and filtered by', async () => {
+  const calls = [];
+  const handler = createSerialLogRpcHandler({
+    service: {
+      listSessions(options) {
+        calls.push(options);
+        return [];
+      },
+    },
+    resolveCallerScope: (dshSessionId) => (dshSessionId === 'sess-a' ? 'C:/work/a' : null),
+  });
+
+  const result = await handler('session/list', {
+    scopeLevel: 'project',
+    dshSessionId: 'sess-a',
+  }, undefined, {});
+
+  assert.deepEqual(result, {
+    ok: true,
+    value: { projectKey: 'C:/work/a', sessions: [] },
+  });
+  // The panel receives the key the Host actually used — it can never derive one
+  // from the browser, so this response is the only place it learns its scope.
+  assert.deepEqual(calls[0], {
+    scope: { level: 'project', projectKey: 'C:/work/a', dshSessionId: 'sess-a' },
   });
 });
 
@@ -666,12 +694,15 @@ test('session/current returns the active session info or null', async () => {
   const present = await handler('session/current', {}, undefined, {});
   assert.deepEqual(present, {
     ok: true,
-    value: { session: { id: 'session-1', path: 'COM3', baudRate: 115200 } },
+    value: {
+      projectKey: 'io-workbench-default',
+      session: { id: 'session-1', path: 'COM3', baudRate: 115200 },
+    },
   });
 
   active = null;
   const empty = await handler('session/current', {}, undefined, {});
-  assert.deepEqual(empty, { ok: true, value: { session: null } });
+  assert.deepEqual(empty, { ok: true, value: { projectKey: 'io-workbench-default', session: null } });
 });
 
 test('ssh/terminal/open validates and forwards normalized SSH options and returns the session', async () => {

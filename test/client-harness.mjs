@@ -199,6 +199,22 @@ export function makeSocket(socketPath, calls, sockets) {
 
 export function makeRouter(overrides = {}) {
   let openCounter = 0;
+  // A real Host reports the caller's project on every session-bearing answer.
+  // The harness does the same so a test never has to restate it.
+  const PROJECT_KEY = 'io-workbench-default';
+  const withProjectKey = (endpoint, result) => {
+    if (result === null || typeof result !== 'object' || result.ok !== true) return result;
+    const value = result.value ?? {};
+    if (typeof value.projectKey === 'string') return result;
+    if (endpoint === 'serialLog/session/list') {
+      return { ...result, value: { projectKey: PROJECT_KEY, ...value } };
+    }
+    if (endpoint === 'serialLog/session/current'
+      && value.session !== null && typeof value.session === 'object') {
+      return { ...result, value: { projectKey: PROJECT_KEY, ...value } };
+    }
+    return result;
+  };
   return {
     get openCount() {
       return openCounter;
@@ -206,13 +222,14 @@ export function makeRouter(overrides = {}) {
     async request({ endpoint, payload }) {
       if (Object.prototype.hasOwnProperty.call(overrides, endpoint)) {
         const handler = overrides[endpoint];
-        return typeof handler === 'function' ? handler(payload) : handler;
+        const result = typeof handler === 'function' ? handler(payload) : handler;
+        return Promise.resolve(result).then(value => withProjectKey(endpoint, value));
       }
       switch (endpoint) {
         case 'serialLog/ports/list':
           return { ok: true, value: { ports: DEFAULT_PORTS } };
         case 'serialLog/session/list':
-          return { ok: true, value: { sessions: [] } };
+          return { ok: true, value: { projectKey: PROJECT_KEY, sessions: [] } };
         case 'serialLog/session/current':
           return { ok: true, value: { session: null } };
         case 'serialLog/session/open': {

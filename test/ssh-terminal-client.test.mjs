@@ -275,6 +275,7 @@ test('SSH login adopts terminal:true and sends host/user/port/identity/password'
     origin: 'human',
     identityFile: '~/.ssh/id_ed25519',
     password: 'secret',
+    projectKey: 'io-workbench-default',
   });
   const snapshot = booted.logModel.getSnapshot();
   const session = snapshot.sessions.find(item => item.id === 'ssh-terminal-login');

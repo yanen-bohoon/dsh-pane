@@ -119,7 +119,7 @@ test('SerialLogModel: the history browser hides rows that could never render', (
     { key: 'ssh:no-record', transport: 'ssh', terminal: true, host: 'h', user: 'u', port: 22, archivedAt: 1, lastSessionId: '', lines: [] },
     { key: 'ssh:has-record', transport: 'ssh', terminal: true, host: 'h', user: 'u', port: 22, archivedAt: 1, lastSessionId: 's-9', lines: [] },
   ]);
-  const model = createModel({ historyStore });
+  const model = createModel({ historyStore, projectKey: 'io-workbench-default' });
 
   const keys = model.getSnapshot().historyBrowser.entries.map((entry) => entry.key).sort();
   assert.deepEqual(keys, ['serial:with-lines', 'ssh:has-record']);
@@ -192,7 +192,41 @@ test('SerialLogModel: a session from another project is never adopted', () => {
   model.dispose();
 });
 
-test('SerialLogModel: history is scoped to the caller project, never to "all"', () => {
+test('SerialLogModel: a session the Host reports keeps its card and device under that project', async () => {
+  const model = createModel({
+    listSessions: async () => ({
+      ok: true,
+      value: {
+        projectKey: 'C:/work/a',
+        sessions: [{
+          id: 'ssh-1',
+          transport: 'ssh',
+          host: 'h',
+          user: 'u',
+          port: 22,
+          terminal: true,
+          state: 'connected',
+          projectKey: 'C:/work/a',
+        }],
+      },
+    }),
+  });
+
+  await model.refreshSessions();
+  const snapshot = model.getSnapshot();
+
+  assert.deepEqual(snapshot.sessions.map((session) => session.id), ['ssh-1']);
+  assert.deepEqual(
+    snapshot.reusableDevices.map((entry) => entry.lastSessionId),
+    ['ssh-1'],
+    'the device list reads the same records as the card list',
+  );
+  assert.ok(snapshot.recentHistory.some((entry) => entry.lastSessionId === 'ssh-1'));
+
+  model.dispose();
+});
+
+test('SerialLogModel: history is scoped to the caller project, never to "all"', async () => {
   const historyStore = seedHistory([
     { key: 'serial:a', transport: 'serial', path: 'COM7', projectKey: 'proj-a', archivedAt: 1, lines: [LINE] },
     { key: 'serial:b', transport: 'serial', path: 'COM8', projectKey: 'proj-b', archivedAt: 1, lines: [LINE] },
@@ -203,11 +237,20 @@ test('SerialLogModel: history is scoped to the caller project, never to "all"', 
   assert.deepEqual(scoped.getSnapshot().recentHistory.map((entry) => entry.key), ['serial:a']);
   scoped.dispose();
 
-  const anonymous = createModel({ historyStore });
+  const anonymous = createModel({
+    historyStore,
+    listSessions: async () => ({ ok: true, value: { projectKey: 'io-workbench-default', sessions: [] } }),
+  });
+  assert.deepEqual(
+    anonymous.getSnapshot().recentHistory.map((entry) => entry.key),
+    [],
+    'before the Host reports a project the panel shows nothing',
+  );
+  await anonymous.refreshSessions();
   assert.deepEqual(
     anonymous.getSnapshot().recentHistory.map((entry) => entry.key),
     ['serial:unscoped'],
-    'an agent that names no project gets the default project, not every project',
+    'the Host reported the default project, so only the unscoped record is visible',
   );
   anonymous.dispose();
 });

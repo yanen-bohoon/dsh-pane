@@ -862,35 +862,49 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
       }
 
       case 'session/current': {
+        let projectKey;
+        try {
+          projectKey = resolveProjectKey(payload?.projectKey);
+        } catch {
+          return failure(TERMINAL_VALIDATION_FAILED, 'projectKey must be a non-empty string');
+        }
         if (service === undefined || typeof service.getActiveSession !== 'function') {
-          return { ok: true, value: { session: null } };
+          return { ok: true, value: { projectKey, session: null } };
         }
         const active = service.getActiveSession();
-        return { ok: true, value: { session: active === null || active === undefined ? null : sessionInfo(active) } };
+        return {
+          ok: true,
+          value: { projectKey, session: active === null || active === undefined ? null : sessionInfo(active) },
+        };
       }
 
       case 'session/list': {
+        // Omitting the key means the default project, never "every project".
+        // A caller that sends nothing is treated as belonging to the default
+        // project, which is what keeps an agent in one project from listing
+        // another's sessions. A null visibility is "the caller named nothing",
+        // not "no filter": treating it as a scope would widen the list to
+        // every project.
+        let options;
+        let projectKey;
+        try {
+          const visibility = payloadProjectKey(payload);
+          options = visibility === undefined || visibility === null
+            ? { projectKey: resolveProjectKey(payload?.projectKey) }
+            : (typeof visibility === 'string' ? { projectKey: visibility } : { scope: visibility });
+          projectKey = options.scope === undefined ? options.projectKey : options.scope.projectKey;
+        } catch {
+          return failure(TERMINAL_VALIDATION_FAILED, 'projectKey must be a non-empty string');
+        }
+        // The caller's project is a Host fact. The response reports the exact
+        // key this list was filtered by, so the panel can scope its local
+        // state (history, devices, adopt re-checks) without guessing one.
         if (service === undefined || typeof service.listSessions !== 'function') {
-          return { ok: true, value: { sessions: [] } };
+          return { ok: true, value: { projectKey, sessions: [] } };
         }
         try {
-          // Omitting the key means the default project, never "every project".
-          // The panel sends its key; a caller that sends nothing is treated as
-          // belonging to the default project, which is what keeps an agent in
-          // one project from listing another's sessions.
-          let options;
-          try {
-            const visibility = payloadProjectKey(payload);
-            // A null visibility is "the caller named nothing", not "no filter":
-            // treating it as a scope would widen the list to every project.
-            options = visibility === undefined || visibility === null
-              ? { projectKey: resolveProjectKey(payload?.projectKey) }
-              : (typeof visibility === 'string' ? { projectKey: visibility } : { scope: visibility });
-          } catch {
-            return failure(TERMINAL_VALIDATION_FAILED, 'projectKey must be a non-empty string');
-          }
           const sessions = service.listSessions(options);
-          return { ok: true, value: { sessions: Array.isArray(sessions) ? sessions : [] } };
+          return { ok: true, value: { projectKey, sessions: Array.isArray(sessions) ? sessions : [] } };
         } catch (error) {
           return failure(LIST_SESSIONS_FAILED, errorMessage(error));
         }

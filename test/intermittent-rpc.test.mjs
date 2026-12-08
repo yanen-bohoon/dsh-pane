@@ -198,7 +198,7 @@ test('session/list passes intermittent presence fields through unchanged', async
   });
 
   const result = await handler('session/list', {}, undefined, {});
-  assert.deepEqual(result, { ok: true, value: { sessions } });
+  assert.deepEqual(result, { ok: true, value: { projectKey: 'io-workbench-default', sessions } });
 });
 
 test('session/open Fetch route accepts intermittent options end to end', async () => {

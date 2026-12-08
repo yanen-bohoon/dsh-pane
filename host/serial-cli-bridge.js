@@ -133,20 +133,18 @@ export function createSerialCliBridge({
     }
     try {
       if (action === 'status') {
-        const sessions = typeof service.listSessions === 'function' ? service.listSessions() : [];
-        // `--dsh-session` reports what the Host resolved that caller to, which is
-        // the only way to see the derivation from outside the Host process.
-        const dshSessionId = typeof payload.dshSessionId === 'string' ? payload.dshSessionId : '';
-        if (dshSessionId === '' || typeof resolveCallerScope !== 'function') {
-          return { ok: true, action, sessions };
-        }
-        return {
-          ok: true,
-          action,
-          sessions,
-          dshSessionId,
-          resolvedProjectKey: resolveCallerScope(dshSessionId),
-        };
+        // `--dsh-session` reports the same key `session/list` filters by and
+        // scopes the list the same way, so the CLI sees exactly what the panel
+        // sees for that caller.
+        const dshSessionId = typeof payload.dshSessionId === 'string' ? payload.dshSessionId.trim() : '';
+        const projectKey = dshSessionId !== '' && typeof resolveCallerScope === 'function'
+          ? resolveCallerScope(dshSessionId)
+          : null;
+        const sessions = typeof service.listSessions === 'function'
+          ? service.listSessions(projectKey === null ? {} : { projectKey })
+          : [];
+        if (dshSessionId === '') return { ok: true, action, sessions };
+        return { ok: true, action, sessions, dshSessionId, projectKey };
       }
       if (action === 'open') {
         if (typeof service.open !== 'function') return failure('session/unavailable', 'serial service cannot open');

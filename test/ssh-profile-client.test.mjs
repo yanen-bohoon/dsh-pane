@@ -216,7 +216,7 @@ test('repairSshProfile re-authorizes a key-missing profile and merges the update
   await booted.logModel.refreshSshProfiles();
   const result = await booted.logModel.repairSshProfile('profile-missing', 'one-time-secret');
   assert.equal(result.ok, true);
-  assert.deepEqual({ ...repairCalls[0] }, { projectKey: null, profileId: 'profile-missing', password: 'one-time-secret' });
+  assert.deepEqual({ ...repairCalls[0] }, { projectKey: 'io-workbench-default', profileId: 'profile-missing', password: 'one-time-secret' });
   const profile = booted.logModel.getSnapshot().sshProfiles.find(entry => entry.id === 'profile-missing');
   assert.equal(profile.keyStatus, 'managed');
   assert.equal(profile.keyState, 'ready');

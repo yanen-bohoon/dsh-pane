@@ -36,7 +36,11 @@ export const PANEL_CSS = `.dsl-panel {
      tokens are not reliably distinguishable in light mode, which is why the
      history list and its detail pane used to render on the same colour. */
   --dsl-layer: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, var(--dsw-alias-bg-primary));
-  --dsl-divider: color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
+  --dsl-divider: color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent);
+  /* Region boundaries. The host's border-l1 is too faint to separate whole
+     regions — the appbar, rail and pane used to be told apart by a 10px gap
+     alone — so structural edges get their own, heavier step. */
+  --dsl-edge: color-mix(in srgb, var(--dsw-alias-label-primary) 22%, transparent);
   --dsl-font-ui: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Inter", system-ui, sans-serif;
   --dsl-font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
   box-sizing: border-box;
@@ -85,7 +89,8 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 12px;
   min-width: 0;
   min-height: 44px;
-  padding: 0 2px;
+  padding: 0 2px 10px;
+  border-bottom: 1px solid var(--dsl-edge);
   flex: none;
 }
 .dsl-icon-btn {
@@ -148,7 +153,10 @@ export const PANEL_CSS = `.dsl-panel {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-right: 2px;
+  padding: 8px;
+  background: var(--dsl-layer);
+  border: 1px solid var(--dsl-edge);
+  border-radius: 10px;
   scrollbar-width: thin;
   transition: opacity .16s ease;
 }
@@ -230,7 +238,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-origin-unknown { background: var(--dsl-surface-muted); color: var(--dsl-muted); }
 .dsl-history {
   flex: none;
-  border-top: 1px solid var(--dsl-line);
+  border-top: 1px solid var(--dsl-edge);
   padding-top: 3px;
 }
 .dsl-history > summary {
@@ -247,7 +255,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-history > summary::-webkit-details-marker { display: none; }
 .dsl-history > summary svg { width: 13px; height: 13px; }
 .dsl-history-count { margin-left: auto; font-variant-numeric: tabular-nums; }
-.dsl-rail-subsection { border-top: 1px solid var(--dsl-line); margin-top: 6px; padding-top: 7px; }
+.dsl-rail-subsection { border-top: 1px solid var(--dsl-edge); margin-top: 6px; padding-top: 7px; }
 /* Sessions on top, device management underneath; history sits with the sessions. */
 .dsl-rail-pane[data-dsl-pane="sessions"] { order: 1; }
 .dsl-rail-splitter { order: 2; }
@@ -315,7 +323,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-history-main span { color: var(--dsl-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsl-session {
   min-width: 0;
-  border: 1px solid var(--dsl-line);
+  border: 1px solid var(--dsl-edge);
   border-radius: 8px;
   background: var(--dsl-surface);
   box-shadow: var(--dsl-shadow);
@@ -388,7 +396,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-expanded .dsl-session-chevron { transform: rotate(180deg); }
 .dsl-session-body {
   padding: 7px 10px 10px;
-  border-top: 1px solid var(--dsl-line);
+  border-top: 1px solid var(--dsl-edge);
   background: var(--dsl-surface);
 }
 .dsl-presence-summary {
@@ -578,7 +586,7 @@ export const PANEL_CSS = `.dsl-panel {
   position: relative;
   min-height: 40px;
   padding: 5px 8px;
-  border-bottom: 1px solid var(--dsl-line);
+  border-bottom: 1px solid var(--dsl-edge);
   flex: none;
   min-width: 0;
 }
@@ -794,6 +802,11 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 6px;
   padding: 0;
   background: var(--dsl-surface-muted);
+  border: 1px solid var(--dsl-edge);
+  border-radius: 10px;
+  /* The single-pane layout drops the pane's own border, so clip it to the
+     rounded frame or its square corners would show through. */
+  overflow: hidden;
   flex: 1 1 auto;
 }
 .dsl-split-area[data-layout="split-v"] {
@@ -811,7 +824,7 @@ export const PANEL_CSS = `.dsl-panel {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--dsl-line);
+  border: 1px solid var(--dsl-edge);
   border-radius: 6px;
   background: var(--dsl-surface);
   container-type: inline-size;
@@ -830,7 +843,7 @@ export const PANEL_CSS = `.dsl-panel {
   min-height: 34px;
   height: 34px;
   padding: 0 6px;
-  border-bottom: 1px solid var(--dsl-line);
+  border-bottom: 1px solid var(--dsl-edge);
   background: var(--dsl-surface-muted);
   color: var(--dsl-muted);
   font-size: 12px;
@@ -932,7 +945,7 @@ export const PANEL_CSS = `.dsl-panel {
   align-items: start;
   min-height: 27px;
   padding: 3px 10px;
-  border-bottom: 1px solid var(--dsl-surface-muted);
+  border-bottom: 1px solid var(--dsl-divider);
   font-variant-numeric: tabular-nums;
   cursor: default;
 }
@@ -1002,7 +1015,7 @@ export const PANEL_CSS = `.dsl-panel {
   min-width: 0;
   min-height: 36px;
   padding: 4px 6px;
-  border-top: 1px solid var(--dsl-line);
+  border-top: 1px solid var(--dsl-edge);
   background: var(--dsl-surface);
   position: static;
   flex: none;
@@ -1068,7 +1081,7 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 6px;
   min-height: 28px;
   padding: 3px 8px 3px 4px;
-  border-top: 1px solid var(--dsl-surface-muted);
+  border-top: 1px solid var(--dsl-divider);
   background: var(--dsl-surface);
   font: 12px/1.4 var(--dsl-font-mono);
   position: sticky;
@@ -1107,7 +1120,7 @@ export const PANEL_CSS = `.dsl-panel {
   align-items: flex-start;
   gap: 7px;
   padding: 6px 9px;
-  border-bottom: 1px solid var(--dsl-line);
+  border-bottom: 1px solid var(--dsl-edge);
   background: var(--dsl-surface-muted);
   color: var(--dsl-text);
   font-size: 12px;
@@ -1186,7 +1199,7 @@ export const PANEL_CSS = `.dsl-panel {
 }
 .dsl-sheet {
   width: min(560px, 100%);
-  border: 1px solid var(--dsl-line);
+  border: 1px solid var(--dsl-edge);
   border-radius: 12px;
   background: var(--dsl-surface);
   box-shadow: 0 18px 50px color-mix(in srgb, var(--dsl-text) 18%, transparent);
@@ -1257,7 +1270,7 @@ export const PANEL_CSS = `.dsl-panel {
   margin: 0;
   padding: 8px;
   background: var(--dsl-surface);
-  border: 1px solid var(--dsl-divider);
+  border: 1px solid var(--dsl-edge);
   border-radius: 8px;
   font: 11px/1.6 var(--dsl-font-mono);
   white-space: pre-wrap;
@@ -1267,7 +1280,7 @@ export const PANEL_CSS = `.dsl-panel {
   min-width: 0;
   min-height: 0;
   overflow: auto;
-  border: 1px solid var(--dsl-divider);
+  border: 1px solid var(--dsl-edge);
   border-radius: 8px;
   background: var(--dsl-surface);
 }
@@ -1280,7 +1293,7 @@ export const PANEL_CSS = `.dsl-panel {
   min-height: 180px;
   max-height: min(560px, calc(100vh - 230px));
   overflow: auto;
-  border: 1px solid var(--dsl-line);
+  border: 1px solid var(--dsl-edge);
   border-radius: 6px;
   background: var(--dsl-surface-muted);
 }
@@ -1361,7 +1374,7 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 4px;
   min-width: 0;
   padding: 9px;
-  border: 1px solid var(--dsl-line);
+  border: 1px solid var(--dsl-edge);
   border-radius: 7px;
   background: var(--dsl-surface-muted);
   color: var(--dsl-text);
@@ -1379,7 +1392,7 @@ export const PANEL_CSS = `.dsl-panel {
   flex-direction: column;
   gap: 6px;
   padding: 9px;
-  border: 1px solid var(--dsl-line);
+  border: 1px solid var(--dsl-edge);
   border-radius: 8px;
   background: var(--dsl-surface);
 }

@@ -11,3 +11,10 @@ export const SSH_TERMINAL_SEARCH_DECORATIONS = Object.freeze({
   activeMatchBorder: '#f6c453',
   activeMatchColorOverviewRuler: '#f6c453',
 });
+
+// Vendored xterm.js assets served by the Host (`host/xterm-assets.js`).
+
+export const XTERM_MODULE_PATH = '/serialLog/vendor/xterm.mjs';
+export const XTERM_FIT_MODULE_PATH = '/serialLog/vendor/addon-fit.mjs';
+export const XTERM_SEARCH_MODULE_PATH = '/serialLog/vendor/addon-search.mjs';
+export const XTERM_STYLESHEET_PATH = '/serialLog/vendor/xterm.css';

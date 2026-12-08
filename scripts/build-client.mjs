@@ -24,6 +24,10 @@ export const CLIENT_REGIONS = Object.freeze([
     file: 'client-src/lib/panel-css.js',
   }),
   Object.freeze({
+    id: 'lib/no-model',
+    file: 'client-src/lib/no-model.js',
+  }),
+  Object.freeze({
     id: 'lib/error-copy',
     file: 'client-src/lib/error-copy.js',
   }),

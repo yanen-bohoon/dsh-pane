@@ -932,6 +932,10 @@ window.__ModuleLoader__.load({
     ]);
 
     const SESSION_STATE_SET = new Set(SESSION_STATES);
+
+    // Baud rates offered by the connect card.
+
+    const BAUD_RATES = Object.freeze([9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]);
     // @client-src:end
 
 
@@ -982,18 +986,6 @@ window.__ModuleLoader__.load({
 
     const EMPTY_LINES = Object.freeze([]);
     // @client-src:end
-    const BAUD_RATES = Object.freeze([9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]);
-
-
-
-
-
-    const XTERM_MODULE_PATH = '/serialLog/vendor/xterm.mjs';
-    const XTERM_FIT_MODULE_PATH = '/serialLog/vendor/addon-fit.mjs';
-    const XTERM_SEARCH_MODULE_PATH = '/serialLog/vendor/addon-search.mjs';
-    const XTERM_STYLESHEET_PATH = '/serialLog/vendor/xterm.css';
-
-
     // @client-src:lib/ssh-terminal-viewport-constants
     // Shared ssh terminal geometry/search constants.
 
@@ -1008,6 +1000,13 @@ window.__ModuleLoader__.load({
       activeMatchBorder: '#f6c453',
       activeMatchColorOverviewRuler: '#f6c453',
     });
+
+    // Vendored xterm.js assets served by the Host (`host/xterm-assets.js`).
+
+    const XTERM_MODULE_PATH = '/serialLog/vendor/xterm.mjs';
+    const XTERM_FIT_MODULE_PATH = '/serialLog/vendor/addon-fit.mjs';
+    const XTERM_SEARCH_MODULE_PATH = '/serialLog/vendor/addon-search.mjs';
+    const XTERM_STYLESHEET_PATH = '/serialLog/vendor/xterm.css';
     // @client-src:end
 
 
@@ -1135,6 +1134,12 @@ window.__ModuleLoader__.load({
           sshAvailable: null,
         });
     // @client-src:end
+    // @client-src:lib/no-model
+    // Null-object models used when the panel renders without a live model.
+    //
+    // They keep the views total: every method exists and returns an empty result,
+    // so a missing model degrades to an empty panel instead of a thrown error.
+
 
     const NO_MODEL_SNAPSHOT = Object.freeze({ ...EMPTY_SNAPSHOT, status: 'ready' });
 
@@ -1202,7 +1207,7 @@ window.__ModuleLoader__.load({
       saveSettings: () => ({ ok: false, error: { code: 'serialLog/no-model', message: 'settings model unavailable' } }),
       dispose: () => {},
     });
-
+    // @client-src:end
     // @client-src:lib/values
     // Primitive normalisation shared by the Client state modules.
 
@@ -1519,20 +1524,6 @@ window.__ModuleLoader__.load({
         }
     // @client-src:end
 
-    function normalizeSession(value) {
-      if (value === null || typeof value !== 'object') return null;
-      const id = textValue(value.id);
-      if (id === '') return null;
-      const kind = value.kind === 'native' || value.kind === 'bridge' ? value.kind : 'unknown';
-      return Object.freeze({
-        id,
-        path: textValue(value.path),
-        baudRate: typeof value.baudRate === 'number' && Number.isFinite(value.baudRate)
-          ? value.baudRate
-          : DEFAULT_BAUD_RATE,
-        kind,
-      });
-    }
 
     const ESP_LEVEL_LABEL_KEY = Object.freeze({
       I: 'levelInfo',
@@ -2508,32 +2499,6 @@ window.__ModuleLoader__.load({
     }
     // @client-src:end
 
-    function tagKeyForState(state) {
-      switch (state) {
-        case 'connected':
-          return 'stateConnected';
-        case 'connecting':
-          return 'stateConnecting';
-        case 'reconnecting':
-          return 'stateReconnecting';
-        case 'waiting-device':
-          return 'stateWaitingDevice';
-        case 'ambiguous':
-          return 'stateAmbiguous';
-        case 'flashing':
-          return 'stateFlashing';
-        case 'resuming':
-          return 'stateResuming';
-        case 'disconnecting':
-          return 'stateDisconnecting';
-        case 'disconnected':
-          return 'stateDisconnected';
-        case 'error':
-          return 'stateError';
-        default:
-          return 'stateIdle';
-      }
-    }
 
     /** Multi-session serial workbench store; every pane owns its own view state. */
     // @client-src:model/card-layout-state
@@ -9386,6 +9351,35 @@ window.__ModuleLoader__.load({
      * Used only by the raw-key fallback when xterm.js cannot load; the normal
      * xterm path forwards `terminal.onData` unchanged and never inspects keys.
      */
+
+    // Tag class for a session state, used by the card chrome.
+
+    function tagKeyForState(state) {
+      switch (state) {
+        case 'connected':
+          return 'stateConnected';
+        case 'connecting':
+          return 'stateConnecting';
+        case 'reconnecting':
+          return 'stateReconnecting';
+        case 'waiting-device':
+          return 'stateWaitingDevice';
+        case 'ambiguous':
+          return 'stateAmbiguous';
+        case 'flashing':
+          return 'stateFlashing';
+        case 'resuming':
+          return 'stateResuming';
+        case 'disconnecting':
+          return 'stateDisconnecting';
+        case 'disconnected':
+          return 'stateDisconnected';
+        case 'error':
+          return 'stateError';
+        default:
+          return 'stateIdle';
+      }
+    }
     // @client-src:end
 
     // @client-src:host/terminal-keys

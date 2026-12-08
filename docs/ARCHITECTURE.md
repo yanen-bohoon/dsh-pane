@@ -148,8 +148,13 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 | 生成区隔离 | `test/generated-region-isolation.test.mjs` | 生成区之间越权引用 |
 | 全部行为 | `npm test` | 其余一切 |
 
-### 评审五问
+### 一个会咬人的坑
 
+`client.js` 是构建产物，工作副本应当保持 LF。如果为了回滚用了 `git restore`，git 会按 `core.autocrlf` 写成 CRLF，而 `host/esp-log.js` 仍是 LF——`@esp-log` 漂移测试会失败，看起来像内容被改坏了，其实只是行尾。跑一次 `node scripts/sync-esp-log.mjs` 规范化即可。
+
+同理：手工删 `client.js` 里的代码块时不要靠行号，也不要用"下一处 `    }`"猜函数结尾——手写半的缩进不统一，且 `@esp-log` 块会混在相邻的 gap 里。用内容锚点加括号匹配，删完立刻跑 `node scripts/build-client.mjs` 让 seam guard 复核。
+
+### 评审五问
 每个改动合入前问一遍，答不上来就说明结构没想清楚：
 
 1. 这个改动让哪个模块多知道了什么？它该知道吗？

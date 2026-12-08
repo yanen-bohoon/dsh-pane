@@ -735,3 +735,32 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
  * Used only by the raw-key fallback when xterm.js cannot load; the normal
  * xterm path forwards `terminal.onData` unchanged and never inspects keys.
  */
+
+// Tag class for a session state, used by the card chrome.
+
+export function tagKeyForState(state) {
+  switch (state) {
+    case 'connected':
+      return 'stateConnected';
+    case 'connecting':
+      return 'stateConnecting';
+    case 'reconnecting':
+      return 'stateReconnecting';
+    case 'waiting-device':
+      return 'stateWaitingDevice';
+    case 'ambiguous':
+      return 'stateAmbiguous';
+    case 'flashing':
+      return 'stateFlashing';
+    case 'resuming':
+      return 'stateResuming';
+    case 'disconnecting':
+      return 'stateDisconnecting';
+    case 'disconnected':
+      return 'stateDisconnected';
+    case 'error':
+      return 'stateError';
+    default:
+      return 'stateIdle';
+  }
+}

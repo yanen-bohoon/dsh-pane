@@ -83,3 +83,8 @@ export const SESSION_STATES = Object.freeze([
 ]);
 
 export const SESSION_STATE_SET = new Set(SESSION_STATES);
+
+// Baud rates offered by the connect card.
+
+export const BAUD_RATES = Object.freeze([9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600]);
+

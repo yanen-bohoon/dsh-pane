@@ -7104,6 +7104,14 @@ window.__ModuleLoader__.load({
       --dsl-ai-ink: color-mix(in srgb, var(--dsw-alias-json-tree-keyword) 78%, var(--dsw-alias-label-primary));
       --dsl-ai-soft: color-mix(in srgb, var(--dsw-alias-json-tree-keyword) 7%, var(--dsw-alias-bg-primary));
       --dsl-shadow: 0 1px 3px color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+      /* A surface one step away from the sheet, plus a hairline divider. Both are
+         derived from the ink colour, so the step darkens in a light theme and
+         lightens in a dark one — the direction follows the theme by construction,
+         with no dark-mode branch to keep in sync. The host's bg-base/bg-primary
+         tokens are not reliably distinguishable in light mode, which is why the
+         history list and its detail pane used to render on the same colour. */
+      --dsl-layer: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, var(--dsw-alias-bg-primary));
+      --dsl-divider: color-mix(in srgb, var(--dsw-alias-label-primary) 12%, transparent);
       --dsl-font-ui: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Inter", system-ui, sans-serif;
       --dsl-font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
       box-sizing: border-box;
@@ -8284,7 +8292,8 @@ window.__ModuleLoader__.load({
     .dsl-history-list {
       overflow: auto;
       min-height: 0;
-      border: 1px solid var(--dsl-line);
+      background: var(--dsl-layer);
+      border: 1px solid var(--dsl-divider);
       border-radius: 8px;
     }
     .dsl-history-entry {
@@ -8292,10 +8301,18 @@ window.__ModuleLoader__.load({
       align-items: center;
       gap: 6px;
       padding: 6px 8px;
-      border-bottom: 1px solid var(--dsl-line);
+      border-bottom: 1px solid var(--dsl-divider);
       cursor: pointer;
     }
-    .dsl-history-entry.dsl-active { background: var(--dsl-surface-muted); }
+    .dsl-history-entry:last-child { border-bottom: 0; }
+    .dsl-history-entry:hover { background: color-mix(in srgb, var(--dsl-text) 4%, transparent); }
+    .dsl-history-entry.dsl-active {
+      background: color-mix(in srgb, var(--dsl-primary) 10%, var(--dsl-layer));
+      box-shadow: inset 2px 0 0 var(--dsl-primary);
+    }
+    /* The tinted row would otherwise drop the muted secondary text below 4.5:1. */
+    .dsl-history-entry.dsl-active .dsl-history-entry-main span,
+    .dsl-history-entry.dsl-active .dsl-history-badge { color: var(--dsl-text); }
     .dsl-history-entry-main { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
     .dsl-history-entry-main b,
     .dsl-history-entry-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -8315,7 +8332,7 @@ window.__ModuleLoader__.load({
       margin: 0;
       padding: 8px;
       background: var(--dsl-surface);
-      border: 1px solid var(--dsl-line);
+      border: 1px solid var(--dsl-divider);
       border-radius: 8px;
       font: 11px/1.6 var(--dsl-font-mono);
       white-space: pre-wrap;
@@ -8325,7 +8342,7 @@ window.__ModuleLoader__.load({
       min-width: 0;
       min-height: 0;
       overflow: auto;
-      border: 1px solid var(--dsl-line);
+      border: 1px solid var(--dsl-divider);
       border-radius: 8px;
       background: var(--dsl-surface);
     }

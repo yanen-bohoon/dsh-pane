@@ -35,6 +35,25 @@ test('caller scope: a throwing store is a missing project, not a crash', () => {
   assert.equal(resolve('s1'), null);
 });
 
+test('caller scope: a UI key with the session- prefix still finds its session', () => {
+  const resolve = createCallerScopeResolver({
+    sessions: store({ 'b263f2d8': { header: { cwd: 'C:\\work\\a' } } }),
+  });
+
+  assert.equal(resolve('session-b263f2d8'), 'C:\\work\\a');
+});
+
+test('caller scope: a store that only lists still resolves by exact id', () => {
+  const resolve = createCallerScopeResolver({
+    sessions: {
+      get: () => null,
+      list: () => [{ id: 'session-b263f2d8', header: { cwd: '/work/c' } }],
+    },
+  });
+
+  assert.equal(resolve('session-b263f2d8'), '/work/c');
+});
+
 test('caller scope: no session service keeps the fallback', () => {
   assert.equal(createCallerScopeResolver({ sessions: null })( 's1'), null);
   assert.equal(createCallerScopeResolver({ sessions: {}, fallback: 'C:\\work\\z' })('s1'), 'C:\\work\\z');

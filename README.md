@@ -32,6 +32,10 @@ dsh-pane（中文名「明窗」——一块透明的玻璃，设备在动，你
 - 有界缓冲：默认 100,000 行 / 32 MiB，超出丢最旧行并计数；实时字节/行速率、丢弃行数。
 - 深浅色跟随 DSH 主题；中英文界面；快捷键 `Ctrl/Cmd+K` 搜索、`Ctrl/Cmd+Shift+P` 暂停/继续、`Ctrl/Cmd+Shift+L` 清空、`Ctrl/Cmd+S` 保存、`Ctrl/Cmd+Enter` 连接/断开。
 
+Agent 输入（紫色）与人工输入（琥珀色）在同一个终端里一眼可分：
+
+![Agent 与人工输入配色](docs/input-colors.png)
+
 ### 历史（Pane Trace）：复盘
 
 - 只列真正留下内容的已结束会话：没有可显示内容的、没有会话记录的，不进入历史。

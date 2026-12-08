@@ -23,18 +23,6 @@ export function normalizeSshTerminalMode(value) {
       return value === 'legacy' ? 'legacy' : DEFAULT_SSH_TERMINAL_MODE;
     }
 
-export function normalizeApproval(value) {
-      if (value === null || typeof value !== 'object') return null;
-      const token = textValue(value.token);
-      if (token === '') return null;
-      return Object.freeze({
-        token,
-        action: textValue(value.action),
-        reason: textValue(value.reason),
-        expiresAt: value.expiresAt === undefined ? null : value.expiresAt,
-      });
-    }
-
 /**
  * Canonical `source` marker for a log line (CONTEXT.md: 来源标记).
  * Unknown or missing values normalize to null so callers can fall back.

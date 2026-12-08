@@ -33,7 +33,7 @@ test('client-src: every module imports on its own', async () => {
 
 /**
  * One call per function that exercises the seam. `normalizeLine`,
- * `normalizeSessionState`, `sessionFilterCount` and `approvalCountdown` are
+ * `normalizeSessionState` and `sessionFilterCount` are
  * here because they used to read hand-written symbols and threw
  * `ReferenceError` outside the bundle.
  */
@@ -48,12 +48,8 @@ const CALLS = [
   ['lib/model-helpers.js', 'plainText', ['\u001b[31mred\u001b[0m']],
   ['lib/model-helpers.js', 'formatHostTime', [0, '']],
   ['lib/model-helpers.js', 'capLines', [[]]],
-  ['lib/model-helpers.js', 'normalizeApproval', [{ token: 'token-1' }]],
   ['lib/model-normalizers.js', 'normalizeSessionState', ['connected']],
   ['lib/model-normalizers.js', 'normalizeSessionState', ['waiting-device']],
-  ['lib/model-normalizers.js', 'approvalExpiryMs', [0]],
-  ['lib/model-normalizers.js', 'approvalExpiryMs', ['2030-01-01T00:00:00.000Z']],
-  ['lib/model-normalizers.js', 'approvalCountdown', [0]],
   ['lib/model-normalizers.js', 'sessionFilterCount', [{
     levelFilter: new Set(),
     tagFilter: '',
@@ -92,6 +88,5 @@ test('client-src: no module reads a symbol it neither declares nor imports', asy
 
   assert.equal(typeof helpers.normalizeSource, 'function');
   assert.equal(typeof values.splitFilterTerms, 'function');
-  assert.equal(typeof normalizers.approvalExpiryMs, 'function');
   assert.ok(Array.isArray(helpers.normalizeLines([{ text: 'ok' }])));
 });

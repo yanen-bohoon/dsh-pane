@@ -227,13 +227,6 @@ test('offline write and flash actions are disabled with a reason and recover on 
   const { logModel } = booted;
   const socket = booted.sockets.find(item => item.path.includes('sessionId=s-intermittent'));
   assert.ok(socket);
-  socket.message({
-    type: 'approval',
-    token: 'flash-approval',
-    action: 'flash',
-    reason: 'firmware update',
-    expiresAt: Date.now() + 60000,
-  });
 
   let tree = renderPanel(booted, 'zh').tree;
   let pane = singleton(byClass(tree, 'dsl-pane'), () => true, 'terminal pane');
@@ -245,9 +238,6 @@ test('offline write and flash actions are disabled with a reason and recover on 
   const composerInput = byClass(pane, 'dsl-term-composer')[0].props.children[0];
   assert.equal(composerInput.props.disabled, true);
   assert.match(composerInput.props.title, /设备离线，等待唤醒后才能/);
-  const allow = actionButton(pane, 'approval-allow');
-  assert.equal(allow.props.disabled, true);
-  assert.match(allow.props.title, /设备离线，等待唤醒后才能烧录/);
 
   const writesBefore = booted.calls.filter(call => call.endpoint === 'serialLog/session/write').length;
   const blocked = await logModel.writeSession('s-intermittent');
@@ -287,7 +277,6 @@ test('offline write and flash actions are disabled with a reason and recover on 
     && node.props?.['data-dsl-action'] === 'send')[0];
   assert.equal(send.props.disabled, false);
   assert.equal(byClass(pane, 'dsl-term-composer')[0].props.children[0].props.disabled, false);
-  assert.equal(actionButton(pane, 'approval-allow').props.disabled, false);
   assert.match(flattenText(tree), /COM21/);
   assert.match(flattenText(tree), /已恢复/);
 

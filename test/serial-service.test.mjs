@@ -11,7 +11,6 @@ class FakeSession {
     this.closed = false;
     this.opened = false;
     this.listener = null;
-    this.pendingApproval = null;
     this.writes = [];
   }
 
@@ -68,23 +67,8 @@ class FakeSession {
     this.events.push(`workflow:${kind}:${text}`);
   }
 
-  setPendingApproval(pending) {
-    this.pendingApproval = { ...pending };
-    this.events.push(`approval-set:${pending.token}`);
-  }
 
-  clearPendingApproval(token, decision) {
-    const pending = this.pendingApproval;
-    if (pending === null) return false;
-    if (token !== undefined && token !== pending.token) return false;
-    this.pendingApproval = null;
-    this.events.push(`approval-clear:${pending.token}:${decision}`);
-    return true;
-  }
 
-  getPendingApproval() {
-    return this.pendingApproval === null ? null : { ...this.pendingApproval };
-  }
 
   async resumeAfterFlash() {
     this.events.push(`resume:${this.options.id}`);

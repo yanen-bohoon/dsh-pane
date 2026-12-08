@@ -14,26 +14,6 @@ export const PRESENCE_RESTORED_BADGE_MS = 120000;
 
 export const DEFAULT_CHARSET = 'UTF-8';
 
-/**
- * Absolute expiry in ms for an approval deadline that may arrive as a number,
- * a Date, or an ISO/numeric string. Unusable values normalize to null.
- */
-export function approvalExpiryMs(value) {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (value && typeof value === 'object' && typeof value.getTime === 'function') {
-    const time = value.getTime();
-    return Number.isFinite(time) ? time : null;
-  }
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (trimmed === '') return null;
-    if (/^\d+$/.test(trimmed)) return Number(trimmed);
-    const parsed = Date.parse(trimmed);
-    return Number.isNaN(parsed) ? null : parsed;
-  }
-  return null;
-}
-
 export function normalizeSessionState(value) {
   if (typeof value !== 'string') return null;
   const state = value.trim();
@@ -370,9 +350,3 @@ export function sessionFilterCount(record) {
   return count;
 }
 
-export function approvalCountdown(value) {
-  const expiry = approvalExpiryMs(value);
-  if (expiry === null) return { seconds: null, expired: false };
-  const remaining = expiry - Date.now();
-  return { seconds: Math.max(0, Math.ceil(remaining / 1000)), expired: remaining <= 0 };
-}

@@ -49,15 +49,6 @@ window.__ModuleLoader__.load({
       resuming: '恢复中',
       externalSessionAttached: '已附着 AI/外部创建的会话。',
       externalSessionHint: '人工视图保持实时；暂停、过滤和复制 AI 摘要仍然可用。',
-      approvalHeading: '需要人工审批',
-      approvalAction: '动作：{action}',
-      approvalReason: '原因：{reason}',
-      approvalApproveOnce: '批准一次',
-      approvalReject: '拒绝',
-      approvalExpiresIn: '{seconds} 秒后过期',
-      approvalExpired: '审批已过期',
-      approvalFailed: '审批失败：',
-      approvalResolving: '正在提交…',
       flashHint: 'AI 正在通过这个串口会话烧录；烧录输出实时显示，串口只是临时暂停，并未断开。',
       resumeFlashHint: '烧录已完成，正在恢复串口会话；人工观察保持中。',
       humanObservationActive: '人工观察保持中 · 会话 {session}',
@@ -462,15 +453,6 @@ window.__ModuleLoader__.load({
       resuming: 'Resuming',
       externalSessionAttached: 'AI/external session attached.',
       externalSessionHint: 'Human view is live; pause, filters and Copy AI summary remain available.',
-      approvalHeading: 'Human approval required',
-      approvalAction: 'Action: {action}',
-      approvalReason: 'Reason: {reason}',
-      approvalApproveOnce: 'Approve once',
-      approvalReject: 'Reject',
-      approvalExpiresIn: 'Expires in {seconds}s',
-      approvalExpired: 'Approval expired',
-      approvalFailed: 'Approval failed: ',
-      approvalResolving: 'Submitting…',
       flashHint: 'AI is flashing through this serial session. Flashing output is live; the serial port is temporarily suspended, not disconnected.',
       resumeFlashHint: 'Flashing finished. Restoring the serial session; human observation remains active.',
       humanObservationActive: 'Human observation active · session {session}',
@@ -1108,11 +1090,6 @@ window.__ModuleLoader__.load({
           selectedCount: 0,
           copyStatus: '',
           externalSessionAttached: false,
-          pendingApproval: null,
-          approvalError: '',
-          approvalResolving: false,
-          approvalSecondsRemaining: null,
-          approvalExpired: false,
           settings: SETTINGS_DEFAULTS,
           settingsDraft: SETTINGS_DEFAULTS,
           sshTerminalMode: DEFAULT_SSH_TERMINAL_MODE,
@@ -1195,10 +1172,8 @@ window.__ModuleLoader__.load({
       copySelectedText: () => '',
       copyText: () => '',
       attachSession: () => false,
-      setPendingApproval: () => {},
       getCurrentSession: () => Promise.resolve(null),
       pollCurrentSession: () => Promise.resolve(null),
-      resolveApproval: () => ({ ok: false, error: { code: 'serialLog/no-model', message: 'approval model unavailable' } }),
       getAiSummary: () => [
         'IO Workbench AI Summary',
         'session: none',
@@ -1286,18 +1261,6 @@ window.__ModuleLoader__.load({
 
     function normalizeSshTerminalMode(value) {
           return value === 'legacy' ? 'legacy' : DEFAULT_SSH_TERMINAL_MODE;
-        }
-
-    function normalizeApproval(value) {
-          if (value === null || typeof value !== 'object') return null;
-          const token = textValue(value.token);
-          if (token === '') return null;
-          return Object.freeze({
-            token,
-            action: textValue(value.action),
-            reason: textValue(value.reason),
-            expiresAt: value.expiresAt === undefined ? null : value.expiresAt,
-          });
         }
 
     /**
@@ -2218,26 +2181,6 @@ window.__ModuleLoader__.load({
 
     const DEFAULT_CHARSET = 'UTF-8';
 
-    /**
-     * Absolute expiry in ms for an approval deadline that may arrive as a number,
-     * a Date, or an ISO/numeric string. Unusable values normalize to null.
-     */
-    function approvalExpiryMs(value) {
-      if (typeof value === 'number' && Number.isFinite(value)) return value;
-      if (value && typeof value === 'object' && typeof value.getTime === 'function') {
-        const time = value.getTime();
-        return Number.isFinite(time) ? time : null;
-      }
-      if (typeof value === 'string') {
-        const trimmed = value.trim();
-        if (trimmed === '') return null;
-        if (/^\d+$/.test(trimmed)) return Number(trimmed);
-        const parsed = Date.parse(trimmed);
-        return Number.isNaN(parsed) ? null : parsed;
-      }
-      return null;
-    }
-
     function normalizeSessionState(value) {
       if (typeof value !== 'string') return null;
       const state = value.trim();
@@ -2572,13 +2515,6 @@ window.__ModuleLoader__.load({
       if (splitFilterTerms(record.includeFilter).length > 0) count += 1;
       if (splitFilterTerms(record.excludeFilter).length > 0) count += 1;
       return count;
-    }
-
-    function approvalCountdown(value) {
-      const expiry = approvalExpiryMs(value);
-      if (expiry === null) return { seconds: null, expired: false };
-      const remaining = expiry - Date.now();
-      return { seconds: Math.max(0, Math.ceil(remaining / 1000)), expired: remaining <= 0 };
     }
     // @client-src:end
 
@@ -3098,7 +3034,7 @@ window.__ModuleLoader__.load({
      *   SSH login form        #sshForm, #sshStatus, #sshError, #sshAvailable, #sshController
      *   History and archive   #history (records), #historyBrowserModel, #archiveView
      *   Log view              #filterSessionId, selection, search, copy, export
-     *   Settings and approval #settings, #settingsDraft, #pendingApprovals
+     *   Settings              #settings, #settingsDraft
      *
      * `#cardLayout` is already a value object, so a domain that wants to expand a
      * card can be handed it instead of owning the field. The remaining shared
@@ -3117,7 +3053,6 @@ window.__ModuleLoader__.load({
       #openWebSocket;
       #listSessions = null;
       #getCurrentSession = null;
-      #resolveApprovalRpc = null;
       #settingsStore;
       #settings = SETTINGS_DEFAULTS;
       #settingsDraft = SETTINGS_DEFAULTS;
@@ -3203,7 +3138,6 @@ window.__ModuleLoader__.load({
         this.#terminalArchiveNow = typeof options.terminalArchiveNow === 'function' ? options.terminalArchiveNow : null;
         this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
         this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
-        this.#resolveApprovalRpc = typeof options.resolveApproval === 'function' ? options.resolveApproval : null;
         this.#now = typeof options.now === 'function' ? options.now : Date.now;
         this.#settingsStore = options.settingsStore ?? new SerialLogSettingsStore(null);
         if (!this.#settingsStore || typeof this.#settingsStore.get !== 'function') {
@@ -3416,10 +3350,6 @@ window.__ModuleLoader__.load({
           activate: true,
         });
         if (record === null) return false;
-        if (info && typeof info === 'object'
-          && Object.prototype.hasOwnProperty.call(info, 'pendingApproval')) {
-          this.#setPendingApproval(record, info.pendingApproval);
-        }
         this.#publish();
         return true;
       };
@@ -3724,13 +3654,6 @@ window.__ModuleLoader__.load({
           selected: new Set(),
           copyStatus: '',
           copyTimer: null,
-          pendingApproval: null,
-          approvalError: '',
-          approvalResolving: false,
-          approvalExpired: false,
-          approvalSecondsRemaining: null,
-          approvalTimer: null,
-          approvalController: null,
           sendDraft: draftSendState(),
           sendStatus: '',
           sendError: '',
@@ -3928,9 +3851,6 @@ window.__ModuleLoader__.load({
           record.pendingLineCount = record.paused ? record.lines.length : 0;
           const dropped = Number(frame.droppedLines);
           if (Number.isFinite(dropped)) record.droppedLines = Math.max(0, Math.round(dropped));
-          if (Object.prototype.hasOwnProperty.call(frame, 'pendingApproval')) {
-            this.#setPendingApproval(record, frame.pendingApproval);
-          }
           record.error = null;
           this.#publish();
           return;
@@ -3965,23 +3885,6 @@ window.__ModuleLoader__.load({
           if (Number.isFinite(linesPerSecond)) record.linesPerSecond = Math.max(0, linesPerSecond);
           if (Number.isFinite(droppedLines)) record.droppedLines = Math.max(0, Math.round(droppedLines));
           this.#publish();
-          return;
-        }
-
-        if (frame.type === 'approval') {
-          const approval = normalizeApproval(frame);
-          if (approval !== null) this.#setPendingApproval(record, approval);
-          this.#publish();
-          return;
-        }
-
-        if (frame.type === 'approval-resolved') {
-          const token = textValue(frame.token);
-          if (record.pendingApproval !== null
-            && (token === '' || record.pendingApproval.token === token)) {
-            this.#setPendingApproval(record, null);
-            this.#publish();
-          }
           return;
         }
 
@@ -4962,7 +4865,6 @@ window.__ModuleLoader__.load({
         this.#rememberRecord(record);
         this.#markArchived(this.#historyKeyOf(record));
         this.#closeSocket(record);
-        this.#stopApprovalTimer(record);
         if (record.copyTimer !== null && typeof clearTimeout === 'function') {
           clearTimeout(record.copyTimer);
           record.copyTimer = null;
@@ -4970,10 +4872,6 @@ window.__ModuleLoader__.load({
         if (record.restoredTimer !== null && typeof clearTimeout === 'function') {
           clearTimeout(record.restoredTimer);
           record.restoredTimer = null;
-        }
-        if (record.approvalController !== null) {
-          record.approvalController.abort();
-          record.approvalController = null;
         }
         this.#sessions.delete(record.id);
         this.#closedTabIds.delete(record.id);
@@ -6505,118 +6403,6 @@ window.__ModuleLoader__.load({
         this.setCopyStatus('saved', sessionId);
       };
 
-      resolveApproval = async (decision, sessionId) => {
-        if (this.#disposed) {
-          return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
-        }
-        if (decision !== 'allow-once' && decision !== 'reject') {
-          return { ok: false, error: { code: 'serialLog/invalid-decision', message: 'decision must be allow-once or reject' } };
-        }
-        const record = this.#target(sessionId);
-        if (record === null) {
-          return { ok: false, error: { code: 'serialLog/no-session', message: 'no active session' } };
-        }
-        if (isWriteBlockedState(record.state)) {
-          return {
-            ok: false,
-            error: {
-              code: record.state === 'ambiguous' ? 'device/ambiguous' : 'device/offline',
-              message: 'device is offline; wait for it to wake before flashing',
-            },
-          };
-        }
-        const pending = record.pendingApproval;
-        if (pending === null) {
-          return { ok: false, error: { code: 'serialLog/no-approval', message: 'no pending approval' } };
-        }
-        if (record.approvalResolving) {
-          return { ok: false, error: { code: 'serialLog/approval-busy', message: 'approval is already being submitted' } };
-        }
-        if (this.#resolveApprovalRpc === null) {
-          record.approvalError = 'approval service is unavailable';
-          this.#publish();
-          return { ok: false, error: { code: 'serialLog/approval-unavailable', message: record.approvalError } };
-        }
-        const controller = new AbortController();
-        record.approvalController = controller;
-        record.approvalResolving = true;
-        record.approvalError = '';
-        this.#publish();
-        try {
-          const result = await Promise.resolve().then(() => this.#resolveApprovalRpc(
-            { token: pending.token, decision },
-            controller.signal,
-          ));
-          if (this.#disposed || controller.signal.aborted) {
-            return { ok: false, error: { code: 'serialLog/approval-cancelled', message: 'approval request was cancelled' } };
-          }
-          if (result !== null && typeof result === 'object' && result.ok === true) {
-            this.#setPendingApproval(record, null);
-            record.approvalResolving = false;
-            record.approvalError = '';
-            this.#publish();
-            return result;
-          }
-          const message = result && result.error && result.error.message
-            ? result.error.message
-            : 'approval request failed';
-          record.approvalResolving = false;
-          record.approvalError = message;
-          this.#publish();
-          return result && typeof result === 'object'
-            ? result
-            : { ok: false, error: { code: 'serialLog/approval-failed', message } };
-        } catch (error) {
-          if (this.#disposed || controller.signal.aborted) {
-            return { ok: false, error: { code: 'serialLog/approval-cancelled', message: 'approval request was cancelled' } };
-          }
-          record.approvalResolving = false;
-          record.approvalError = errorMessage(error);
-          this.#publish();
-          return { ok: false, error: { code: 'serialLog/approval-failed', message: record.approvalError } };
-        } finally {
-          if (record.approvalController === controller) record.approvalController = null;
-          if (record.approvalResolving) {
-            record.approvalResolving = false;
-            this.#publish();
-          }
-        }
-      };
-
-      setPendingApproval = (value, sessionId) => {
-        if (this.#disposed) return;
-        const record = this.#target(sessionId);
-        if (record === null) return;
-        this.#setPendingApproval(record, value);
-        this.#publish();
-      };
-
-      #setPendingApproval(record, value) {
-        const approval = normalizeApproval(value);
-        record.pendingApproval = approval;
-        record.approvalError = '';
-        record.approvalResolving = false;
-        this.#stopApprovalTimer(record);
-        if (approval !== null) this.#startApprovalTimer(record);
-      }
-
-      #startApprovalTimer(record) {
-        if (record.pendingApproval === null || record.pendingApproval.expiresAt === null) return;
-        if (typeof setInterval !== 'function') return;
-        record.approvalTimer = setInterval(() => {
-          if (this.#disposed || record.pendingApproval === null) return;
-          this.#publish();
-        }, 1000);
-        record.approvalTimer.unref?.();
-      }
-
-      #stopApprovalTimer(record) {
-        if (record !== null && record.approvalTimer !== null && typeof clearInterval === 'function') {
-          clearInterval(record.approvalTimer);
-        }
-        if (record !== null) record.approvalTimer = null;
-      }
-
       // ──── Send and write ──────────────────────────────────────────────────────────────
       updateSendDraft = (sessionId, patch) => {
         if (this.#disposed || patch === null || typeof patch !== 'object') return;
@@ -6816,7 +6602,7 @@ window.__ModuleLoader__.load({
         }
       };
 
-      // ──── Settings and approval ───────────────────────────────────────────────────────
+      // ──── Settings ────────────────────────────────────────────────────────────────────
       getSettings = () => this.#settings;
 
       getSettingsDraft = () => this.#settingsDraft;
@@ -6928,9 +6714,6 @@ window.__ModuleLoader__.load({
         this.#closeControllers.clear();
         for (const record of this.#sessions.values()) {
           this.#closeSocket(record);
-          this.#stopApprovalTimer(record);
-          record.approvalController?.abort();
-          record.approvalController = null;
           if (record.copyTimer !== null && typeof clearTimeout === 'function') {
             clearTimeout(record.copyTimer);
             record.copyTimer = null;
@@ -6994,12 +6777,6 @@ window.__ModuleLoader__.load({
         const selectedLineIds = Object.freeze(record.lines
           .filter(line => record.selected.has(line.id))
           .map(line => line.id));
-        const approval = record.pendingApproval;
-        const countdown = approval === null
-          ? { seconds: null, expired: false }
-          : approvalCountdown(approval.expiresAt);
-        record.approvalSecondsRemaining = countdown.seconds;
-        record.approvalExpired = countdown.expired;
         return Object.freeze({
           id: record.id,
           transport: isSsh ? 'ssh' : 'serial',
@@ -7062,11 +6839,6 @@ window.__ModuleLoader__.load({
           selectedCount: selectedLineIds.length,
           copyStatus: record.copyStatus,
           externalSessionAttached: record.external,
-          pendingApproval: approval,
-          approvalError: record.approvalError,
-          approvalResolving: record.approvalResolving,
-          approvalSecondsRemaining: record.approvalSecondsRemaining,
-          approvalExpired: record.approvalExpired,
           filterCount: sessionFilterCount(record),
           filtersOpen: record.filtersOpen,
           searchOpen: record.searchOpen,
@@ -7158,11 +6930,6 @@ window.__ModuleLoader__.load({
             selectedCount: activeView?.selectedCount,
             copyStatus: activeView?.copyStatus,
             externalSessionAttached: activeView?.external,
-            pendingApproval: activeView?.pendingApproval,
-            approvalError: activeView?.approvalError,
-            approvalResolving: activeView?.approvalResolving,
-            approvalSecondsRemaining: activeView?.approvalSecondsRemaining,
-            approvalExpired: activeView?.approvalExpired,
             statusMessage: activeView?.statusMessage,
             error: activeView?.error,
             presencePolicy: activeView?.presencePolicy ?? DEFAULT_PRESENCE_POLICY,
@@ -8332,22 +8099,6 @@ const PANEL_CSS = `.dsl-panel {
   text-overflow: ellipsis;
 }
 .dsl-pane-send-status.dsl-send-error { color: var(--dsl-danger); }
-.dsl-approval {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  padding: 7px 9px;
-  border-bottom: 1px solid color-mix(in srgb, var(--dsl-warn) 35%, var(--dsl-line));
-  background: var(--dsl-warn-soft);
-  color: var(--dsl-warn);
-  flex: none;
-}
-.dsl-approval svg { width: 15px; height: 15px; margin-top: 1px; flex: none; }
-.dsl-approval-main { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
-.dsl-approval-main b { font-size: 12px; color: var(--dsl-text); }
-.dsl-approval-main span { font-size: 12px; color: var(--dsl-muted); overflow-wrap: anywhere; }
-.dsl-approval-actions { display: flex; align-items: center; gap: 5px; flex: none; }
-.dsl-approval-actions .dsl-btn { width: auto; height: 26px; padding: 0 8px; font-size: 11px; }
 .dsl-presence {
   display: flex;
   align-items: flex-start;
@@ -11586,12 +11337,10 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
       const paneSendMode = isSsh ? 'cli' : sendMode;
       const sendError = sendErrorLabel(t, session);
       const sendBlocked = session.sendDisabled === true;
-      const flashBlocked = session.flashDisabled === true;
       const blockedTitle = action => (session.state === 'ambiguous'
         ? t('presenceAmbiguousBlocked')
         : t('offlineActionBlocked', { action }));
       const sendBlockedTitle = sendBlocked ? blockedTitle(t('offlineActionSend')) : '';
-      const flashBlockedTitle = flashBlocked ? blockedTitle(t('offlineActionFlash')) : '';
       const focusCli = () => {
         const element = cliRefs instanceof Map ? cliRefs.get(session.id) : null;
         if (element && typeof element.focus === 'function') element.focus();
@@ -11642,41 +11391,6 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         emptyText = t('logWaiting');
       }
       const emptyNode = h('div', { className: 'dsl-log-empty' }, emptyText);
-      const approval = session.pendingApproval;
-      const approvalNode = approval === null ? null : h('div', { className: 'dsl-approval', role: 'alert' },
-        h(WarningGlyph, null),
-        h('div', { className: 'dsl-approval-main' },
-          h('b', null, t('approvalHeading')),
-          h('span', null, t('approvalAction', { action: approval.action || t('flashSource') })),
-          approval.reason === '' ? null : h('span', null, t('approvalReason', { reason: approval.reason })),
-          h('span', null, session.approvalExpired
-            ? t('approvalExpired')
-            : (session.approvalSecondsRemaining === null
-              ? ''
-              : t('approvalExpiresIn', { seconds: session.approvalSecondsRemaining }))),
-          session.approvalError === '' ? null : h('span', null, `${t('approvalFailed')}${session.approvalError}`),
-        ),
-        h('div', { className: 'dsl-approval-actions' },
-          h('button', {
-            type: 'button',
-            className: 'dsl-btn dsl-primary',
-            disabled: session.approvalResolving || session.approvalExpired || flashBlocked,
-            title: flashBlocked ? flashBlockedTitle : undefined,
-            'data-dsl-action': 'approval-allow',
-            'data-dsl-session-id': session.id,
-            onClick: () => { void logModel.resolveApproval('allow-once', session.id); },
-          }, session.approvalResolving ? t('approvalResolving') : t('approvalApproveOnce')),
-          h('button', {
-            type: 'button',
-            className: 'dsl-btn',
-            disabled: session.approvalResolving || flashBlocked,
-            title: flashBlocked ? flashBlockedTitle : undefined,
-            'data-dsl-action': 'approval-reject',
-            'data-dsl-session-id': session.id,
-            onClick: () => { void logModel.resolveApproval('reject', session.id); },
-          }, t('approvalReject')),
-        ),
-      );
       const errorInfo = session.error === null ? null : connectionErrorInfo(t, session.error.code);
       const errorNode = errorInfo === null ? null : h('div', { className: 'dsl-pane-error', role: 'alert' },
         h('b', null, errorInfo.title),
@@ -11891,7 +11605,6 @@ body[data-ds-dark-theme] .dsl-ssh-terminal-host {
         onPointerDown,
       },
         presenceNode,
-        approvalNode,
         errorNode,
         h('div', {
           className: 'dsl-pane-actions',
@@ -12613,11 +12326,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
       ].join('\n'),
       setCopyStatus: () => {},
       markSaved: () => {},
-      resolveApproval: () => ({
-        ok: false,
-        error: { code: 'serialLog/no-model', message: 'approval model unavailable' },
-      }),
-      setPendingApproval: () => {},
       updateSendDraft: () => {},
       setSessionDraft: () => {},
       getSettings: () => SETTINGS_DEFAULTS,
@@ -14104,7 +13812,6 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
           projectKey,
           listSessions: signal => ctx.connection.rpc.call('/api', 'serialLog/session/list', {}, signal),
           getCurrentSession: signal => ctx.connection.rpc.call('/api', 'serialLog/session/current', {}, signal),
-          resolveApproval: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/flash/approval', request, signal),
           openSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/open', request, signal),
           openSsh: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/open', request, signal),
           sshTerminalOpen: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/open', request, signal),

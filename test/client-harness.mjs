@@ -253,8 +253,6 @@ export function makeRouter(overrides = {}) {
             },
           };
         }
-        case 'serialLog/flash/approval':
-          return { ok: true, value: { resolved: true } };
         default:
           return {
             ok: false,

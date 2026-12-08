@@ -11,13 +11,13 @@ import {
   SSH_TERMINAL_DEFAULT_ROWS, SSH_TERMINAL_STREAM_PATH,
 } from '../lib/model-constants.js';
 import {
-  capLines, filterLogLines, formatHostTime, hostTimeDate, isAsciiText, normalizeApproval, normalizeLine,
+  capLines, filterLogLines, formatHostTime, hostTimeDate, isAsciiText, normalizeLine,
   normalizeLines, normalizeSshTerminalMode, plainText, terminalRouteUnavailable,
 } from '../lib/model-helpers.js';
 import {
   normalizeSessionState, normalizePresencePolicy, presenceTimestamp, presenceAttempt, isPresenceState,
   isWriteBlockedState, normalizeTerminalInputState, normalizeSshProfile, normalizeSessionInfo, sessionInfoOf,
-  draftSendState, sessionFilterCount, approvalCountdown,
+  draftSendState, sessionFilterCount,
 } from '../lib/model-normalizers.js';
 import { SshProfileModel } from './ssh-profile-model.js';
 import { CardLayoutState } from './card-layout-state.js';
@@ -36,7 +36,7 @@ import { HistoryBrowserModel } from './history-browser-model.js';
  *   SSH login form        #sshForm, #sshStatus, #sshError, #sshAvailable, #sshController
  *   History and archive   #history (records), #historyBrowserModel, #archiveView
  *   Log view              #filterSessionId, selection, search, copy, export
- *   Settings and approval #settings, #settingsDraft, #pendingApprovals
+ *   Settings              #settings, #settingsDraft
  *
  * `#cardLayout` is already a value object, so a domain that wants to expand a
  * card can be handed it instead of owning the field. The remaining shared
@@ -55,7 +55,6 @@ export class SerialLogModel {
   #openWebSocket;
   #listSessions = null;
   #getCurrentSession = null;
-  #resolveApprovalRpc = null;
   #settingsStore;
   #settings = SETTINGS_DEFAULTS;
   #settingsDraft = SETTINGS_DEFAULTS;
@@ -141,7 +140,6 @@ export class SerialLogModel {
     this.#terminalArchiveNow = typeof options.terminalArchiveNow === 'function' ? options.terminalArchiveNow : null;
     this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
     this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
-    this.#resolveApprovalRpc = typeof options.resolveApproval === 'function' ? options.resolveApproval : null;
     this.#now = typeof options.now === 'function' ? options.now : Date.now;
     this.#settingsStore = options.settingsStore ?? new SerialLogSettingsStore(null);
     if (!this.#settingsStore || typeof this.#settingsStore.get !== 'function') {
@@ -354,10 +352,6 @@ export class SerialLogModel {
       activate: true,
     });
     if (record === null) return false;
-    if (info && typeof info === 'object'
-      && Object.prototype.hasOwnProperty.call(info, 'pendingApproval')) {
-      this.#setPendingApproval(record, info.pendingApproval);
-    }
     this.#publish();
     return true;
   };
@@ -662,13 +656,6 @@ export class SerialLogModel {
       selected: new Set(),
       copyStatus: '',
       copyTimer: null,
-      pendingApproval: null,
-      approvalError: '',
-      approvalResolving: false,
-      approvalExpired: false,
-      approvalSecondsRemaining: null,
-      approvalTimer: null,
-      approvalController: null,
       sendDraft: draftSendState(),
       sendStatus: '',
       sendError: '',
@@ -866,9 +853,6 @@ export class SerialLogModel {
       record.pendingLineCount = record.paused ? record.lines.length : 0;
       const dropped = Number(frame.droppedLines);
       if (Number.isFinite(dropped)) record.droppedLines = Math.max(0, Math.round(dropped));
-      if (Object.prototype.hasOwnProperty.call(frame, 'pendingApproval')) {
-        this.#setPendingApproval(record, frame.pendingApproval);
-      }
       record.error = null;
       this.#publish();
       return;
@@ -903,23 +887,6 @@ export class SerialLogModel {
       if (Number.isFinite(linesPerSecond)) record.linesPerSecond = Math.max(0, linesPerSecond);
       if (Number.isFinite(droppedLines)) record.droppedLines = Math.max(0, Math.round(droppedLines));
       this.#publish();
-      return;
-    }
-
-    if (frame.type === 'approval') {
-      const approval = normalizeApproval(frame);
-      if (approval !== null) this.#setPendingApproval(record, approval);
-      this.#publish();
-      return;
-    }
-
-    if (frame.type === 'approval-resolved') {
-      const token = textValue(frame.token);
-      if (record.pendingApproval !== null
-        && (token === '' || record.pendingApproval.token === token)) {
-        this.#setPendingApproval(record, null);
-        this.#publish();
-      }
       return;
     }
 
@@ -1900,7 +1867,6 @@ export class SerialLogModel {
     this.#rememberRecord(record);
     this.#markArchived(this.#historyKeyOf(record));
     this.#closeSocket(record);
-    this.#stopApprovalTimer(record);
     if (record.copyTimer !== null && typeof clearTimeout === 'function') {
       clearTimeout(record.copyTimer);
       record.copyTimer = null;
@@ -1908,10 +1874,6 @@ export class SerialLogModel {
     if (record.restoredTimer !== null && typeof clearTimeout === 'function') {
       clearTimeout(record.restoredTimer);
       record.restoredTimer = null;
-    }
-    if (record.approvalController !== null) {
-      record.approvalController.abort();
-      record.approvalController = null;
     }
     this.#sessions.delete(record.id);
     this.#closedTabIds.delete(record.id);
@@ -3443,118 +3405,6 @@ toggleSession = (cardId) => {
     this.setCopyStatus('saved', sessionId);
   };
 
-  resolveApproval = async (decision, sessionId) => {
-    if (this.#disposed) {
-      return { ok: false, error: { code: 'serialLog/disposed', message: 'model is disposed' } };
-    }
-    if (decision !== 'allow-once' && decision !== 'reject') {
-      return { ok: false, error: { code: 'serialLog/invalid-decision', message: 'decision must be allow-once or reject' } };
-    }
-    const record = this.#target(sessionId);
-    if (record === null) {
-      return { ok: false, error: { code: 'serialLog/no-session', message: 'no active session' } };
-    }
-    if (isWriteBlockedState(record.state)) {
-      return {
-        ok: false,
-        error: {
-          code: record.state === 'ambiguous' ? 'device/ambiguous' : 'device/offline',
-          message: 'device is offline; wait for it to wake before flashing',
-        },
-      };
-    }
-    const pending = record.pendingApproval;
-    if (pending === null) {
-      return { ok: false, error: { code: 'serialLog/no-approval', message: 'no pending approval' } };
-    }
-    if (record.approvalResolving) {
-      return { ok: false, error: { code: 'serialLog/approval-busy', message: 'approval is already being submitted' } };
-    }
-    if (this.#resolveApprovalRpc === null) {
-      record.approvalError = 'approval service is unavailable';
-      this.#publish();
-      return { ok: false, error: { code: 'serialLog/approval-unavailable', message: record.approvalError } };
-    }
-    const controller = new AbortController();
-    record.approvalController = controller;
-    record.approvalResolving = true;
-    record.approvalError = '';
-    this.#publish();
-    try {
-      const result = await Promise.resolve().then(() => this.#resolveApprovalRpc(
-        { token: pending.token, decision },
-        controller.signal,
-      ));
-      if (this.#disposed || controller.signal.aborted) {
-        return { ok: false, error: { code: 'serialLog/approval-cancelled', message: 'approval request was cancelled' } };
-      }
-      if (result !== null && typeof result === 'object' && result.ok === true) {
-        this.#setPendingApproval(record, null);
-        record.approvalResolving = false;
-        record.approvalError = '';
-        this.#publish();
-        return result;
-      }
-      const message = result && result.error && result.error.message
-        ? result.error.message
-        : 'approval request failed';
-      record.approvalResolving = false;
-      record.approvalError = message;
-      this.#publish();
-      return result && typeof result === 'object'
-        ? result
-        : { ok: false, error: { code: 'serialLog/approval-failed', message } };
-    } catch (error) {
-      if (this.#disposed || controller.signal.aborted) {
-        return { ok: false, error: { code: 'serialLog/approval-cancelled', message: 'approval request was cancelled' } };
-      }
-      record.approvalResolving = false;
-      record.approvalError = errorMessage(error);
-      this.#publish();
-      return { ok: false, error: { code: 'serialLog/approval-failed', message: record.approvalError } };
-    } finally {
-      if (record.approvalController === controller) record.approvalController = null;
-      if (record.approvalResolving) {
-        record.approvalResolving = false;
-        this.#publish();
-      }
-    }
-  };
-
-  setPendingApproval = (value, sessionId) => {
-    if (this.#disposed) return;
-    const record = this.#target(sessionId);
-    if (record === null) return;
-    this.#setPendingApproval(record, value);
-    this.#publish();
-  };
-
-  #setPendingApproval(record, value) {
-    const approval = normalizeApproval(value);
-    record.pendingApproval = approval;
-    record.approvalError = '';
-    record.approvalResolving = false;
-    this.#stopApprovalTimer(record);
-    if (approval !== null) this.#startApprovalTimer(record);
-  }
-
-  #startApprovalTimer(record) {
-    if (record.pendingApproval === null || record.pendingApproval.expiresAt === null) return;
-    if (typeof setInterval !== 'function') return;
-    record.approvalTimer = setInterval(() => {
-      if (this.#disposed || record.pendingApproval === null) return;
-      this.#publish();
-    }, 1000);
-    record.approvalTimer.unref?.();
-  }
-
-  #stopApprovalTimer(record) {
-    if (record !== null && record.approvalTimer !== null && typeof clearInterval === 'function') {
-      clearInterval(record.approvalTimer);
-    }
-    if (record !== null) record.approvalTimer = null;
-  }
-
   // ──── Send and write ──────────────────────────────────────────────────────────────
   updateSendDraft = (sessionId, patch) => {
     if (this.#disposed || patch === null || typeof patch !== 'object') return;
@@ -3754,7 +3604,7 @@ toggleSession = (cardId) => {
     }
   };
 
-  // ──── Settings and approval ───────────────────────────────────────────────────────
+  // ──── Settings ────────────────────────────────────────────────────────────────────
   getSettings = () => this.#settings;
 
   getSettingsDraft = () => this.#settingsDraft;
@@ -3866,9 +3716,6 @@ toggleSession = (cardId) => {
     this.#closeControllers.clear();
     for (const record of this.#sessions.values()) {
       this.#closeSocket(record);
-      this.#stopApprovalTimer(record);
-      record.approvalController?.abort();
-      record.approvalController = null;
       if (record.copyTimer !== null && typeof clearTimeout === 'function') {
         clearTimeout(record.copyTimer);
         record.copyTimer = null;
@@ -3932,12 +3779,6 @@ toggleSession = (cardId) => {
     const selectedLineIds = Object.freeze(record.lines
       .filter(line => record.selected.has(line.id))
       .map(line => line.id));
-    const approval = record.pendingApproval;
-    const countdown = approval === null
-      ? { seconds: null, expired: false }
-      : approvalCountdown(approval.expiresAt);
-    record.approvalSecondsRemaining = countdown.seconds;
-    record.approvalExpired = countdown.expired;
     return Object.freeze({
       id: record.id,
       transport: isSsh ? 'ssh' : 'serial',
@@ -4000,11 +3841,6 @@ toggleSession = (cardId) => {
       selectedCount: selectedLineIds.length,
       copyStatus: record.copyStatus,
       externalSessionAttached: record.external,
-      pendingApproval: approval,
-      approvalError: record.approvalError,
-      approvalResolving: record.approvalResolving,
-      approvalSecondsRemaining: record.approvalSecondsRemaining,
-      approvalExpired: record.approvalExpired,
       filterCount: sessionFilterCount(record),
       filtersOpen: record.filtersOpen,
       searchOpen: record.searchOpen,
@@ -4096,11 +3932,6 @@ toggleSession = (cardId) => {
         selectedCount: activeView?.selectedCount,
         copyStatus: activeView?.copyStatus,
         externalSessionAttached: activeView?.external,
-        pendingApproval: activeView?.pendingApproval,
-        approvalError: activeView?.approvalError,
-        approvalResolving: activeView?.approvalResolving,
-        approvalSecondsRemaining: activeView?.approvalSecondsRemaining,
-        approvalExpired: activeView?.approvalExpired,
         statusMessage: activeView?.statusMessage,
         error: activeView?.error,
         presencePolicy: activeView?.presencePolicy ?? DEFAULT_PRESENCE_POLICY,

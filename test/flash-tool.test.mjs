@@ -47,7 +47,6 @@ function createProcessRunner() {
 
 function createService() {
   const events = [];
-  const approvalCalls = [];
   let active = true;
   let suspended = false;
   const session = {
@@ -82,13 +81,8 @@ function createService() {
         events.push('resume');
       }
     },
-    // The new no-approval flash path must never call this.
-    async requestApproval(request) {
-      approvalCalls.push(request);
-      throw new Error('approval must not be requested');
-    },
   };
-  return { events, approvalCalls, service, session };
+  return { events, service, session };
 }
 
 function createTool(overrides = {}) {
@@ -131,7 +125,6 @@ test('serial_flash plan: hashes firmware, returns preview, and does not run a pr
   assert.equal(result.offset, '0x10000');
   assert.match(result.commandPreview, /^python -m esptool --chip esp32s3 --port COM7 --baud 115200 write_flash 0x10000 C:\\firmware\.bin$/);
   assert.equal(process.calls.length, 0);
-  assert.equal(service.approvalCalls.length, 0);
   assert.equal(service.events.length, 0);
 });
 
@@ -191,7 +184,6 @@ test('serial_flash probe: returns parsed chip information and runs only while su
   assert.deepEqual(process.calls[0].args, ['-m', 'esptool', '--port', 'COM7', 'chip_id']);
   assert.ok(service.events.includes('suspend'));
   assert.ok(service.events.includes('resume'));
-  assert.equal(service.approvalCalls.length, 0);
 });
 
 test('serial_flash probe: refuses to run without an active Host session', async () => {
@@ -250,7 +242,6 @@ test('serial_flash flash: executes directly without approval, closes/suspends th
   assert.equal(result.action, 'flash');
   assert.equal(result.exitCode, 0);
   assert.equal(result.verification, 'passed');
-  assert.equal(service.approvalCalls.length, 0);
   assert.ok(service.events.includes('suspend'));
   assert.ok(service.events.includes('resume'));
   assert.ok(service.events.some((event) => event.startsWith('workflow:plan:')));
@@ -298,7 +289,6 @@ test('serial_flash erase: executes directly without approval and never invokes w
     'erase_flash',
   ]);
   assert.equal(process.calls.some((call) => call.args.includes('write_flash')), false);
-  assert.equal(service.approvalCalls.length, 0);
   assert.ok(service.events.includes('suspend'));
   assert.ok(service.events.includes('resume'));
 });

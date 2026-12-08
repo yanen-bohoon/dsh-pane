@@ -336,45 +336,6 @@ test('AI summary bounds lines, reports session metadata and marks a missing sess
   assert.match(logModel.getAiSummary({}, 'missing'), /noActiveSession: true/);
 });
 
-test('pending approvals resolve through the approval RPC and failures keep the banner visible', async () => {
-  const booted = await prepare(boot({ router: singleSession() }));
-  booted.sockets[0].message({
-    type: 'approval',
-    token: 'token-1',
-    action: 'flash',
-    reason: 'write firmware',
-    expiresAt: null,
-  });
-  let tree = panel(booted);
-  assert.equal(byClass(tree, 'dsl-approval').length, 1);
-  actionButton(tree, 'approval-allow').props.onClick();
-  await new Promise(resolve => setTimeout(resolve, 10));
-  assert.equal(sessionById(booted.logModel.getSnapshot(), 's1').pendingApproval, null);
-  const call = booted.calls.filter(item => item.endpoint === 'serialLog/flash/approval').at(-1);
-  assert.deepEqual({ ...call.payload }, { token: 'token-1', decision: 'allow-once' });
-
-  const failing = await prepare(boot({
-    router: singleSession({
-      'serialLog/flash/approval': {
-        ok: false,
-        error: { code: 'flash/approval-not-found', message: 'approval expired' },
-      },
-    }),
-  }));
-  failing.sockets[0].message({
-    type: 'approval',
-    token: 'token-2',
-    action: 'flash',
-    reason: 'still waiting',
-    expiresAt: null,
-  });
-  const result = await failing.logModel.resolveApproval('reject', 's1');
-  assert.equal(result.ok, false);
-  assert.equal(sessionById(failing.logModel.getSnapshot(), 's1').pendingApproval.token, 'token-2');
-  assert.match(flattenText(panel(failing)), /approval expired/);
-  assert.equal(byClass(panel(failing), 'dsl-approval').length, 1);
-});
-
 test('an external session attaches once, reports external state and closes cleanly', async () => {
   const booted = await prepare(boot({ router: makeRouter() }));
   const { logModel } = booted;
@@ -387,13 +348,11 @@ test('an external session attaches once, reports external state and closes clean
       stableId: 'COM7',
       state: 'connected',
     },
-    pendingApproval: { token: 'token-x', action: 'flash', reason: 'external', expiresAt: null },
   });
   assert.equal(attached, true);
   let snapshot = logModel.getSnapshot();
   assert.equal(snapshot.sessions.length, 1);
   assert.equal(snapshot.sessions[0].external, true);
-  assert.equal(snapshot.sessions[0].pendingApproval.token, 'token-x');
   assert.equal(booted.sockets.length, 1);
   assert.ok(booted.sockets[0].path.includes('sessionId=external-1'));
 

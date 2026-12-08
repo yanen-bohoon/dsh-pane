@@ -26,7 +26,7 @@
 
 - **`PRD.md`** — Problem Statement、Solution、User Stories、Implementation Decisions、Testing Decisions、Out of Scope。issue 里引用的用户故事编号（例如 `0012` 写的 "Covers 51–56"）都在这个文件里解析。
 - **`docs/DETAIL.md`** — 中英双语，描述面向用户的行为：界面、当前状态、使用方式、串口访问范围与隐私、AI 边界、限制。它的术语对本项目有权威性，`PRD.md` 的术语同样有。
-- **`docs/ARCHITECTURE.md`** — 分层与依赖方向、跨半共享的两条通道、每类新能力的扩展点配方、腐化防护（可执行守卫与评审五问），以及已知偏离清单。**改结构之前读它**；它描述的规则由 `test/architecture.test.mjs` 执行。
+- **`docs/ARCHITECTURE.md`** — 分层与依赖方向、跨半共享的两条通道、每类新能力的扩展点配方、腐化防护（可执行守卫、评审五问、什么时候该拆一个文件），以及**已接受的决定**（每条带重开条件）。**改结构之前读它**；它描述的规则由 `test/architecture.test.mjs` 执行。
 - **`CONTEXT.md`**（根目录）— 领域词汇表：会话、端口目录、行装配、环形缓冲、存在策略、配置档案、托管密钥、headless 屏幕、输入仲裁、烧录窗口等。命名领域概念时以它为准，新术语在确定时追加。
 - **`docs/adr/`**（若存在）— 读与即将改动的区域相关的 ADR。
 

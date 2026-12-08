@@ -29,9 +29,9 @@ import { SerialLogSettingsStore } from './serial-log-settings-store.js';
 /**
  * The Client state layer for the workbench.
  *
- * This class is still one object, but it holds six domains that do not share
- * state. The banner comments below mark their boundaries, and this map is the
- * ownership contract the next extraction slices follow:
+ * This class is deliberately one object holding seven domains. The banner
+ * comments below mark the boundaries, and this map is the navigation contract —
+ * it says where a change belongs, not what is left to extract:
  *
  *   Ports and drafts      #portModel, #drafts, #draftStates, #newSessionDraft
  *   Session records       #sessions, #tabs, #closedTabIds, #openSocket, #handleFrame
@@ -41,15 +41,20 @@ import { SerialLogSettingsStore } from './serial-log-settings-store.js';
  *   Log view              #filterSessionId, selection, search, copy, export
  *   Settings              #settings, #settingsDraft
  *
- * `#cardLayout` is already a value object, so a domain that wants to expand a
- * card can be handed it instead of owning the field.
+ * These domains share `#publish()` and the session records, so splitting them
+ * into separate objects would replace one readable class with several implicit
+ * callback edges. The file is large; the structure is not unclear. Extracting a
+ * domain is only worth it when it stops needing `#publish` and the records —
+ * which is what `card-layout-state`, `ssh-profile-model`, `history-browser-model`
+ * and `session-view` already do.
+ *
+ * `#cardLayout` is a value object, so a domain that wants to expand a card can
+ * be handed it instead of owning the field.
  *
  * `#history` used to be the third shared field: a copy of `SerialLogHistoryStore`
- * that every mutation had to refresh by hand, read by the card projection, the
- * history browser and the device list. It is gone — the store owns the records
- * and `#historyEntries()` reads through. A shared *field* became a shared
- * *query*, which is the ownership decision this file needed before any further
- * extraction.
+ * that every mutation had to refresh by hand. It is gone — the store owns the
+ * records and `#historyEntries()` reads through. A shared *field* became a
+ * shared *query*.
  */
 export class SerialLogModel {
   #portModel;

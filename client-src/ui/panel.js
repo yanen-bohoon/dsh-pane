@@ -39,9 +39,6 @@ function selectActiveSessionId(state) {
 function renderRail(t, snapshot, portSnapshot, logModel) {
   const cards = snapshot.sessionCards;
   const canDragCards = cards.every(card => card.expanded !== true);
-  const history = Array.isArray(snapshot.recentHistory)
-    ? snapshot.recentHistory
-    : (Array.isArray(snapshot.archivedHistory) ? snapshot.archivedHistory : []);
   const reusableDevices = Array.isArray(snapshot.reusableDevices) ? snapshot.reusableDevices : [];
   const renderDeviceRow = (entry) => {
     const endpoint = entry.transport === 'ssh'
@@ -55,7 +52,7 @@ function renderRail(t, snapshot, portSnapshot, logModel) {
       key: entry.key,
       className: 'dsl-reusable-item',
       'data-dsl-reusable-key': entry.key,
-      'data-dsl-history-key': entry.key,
+      'data-dsl-device-key': entry.key,
       'data-dsl-reusable-connected': busy ? 'true' : undefined,
     },
       h('div', { className: 'dsl-reusable-main' },

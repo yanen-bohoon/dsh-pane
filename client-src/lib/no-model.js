@@ -143,6 +143,7 @@ export const NO_WORKBENCH_MODEL = Object.freeze({
   closeHistoryBrowser: () => {},
   selectHistoryEntry: () => {},
   deleteHistoryEntry: () => {},
+  deleteDeviceRecord: () => Promise.resolve(null),
   closeNewSession: () => {},
   chooseNewSessionKind: () => {},
   selectNewSessionPort: () => {},

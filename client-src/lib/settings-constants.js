@@ -6,6 +6,10 @@ export const SETTINGS_STORAGE_KEY = 'dsh.serial-log.settings.v1';
 
 export const SESSION_HISTORY_STORAGE_KEY = 'dsh.serial-log.session-history.v1';
 
+export const DEVICE_STORAGE_KEY = 'dsh.serial-log.devices.v1';
+
+export const DEVICE_STORE_LIMIT = 200;
+
 export const SESSION_HISTORY_LIMIT = 50;
 
 export const HISTORY_LINES_PER_SESSION = 100;

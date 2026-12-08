@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { SerialLogModel } from '../client-src/model/serial-log-model.js';
 import { SerialLogSettingsStore } from '../client-src/model/serial-log-settings-store.js';
 import { SerialLogHistoryStore } from '../client-src/model/serial-log-history-store.js';
+import { SerialLogDeviceStore } from '../client-src/model/serial-log-device-store.js';
 
 function createStorage() {
   const map = new Map();
@@ -217,9 +218,9 @@ test('SerialLogModel: a session the Host reports keeps its card and device under
 
   assert.deepEqual(snapshot.sessions.map((session) => session.id), ['ssh-1']);
   assert.deepEqual(
-    snapshot.reusableDevices.map((entry) => entry.lastSessionId),
-    ['ssh-1'],
-    'the device list reads the same records as the card list',
+    snapshot.reusableDevices.map((entry) => `${entry.user}@${entry.host}:${entry.port}`),
+    ['u@h:22'],
+    'the device list keeps the device behind the card',
   );
   assert.ok(snapshot.recentHistory.some((entry) => entry.lastSessionId === 'ssh-1'));
 
@@ -264,12 +265,89 @@ test('SerialLogModel: switching sessions re-lists and restores the original proj
   await new Promise((resolve) => { setTimeout(resolve, 0); });
   assert.deepEqual(model.getSnapshot().sessions.map((session) => session.id), ['ssh-a']);
   assert.deepEqual(
-    model.getSnapshot().reusableDevices.map((entry) => entry.lastSessionId),
-    ['ssh-a'],
+    model.getSnapshot().reusableDevices.map((entry) => `${entry.user}@${entry.host}:${entry.port}`),
+    ['u@h:22'],
     'coming back to a session restores its card and its device',
   );
 
   model.dispose();
+});
+
+test('SerialLogModel: devices and history have separate lifetimes', async () => {
+  const ssh = {
+    id: 'ssh-1',
+    transport: 'ssh',
+    host: 'h',
+    user: 'u',
+    port: 22,
+    terminal: true,
+    state: 'connected',
+    projectKey: 'C:/work/a',
+  };
+  const make = () => createModel({
+    listSessions: async () => ({
+      ok: true,
+      value: { projectKey: 'C:/work/a', sessions: [ssh] },
+    }),
+  });
+
+  // Forgetting a history record must not forget the device.
+  const historyFirst = make();
+  await historyFirst.refreshSessions();
+  const device = historyFirst.getSnapshot().reusableDevices[0];
+  historyFirst.deleteHistoryEntry(historyFirst.getSnapshot().recentHistory[0].key);
+  assert.deepEqual(historyFirst.getSnapshot().recentHistory, []);
+  assert.deepEqual(historyFirst.getSnapshot().reusableDevices.map((entry) => entry.key), [device.key]);
+  historyFirst.dispose();
+
+  // Forgetting a device must not erase the session records that mention it.
+  const deviceFirst = make();
+  await deviceFirst.refreshSessions();
+  const historyKey = deviceFirst.getSnapshot().recentHistory[0].key;
+  await deviceFirst.deleteDeviceRecord(deviceFirst.getSnapshot().reusableDevices[0].key);
+  assert.deepEqual(deviceFirst.getSnapshot().reusableDevices, []);
+  assert.deepEqual(deviceFirst.getSnapshot().recentHistory.map((entry) => entry.key), [historyKey]);
+  deviceFirst.dispose();
+});
+
+test('SerialLogModel: a deleted device does not come back on the next load', async () => {
+  const storage = createStorage();
+  const historyStore = new SerialLogHistoryStore(storage);
+  historyStore.remember({
+    key: 'ssh:ssh-1',
+    transport: 'ssh',
+    host: 'h',
+    user: 'u',
+    port: 22,
+    terminal: true,
+    projectKey: 'io-workbench-default',
+    lastSessionId: 'ssh-1',
+    lastUsedAt: 10,
+    lines: [LINE],
+  });
+
+  const first = createModel({
+    historyStore,
+    deviceStore: new SerialLogDeviceStore(storage),
+    projectKey: 'io-workbench-default',
+  });
+  const device = first.getSnapshot().reusableDevices[0];
+  assert.ok(device, 'a fresh device store seeds from existing history');
+  await first.deleteDeviceRecord(device.key);
+  assert.deepEqual(first.getSnapshot().reusableDevices, []);
+  first.dispose();
+
+  const second = createModel({
+    historyStore,
+    deviceStore: new SerialLogDeviceStore(storage),
+    projectKey: 'io-workbench-default',
+  });
+  assert.deepEqual(
+    second.getSnapshot().reusableDevices,
+    [],
+    'a device the user deleted stays deleted; seeding happens once',
+  );
+  second.dispose();
 });
 
 test('SerialLogModel: history is scoped to the caller project, never to "all"', async () => {

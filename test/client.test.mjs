@@ -108,6 +108,7 @@ test('client.js loads the serial-log entry and declares the required inject surf
     return fakeReact;
   });
   assert.deepEqual(Object.keys(plugin).sort(), [
+    'SerialLogDeviceStore',
     'SerialLogHistoryStore',
     'SerialLogSettingsStore',
     'SshTerminalControls',
@@ -239,7 +240,7 @@ test('session cards show origin badges and the rail keeps a reusable history lis
   assert.match(flattenText(historyTree), /历史/);
   assert.equal(byClass(historyTree, 'dsl-reusable-item').length, 2);
   const firstHistory = byClass(historyTree, 'dsl-reusable-item')[0];
-  assert.ok(firstHistory.props['data-dsl-history-key']);
+  assert.ok(firstHistory.props['data-dsl-device-key']);
   assert.equal(firstHistory.props['data-dsl-action'], undefined);
   assert.match(flattenText(firstHistory), /连接/);
   assert.match(flattenText(firstHistory), /删除/);

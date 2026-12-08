@@ -124,6 +124,10 @@ export const CLIENT_REGIONS = Object.freeze([
     file: 'client-src/model/serial-log-history-store.js',
   }),
   Object.freeze({
+    id: 'model/serial-log-device-store',
+    file: 'client-src/model/serial-log-device-store.js',
+  }),
+  Object.freeze({
     id: 'model/port-list-model',
     file: 'client-src/model/port-list-model.js',
   }),

@@ -1088,6 +1088,10 @@ window.__ModuleLoader__.load({
 
     const SESSION_HISTORY_STORAGE_KEY = 'dsh.serial-log.session-history.v1';
 
+    const DEVICE_STORAGE_KEY = 'dsh.serial-log.devices.v1';
+
+    const DEVICE_STORE_LIMIT = 200;
+
     const SESSION_HISTORY_LIMIT = 50;
 
     const HISTORY_LINES_PER_SESSION = 100;
@@ -1415,6 +1419,7 @@ window.__ModuleLoader__.load({
       closeHistoryBrowser: () => {},
       selectHistoryEntry: () => {},
       deleteHistoryEntry: () => {},
+      deleteDeviceRecord: () => Promise.resolve(null),
       closeNewSession: () => {},
       chooseNewSessionKind: () => {},
       selectNewSessionPort: () => {},
@@ -2274,6 +2279,148 @@ window.__ModuleLoader__.load({
             }
           }
         }
+    // @client-src:end
+
+    // @client-src:model/serial-log-device-store
+    // Persistent device list, separate from session history.
+    //
+    // A device is something you connect to (a COM port identity or an SSH
+    // endpoint). A history record is one session's log. They used to share a single
+    // store — 设备管理 was derived from history — so deleting a history row also
+    // forgot the device. They are different lifetimes: forgetting a past session
+    // must not make the device disappear from 设备管理.
+
+    /**
+     * A device record: the fields needed to show the row and reconnect to it.
+     *
+     * Deliberately no `lines`, `archivedAt` or `lastSessionId` — those belong to a
+     * session, not to the device.
+     */
+    function normalizeDeviceEntry(value) {
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return null;
+      const key = textValue(value.key);
+      if (key === '') return null;
+      const transport = value.transport === 'ssh' ? 'ssh' : 'serial';
+      const entry = {
+        key,
+        transport,
+        label: textValue(value.label),
+        name: textValue(value.name),
+        deviceLabel: textValue(value.deviceLabel),
+        projectKey: textValue(value.projectKey),
+        dshSessionId: textValue(value.dshSessionId),
+        createdAt: Number.isFinite(value.createdAt) ? value.createdAt : null,
+        lastUsedAt: Number.isFinite(value.lastUsedAt) ? value.lastUsedAt : null,
+      };
+      if (transport === 'ssh') {
+        entry.host = textValue(value.host);
+        entry.user = textValue(value.user);
+        entry.port = Number.isInteger(value.port) ? value.port : 22;
+        entry.identityFile = textValue(value.identityFile);
+        entry.profileId = textValue(value.profileId);
+        entry.authMode = value.authMode === 'external'
+          ? 'external'
+          : (value.authMode === 'managed' || entry.profileId !== '' ? 'managed' : 'legacy');
+        entry.terminal = value.terminal === true;
+      } else {
+        entry.path = textValue(value.path);
+        entry.stableId = textValue(value.stableId);
+        entry.baudRate = Number.isInteger(value.baudRate) && value.baudRate > 0 ? value.baudRate : DEFAULT_BAUD_RATE;
+        entry.kind = value.kind === 'native' || value.kind === 'bridge' ? value.kind : 'unknown';
+        entry.presencePolicy = value.presencePolicy === 'intermittent' ? 'intermittent' : 'strict';
+        entry.dataBits = [5, 6, 7, 8].includes(value.dataBits) ? value.dataBits : 8;
+        entry.parity = value.parity === 'even' || value.parity === 'odd' ? value.parity : 'none';
+        entry.stopBits = value.stopBits === 2 ? 2 : 1;
+        entry.flow = value.flow === 'rtscts' ? 'rtscts' : 'none';
+        entry.rts = value.rts === true;
+        entry.dtr = value.dtr === true;
+        entry.autoReconnect = value.autoReconnect === true;
+      }
+      return Object.freeze(entry);
+    }
+
+    class SerialLogDeviceStore {
+      #storage;
+      #entries = [];
+      #initialized = false;
+
+      constructor(storage = defaultSettingsStorage()) {
+        this.#storage = storage ?? null;
+        this.load();
+      }
+
+      load = () => {
+        const storage = this.#storage;
+        if (storage === null || typeof storage.getItem !== 'function') {
+          this.#entries = [];
+          this.#initialized = false;
+          return this.#entries;
+        }
+        let raw;
+        try {
+          raw = storage.getItem(DEVICE_STORAGE_KEY);
+        } catch {
+          this.#entries = [];
+          this.#initialized = false;
+          return this.#entries;
+        }
+        // "Never written" and "written empty" are different: the first is a fresh
+        // install that may seed from history, the second is a user who deleted
+        // every device and must stay empty.
+        this.#initialized = raw !== null && raw !== undefined;
+        if (raw === null || raw === undefined || raw === '') {
+          this.#entries = [];
+          return this.#entries;
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          const list = Array.isArray(parsed) ? parsed : [];
+          this.#entries = list.map(normalizeDeviceEntry).filter(Boolean).slice(0, DEVICE_STORE_LIMIT);
+        } catch {
+          this.#entries = [];
+        }
+        return this.#entries;
+      };
+
+      list = () => this.#entries.slice();
+
+      isInitialized = () => this.#initialized;
+
+      remember = (value) => {
+        const entry = normalizeDeviceEntry(value);
+        if (entry === null) return null;
+        const next = [entry, ...this.#entries.filter(item => item.key !== entry.key)]
+          .slice(0, DEVICE_STORE_LIMIT);
+        this.#entries = next;
+        this.#persist();
+        return entry;
+      };
+
+      remove = (key) => {
+        if (typeof key !== 'string' || key === '') return false;
+        const next = this.#entries.filter((entry) => entry.key !== key);
+        if (next.length === this.#entries.length) return false;
+        this.#entries = next;
+        this.#persist();
+        return true;
+      };
+
+      clear = () => {
+        this.#entries = [];
+        this.#persist();
+      };
+
+      #persist() {
+        this.#initialized = true;
+        const storage = this.#storage;
+        if (storage === null || typeof storage.setItem !== 'function') return;
+        try {
+          storage.setItem(DEVICE_STORAGE_KEY, JSON.stringify(this.#entries));
+        } catch {
+          // The device list is best-effort; a full localStorage must not break the panel.
+        }
+      }
+    }
     // @client-src:end
 
     /** Persisted recent-session list, scoped by origin/session/project metadata. */
@@ -3500,6 +3647,7 @@ window.__ModuleLoader__.load({
       #dshSessionId = null;
       #projectKey = null;
       #historyStore = null;
+      #deviceStore = null;
       #sshScopeOverride = null;
       #archiveView = null;
       #terminalArchive = null;
@@ -3572,6 +3720,11 @@ window.__ModuleLoader__.load({
           },
         });
         this.#historyStore = options.historyStore ?? new SerialLogHistoryStore(null);
+        // Devices and session history are separate lifetimes: 设备管理 owns its
+        // rows, history owns its logs. They briefly share a store, which made
+        // deleting a history row forget the device.
+        this.#deviceStore = options.deviceStore ?? new SerialLogDeviceStore(null);
+        this.#seedDevicesFromHistory();
         if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
         const stored = this.#settingsStore.get() || {};
         const settings = Object.freeze({
@@ -3936,23 +4089,30 @@ window.__ModuleLoader__.load({
             || (entry.lastSessionId !== '' && !this.#sessions.has(entry.lastSessionId))));
       }
 
+      /**
+       * The device identity a record belongs to. Two sessions on the same COM port
+       * or the same SSH endpoint are one device; the session id is not the key.
+       */
+      #deviceKeyOf(entry) {
+        if (entry === null || typeof entry !== 'object') return '';
+        return entry.transport === 'ssh'
+          ? `ssh:${entry.profileId || entry.identityFile || 'legacy'}:${entry.user}@${entry.host}:${entry.port}`
+          : `serial:${entry.stableId || entry.path}`;
+      }
+
+      /**
+       * 设备管理 reads the device store, not session history. Deleting a history
+       * row must not make the device disappear, and deleting a device must not
+       * erase the logs of the sessions it was used in.
+       */
       #reusableDevices() {
-        const devices = new Map();
-        for (const entry of this.#visibleHistory()) {
-          const key = entry.transport === 'ssh'
-            ? `ssh:${entry.profileId || entry.identityFile || 'legacy'}:${entry.user}@${entry.host}:${entry.port}`
-            : `serial:${entry.stableId || entry.path}`;
-          const current = devices.get(key);
-          if (current === undefined
-            || (entry.lastUsedAt ?? 0) > (current.lastUsedAt ?? 0)) {
-            devices.set(key, entry);
-          }
-        }
-        return [...devices.values()]
+        if (this.#deviceStore === null) return [];
+        const ports = Array.isArray(this.#portModel?.getSnapshot?.()?.ports)
+          ? this.#portModel.getSnapshot().ports
+          : [];
+        return this.#deviceStore.list()
+          .filter(entry => this.#visibleInScope(entry))
           .map((entry) => {
-            const ports = Array.isArray(this.#portModel?.getSnapshot?.()?.ports)
-              ? this.#portModel.getSnapshot().ports
-              : [];
             const port = ports.find((item) => (entry.stableId && item.stableId === entry.stableId)
               || (entry.path && item.path === entry.path)) ?? null;
             return Object.freeze({
@@ -3962,6 +4122,22 @@ window.__ModuleLoader__.load({
             });
           })
           .sort((left, right) => (right.lastUsedAt ?? 0) - (left.lastUsedAt ?? 0));
+      }
+
+      /** First run after the split: keep whatever 设备管理 already showed. */
+      #seedDevicesFromHistory() {
+        if (this.#deviceStore === null || this.#deviceStore.isInitialized()) return;
+        const history = this.#historyEntries();
+        if (history.length === 0) return;
+        // Oldest first so the newest record wins the device's `lastUsedAt`.
+        for (const entry of [...history].reverse()) this.#rememberDevice(entry);
+      }
+
+      #rememberDevice(entry) {
+        if (this.#deviceStore === null || entry === null || typeof entry !== 'object') return;
+        const key = this.#deviceKeyOf(entry);
+        if (key === '') return;
+        this.#deviceStore.remember({ ...entry, key });
       }
 
       /**
@@ -4060,6 +4236,7 @@ window.__ModuleLoader__.load({
             },
         };
         this.#historyStore.remember(entry);
+        this.#rememberDevice(entry);
       }
 
       // ──── Session records and stream frames ───────────────────────────────────────────
@@ -4624,26 +4801,18 @@ window.__ModuleLoader__.load({
 
       updateSshProfile = (profileId, patch) => this.#sshProfileModel.update(profileId, patch);
 
-      deleteDeviceRecord = async (historyKey) => {
-        const entry = this.#historyEntries().find((item) => item.key === historyKey) ?? null;
-        if (entry === null) {
-          return { ok: false, error: { code: 'serialLog/history-not-found', message: 'device record not found' } };
+      /**
+       * Forget a device. This touches 设备管理 only: the session logs that mention
+       * it stay in 历史, because they are records of what happened, not the device.
+       */
+      deleteDeviceRecord = async (deviceKey) => {
+        if (this.#disposed || this.#deviceStore === null) {
+          return { ok: false, error: { code: 'serialLog/device-not-found', message: 'device record not found' } };
         }
-        if (entry.transport === 'ssh' && entry.profileId !== '') {
-          // A managed profile is a shared credential, not part of the history row.
-          // Removing a device row must never delete it, otherwise every other row
-          // that references the same profileId starts failing with
-          // ssh/profile-not-found.
-          if (this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
-            this.#historyStore.remove(historyKey);
-            this.#publish();
-          }
-          return { ok: true };
+        if (typeof deviceKey !== 'string' || deviceKey === '' || !this.#deviceStore.remove(deviceKey)) {
+          return { ok: false, error: { code: 'serialLog/device-not-found', message: 'device record not found' } };
         }
-        if (this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
-          this.#historyStore.remove(historyKey);
-          this.#publish();
-        }
+        this.#publish();
         return { ok: true };
       };
 
@@ -6179,9 +6348,14 @@ window.__ModuleLoader__.load({
         return this.submitSshLogin();
       };
 
-      startHistorySession = (historyKey) => {
+      startHistorySession = (deviceKey) => {
         if (this.#disposed) return Promise.resolve(null);
-        const entry = this.#historyEntries().find(item => item.key === historyKey) ?? null;
+        // 设备管理 passes a device key. A history key still works as a fallback so
+        // old bookmarks and the history browser can hand any record over.
+        const device = this.#deviceStore === null
+          ? null
+          : this.#deviceStore.list().find(item => item.key === deviceKey) ?? null;
+        const entry = device ?? this.#historyEntries().find(item => item.key === deviceKey) ?? null;
         if (entry === null) return Promise.resolve(null);
         this.#historyBrowserModel.hide();
         if (entry.transport === 'ssh') {
@@ -6234,7 +6408,8 @@ window.__ModuleLoader__.load({
             return this.submitSshLogin();
           });
         }
-        const active = [...this.#sessions.values()].find(record => this.#historyKeyOf(record) === entry.key);
+        const deviceKeyOfEntry = device === null ? this.#deviceKeyOf(entry) : device.key;
+        const active = [...this.#sessions.values()].find(record => this.#deviceKeyOf(record) === deviceKeyOfEntry);
         if (active !== undefined) {
           this.activateSession(active.id);
           return Promise.resolve({ ok: true, value: { session: sessionInfoOf(active) } });
@@ -13803,9 +13978,6 @@ window.__ModuleLoader__.load({
     function renderRail(t, snapshot, portSnapshot, logModel) {
       const cards = snapshot.sessionCards;
       const canDragCards = cards.every(card => card.expanded !== true);
-      const history = Array.isArray(snapshot.recentHistory)
-        ? snapshot.recentHistory
-        : (Array.isArray(snapshot.archivedHistory) ? snapshot.archivedHistory : []);
       const reusableDevices = Array.isArray(snapshot.reusableDevices) ? snapshot.reusableDevices : [];
       const renderDeviceRow = (entry) => {
         const endpoint = entry.transport === 'ssh'
@@ -13819,7 +13991,7 @@ window.__ModuleLoader__.load({
           key: entry.key,
           className: 'dsl-reusable-item',
           'data-dsl-reusable-key': entry.key,
-          'data-dsl-history-key': entry.key,
+          'data-dsl-device-key': entry.key,
           'data-dsl-reusable-connected': busy ? 'true' : undefined,
         },
           h('div', { className: 'dsl-reusable-main' },
@@ -14317,6 +14489,7 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale', 'connection', 'sidebarRight', 'sidebarRightTabs'],
       SerialLogSettingsStore,
       SerialLogHistoryStore,
+      SerialLogDeviceStore,
       SshTerminalModel,
       SshTerminalView,
       SshTerminalViewport,
@@ -14331,6 +14504,7 @@ window.__ModuleLoader__.load({
         const t = ctx.locale.bind(NS);
         const settingsStore = new SerialLogSettingsStore();
         const historyStore = new SerialLogHistoryStore();
+        const deviceStore = new SerialLogDeviceStore();
         const portModel = new PortListModel(
           signal => ctx.connection.rpc.call('/api', 'serialLog/ports/list', {}, signal),
         );
@@ -14338,6 +14512,7 @@ window.__ModuleLoader__.load({
           portModel,
           settingsStore,
           historyStore,
+          deviceStore,
           listSessions: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/list', request, signal),
           getCurrentSession: signal => ctx.connection.rpc.call('/api', 'serialLog/session/current', {}, signal),
           openSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/open', request, signal),

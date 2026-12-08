@@ -24,6 +24,7 @@ import { buildSessionView, lineId, visibleLines } from './session-view.js';
 import { SshProfileModel } from './ssh-profile-model.js';
 import { CardLayoutState } from './card-layout-state.js';
 import { HistoryBrowserModel } from './history-browser-model.js';
+import { SerialLogDeviceStore } from './serial-log-device-store.js';
 import { SerialLogHistoryStore } from './serial-log-history-store.js';
 import { SerialLogSettingsStore } from './serial-log-settings-store.js';
 
@@ -111,6 +112,7 @@ export class SerialLogModel {
   #dshSessionId = null;
   #projectKey = null;
   #historyStore = null;
+  #deviceStore = null;
   #sshScopeOverride = null;
   #archiveView = null;
   #terminalArchive = null;
@@ -183,6 +185,11 @@ export class SerialLogModel {
       },
     });
     this.#historyStore = options.historyStore ?? new SerialLogHistoryStore(null);
+    // Devices and session history are separate lifetimes: 设备管理 owns its
+    // rows, history owns its logs. They briefly share a store, which made
+    // deleting a history row forget the device.
+    this.#deviceStore = options.deviceStore ?? new SerialLogDeviceStore(null);
+    this.#seedDevicesFromHistory();
     if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
     const stored = this.#settingsStore.get() || {};
     const settings = Object.freeze({
@@ -547,23 +554,30 @@ export class SerialLogModel {
         || (entry.lastSessionId !== '' && !this.#sessions.has(entry.lastSessionId))));
   }
 
+  /**
+   * The device identity a record belongs to. Two sessions on the same COM port
+   * or the same SSH endpoint are one device; the session id is not the key.
+   */
+  #deviceKeyOf(entry) {
+    if (entry === null || typeof entry !== 'object') return '';
+    return entry.transport === 'ssh'
+      ? `ssh:${entry.profileId || entry.identityFile || 'legacy'}:${entry.user}@${entry.host}:${entry.port}`
+      : `serial:${entry.stableId || entry.path}`;
+  }
+
+  /**
+   * 设备管理 reads the device store, not session history. Deleting a history
+   * row must not make the device disappear, and deleting a device must not
+   * erase the logs of the sessions it was used in.
+   */
   #reusableDevices() {
-    const devices = new Map();
-    for (const entry of this.#visibleHistory()) {
-      const key = entry.transport === 'ssh'
-        ? `ssh:${entry.profileId || entry.identityFile || 'legacy'}:${entry.user}@${entry.host}:${entry.port}`
-        : `serial:${entry.stableId || entry.path}`;
-      const current = devices.get(key);
-      if (current === undefined
-        || (entry.lastUsedAt ?? 0) > (current.lastUsedAt ?? 0)) {
-        devices.set(key, entry);
-      }
-    }
-    return [...devices.values()]
+    if (this.#deviceStore === null) return [];
+    const ports = Array.isArray(this.#portModel?.getSnapshot?.()?.ports)
+      ? this.#portModel.getSnapshot().ports
+      : [];
+    return this.#deviceStore.list()
+      .filter(entry => this.#visibleInScope(entry))
       .map((entry) => {
-        const ports = Array.isArray(this.#portModel?.getSnapshot?.()?.ports)
-          ? this.#portModel.getSnapshot().ports
-          : [];
         const port = ports.find((item) => (entry.stableId && item.stableId === entry.stableId)
           || (entry.path && item.path === entry.path)) ?? null;
         return Object.freeze({
@@ -573,6 +587,22 @@ export class SerialLogModel {
         });
       })
       .sort((left, right) => (right.lastUsedAt ?? 0) - (left.lastUsedAt ?? 0));
+  }
+
+  /** First run after the split: keep whatever 设备管理 already showed. */
+  #seedDevicesFromHistory() {
+    if (this.#deviceStore === null || this.#deviceStore.isInitialized()) return;
+    const history = this.#historyEntries();
+    if (history.length === 0) return;
+    // Oldest first so the newest record wins the device's `lastUsedAt`.
+    for (const entry of [...history].reverse()) this.#rememberDevice(entry);
+  }
+
+  #rememberDevice(entry) {
+    if (this.#deviceStore === null || entry === null || typeof entry !== 'object') return;
+    const key = this.#deviceKeyOf(entry);
+    if (key === '') return;
+    this.#deviceStore.remember({ ...entry, key });
   }
 
   /**
@@ -671,6 +701,7 @@ export class SerialLogModel {
         },
     };
     this.#historyStore.remember(entry);
+    this.#rememberDevice(entry);
   }
 
   // ──── Session records and stream frames ───────────────────────────────────────────
@@ -1235,26 +1266,18 @@ export class SerialLogModel {
 
   updateSshProfile = (profileId, patch) => this.#sshProfileModel.update(profileId, patch);
 
-  deleteDeviceRecord = async (historyKey) => {
-    const entry = this.#historyEntries().find((item) => item.key === historyKey) ?? null;
-    if (entry === null) {
-      return { ok: false, error: { code: 'serialLog/history-not-found', message: 'device record not found' } };
+  /**
+   * Forget a device. This touches 设备管理 only: the session logs that mention
+   * it stay in 历史, because they are records of what happened, not the device.
+   */
+  deleteDeviceRecord = async (deviceKey) => {
+    if (this.#disposed || this.#deviceStore === null) {
+      return { ok: false, error: { code: 'serialLog/device-not-found', message: 'device record not found' } };
     }
-    if (entry.transport === 'ssh' && entry.profileId !== '') {
-      // A managed profile is a shared credential, not part of the history row.
-      // Removing a device row must never delete it, otherwise every other row
-      // that references the same profileId starts failing with
-      // ssh/profile-not-found.
-      if (this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
-        this.#historyStore.remove(historyKey);
-        this.#publish();
-      }
-      return { ok: true };
+    if (typeof deviceKey !== 'string' || deviceKey === '' || !this.#deviceStore.remove(deviceKey)) {
+      return { ok: false, error: { code: 'serialLog/device-not-found', message: 'device record not found' } };
     }
-    if (this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
-      this.#historyStore.remove(historyKey);
-      this.#publish();
-    }
+    this.#publish();
     return { ok: true };
   };
 
@@ -2790,9 +2813,14 @@ toggleSession = (cardId) => {
     return this.submitSshLogin();
   };
 
-  startHistorySession = (historyKey) => {
+  startHistorySession = (deviceKey) => {
     if (this.#disposed) return Promise.resolve(null);
-    const entry = this.#historyEntries().find(item => item.key === historyKey) ?? null;
+    // 设备管理 passes a device key. A history key still works as a fallback so
+    // old bookmarks and the history browser can hand any record over.
+    const device = this.#deviceStore === null
+      ? null
+      : this.#deviceStore.list().find(item => item.key === deviceKey) ?? null;
+    const entry = device ?? this.#historyEntries().find(item => item.key === deviceKey) ?? null;
     if (entry === null) return Promise.resolve(null);
     this.#historyBrowserModel.hide();
     if (entry.transport === 'ssh') {
@@ -2845,7 +2873,8 @@ toggleSession = (cardId) => {
         return this.submitSshLogin();
       });
     }
-    const active = [...this.#sessions.values()].find(record => this.#historyKeyOf(record) === entry.key);
+    const deviceKeyOfEntry = device === null ? this.#deviceKeyOf(entry) : device.key;
+    const active = [...this.#sessions.values()].find(record => this.#deviceKeyOf(record) === deviceKeyOfEntry);
     if (active !== undefined) {
       this.activateSession(active.id);
       return Promise.resolve({ ok: true, value: { session: sessionInfoOf(active) } });

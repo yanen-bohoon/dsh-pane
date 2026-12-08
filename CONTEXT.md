@@ -14,9 +14,10 @@ IO Workbench（IO 工作台）的领域词汇。工程类技能在写 issue、�
 - **来源标记（source）** — 每条日志行的归属：`serial`/`device`（设备）、`flash`（esptool）、`agent`（AI 时间线）、`human`（人工输入）。
 - **存在策略（presencePolicy）** — `strict`：设备消失即错误；`intermittent`：会话跨离线保留，进入 `waiting-device` 等待设备重新出现。
 - **串口操作代理（serial CLI）** — 插件独占全部串口会话，`host/serial-cli-bridge.js` 在 `127.0.0.1` 暴露 token 保护的 JSON-RPC，`scripts/serial-cli.mjs` 供 Agent 后台脚本执行 `status/open/close/read/write/tail/flash`；脚本不直接打开 COM，也不产生聊天通知。
+- **设备（device）** — 可连接的目标：COM 口身份（`stableId`/`path`）或 SSH 端点（`host:port` + 认证）。由 `client-src/model/serial-log-device-store.js` 持久化，供「设备管理」使用。**与历史会话记录是两种东西**：历史记录是一次会话的日志，设备是连接信息；删历史不删设备，删设备不删历史。
 - **可见范围（scope level）** — 调用方能看多少：`global`（全部）/ `project`（当前工作区）/ `session`（当前会话）。一个设置同时作用于设备、会话、归档和历史，因为四者都走同一个 `entryVisible(记录, scope)`。**未知的等级落回 `project`，不是 `global`**；`session` 级别下没有调用方会话 id 时**匹配不到任何记录**，而不是放行全部。
 - **操作结果（operation result）** — Host 向调用方报告一次串口/SSH 操作的结果：`{ ok, error: { code, message } }`，失败时可带顶层附加字段。错误码白名单与四个会话投影（`sessionInfo`/`sessionState`/`sessionStats`/`snapshotOf`）的唯一实现在 `host/operation-result.js`，RPC、四个 Agent 工具与串口操作代理共用；参数解析与动作分发仍留在各自的适配器里。
-- **Client 状态层（client state）** — 不依赖 React 的状态机与存储：设置、历史、端口列表、`SerialLogModel`、SSH 终端 viewport/model。真实源码在 `client-src/`，由 `scripts/build-client.mjs` 内联进 `client.js` 的标记区；产物仍是单文件 bundle，不要手改生成区。
+- **Client 状态层（client state）** — 不依赖 React 的状态机与存储：设置、历史、设备、端口列表、`SerialLogModel`、SSH 终端 viewport/model。真实源码在 `client-src/`，由 `scripts/build-client.mjs` 内联进 `client.js` 的标记区；产物仍是单文件 bundle，不要手改生成区。
 - **生成区（generated region）** — `client.js` 里由 `scripts/build-client.mjs` 从 `client-src/` 内联的标记区。依赖方向单向：手写半可以读生成区，生成区不得读手写半。生成区之间也必须用真实 `import` 声明依赖（构建时被剥掉，只为让依赖图可读、让模块能独立导入），唯一豁免是加载器边界 `lib/ui-runtime`。`npm test` 的漂移测试、隔离测试与构建期检查共同保证这一点；新增跨半引用是构建失败，不是风格问题。
 - **主题判定（theme detection）** — 深色/浅色的唯一判定，源文件 `client-src/lib/theme.js`，由构建脚本内联进 Client；来源标记配色与终端主题都只认它，不得各自内联一套判断。
 

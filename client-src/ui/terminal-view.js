@@ -4,6 +4,18 @@
 // no connection state: it renders the session the model already adopted and
 // forwards input through `logModel`.
 
+import { keyEventToBytes } from '../../host/terminal-keys.js';
+import { errorMessage } from '../lib/settings-helpers.js';
+import { XTERM_STYLESHEET_PATH } from '../lib/ssh-terminal-viewport-constants.js';
+import { isDshDarkTheme } from '../lib/theme.js';
+import { SshTerminalModel } from '../model/ssh-terminal-model.js';
+import { SshTerminalViewport } from '../model/ssh-terminal-viewport.js';
+import { ClearGlyph, CopyGlyph, FilterGlyph, PauseGlyph, PlayGlyph, RefreshGlyph, SearchGlyph } from './glyphs.js';
+import { SSH_TERMINAL_CSS, connectionErrorInfo, copyLogText, copyStatusLabel, formatCount, formatRate, presenceStatusBits, renderLogViewport, sendErrorLabel } from './log-view.js';
+import { SshTerminalControls } from './terminal-input.js';
+import { createSshTerminalOptions, defaultLoadXterm, readSshTerminalTheme } from './terminal-runtime.js';
+import { activeSearchInput } from './ui-state.js';
+
 function SshRawKeyInput({ t, model }) {
   const onKeyDown = (event) => {
     const bytes = keyEventToBytes(event);
@@ -261,7 +273,7 @@ function SshTerminalView({ t, session, logModel, loadXterm = defaultLoadXterm })
   );
 }
 
-function renderTerminalPane({
+export function renderTerminalPane({
   t,
   logModel,
   session,

@@ -7,7 +7,7 @@ import {
 import { isDshDarkTheme } from '../lib/theme.js';
 
 /** Highlight colours for human/AI input attribution, keyed off the shared theme. */
-function sshAttributionColors() {
+export function sshAttributionColors() {
   return isDshDarkTheme()
     ? { humanBg: '#3b2a12', humanFg: '#fbbf24', agentBg: '#2c2350', agentFg: '#c4b5fd' }
     : { humanBg: '#fffbeb', humanFg: '#b45309', agentBg: '#ede9fe', agentFg: '#5b21b6' };

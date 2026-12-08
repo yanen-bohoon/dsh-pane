@@ -4,6 +4,16 @@
 // slot. It owns no data: everything comes from `props.model` and
 // `props.logModel`.
 
+import { NEW_SESSION_CARD_ID } from '../lib/model-constants.js';
+import { NO_MODEL, NO_WORKBENCH_MODEL } from '../lib/no-model.js';
+import { PANEL_CSS } from '../lib/panel-css.js';
+import { beginReorderDrag, deviceTitleForSerial, renderAppbar, renderSessionCard, truncateTabName } from './cards.js';
+import { CloseGlyph, PlusGlyph, TerminalGlyph } from './glyphs.js';
+import { connectionErrorInfo, copyLogText, dotClassForState, downloadLogText, eventTargetIsTerminal, kindLabel, shortcutTargetIsEditable } from './log-view.js';
+import { renderArchiveSheet, renderFilterSheet, renderHistoryBrowser, renderSettingsSheet } from './sheets.js';
+import { renderTerminalPane } from './terminal-view.js';
+import { activeSearchInput } from './ui-state.js';
+
 function renderRail(t, snapshot, portSnapshot, logModel) {
   const cards = snapshot.sessionCards;
   const canDragCards = cards.every(card => card.expanded !== true);

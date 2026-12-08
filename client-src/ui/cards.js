@@ -3,6 +3,12 @@
 // Cards are pure renders over `snapshot` plus the model they are handed; the
 // drag handlers close over the model but never hold state of their own.
 
+import { BAUD_RATES, DEFAULT_PRESENCE_POLICY, SSH_AUTH_MODES, SSH_DEFAULT_PORT, SSH_PORT_MAX, SSH_PORT_MIN } from '../lib/model-constants.js';
+import { ABSENCE_TIMEOUT_CHOICES_MS, normalizePresencePolicy, sshKeyStatusLabelKey } from '../lib/model-normalizers.js';
+import { isDshDarkTheme } from '../lib/theme.js';
+import { ChevronGlyph, LayoutGlyph, PanelChevronGlyph, RefreshGlyph, SendGlyph, SerialLogIcon, SettingsGlyph, TerminalGlyph } from './glyphs.js';
+import { connectionErrorInfo, dotClassForState, formatPresenceDuration, kindLabel, presenceStatusBits, sanitizeId, tagClassForState, tagKeyForState } from './log-view.js';
+
 function renderSendModeSwitch(t, snapshot, logModel) {
   return h('span', { className: 'dsl-send-mode', role: 'group', 'aria-label': t('sendModeLabel') },
     h('button', {
@@ -36,7 +42,7 @@ function renderLayoutSwitch(t, snapshot, logModel) {
   );
 }
 
-function renderAppbar(t, snapshot, logModel) {
+export function renderAppbar(t, snapshot, logModel) {
   const collapsed = snapshot.railCollapsed === true;
   return h('header', { className: 'dsl-appbar' },
     h('button', {
@@ -449,12 +455,12 @@ function renderNewSessionCard(t, logModel, card, portSnapshot) {
 
 let reorderClickSuppressed = false;
 
-function truncateTabName(value) {
+export function truncateTabName(value) {
   const chars = Array.from(String(value ?? ''));
   return chars.length > 8 ? `${chars.slice(0, 8).join('')}…` : chars.join('');
 }
 
-function beginReorderDrag(event, sessionId, logModel) {
+export function beginReorderDrag(event, sessionId, logModel) {
   if (typeof document === 'undefined') return;
   if (event === null || typeof event !== 'object') return;
   if (event.button !== undefined && event.button !== 0) return;
@@ -564,7 +570,7 @@ function beginReorderDrag(event, sessionId, logModel) {
   document.addEventListener('pointerup', onUp);
 }
 
-function renderSessionCard(t, snapshot, portSnapshot, logModel, card, canDrag = true) {
+export function renderSessionCard(t, snapshot, portSnapshot, logModel, card, canDrag = true) {
   if (card.transport === 'new') return renderNewSessionCard(t, logModel, card, portSnapshot);
   if (card.transport === 'ssh') return renderSshSessionCard(t, logModel, card, canDrag);
   const idBase = `dsl-${sanitizeId(card.cardId)}`;
@@ -929,7 +935,7 @@ function originTitle(t, origin, dshSessionId) {
   return dshSessionId ? `${label} · DSH ${dshSessionId}` : label;
 }
 
-function deviceTitleForSerial(entry) {
+export function deviceTitleForSerial(entry) {
   const path = entry.path || '';
   const name = entry.name || '';
   const stableId = entry.stableId || '';

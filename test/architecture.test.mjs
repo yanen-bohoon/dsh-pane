@@ -33,8 +33,12 @@ const L0_MODULES = Object.freeze([
 /**
  * Host modules the Client half is allowed to import by source path. Growing
  * this list is an architecture decision: update docs/ARCHITECTURE.md with it.
+ *
+ * `host/terminal-keys.js` is here because it is a generated region, not a Host
+ * module the Client reaches into: the build inlines it into `client.js`, so the
+ * import is stripped exactly like a `client-src` one.
  */
-const SHARED_KERNEL = Object.freeze(['host/esp-log.js']);
+const SHARED_KERNEL = Object.freeze(['host/esp-log.js', 'host/terminal-keys.js']);
 
 const toPosix = (value) => value.split(path.sep).join('/');
 const relOf = (absolute) => toPosix(path.relative(ROOT, absolute));
@@ -143,6 +147,81 @@ test('architecture: host/ never imports scripts/', () => {
     }
   }
   assert.deepEqual(offenders, [], 'product code must not depend on development scripts');
+});
+
+/**
+ * The Client half shares one factory scope, so a region can read another
+ * region's symbol without importing it and nothing complains. This rebuilds the
+ * dependency graph from the sources and requires every borrowed name to be
+ * imported, which is what makes the graph readable and the modules testable on
+ * their own.
+ */
+const AMBIENT_REGION = 'client-src/lib/ui-runtime.js';
+
+const KEYWORDS = new Set(('await async break case catch class const continue debugger default delete do else export ' +
+  'extends false finally for from function get if import in instanceof let new null of return set static super switch ' +
+  'this throw true try typeof undefined var void while with yield').split(' '));
+
+const GLOBALS = new Set(('Array ArrayBuffer BigInt Boolean Buffer CustomEvent DataView Date Error Event Float64Array ' +
+  'Function Headers Infinity Intl JSON KeyboardEvent Map Math MouseEvent MutationObserver NaN Number Object Promise Proxy ' +
+  'RangeError Reflect RegExp Request ResizeObserver Response Set String Symbol TextDecoder TextEncoder TypeError URL ' +
+  'URLSearchParams Uint8Array WeakMap WeakSet WebSocket alert atob btoa cancelAnimationFrame clearInterval clearTimeout ' +
+  'confirm console crypto decodeURIComponent document encodeURIComponent fetch getComputedStyle globalThis isFinite ' +
+  'isNaN localStorage matchMedia navigator parseFloat parseInt performance process prompt queueMicrotask ' +
+  'requestAnimationFrame require sessionStorage setInterval setTimeout structuredClone window').split(' '));
+
+const DECLARATION = /^(?:export\s+)?(?:const|let|var|function|class)\s+([A-Za-z_$][\w$]*)/;
+
+function clientRegions() {
+  const buildScript = readFileSync(path.join(ROOT, 'scripts/build-client.mjs'), 'utf8');
+  return [...buildScript.matchAll(/id: '([^']+)',\s*\n\s*file: '([^']+)'/g)]
+    .map((match) => ({ id: match[1], file: match[2] }));
+}
+
+function stripComments(source) {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+}
+
+test('architecture: a client-src module imports every symbol it borrows', () => {
+  const regions = clientRegions();
+  const owner = new Map();
+  const declaredBy = new Map();
+  for (const region of regions) {
+    const names = new Set();
+    for (const line of stripComments(readFileSync(path.join(ROOT, region.file), 'utf8')).split('\n')) {
+      const match = DECLARATION.exec(line);
+      if (match) names.add(match[1]);
+    }
+    declaredBy.set(region.id, names);
+    for (const name of names) if (!owner.has(name)) owner.set(name, region.id);
+  }
+  const ambient = declaredBy.get('lib/ui-runtime') ?? new Set();
+
+  const offenders = [];
+  for (const region of regions) {
+    const text = stripComments(readFileSync(path.join(ROOT, region.file), 'utf8'));
+    const imported = new Set([...text.matchAll(/^import\s*\{([^}]*)\}\s*from/gm)]
+      .flatMap((match) => match[1].split(',').map((part) => part.trim().split(/\s+as\s+/).pop()))
+      .filter(Boolean));
+    const local = declaredBy.get(region.id);
+    // `x.y` is a property, `{ x: ... }` is a key — neither is a binding.
+    const masked = text.replace(/\.[A-Za-z_$][\w$]*/g, '.').replace(/([A-Za-z_$][\w$]*)\s*:/g, ':');
+    for (const match of masked.matchAll(/\b([A-Za-z_$][\w$]*)\b/g)) {
+      const name = match[1];
+      if (KEYWORDS.has(name) || GLOBALS.has(name) || local.has(name) || imported.has(name)) continue;
+      if (ambient.has(name)) continue;
+      const target = owner.get(name);
+      if (target === undefined || target === region.id) continue;
+      offenders.push(`${region.file} uses "${name}" from ${target} without importing it`);
+    }
+  }
+  assert.deepEqual([...new Set(offenders)], [], 'add the import (the build strips it; the graph needs it)');
+});
+
+test('architecture: the loader boundary is the only ambient module', () => {
+  const regions = clientRegions();
+  const ambientCandidates = regions.filter((region) => region.file === AMBIENT_REGION);
+  assert.equal(ambientCandidates.length, 1, 'lib/ui-runtime must be a build region');
 });
 
 test('architecture: session kind is asked of the registry, never sniffed off a session', () => {

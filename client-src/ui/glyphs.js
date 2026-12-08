@@ -4,7 +4,7 @@
 // from the `lib/ui-runtime` region, so they can live in a region themselves
 // (docs/ARCHITECTURE.md: regions may read other regions).
 
-function SerialLogIcon({ size = 16, active = false } = {}) {
+export function SerialLogIcon({ size = 16, active = false } = {}) {
   return h('svg', {
     viewBox: '0 0 24 24',
     width: size,
@@ -62,25 +62,25 @@ function ToolGlyph({ size = 15, children, viewBox = '0 0 24 24' } = {}, fallback
   }, children ?? fallbackChildren);
 }
 
-function SearchGlyph({ size = 15 } = {}) {
+export function SearchGlyph({ size = 15 } = {}) {
   return ToolGlyph({ size }, [
     h('circle', { cx: 10.5, cy: 10.5, r: 5.75, key: 'circle' }),
     h('path', { d: 'm15 15 4.2 4.2', key: 'line' }),
   ]);
 }
 
-function PauseGlyph({ size = 15 } = {}) {
+export function PauseGlyph({ size = 15 } = {}) {
   return ToolGlyph({ size }, [
     h('rect', { x: 6.5, y: 5, width: 3, height: 14, rx: 1, key: 'left' }),
     h('rect', { x: 14.5, y: 5, width: 3, height: 14, rx: 1, key: 'right' }),
   ]);
 }
 
-function PlayGlyph({ size = 15 } = {}) {
+export function PlayGlyph({ size = 15 } = {}) {
   return ToolGlyph({ size }, [h('path', { d: 'm8 5 10 7-10 7V5Z', key: 'play' })]);
 }
 
-function ClearGlyph({ size = 15 } = {}) {
+export function ClearGlyph({ size = 15 } = {}) {
   return ToolGlyph({ size }, [
     h('path', { d: 'M5 7h14M9 7V5.5h6V7m-8 0 .8 12h8.4L17 7', key: 'body' }),
     h('path', { d: 'M10 10.5v5M14 10.5v5', key: 'lines' }),
@@ -94,7 +94,7 @@ function SaveGlyph({ size = 15 } = {}) {
   ]);
 }
 
-function CopyGlyph({ size = 15 } = {}) {
+export function CopyGlyph({ size = 15 } = {}) {
   return ToolGlyph({ size }, [
     h('rect', { x: 8, y: 8, width: 11, height: 11, rx: 2, key: 'back' }),
     h('path', { d: 'M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3', key: 'front' }),
@@ -109,7 +109,7 @@ function PasteGlyph({ size = 15 } = {}) {
   ]);
 }
 
-function RefreshGlyph({ size = 15 } = {}) {
+export function RefreshGlyph({ size = 15 } = {}) {
   return ToolGlyph({ size }, [
     h('path', { d: 'M20 11a8 8 0 0 0-14.9-4L3 10', key: 'left' }),
     h('path', { d: 'M3 5v5h5', key: 'left-head' }),
@@ -118,20 +118,20 @@ function RefreshGlyph({ size = 15 } = {}) {
   ]);
 }
 
-function HistoryGlyph({ size = 15 } = {}) {
+export function HistoryGlyph({ size = 15 } = {}) {
   return ToolGlyph({ size }, [
     h('path', { d: 'M4 12a8 8 0 1 0 2.3-5.7L4 8', key: 'arc' }),
     h('path', { d: 'M4 4v4h4', key: 'arrow' }),
   ]);
 }
 
-function FilterGlyph({ size = 15 } = {}) {
+export function FilterGlyph({ size = 15 } = {}) {
   return ToolGlyph({ size }, [
     h('path', { d: 'M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5Z', key: 'funnel' }),
   ]);
 }
 
-function SettingsGlyph({ size = 15 } = {}) {
+export function SettingsGlyph({ size = 15 } = {}) {
   return ToolGlyph({ size }, [
     h('path', { d: 'M4 7h16M4 17h16', key: 'rails' }),
     h('circle', { cx: 9, cy: 7, r: 2, key: 'top' }),
@@ -139,26 +139,26 @@ function SettingsGlyph({ size = 15 } = {}) {
   ]);
 }
 
-function TerminalGlyph({ size = 16 } = {}) {
+export function TerminalGlyph({ size = 16 } = {}) {
   return ToolGlyph({ size }, [
     h('rect', { x: 3, y: 4, width: 18, height: 16, rx: 2, key: 'frame' }),
     h('path', { d: 'm7 9 3 3-3 3M12 15h5', key: 'prompt' }),
   ]);
 }
 
-function PlusGlyph({ size = 15 } = {}) {
+export function PlusGlyph({ size = 15 } = {}) {
   return ToolGlyph({ size }, [h('path', { d: 'M12 5v14M5 12h14', key: 'plus' })]);
 }
 
-function CloseGlyph({ size = 12 } = {}) {
+export function CloseGlyph({ size = 12 } = {}) {
   return ToolGlyph({ size }, [h('path', { d: 'm6 6 12 12M18 6 6 18', key: 'close' })]);
 }
 
-function ChevronGlyph({ size = 14 } = {}) {
+export function ChevronGlyph({ size = 14 } = {}) {
   return ToolGlyph({ size }, [h('path', { d: 'm6 9 6 6 6-6', key: 'chevron' })]);
 }
 
-function PanelChevronGlyph({ size = 17 } = {}) {
+export function PanelChevronGlyph({ size = 17 } = {}) {
   return ToolGlyph({ size }, [
     h('path', { d: 'M14 6 8 12l6 6', key: 'arrow' }),
     h('path', { d: 'M20 4v16', key: 'edge' }),
@@ -172,14 +172,14 @@ function SparkleGlyph({ size = 15 } = {}) {
   ]);
 }
 
-function SendGlyph({ size = 14 } = {}) {
+export function SendGlyph({ size = 14 } = {}) {
   return ToolGlyph({ size }, [
     h('path', { d: 'M10 14 21 3', key: 'top' }),
     h('path', { d: 'M21 3 14 21l-4-7-7-4 18-7Z', key: 'plane' }),
   ]);
 }
 
-function LayoutGlyph({ mode = 'single', size = 15 } = {}) {
+export function LayoutGlyph({ mode = 'single', size = 15 } = {}) {
   if (mode === 'split-v') {
     return ToolGlyph({ size }, [
       h('rect', { x: 4, y: 4, width: 7, height: 16, rx: 1.5, key: 'left' }),

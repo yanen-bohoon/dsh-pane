@@ -9,6 +9,8 @@
 // on its own.
 
 import { splitSearchText } from '../lib/text.js';
+import { CONNECTION_ERROR_INFO, DEFAULT_CONNECTION_ERROR } from '../lib/error-copy.js';
+import { formatHostTime, hostTimeDate, normalizeSource, parseAnsiSegments } from '../lib/model-helpers.js';
 
 /** Longer lines are truncated for rendering; the buffer keeps the full text. */
 const MAX_RENDER_LINE_CHARS = 4096;
@@ -24,15 +26,15 @@ function leafText(node) {
   return '';
 }
 
-function sanitizeId(value) {
+export function sanitizeId(value) {
   return String(value ?? '').replace(/[^A-Za-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '') || 'session';
 }
 
-function kindLabel(t, kind) {
+export function kindLabel(t, kind) {
   return t(KIND_LABEL_KEY[kind] ?? 'kindUnknown');
 }
 
-function tagClassForState(state) {
+export function tagClassForState(state) {
   switch (state) {
     case 'connected':
       return 'dsl-tag dsl-tag-green';
@@ -56,7 +58,7 @@ function tagClassForState(state) {
   }
 }
 
-function dotClassForState(state) {
+export function dotClassForState(state) {
   switch (state) {
     case 'connected':
       return 'dsl-dot';
@@ -77,7 +79,7 @@ function dotClassForState(state) {
   }
 }
 
-function formatRate(value) {
+export function formatRate(value) {
   const number = Number(value);
   if (!Number.isFinite(number) || number <= 0) return '0 B/s';
   if (number >= 1024 * 1024) return `${(number / (1024 * 1024)).toFixed(1)} MB/s`;
@@ -85,7 +87,7 @@ function formatRate(value) {
   return `${Math.round(number)} B/s`;
 }
 
-function formatCount(value) {
+export function formatCount(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '0';
   const rounded = Math.max(0, Math.round(number));
@@ -99,7 +101,7 @@ function formatPresenceClock(value, fallback) {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-function formatPresenceDuration(value, t) {
+export function formatPresenceDuration(value, t) {
   const number = Number(value);
   const totalSeconds = Number.isFinite(number) && number > 0 ? Math.floor(number / 1000) : 0;
   if (totalSeconds < 1) return t('durationUnderSecond');
@@ -111,7 +113,7 @@ function formatPresenceDuration(value, t) {
   return t('durationHours', { hours, minutes: minutes % 60 });
 }
 
-function presenceStatusBits(t, source) {
+export function presenceStatusBits(t, source) {
   const bits = [];
   if (source === null || source === undefined) return bits;
   if (source.lastSeen === null || source.lastSeen === undefined) {
@@ -231,7 +233,7 @@ function renderPresenceEventLine(t, session, line, index, display = {}) {
   }, ...cells);
 }
 
-function downloadLogText(text, filename) {
+export function downloadLogText(text, filename) {
   if (typeof document === 'undefined'
     || typeof Blob === 'undefined'
     || typeof URL === 'undefined'
@@ -251,7 +253,7 @@ function downloadLogText(text, filename) {
   return true;
 }
 
-function copyLogText(text) {
+export function copyLogText(text) {
   if (typeof navigator === 'undefined'
     || !navigator.clipboard
     || typeof navigator.clipboard.writeText !== 'function') return false;
@@ -264,7 +266,7 @@ function copyLogText(text) {
   }
 }
 
-function shortcutTargetIsEditable(target) {
+export function shortcutTargetIsEditable(target) {
   if (target === null || typeof target !== 'object') return false;
   const tagName = typeof target.tagName === 'string' ? target.tagName.toLowerCase() : '';
   if (tagName === 'input' || tagName === 'textarea' || tagName === 'select') return true;
@@ -277,7 +279,7 @@ function shortcutTargetIsEditable(target) {
  * own search/copy controls. Panel-wide shortcuts must not steal those keys
  * from the terminal: Ctrl+S/F/K/C etc. have terminal meanings.
  */
-function eventTargetIsTerminal(target) {
+export function eventTargetIsTerminal(target) {
   if (target === null || typeof target !== 'object' || typeof target.closest !== 'function') return false;
   try {
     return target.closest('[data-dsl-terminal-host]') !== null
@@ -287,7 +289,7 @@ function eventTargetIsTerminal(target) {
   }
 }
 
-function sendErrorLabel(t, session) {
+export function sendErrorLabel(t, session) {
   const value = session.sendError ?? '';
   if (value === '') return '';
   if (value === 'device/offline') return t('presenceOfflineBlocked');
@@ -304,7 +306,7 @@ function sendErrorLabel(t, session) {
   return value;
 }
 
-function copyStatusLabel(t, session) {
+export function copyStatusLabel(t, session) {
   if (session.copyStatus === 'copied') return t('copySucceeded');
   if (session.copyStatus === 'ai-copied') return t('copyAiSummaryCopied');
   if (session.copyStatus === 'saved') return t('savedSession');
@@ -312,7 +314,7 @@ function copyStatusLabel(t, session) {
   return '';
 }
 
-function connectionErrorInfo(t, code) {
+export function connectionErrorInfo(t, code) {
   const info = CONNECTION_ERROR_INFO[code] ?? DEFAULT_CONNECTION_ERROR;
   return {
     title: t(info.title),
@@ -327,7 +329,7 @@ function renderHighlightedText(text, search, keyPrefix = 'h') {
     : part.text));
 }
 
-function renderAnsiText(text, search, keyPrefix = 'ansi') {
+export function renderAnsiText(text, search, keyPrefix = 'ansi') {
   const segments = parseAnsiSegments(text);
   if (segments.length === 0) return [text];
   return segments.map((segment, index) => {
@@ -417,7 +419,7 @@ function renderLogLine(t, logModel, session, line, index) {
   }, ...cells);
 }
 
-function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs }) {
+export function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs }) {
   const lineCount = session.visibleLines.length;
   const handleMouseUp = () => {
     const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function'
@@ -470,7 +472,7 @@ function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs 
   );
 }
 
-const SSH_TERMINAL_CSS = `
+export const SSH_TERMINAL_CSS = `
 .dsl-ssh-terminal {
   display: flex;
   flex: 1 1 auto;

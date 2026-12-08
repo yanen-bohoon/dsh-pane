@@ -1,5 +1,6 @@
 import { SETTINGS_DEFAULTS, SETTINGS_KEYS, SETTINGS_STORAGE_KEY, EMPTY_LINES } from '../lib/settings-constants.js';
 import { defaultSettingsStorage, normalizeSettingsValue, settingsFailure, settingsFieldError, settingsFieldErrorReason } from '../lib/settings-helpers.js';
+import { errorMessage } from '../lib/settings-helpers.js';
 
 export class SerialLogSettingsStore {
       #storage;

@@ -3,9 +3,12 @@
 // The only place that touches the vendored xterm modules and the browser
 // clipboard. `SshTerminalView` receives `loadXterm` from here.
 
+import { SSH_TERMINAL_SCROLLBACK } from '../lib/settings-constants.js';
+import { XTERM_FIT_MODULE_PATH, XTERM_MODULE_PATH, XTERM_SEARCH_MODULE_PATH } from '../lib/ssh-terminal-viewport-constants.js';
+
 let xtermModulePromise = null;
 
-function readSshTerminalTheme(element = null) {
+export function readSshTerminalTheme(element = null) {
   const fallback = { foreground: '#1f2328', background: '#ffffff' };
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return fallback;
   const transparent = (value) => {
@@ -106,7 +109,7 @@ function readSshTerminalTheme(element = null) {
   };
 }
 
-function createSshTerminalOptions(terminalTheme = null) {
+export function createSshTerminalOptions(terminalTheme = null) {
   const theme = terminalTheme ?? readSshTerminalTheme();
   return {
     cursorBlink: true,
@@ -139,7 +142,7 @@ function createSshTerminalOptions(terminalTheme = null) {
   };
 }
 
-function defaultLoadXterm() {
+export function defaultLoadXterm() {
   if (xtermModulePromise === null) {
     xtermModulePromise = Promise.all([
       import(XTERM_MODULE_PATH),

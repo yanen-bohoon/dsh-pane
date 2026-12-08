@@ -22,6 +22,8 @@ import {
 import { SshProfileModel } from './ssh-profile-model.js';
 import { CardLayoutState } from './card-layout-state.js';
 import { HistoryBrowserModel } from './history-browser-model.js';
+import { SerialLogHistoryStore } from './serial-log-history-store.js';
+import { SerialLogSettingsStore } from './serial-log-settings-store.js';
 
 /**
  * The Client state layer for the workbench.

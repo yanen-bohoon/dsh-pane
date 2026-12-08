@@ -1,6 +1,7 @@
 import { splitFilterTerms, textValue } from './values.js';
 import { normalizeLevel, parseEspLogLine, ESP_LEVELS } from '../../host/esp-log.js';
 import { LINE_ENDINGS, MAX_LOG_LINES } from './model-constants.js';
+import { EMPTY_LINES } from './settings-constants.js';
 
 export function isAsciiText(value) {
       const text = typeof value === 'string' ? value : String(value ?? '');

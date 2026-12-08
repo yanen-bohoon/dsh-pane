@@ -103,7 +103,7 @@ const NO_WORKBENCH_SNAPSHOT = Object.freeze({
   sessionListAvailable: null,
 });
 
-const NO_WORKBENCH_MODEL = Object.freeze({
+export const NO_WORKBENCH_MODEL = Object.freeze({
   subscribe: () => () => {},
   getSnapshot: () => NO_WORKBENCH_SNAPSHOT,
   refreshPorts: () => Promise.resolve(),

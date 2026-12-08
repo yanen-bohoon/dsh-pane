@@ -3,7 +3,13 @@
 // Every sheet is a pure render function over the snapshot it is given. They
 // never mutate the model directly; the handlers they build call it.
 
-function renderSettingsSheet(t, snapshot, logModel) {
+import { parseAnsiSegments } from '../lib/model-helpers.js';
+import { SETTINGS_DEFAULTS } from '../lib/settings-constants.js';
+import { sshAttributionColors } from '../model/ssh-terminal-viewport.js';
+import { CloseGlyph, FilterGlyph, HistoryGlyph, SettingsGlyph } from './glyphs.js';
+import { renderAnsiText } from './log-view.js';
+
+export function renderSettingsSheet(t, snapshot, logModel) {
   if (snapshot.settingsOpen !== true) return null;
   const draft = snapshot.settingsDraft ?? SETTINGS_DEFAULTS;
   const status = snapshot.settingsStatus ?? { type: 'idle', message: '' };
@@ -121,7 +127,7 @@ function renderSettingsSheet(t, snapshot, logModel) {
   );
 }
 
-function renderFilterSheet(t, snapshot, logModel) {
+export function renderFilterSheet(t, snapshot, logModel) {
   const session = snapshot.filterSession;
   if (snapshot.filtersOpen !== true || session === null) return null;
   const close = () => logModel.closeFilters();
@@ -325,7 +331,7 @@ function SshTerminalArchiveView({ archive }) {
   return h('div', { className: 'dsl-archive-lines' }, renderArchiveLines(archive, 'archive'));
 }
 
-function renderArchiveSheet(t, snapshot, logModel) {
+export function renderArchiveSheet(t, snapshot, logModel) {
   const view = snapshot.archiveView;
   if (view === null || typeof view !== 'object' || view.open !== true) return null;
   const entry = view.entry ?? {};
@@ -405,7 +411,7 @@ function renderHistorySerialLog(entry, t) {
   );
 }
 
-function renderHistoryBrowser(t, snapshot, logModel) {
+export function renderHistoryBrowser(t, snapshot, logModel) {
   const browser = snapshot.historyBrowser;
   if (browser === null || typeof browser !== 'object' || browser.open !== true) return null;
   const entries = Array.isArray(browser.entries) ? browser.entries : [];

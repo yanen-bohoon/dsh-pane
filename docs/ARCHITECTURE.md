@@ -84,7 +84,15 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 
 `client-src/lib/ui-runtime.js` 是唯一调用 DSH loader 的 `require` 去拿 React 的模块，因此它不能被当作普通 ES 模块导入——`test/client-src-isolation.test.mjs` 把它列为显式豁免，其余每个 `client-src` 模块都必须能独立 `import`。
 
-推论：需要 `h` 或 `KIND_LABEL_KEY` 的界面模块**不要** import `ui-runtime`（那会传染不可导入性），把它们当工厂作用域里的自由变量用，并在模块头注释里写明。
+推论：需要 `h` 或 `KIND_LABEL_KEY` 的界面模块**不要** import `ui-runtime`（那会传染不可导入性），把它们当工厂作用域里的自由变量用，并在模块头注释里写明。守卫把 `ui-runtime` 的导出当作**环境符号**，是唯一豁免。
+
+### 生成区之间也必须 import
+
+35 个生成区共享一个工厂作用域，所以 `ui/cards` 不写 import 也能读到 `ui/log-view` 的函数——编译器不会拦，`renderRegion` 也照样工作。这正是耦合能悄悄长出来的地方。
+
+规则：**借用的每个符号都要 import。** 构建时 `renderRegion` 会剥掉 import 行，所以它对产物没有任何影响；它的价值是让依赖图可读、让模块能独立 `import` 进测试。`test/architecture.test.mjs` 会重算依赖图，缺 import 就失败。
+
+`lib/ui-runtime.js` 是唯一例外（见上）。新增豁免必须同时改守卫里的 `AMBIENT_REGION` 和本文。
 
 ## 扩展点
 
@@ -151,7 +159,7 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 
 | 守卫 | 位置 | 拦什么 |
 |---|---|---|
-| 依赖方向与核心纯度 | `test/architecture.test.mjs` | Host 反向依赖 Client、Client 越过共享内核白名单、L0 认识适配器、`client-src` 模块漏登记 `REGIONS` |
+| 依赖方向与核心纯度 | `test/architecture.test.mjs` | Host 反向依赖 Client、Client 越过共享内核白名单、L0 认识适配器、`client-src` 模块漏登记 `REGIONS`、生成区借用符号却不 import、会话种类谓词回流 |
 | 生成区 seam | `scripts/build-client.mjs` | 生成区读手写半 |
 | 共享块漂移 | `test/esp-log-drift.test.mjs` | `@esp-log` 块与 `host/esp-log.js` 不一致 |
 | 生成区隔离 | `test/generated-region-isolation.test.mjs` | 生成区之间越权引用 |

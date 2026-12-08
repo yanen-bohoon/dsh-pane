@@ -3,6 +3,9 @@
 // Turns the Host's `input` state (owner, waiting count, lease) and the
 // input-event frames into the labels the status bar shows.
 
+import { EMPTY_TERMINAL_VIEW_STORE } from '../model/ssh-terminal-viewport.js';
+import { SearchGlyph } from './glyphs.js';
+
 /** Human-readable owner/waiting label for the terminal status bar. */
 function terminalInputStatusLabel(t, input) {
   if (input === null || typeof input !== 'object') return '';
@@ -42,7 +45,7 @@ function terminalInputEventLabel(t, event) {
  * Terminal-local toolbar/search row. It lives outside the xterm host so it
  * never covers terminal rows or the pane action bar.
  */
-function SshTerminalControls({ t, viewport = null, input = null, events = [], origin = 'unknown', onArchive = null }) {
+export function SshTerminalControls({ t, viewport = null, input = null, events = [], origin = 'unknown', onArchive = null }) {
   const store = viewport !== null && typeof viewport.subscribe === 'function'
     ? viewport
     : EMPTY_TERMINAL_VIEW_STORE;

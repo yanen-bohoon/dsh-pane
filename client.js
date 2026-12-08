@@ -79,6 +79,63 @@ window.__ModuleLoader__.load({
     function scopeAllows(entryScope, callerScope) {
       return resolveProjectKey(entryScope) === resolveProjectKey(callerScope);
     }
+
+    /**
+     * How much a caller may see. The same three levels apply to every record kind —
+     * devices, sessions, archives, history — so one setting moves the whole chain.
+     *
+     * - `global`  — no filter. Every project and every session.
+     * - `project` — the caller's workspace, derived from its Session `cwd`.
+     * - `session` — only what the caller's own DSH Session created.
+     */
+    const SCOPE_LEVELS = Object.freeze(['global', 'project', 'session']);
+
+    const DEFAULT_SCOPE_LEVEL = 'project';
+
+    /** An unknown level is the default, never the widest. */
+    function normalizeScopeLevel(value) {
+      return SCOPE_LEVELS.includes(value) ? value : DEFAULT_SCOPE_LEVEL;
+    }
+
+    /**
+     * A caller's visibility, resolved so no field can widen it by accident.
+     *
+     * @param {{ level?: unknown, projectKey?: unknown, dshSessionId?: unknown }} [options]
+     * @returns {Readonly<{ level: string, projectKey: string, dshSessionId: string | null }>}
+     */
+    function resolveScope({ level, projectKey, dshSessionId } = {}) {
+      const session = typeof dshSessionId === 'string' && dshSessionId.trim() !== ''
+        ? dshSessionId.trim()
+        : null;
+      return Object.freeze({
+        level: normalizeScopeLevel(level),
+        projectKey: resolveProjectKey(projectKey),
+        dshSessionId: session,
+      });
+    }
+
+    /**
+     * Does a record belong to the caller's scope?
+     *
+     * `global` answers yes without looking at the record. `session` requires an
+     * identified caller: an absent session id never matches, because "this caller
+     * did not say" must not mean "show everything".
+     *
+     * @param {{ projectKey?: unknown, dshSessionId?: unknown } | null} entry
+     * @param {{ level?: unknown, projectKey?: unknown, dshSessionId?: unknown } | null} scope
+     * @returns {boolean}
+     */
+    function entryVisible(entry, scope) {
+      if (scope === null || scope === undefined) return true;
+      const resolved = resolveScope(scope);
+      if (resolved.level === 'global') return true;
+      if (resolved.level === 'session') {
+        if (resolved.dshSessionId === null) return false;
+        const owner = entry !== null && typeof entry === 'object' ? entry.dshSessionId : undefined;
+        return typeof owner === 'string' && owner !== '' && owner === resolved.dshSessionId;
+      }
+      return scopeAllows(entry === null || typeof entry !== 'object' ? undefined : entry.projectKey, resolved.projectKey);
+    }
     // @client-src:end
     // @client-src:lib/i18n
     // Locale dictionaries for the IO Workbench Client.
@@ -177,6 +234,10 @@ window.__ModuleLoader__.load({
       level: '级别',
       settingsHeading: '设置',
       settingsMaxLines: '最大日志行数',
+      settingsScopeLevel: '可见范围',
+      settingsScopeGlobal: '全部项目',
+      settingsScopeProject: '当前项目',
+      settingsScopeSession: '当前会话',
       settingsMaxBytes: '最大日志字节数',
       settingsSave: '保存设置',
       settingsSaved: '设置已保存。',
@@ -575,6 +636,10 @@ window.__ModuleLoader__.load({
       level: 'Level',
       settingsHeading: 'Settings',
       settingsMaxLines: 'Max log lines',
+      settingsScopeLevel: 'Visible to',
+      settingsScopeGlobal: 'All projects',
+      settingsScopeProject: 'Current project',
+      settingsScopeSession: 'Current session',
       settingsMaxBytes: 'Max log bytes',
       settingsSave: 'Save settings',
       settingsSaved: 'Settings saved.',
@@ -1037,6 +1102,7 @@ window.__ModuleLoader__.load({
           defaultRawMode: false,
           showTimestamps: false,
           showLevel: false,
+          scopeLevel: 'project',
           sendMode: 'composer',
           lastPortStableId: null,
           lastBaudRate: null,
@@ -1050,6 +1116,7 @@ window.__ModuleLoader__.load({
           'defaultRawMode',
           'showTimestamps',
           'showLevel',
+          'scopeLevel',
           'sendMode',
           'lastPortStableId',
           'lastBaudRate',
@@ -1905,6 +1972,10 @@ window.__ModuleLoader__.load({
             case 'showTimestamps':
             case 'showLevel':
               return typeof value === 'boolean' ? null : 'must be a boolean';
+            case 'scopeLevel':
+              return value === 'global' || value === 'project' || value === 'session'
+                ? null
+                : "must be 'global', 'project' or 'session'";
             case 'sendMode':
               return value === 'composer' || value === 'cli'
                 ? null
@@ -3764,7 +3835,7 @@ window.__ModuleLoader__.load({
        * learned its workspace still acts in the right one.
        */
       #scopeRequest() {
-        const request = { projectKey: this.#scopeKey() };
+        const request = { projectKey: this.#scopeKey(), scopeLevel: normalizeScopeLevel(this.#settings.scopeLevel) };
         if (this.#dshSessionId !== null) request.dshSessionId = this.#dshSessionId;
         return request;
       }
@@ -3789,7 +3860,11 @@ window.__ModuleLoader__.load({
        */
       #scopeAllows(entry) {
         if (entry === null || typeof entry !== 'object') return false;
-        return scopeAllows(entry.projectKey, this.#projectKey);
+        return entryVisible(entry, {
+          level: normalizeScopeLevel(this.#settings.scopeLevel),
+          projectKey: this.#projectKey,
+          dshSessionId: this.#dshSessionId,
+        });
       }
 
       #visibleHistory() {
@@ -12201,6 +12276,19 @@ window.__ModuleLoader__.load({
                 value: draft.maxBytes,
                 onChange: event => update({ maxBytes: event.target.value }),
               }),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-scope-level' }, t('settingsScopeLevel')),
+              h('select', {
+                id: 'dsl-settings-scope-level',
+                className: 'dsl-select',
+                value: draft.scopeLevel === 'global' || draft.scopeLevel === 'session' ? draft.scopeLevel : 'project',
+                onChange: event => update({ scopeLevel: event.target.value }),
+              },
+                h('option', { value: 'global' }, t('settingsScopeGlobal')),
+                h('option', { value: 'project' }, t('settingsScopeProject')),
+                h('option', { value: 'session' }, t('settingsScopeSession')),
+              ),
             ),
             h('div', { className: 'dsl-field' },
               h('label', { htmlFor: 'dsl-settings-parsed' }, t('parsedMode')),

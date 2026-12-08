@@ -1,5 +1,5 @@
 import { normalizeLevel, parseEspLogLine, ESP_LEVELS } from '../../host/esp-log.js';
-import { resolveProjectKey, scopeAllows } from '../../host/project-scope.js';
+import { entryVisible, normalizeScopeLevel, resolveProjectKey, scopeAllows } from '../../host/project-scope.js';
 import { textValue } from '../lib/values.js';
 import { normalizeError, errorFromResult, errorFromThrow, normalizePorts } from '../lib/errors.js';
 import { errorMessage, defaultSshDraftStorage } from '../lib/settings-helpers.js';
@@ -446,7 +446,7 @@ export class SerialLogModel {
    * learned its workspace still acts in the right one.
    */
   #scopeRequest() {
-    const request = { projectKey: this.#scopeKey() };
+    const request = { projectKey: this.#scopeKey(), scopeLevel: normalizeScopeLevel(this.#settings.scopeLevel) };
     if (this.#dshSessionId !== null) request.dshSessionId = this.#dshSessionId;
     return request;
   }
@@ -471,7 +471,11 @@ export class SerialLogModel {
    */
   #scopeAllows(entry) {
     if (entry === null || typeof entry !== 'object') return false;
-    return scopeAllows(entry.projectKey, this.#projectKey);
+    return entryVisible(entry, {
+      level: normalizeScopeLevel(this.#settings.scopeLevel),
+      projectKey: this.#projectKey,
+      dshSessionId: this.#dshSessionId,
+    });
   }
 
   #visibleHistory() {

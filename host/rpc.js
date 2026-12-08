@@ -1,5 +1,5 @@
 import { normalizeSshOptions } from './ssh-options.js';
-import { resolveProjectKey, scopeAllows } from './project-scope.js';
+import { entryVisible, resolveProjectKey, resolveScope, scopeAllows } from './project-scope.js';
 import { errorMessage, failure, serviceErrorCode, sessionInfo } from './operation-result.js';
 
 const LIST_FAILED = 'port/list-failed';
@@ -264,11 +264,15 @@ function validateOpenPayload(payload) {
   };
 }
 
-/** The project a caller acts for, or undefined when it did not say. */
+/** The visibility a caller acts in: a scope descriptor, or a bare key. */
 function payloadProjectKey(payload) {
-  return typeof payload?.projectKey === 'string' && payload.projectKey.trim() !== ''
+  const projectKey = typeof payload?.projectKey === 'string' && payload.projectKey.trim() !== ''
     ? payload.projectKey.trim()
     : undefined;
+  // A caller that named neither a level nor a Session keeps the bare-key form,
+  // so endpoints that never opted into levels behave exactly as before.
+  if (payload?.scopeLevel === undefined && payload?.dshSessionId === undefined) return projectKey;
+  return resolveScope({ level: payload?.scopeLevel, projectKey, dshSessionId: payload?.dshSessionId });
 }
 
 /**
@@ -278,10 +282,11 @@ function payloadProjectKey(payload) {
  * RPC surface is driven by the panel, which only ever acts on ids it received
  * from its own list. The agent tool is stricter — it always resolves a key.
  */
-function scopeDeniesSession(service, projectKey, sessionId) {
-  if (projectKey === undefined) return false;
+function scopeDeniesSession(service, visibility, sessionId) {
+  if (visibility === undefined) return false;
   if (typeof service?.getSshTerminalSession !== 'function') return false;
-  return service.getSshTerminalSession(sessionId, { projectKey }) === null;
+  const options = typeof visibility === 'string' ? { projectKey: visibility } : { scope: visibility };
+  return service.getSshTerminalSession(sessionId, options) === null;
 }
 
 function validateSshOpenPayload(payload) {
@@ -666,6 +671,8 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
     // store, so no endpoint has to trust a client-supplied key and no new
     // endpoint can forget to apply one.
     if (payload !== null && typeof payload === 'object' && typeof resolveCallerScope === 'function') {
+      // Only the derived key is written: the payload shape that endpoints forward
+      // stays what the caller sent, and a request with no Session is untouched.
       const derived = resolveCallerScope(payload.dshSessionId);
       if (typeof derived === 'string' && derived !== '') payload.projectKey = derived;
     }
@@ -823,8 +830,12 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
           }
           // An archive carries its own project, so the record decides — not the
           // live session, which is already gone by the time anyone reads it.
-          const projectKey = payloadProjectKey(payload);
-          if (projectKey !== undefined && !scopeAllows(archive.projectKey, projectKey)) {
+          const visibility = payloadProjectKey(payload);
+          const allowed = visibility === undefined
+            || (typeof visibility === 'string'
+              ? scopeAllows(archive.projectKey, visibility)
+              : entryVisible(archive, visibility));
+          if (!allowed) {
             return failure('ssh/archive-not-found', `No archived terminal session ${validation.value.sessionId}`);
           }
           return { ok: true, value: { archive } };
@@ -867,13 +878,16 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
           // The panel sends its key; a caller that sends nothing is treated as
           // belonging to the default project, which is what keeps an agent in
           // one project from listing another's sessions.
-          let projectKey;
+          let options;
           try {
-            projectKey = resolveProjectKey(payload?.projectKey);
+            const visibility = payloadProjectKey(payload);
+            options = visibility === undefined
+              ? { projectKey: resolveProjectKey(payload?.projectKey) }
+              : (typeof visibility === 'string' ? { projectKey: visibility } : { scope: visibility });
           } catch {
             return failure(TERMINAL_VALIDATION_FAILED, 'projectKey must be a non-empty string');
           }
-          const sessions = service.listSessions({ projectKey });
+          const sessions = service.listSessions(options);
           return { ok: true, value: { sessions: Array.isArray(sessions) ? sessions : [] } };
         } catch (error) {
           return failure(LIST_SESSIONS_FAILED, errorMessage(error));

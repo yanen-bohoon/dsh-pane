@@ -138,7 +138,7 @@ test('SerialLogModel: session/list carries the resolved project key', async () =
   });
 
   await model.refreshSessions();
-  assert.deepEqual(calls[0], { projectKey: 'C:/work/a' });
+  assert.deepEqual(calls[0], { projectKey: 'C:/work/a', scopeLevel: 'project' });
 
   model.dispose();
 });

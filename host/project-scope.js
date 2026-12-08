@@ -75,3 +75,60 @@ export function resolveProjectKey(value, fallback = DEFAULT_PROJECT_KEY) {
 export function scopeAllows(entryScope, callerScope) {
   return resolveProjectKey(entryScope) === resolveProjectKey(callerScope);
 }
+
+/**
+ * How much a caller may see. The same three levels apply to every record kind —
+ * devices, sessions, archives, history — so one setting moves the whole chain.
+ *
+ * - `global`  — no filter. Every project and every session.
+ * - `project` — the caller's workspace, derived from its Session `cwd`.
+ * - `session` — only what the caller's own DSH Session created.
+ */
+export const SCOPE_LEVELS = Object.freeze(['global', 'project', 'session']);
+
+export const DEFAULT_SCOPE_LEVEL = 'project';
+
+/** An unknown level is the default, never the widest. */
+export function normalizeScopeLevel(value) {
+  return SCOPE_LEVELS.includes(value) ? value : DEFAULT_SCOPE_LEVEL;
+}
+
+/**
+ * A caller's visibility, resolved so no field can widen it by accident.
+ *
+ * @param {{ level?: unknown, projectKey?: unknown, dshSessionId?: unknown }} [options]
+ * @returns {Readonly<{ level: string, projectKey: string, dshSessionId: string | null }>}
+ */
+export function resolveScope({ level, projectKey, dshSessionId } = {}) {
+  const session = typeof dshSessionId === 'string' && dshSessionId.trim() !== ''
+    ? dshSessionId.trim()
+    : null;
+  return Object.freeze({
+    level: normalizeScopeLevel(level),
+    projectKey: resolveProjectKey(projectKey),
+    dshSessionId: session,
+  });
+}
+
+/**
+ * Does a record belong to the caller's scope?
+ *
+ * `global` answers yes without looking at the record. `session` requires an
+ * identified caller: an absent session id never matches, because "this caller
+ * did not say" must not mean "show everything".
+ *
+ * @param {{ projectKey?: unknown, dshSessionId?: unknown } | null} entry
+ * @param {{ level?: unknown, projectKey?: unknown, dshSessionId?: unknown } | null} scope
+ * @returns {boolean}
+ */
+export function entryVisible(entry, scope) {
+  if (scope === null || scope === undefined) return true;
+  const resolved = resolveScope(scope);
+  if (resolved.level === 'global') return true;
+  if (resolved.level === 'session') {
+    if (resolved.dshSessionId === null) return false;
+    const owner = entry !== null && typeof entry === 'object' ? entry.dshSessionId : undefined;
+    return typeof owner === 'string' && owner !== '' && owner === resolved.dshSessionId;
+  }
+  return scopeAllows(entry === null || typeof entry !== 'object' ? undefined : entry.projectKey, resolved.projectKey);
+}

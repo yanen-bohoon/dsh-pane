@@ -1,4 +1,4 @@
-import { scopeAllows } from './project-scope.js';
+import { entryVisible, scopeAllows } from './project-scope.js';
 
 /**
  * The one place that knows which sessions are open.
@@ -52,7 +52,10 @@ export class SessionRegistry {
    */
   #matches(entry, scope) {
     if (scope === undefined || scope === null) return true;
-    return scopeAllows(entry.meta.projectKey, scope);
+    // A string is a project key from an internal caller; a descriptor carries
+    // the visibility level and is the form every external caller uses.
+    if (typeof scope === 'string') return scopeAllows(entry.meta.projectKey, scope);
+    return entryVisible(entry.meta, scope);
   }
 
   /** @returns {Readonly<object> | null} */

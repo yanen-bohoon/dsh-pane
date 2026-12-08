@@ -133,9 +133,9 @@ export class SerialLogService {
    *
    * @returns {Array<object>}
    */
-  listSessions({ projectKey } = {}) {
+  listSessions({ projectKey, scope } = {}) {
     const sessions = [];
-    for (const { kind: sessionKind, session, meta } of this.#registry.entries({ scope: projectKey })) {
+    for (const { kind: sessionKind, session, meta } of this.#registry.entries({ scope: scope ?? projectKey })) {
       const info = typeof session?.getInfo === 'function' ? session.getInfo() : {};
       const state = typeof session?.getState === 'function' ? session.getState() : null;
       if (sessionKind === SESSION_KINDS.SSH_TERMINAL) {
@@ -216,21 +216,21 @@ export class SerialLogService {
    * @param {string} sessionId
    * @returns {SerialSession | SshTerminalSession | null}
    */
-  getSession(sessionId, { projectKey } = {}) {
-    return this.#registry.session(sessionId, { scope: projectKey });
+  getSession(sessionId, { projectKey, scope } = {}) {
+    return this.#registry.session(sessionId, { scope: scope ?? projectKey });
   }
 
   /**
    * @param {string} sessionId
    * @returns {SshTerminalSession | null}
    */
-  getSshTerminalSession(sessionId, { projectKey } = {}) {
-    return this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL, { scope: projectKey });
+  getSshTerminalSession(sessionId, { projectKey, scope } = {}) {
+    return this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL, { scope: scope ?? projectKey });
   }
 
   /** The most recently opened SSH terminal session, or null when none is open. */
-  getActiveSshTerminalSession({ projectKey } = {}) {
-    return this.#registry.active(SESSION_KINDS.SSH_TERMINAL, { scope: projectKey })?.session ?? null;
+  getActiveSshTerminalSession({ projectKey, scope } = {}) {
+    return this.#registry.active(SESSION_KINDS.SSH_TERMINAL, { scope: scope ?? projectKey })?.session ?? null;
   }
 
   #uniqueSessionIdFor(factory) {
@@ -582,7 +582,7 @@ export class SerialLogService {
   subscribeTerminal(sessionId, listener, options = {}) {
     // A stream is a read: the same scope that hides a session from the list must
     // keep its output from being streamed to a caller who guessed the id.
-    const session = this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL, { scope: options.projectKey });
+    const session = this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL, { scope: options.scope ?? options.projectKey });
     if (session === null
       || typeof session.subscribeOutput !== 'function') {
       throw new SshTerminalError('session/not-found', `No active SSH terminal session ${sessionId}`);
@@ -817,11 +817,11 @@ export class SerialLogService {
    * @param {(frame: object) => void} listener
    * @returns {() => void}
    */
-  subscribe(sessionId, listener, { projectKey } = {}) {
+  subscribe(sessionId, listener, { projectKey, scope } = {}) {
     // A stream is a session's data, so it is scoped like every other read:
     // omitting the key means the default project, never every project.
-    const scope = resolveProjectKey(projectKey);
-    const session = this.#registry.session(sessionId, { scope });
+    const resolved = scope ?? resolveProjectKey(projectKey);
+    const session = this.#registry.session(sessionId, { scope: resolved });
     if (session === null) {
       throw new SerialSessionError('session/not-found', `No active session ${sessionId}`);
     }

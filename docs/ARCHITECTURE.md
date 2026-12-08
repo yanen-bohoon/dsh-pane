@@ -1,0 +1,169 @@
+# 架构
+
+这份文档回答四个问题：稳定核心在哪、新能力从哪进来、什么改动算越界、谁在守这些规则。
+
+领域词汇以 [`CONTEXT.md`](../CONTEXT.md) 为准；面向用户的行为以 [`docs/DETAIL.md`](DETAIL.md) 为准。本文只管**结构**。
+
+## 一句话
+
+Host 半拥有设备能力，Client 半只能通过 RPC / WebSocket 观察和操作。领域模块不认识外部世界；所有外部世界关在适配器里；组合根是唯一知道全局的地方。
+
+## 分层
+
+按"离外部世界多远"分层，不按"分几层好看"分层。
+
+| 层 | 职责 | 允许依赖 | 模块 |
+|---|---|---|---|
+| **L0 领域核心** | 纯函数与纯数据结构。不碰 `fs`/`net`/`child_process`/串口/ssh2，也不 import 任何 npm 包 | 只有 L0 | `line-assembler` `log-ring-buffer` `esp-log` `operation-result` `ssh-failure` `ssh-options` `terminal-keys` `terminal-text` `terminal-wait` `terminal-shell-integration` `terminal-input-arbiter` `data-batcher` `serial-open-options` |
+| **L1 适配器** | 把外部世界翻译成 L0 的形状 | L0 与其他 L1 | `serial-transport` `serial-worker` `serial-native-close` `port-catalog` `ssh-pty` `ssh-askpass` `ssh-storage` `ssh-key-store` `ssh-profile-store` `ssh-bootstrap-service` `host-key-verifier` `ssh-terminal-archive` `terminal-screen` |
+| **L2 会话** | 一个资源生命周期：id、有界缓冲、订阅者、状态机 | L0 L1 | `serial-session` `ssh-terminal-session` |
+| **L3 应用服务** | 会话集合、id 分配、烧录窗口、归档、profile 编排 | L0–L2 | `serial-service` `ssh-profile-service` |
+| **L4 驱动面** | 把能力暴露给外部调用者 | L0–L3 | `rpc` `stream` `ssh-terminal-stream` `xterm-assets` `serial-cli-bridge` `agent-tool` `session-tool` `flash-tool` `ssh-tool` |
+| **L5 组合根** | 唯一 `new` 所有东西的地方 | 全部 | `index.js` |
+| **C Client 半** | 状态层 + 界面，只通过 RPC / WebSocket 说话 | L0 的共享部分 | `client-src/**`、`client.js` |
+
+L0 大约 2,600 行，是**稳定核心**：它不含任何"怎么连设备"的知识，只含"日志长什么样、错误长什么样、终端屏幕怎么算"。换掉 `serialport` 或 `ssh2` 时 L0 一行都不用改。13 个模块里有 12 个**零 import**；`terminal-wait` 只 import `terminal-text`。
+
+`terminal-screen` 看起来像核心，其实不是：它包着 `@xterm/headless`，是适配器。**"纯逻辑"和"不依赖外部"是两件事**，这一层按后者划线。
+
+## 依赖方向
+
+```text
+            ┌───────────────┐
+            │  index.js L5  │  组合根：唯一 import 全部的地方
+            └───────┬───────┘
+                    │
+   ┌────────────────┼─────────────────┐
+   │                │                 │
+┌──▼──┐        ┌────▼────┐      ┌─────▼─────┐
+│ L4  │        │  L3     │      │  scripts  │
+│驱动面│        │应用服务  │      │ 开发脚本  │
+└──┬──┘        └────┬────┘      └─────┬─────┘
+   │                │                 │
+   └────────┬───────┘                 │
+            │                         │
+        ┌───▼────┐                ┌───▼───┐
+        │   L2   │                │  L1   │
+        │  会话   │                │ 适配器 │
+        └───┬────┘                └───┬───┘
+            │                         │
+            └──────────┬──────────────┘
+                       │
+                   ┌───▼───┐
+                   │  L0   │  稳定核心：零外部依赖
+                   └───▲───┘
+                       │  只读白名单
+                   ┌───┴────────┐
+                   │ Client 半   │
+                   └────────────┘
+```
+
+三条硬规则，`test/architecture.test.mjs` 会检查：
+
+1. **`host/` 不得 import `client-src/`**。Host 是能力所有者，不能反过来依赖界面。
+2. **`client-src/` 只能 import `host/esp-log.js`**。这是唯一的共享内核白名单，新增一项要改测试里的 `SHARED_KERNEL` 并在本文登记。
+3. **L0 模块只能 import 其他 L0 模块**。不得 import npm 包、Node 内置模块或任何 L0 以外的 `host/` 模块。核心一旦认识适配器，它就不再是核心。
+
+另外两条由构建期守卫保证：
+
+4. **生成区不得读手写半**。`scripts/build-client.mjs` 在构建时检查，越界是构建失败，不是风格问题。
+5. **`scripts/` 不得 import `client-src/`**。构建脚本读文件，不 import。
+
+## 跨半共享：只有两条通道
+
+Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**不允许各写一份**。
+
+| 通道 | 适用 | 一致性保证 | 例子 |
+|---|---|---|---|
+| **逐字块** | 必须字节级一致，不能被重排或缩进 | `scripts/sync-esp-log.mjs` 复制 + `test/esp-log-drift.test.mjs` 哈希比对 | `host/esp-log.js` → `client.js` 的 `@esp-log:generated` 块 |
+| **生成区** | 只需逻辑一致，可以被剥 `import`、剥 `export`、重缩进 | `scripts/build-client.mjs` 的 `REGIONS` 登记 + seam guard | `client-src/**` 全部；`host/terminal-keys.js` |
+
+选哪条：**有漂移哈希测试用逐字块，否则用生成区。** 新增生成区必须同时改 `REGIONS` 和本文的清单。
+
+## 扩展点
+
+新能力按下面的配方接入，不要另开一条路。
+
+### 新增一个 Agent 工具
+
+1. `host/<name>-tool.js`，导出 `create<Name>Tool({ service, ... })` 与 `register<Name>Tool(ctx, deps)`。
+2. 结果一律走 `host/operation-result.js` 的 `failure()` 和四个投影，不要自己拼 `{ ok, error }`。
+3. 参数解析与动作分发留在工具内部——`operation-result` 只管结果的形状（见 CONTEXT.md「操作结果」）。
+4. `index.js` 加一行 `register<Name>Tool(...)`。
+5. 测试用假 service，不起真进程：`test/<name>-tool.test.mjs`。
+
+### 新增一个 RPC 路由
+
+1. `host/rpc.js` 的 `SERIAL_LOG_ROUTES` 加 `{ path, method, endpoint }`——路由表同时驱动 fetch 注册和分发。
+2. 同一个 switch 里加 `case '<endpoint>'`。
+3. 真正的动作写在 `SerialLogService` 或它注入的服务里；RPC 只做校验和转发。
+4. 新错误码要么落在 `operation-result.js` 的 `SERVICE_ERROR_PREFIXES` 覆盖范围内，要么像 `ssh/` 那样单独成族。
+5. **人类可见的错误码必须同时加进 `client.js` 的错误表**，否则会退化成通用横幅。
+
+### 新增一个 WebSocket 流
+
+1. `host/<name>-stream.js`，导出 `register<Name>Stream({ webServer, connection, service, WebSocketServer })`，返回 dispose 函数。
+2. `index.js` 用 `ctx.effect(...)` 挂上，label 用 `serial-log: <name>`。
+3. 帧格式与现有流同构（`ready` / `snapshot` / `output` / `error`），不要发明第二套握手。
+
+### 新增一个 Client 状态模块
+
+1. 有状态的放 `client-src/model/`，纯函数的放 `client-src/lib/`。
+2. 在 `scripts/build-client.mjs` 的 `REGIONS` 里登记 `{ id, file }`——**不登记就不会进 bundle**。
+3. `client.js` 里只通过 `@client-src:<id>` 标记引用它，不要手写副本。
+4. 不 import `host/`（白名单除外）。需要共享纯逻辑就把源文件放进 `host/` 并登记成生成区。
+5. 单元测试直接 `import` 源文件，不必过 bundle。
+
+### 新增一个跨半共享的纯模块
+
+- 需要字节级一致（配哈希漂移测试）→ 学 `host/esp-log.js` + `scripts/sync-esp-log.mjs`。
+- 只需逻辑一致 → 放进 `host/` 并在 `REGIONS` 登记，学 `host/terminal-keys.js`。
+- 两条都不选、在 Client 侧重写一遍 —— 禁止。
+
+### 新增一个 SSH 失败码
+
+`host/ssh-failure.js` 加常量与分类规则，**同时**加进 `client.js` 的错误表（CONTEXT.md 已写明）。
+
+### 新增第三种会话类型
+
+**目前没有扩展点。** 现在要改 `serial-service.js` 里 17 处会话谓词、`rpc.js`、一个驱动面工具和 `client-src` 模型——这是横切改动，不是增量接入。
+
+真要加第三种会话，先做前置重构：把 `serial-service.js` 的会话集合抽成 `SessionRegistry`（id 分配 + meta + 关闭 + 归档 + 活动指针），让每种会话自带 `kind` / `getInfo` / `close` / 可选能力声明，再谈新增。**先抽边界，再加能力。**
+
+## 腐化防护
+
+### 可执行的守卫
+
+| 守卫 | 位置 | 拦什么 |
+|---|---|---|
+| 依赖方向与核心纯度 | `test/architecture.test.mjs` | Host 反向依赖 Client、Client 越过共享内核白名单、L0 认识适配器、`client-src` 模块漏登记 `REGIONS` |
+| 生成区 seam | `scripts/build-client.mjs` | 生成区读手写半 |
+| 共享块漂移 | `test/esp-log-drift.test.mjs` | `@esp-log` 块与 `host/esp-log.js` 不一致 |
+| 生成区隔离 | `test/generated-region-isolation.test.mjs` | 生成区之间越权引用 |
+| 全部行为 | `npm test` | 其余一切 |
+
+### 评审五问
+
+每个改动合入前问一遍，答不上来就说明结构没想清楚：
+
+1. 这个改动让哪个模块多知道了什么？它该知道吗？
+2. 新代码属于 L0 还是 L1？**L0 里出现 `fs` / `net` / `child_process` / 真实 `Date.now`，就是放错了层。**
+3. 新增的跨半引用走的是两条通道之一吗？
+4. 新增的错误码进 Client 的错误表了吗？
+5. 这是不是"第三种 X"？现有代码里有没有一张谓词表要跟着改？有的话，先抽扩展点再新增。
+
+### 什么时候更新本文
+
+改分层、加共享通道、加扩展点、消除已知偏离——同步改这份文档。依赖方向被破坏时测试会失败；但"扩展点清单"只能靠人维护，测试管不了。
+
+## 已知偏离
+
+诚实记录当前没做到的地方。这些不是许可，是待还的账。
+
+| # | 偏离 | 影响 |
+|---|---|---|
+| 1 | `client.js` 手写半约 6,700 行，没有文件边界：i18n、错误表、RPC 接线、全部 React 组件在同一个文件里 | 状态层有边界（`client-src/`），**界面层没有**。这是当前最大的腐化风险 |
+| 2 | `serial-service.js` 是枢纽不是边界：会话集合、id 分配、meta、presence 计时、行 tap、归档、烧录窗口、终端输入都在一个类里 | 新增会话类型必须横切修改，见上文 |
+| 3 | 两条跨半共享通道并存 | 新人容易选错，需要本文第 3 节 |
+| 4 | `serial-log-model.js` 约 3,900 行，六个领域一个文件 | 已抽出 `card-layout-state` / `ssh-profile-model` / `history-browser-model`，剩余部分需要先定所有权再拆 |
+| 5 | `ssh/screen-unavailable` 及若干防御分支在"只剩一种 SSH 会话"之后已不可达 | 无害，但会误导读者 |

@@ -5,6 +5,16 @@
 - Avoid unnecessary secondary labels and descriptions. Let the layout do the explaining.
   （避免不必要的次要标签和描述，让布局本身来传达信息。）
 
+## 架构
+
+改代码前先读 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。三条硬规则由 `test/architecture.test.mjs` 执行，越界是测试失败，不是风格问题：
+
+1. `host/` 不得 import `client-src/`。
+2. `client-src/` 只能 import `host/esp-log.js`（共享内核白名单）。
+3. L0 领域核心只能 import 其他 L0 模块——不得 import npm 包、Node 内置模块或适配器。
+
+新能力按 `docs/ARCHITECTURE.md` 的「扩展点」配方接入。不存在扩展点时，先抽边界再加能力，不要横切现有模块。
+
 ## Agent skills
 
 ### Issue tracker

@@ -72,9 +72,11 @@ export function apply(ctx) {
   service.setSshProfileService(sshProfileService);
 
   const flashTool = createSerialFlashTool({ service });
+  // Declared before every consumer: the CLI bridge, the RPC handler and both
+  // upgrade streams all resolve the caller's project through this one function.
+  const resolveCallerScope = createCallerScopeResolver({ sessions: ctx.sessions });
   const cliBridge = createSerialCliBridge({ service, flashTool, resolveCallerScope });
 
-  const resolveCallerScope = createCallerScopeResolver({ sessions: ctx.sessions });
   const handler = createSerialLogRpcHandler({ catalog, service, sshProfileService, resolveCallerScope });
 
   for (const route of SERIAL_LOG_ROUTES) {

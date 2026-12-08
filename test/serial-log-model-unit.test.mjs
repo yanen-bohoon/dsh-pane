@@ -166,6 +166,32 @@ test('SerialLogModel: switching project drops sessions the Host no longer report
   model.dispose();
 });
 
+test('SerialLogModel: a session the panel opens is adopted though the Host echoes no project key', async () => {
+  const model = createModel({
+    projectKey: 'C:/work/a',
+    openSession: async () => ({
+      ok: true,
+      value: { session: { id: 's1', transport: 'serial', path: 'COM18', baudRate: 115200 } },
+    }),
+  });
+
+  await model.openPort({ path: 'COM18', baudRate: 115200 });
+
+  assert.deepEqual(model.getSnapshot().sessions.map((session) => session.id), ['s1']);
+
+  model.dispose();
+});
+
+test('SerialLogModel: a session from another project is never adopted', () => {
+  const model = createModel({ projectKey: 'C:/work/a' });
+
+  assert.equal(model.attachSession({ id: 'x', transport: 'serial', path: 'COM9', projectKey: 'C:/work/b' }), false);
+  assert.equal(model.attachSession({ id: 'y', transport: 'serial', path: 'COM8' }), false);
+  assert.deepEqual(model.getSnapshot().sessions, []);
+
+  model.dispose();
+});
+
 test('SerialLogModel: history is scoped to the caller project, never to "all"', () => {
   const historyStore = seedHistory([
     { key: 'serial:a', transport: 'serial', path: 'COM7', projectKey: 'proj-a', archivedAt: 1, lines: [LINE] },

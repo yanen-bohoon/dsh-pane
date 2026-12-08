@@ -3933,10 +3933,15 @@ window.__ModuleLoader__.load({
       #adopt(raw, options = {}) {
         const info = normalizeSessionInfo(raw);
         if (info === null) return null;
+        // A session this panel just opened is exempt from the scope guard. The Host
+        // does not echo `projectKey` back on an open response, and the request
+        // already carried this panel's scope, so the guard would reject our own
+        // session and the card the human just created would vanish.
+        const owned = options.external === false;
         // Defence in depth: the Host already filters `session/list`, but a session
         // reaching the client from any other path must not be adopted, streamed or
         // displayed when it belongs to another project.
-        if (!scopeAllows(info.projectKey ?? raw?.projectKey, this.#projectKey)) return null;
+        if (!owned && !scopeAllows(info.projectKey ?? raw?.projectKey, this.#projectKey)) return null;
         const external = options.external === true;
         let record = this.#sessions.get(info.id) ?? null;
         let created = false;
@@ -3946,6 +3951,11 @@ window.__ModuleLoader__.load({
           created = true;
         } else {
           this.#mergeRecordInfo(record, info);
+        }
+        // The card projection filters by the record's own key, so a locally opened
+        // session has to carry the scope it was opened in.
+        if (owned && (typeof record.projectKey !== 'string' || record.projectKey === '')) {
+          record.projectKey = this.#projectKey || '';
         }
         if (created) this.#rememberRecord(record);
         if (options.tab !== false

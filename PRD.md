@@ -139,7 +139,7 @@
 - **LineAssembler**：把字节流组装成逻辑行。处理 CR/LF、跨读取块的 UTF-8、超长行和 ANSI 转义序列。
 - **LogRingBuffer**：按行数和字节数双上限保存最近日志。满了以后丢最旧行，并累计丢弃计数。
 - **EspLogParser**：识别 ESP-IDF 日志格式，提取级别、设备时间和 TAG；无法识别时原样返回。
-- **SerialLogService**：Host 半的会话门面。管理所有打开的串口/SSH 会话、active session 选择、面板审批和烧录 suspend/resume。
+- **SerialLogService**：Host 半的会话门面。管理所有打开的串口/SSH 会话、active session 选择和烧录 suspend/resume。
 - **SerialLogModel**：Client 半的纯状态模块（v0.1 文档中称 `SerialLogStore`），维护会话记录、草稿卡、标签、分栏、过滤条件、设置和 RPC/WebSocket 状态，方便不渲染 UI 直接测试。
 - **SerialLogPanel**：Client 半的页面组件，组合左侧 rail、标签栏、终端 pane、发送栏、过滤栏、设置和状态信息。
 - **SerialLogSettingsStore**：Client 半的本地设置持久化（v0.1 文档中称 `PluginConfig`），保存默认波特率、缓冲上限、自动重连策略、raw 模式和界面偏好；存储在 `localStorage`。
@@ -183,13 +183,11 @@ Host 向 Client 推送的日志流包含以下帧类型：
 - **state**：连接中、已连接、重连中、`flashing`、`resuming`、`waiting-device`、`ambiguous`、已断开、错误等状态变化；错误通过 `state` 的 `code`/`message` 字段表达，没有独立的 error 帧。
 - **dropped**：因缓冲上限或客户端消费过慢而丢弃的行数。
 - **stats**：字节/行速率、累计量、丢弃行数。
-- **approval / approval-resolved**：面板审批请求与结果；保留能力，当前 `serial_flash` 不发起审批。
 
-Client 通过 DSH Connection RPC 调用 Host 的 8 个端点：
+Client 通过 DSH Connection RPC 调用 Host 的端点：
 
 - `serialLog/ports/list`、`serialLog/session/open`、`serialLog/session/close`、`serialLog/session/current`、`serialLog/session/list`、`serialLog/session/write`；
 - `serialLog/ssh/open`；
-- `serialLog/flash/approval`（保留的审批通道）。
 
 暂停、过滤、搜索、清空视图等操作只在 Client 侧处理，不能停止 Host 的串口读取，否则会反压设备或丢失数据。
 
@@ -323,7 +321,7 @@ UI 对每类错误显示不同提示，而不是统一显示“连接失败”�
 - **SerialSession**：打开参数、DTR/RTS 默认值、读取循环、断线状态、自动重连、手动断开不重连、COM 号变化后按身份恢复、间歇设备 `waiting-device`/`ambiguous` 状态。
 - **SshSession**：`ssh.exe` 参数、stdout/stderr 合并转录、输入标记、写失败、退出/关闭超时。
 - **EspLogParser**：标准 ESP-IDF 行、无 TAG 行、bootloader 行、panic 行、无法解析时原文回退。
-- **SerialLogService**：端口列表、打开/关闭、多会话顺序、active session、流帧顺序、snapshot 后接 data、取消订阅后的资源释放、approval token。
+- **SerialLogService**：端口列表、打开/关闭、多会话顺序、active session、流帧顺序、snapshot 后接 data、取消订阅后的资源释放。
 - **SerialLogModel**：过滤组合、搜索高亮、暂停时继续接收、自动滚动开关、错误状态转换、外部会话采纳。
 - **Agent tools**：`serial_log` 输出边界与只读语义、`serial_session` 生命周期、`serial_flash` 校验与 suspend/resume、`ssh_terminal` 七个 action。
 - **SerialLogPanel**：安装后在 DSH 中可见、空状态、连接状态、错误状态、明暗主题和键盘操作。

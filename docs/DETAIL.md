@@ -1,12 +1,12 @@
-# dsh-pane · 明窗
+# dsh-pane
 
 **Every device operation, in plain sight. / 设备操作，全程可见。**
 
-dsh-pane（中文名「明窗」）is a DSH bundle that adds a **明窗 / dsh-pane** tab to the right sidebar and a compact header utility button in the conversation title bar. It unifies local serial ports and SSH remote-login sessions in one session list. The button sits with the right-sidebar controls and opens the tab; there is no left-sidebar "more" entry.
+dsh-pane is a DSH bundle that adds a **dsh-pane** tab to the right sidebar and a compact header utility button in the conversation title bar. It unifies local serial ports and SSH remote-login sessions in one session list. The button sits with the right-sidebar controls and opens the tab; there is no left-sidebar "more" entry.
 
 ## UI
 
-The right-sidebar panel is a multi-session workbench: a collapsible left rail lists serial and SSH sessions in one mixed accordion; each card carries an Agent/Human/External origin badge and collapses after a successful connection. **Pane Trace** (复盘) beside **+** opens reusable past sessions, and the settings panel controls session scope (all sessions or the current project). The right side has terminal tabs, single / side-by-side / stacked pane layouts, a terminal-internal one-row composer for serial, an inline CLI mode for all sessions, and a per-pane fixed action bar. SSH sessions are ordinary cards in the same session list, not a separate SSH list. All colors use DSH theme aliases, so light and dark modes follow the host theme; no external images or fonts are loaded.
+The right-sidebar panel is a multi-session workbench: a collapsible left rail lists serial and SSH sessions in one mixed accordion; each card carries an Agent/Human/External origin badge and collapses after a successful connection. **History** beside **+** opens reusable past sessions, and the settings panel controls session scope (all sessions or the current project). The right side has terminal tabs, single / side-by-side / stacked pane layouts, a terminal-internal one-row composer for serial, an inline CLI mode for all sessions, and a per-pane fixed action bar. SSH sessions are ordinary cards in the same session list, not a separate SSH list. All colors use DSH theme aliases, so light and dark modes follow the host theme; no external images or fonts are loaded.
 
 ## Current status
 
@@ -48,7 +48,7 @@ Deep-sleep senders that disappear from USB are supported as an expected state, n
 
 ## Usage
 
-Install and enable the bundle in DSH, then click the dsh-pane header button beside the right-sidebar controls (or open the **明窗 / dsh-pane** tab in the right sidebar). Use **Refresh ports** after connecting or removing a device. Click **+** in the rail to open the new-session card, then choose **COM port** (from detected ports only) or **SSH remote login**. Select a port, choose the baud rate for a UART bridge, and click **Connect**. For human SSH login, provide an identity file or an optional password; the password is held in memory for that live session only and is never persisted. Use the filter bar, raw/parsed toggle, search, copy/save, pause, clear, and settings controls as needed. **Pane Trace** (复盘) beside **+** opens past sessions. Keyboard shortcuts include `Ctrl/Cmd+K` (search), `Ctrl/Cmd+Shift+P` (pause/resume), `Ctrl/Cmd+Shift+L` (clear), `Ctrl/Cmd+S` (save), and `Ctrl/Cmd+Enter` (connect/disconnect).
+Install and enable the bundle in DSH, then click the dsh-pane header button beside the right-sidebar controls (or open the **dsh-pane** tab in the right sidebar). Use **Refresh ports** after connecting or removing a device. Click **+** in the rail to open the new-session card, then choose **COM port** (from detected ports only) or **SSH remote login**. Select a port, choose the baud rate for a UART bridge, and click **Connect**. For human SSH login, provide an identity file or an optional password; the password is held in memory for that live session only and is never persisted. Use the filter bar, raw/parsed toggle, search, copy/save, pause, clear, and settings controls as needed. **History** beside **+** opens past sessions. Keyboard shortcuts include `Ctrl/Cmd+K` (search), `Ctrl/Cmd+Shift+P` (pause/resume), `Ctrl/Cmd+Shift+L` (clear), `Ctrl/Cmd+S` (save), and `Ctrl/Cmd+Enter` (connect/disconnect).
 
 The **Copy AI summary** button produces a bounded, human-readable excerpt for pasting into an AI conversation. The Agent `serial_log` tool exposes the same read-only semantics directly to the model.
 
@@ -77,15 +77,15 @@ The `serial_log` tool is read-only: it never opens, closes, reconnects, or write
 
 ---
 
-# 明窗 · dsh-pane
+# dsh-pane
 
 **Every device operation, in plain sight. / 设备操作，全程可见。**
 
-明窗（dsh-pane）是一个 DSH bundle：它在右侧栏添加「明窗」标签，把本机串口与 SSH 远程登录会话整合进同一个会话列表，并在会话标题栏右侧栏控件旁添加一个紧凑入口按钮；不使用左侧栏「更多」里的入口。
+dsh-pane 是一个 DSH bundle：它在右侧栏添加「dsh-pane」标签，把本机串口与 SSH 远程登录会话整合进同一个会话列表，并在会话标题栏右侧栏控件旁添加一个紧凑入口按钮；不使用左侧栏「更多」里的入口。
 
 ## 界面
 
-面板采用多会话工作台：左侧可收起会话列表，串口与 SSH 会话手风琴式混合排列；每张卡片带 Agent / Human / External 来源徽标，连接成功后自动收起。**+** 旁的 **Pane Trace（复盘）** 打开可复用的历史会话，设置面板控制会话范围（全部会话或当前项目）。右侧是终端标签、单终端/左右/上下分栏、串口终端内单行发送栏、所有会话可用的内联命令行模式和每个 pane 固定的操作条。SSH 不是单独列表，而是同一会话列表中的普通卡片。所有颜色使用 DSH theme alias，自动跟随浅色/深色主题；不加载外部图片或字体。
+面板采用多会话工作台：左侧可收起会话列表，串口与 SSH 会话手风琴式混合排列；每张卡片带 Agent / Human / External 来源徽标，连接成功后自动收起。**+** 旁的历史按钮打开可复用的历史会话，设置面板控制会话范围（全部会话或当前项目）。右侧是终端标签、单终端/左右/上下分栏、串口终端内单行发送栏、所有会话可用的内联命令行模式和每个 pane 固定的操作条。SSH 不是单独列表，而是同一会话列表中的普通卡片。所有颜色使用 DSH theme alias，自动跟随浅色/深色主题；不加载外部图片或字体。
 
 ## 当前状态
 
@@ -125,7 +125,7 @@ The `serial_log` tool is read-only: it never opens, closes, reconnects, or write
 
 ## 使用方式
 
-在 DSH 中安装并启用该 bundle 后，在会话标题栏右侧栏控件旁点击「明窗」按钮（或在右侧栏打开「明窗」标签）。连接或移除设备后点击「刷新端口」；点击 rail 顶部「+」打开新建会话卡，再选择「COM 口连接」（仅限检测到的端口）或「SSH 远程登录」。选择端口、为 UART 桥选择波特率，然后点击「连接」。点击 **+** 旁的 **Pane Trace（复盘）** 可查看并复用之前的会话；设置面板可切换全部会话/当前项目范围。人工 SSH 登录支持身份文件或可选密码；密码仅在该次活动会话的内存中使用，不写入设置或日志。可使用过滤栏、原始/解析切换、搜索、复制/保存、暂停、清空和设置。快捷键包括 `Ctrl/Cmd+K`（搜索）、`Ctrl/Cmd+Shift+P`（暂停/继续）、`Ctrl/Cmd+Shift+L`（清空）、`Ctrl/Cmd+S`（保存）和 `Ctrl/Cmd+Enter`（连接/断开）。
+在 DSH 中安装并启用该 bundle 后，在会话标题栏右侧栏控件旁点击「dsh-pane」按钮（或在右侧栏打开「dsh-pane」标签）。连接或移除设备后点击「刷新端口」；点击 rail 顶部「+」打开新建会话卡，再选择「COM 口连接」（仅限检测到的端口）或「SSH 远程登录」。选择端口、为 UART 桥选择波特率，然后点击「连接」。点击 **+** 旁的历史按钮可查看并复用之前的会话；设置面板可切换全部会话/当前项目范围。人工 SSH 登录支持身份文件或可选密码；密码仅在该次活动会话的内存中使用，不写入设置或日志。可使用过滤栏、原始/解析切换、搜索、复制/保存、暂停、清空和设置。快捷键包括 `Ctrl/Cmd+K`（搜索）、`Ctrl/Cmd+Shift+P`（暂停/继续）、`Ctrl/Cmd+Shift+L`（清空）、`Ctrl/Cmd+S`（保存）和 `Ctrl/Cmd+Enter`（连接/断开）。
 
 「复制 AI 摘要」会生成有界、可读的日志摘要，便于粘贴给 AI；Agent 的 `serial_log` 工具直接提供同样语义的只读访问。
 
@@ -139,7 +139,7 @@ The `serial_log` tool is read-only: it never opens, closes, reconnects, or write
 
 `serial_flash` 可以生成探测/烧录计划；`flash`/`erase` 与人类同权直接执行，没有审批弹窗。Host 临时挂起同一个逻辑会话，把 esptool 输出以 `flash` 来源写回同一日志缓冲区，并在 `finally` 中恢复会话；人类面板全程保持打开并观察同一会话，AI 和人类读取同一缓冲区。AI 不另开 COM 口。
 
-`ssh_terminal` 对 SSH 范围同样无审批、人机同权：它用 key/agent 认证打开持久远程会话，以 `source:'agent'` 写入，并可 interrupt/close。`snapshot` 和 `read`（默认 `mode:"screen"`）从与人类 xterm.js 视图相同的 `SshTerminalSession` 返回有界 headless 屏幕（可见行、光标、尺寸、`altScreen`、`title`）；`read` 使用 `mode:"transcript"` 时返回共享的有界行日志。AI 不会另开第二条 SSH 连接。人类通过明窗同一会话卡和标签使用同一个 Host 会话；人工打开的会话可用身份文件或内存密码认证。转录只含远端输出；人工与 Agent 的输入另存为独立事件列表，随归档一起返回，因此谁输入了什么仍可审计。没有本机 shell/local PTY 路径。
+`ssh_terminal` 对 SSH 范围同样无审批、人机同权：它用 key/agent 认证打开持久远程会话，以 `source:'agent'` 写入，并可 interrupt/close。`snapshot` 和 `read`（默认 `mode:"screen"`）从与人类 xterm.js 视图相同的 `SshTerminalSession` 返回有界 headless 屏幕（可见行、光标、尺寸、`altScreen`、`title`）；`read` 使用 `mode:"transcript"` 时返回共享的有界行日志。AI 不会另开第二条 SSH 连接。人类通过 dsh-pane 同一会话卡和标签使用同一个 Host 会话；人工打开的会话可用身份文件或内存密码认证。转录只含远端输出；人工与 Agent 的输入另存为独立事件列表，随归档一起返回，因此谁输入了什么仍可审计。没有本机 shell/local PTY 路径。
 
 ## 限制
 

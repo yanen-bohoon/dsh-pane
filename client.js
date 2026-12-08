@@ -145,16 +145,16 @@ window.__ModuleLoader__.load({
     // region (see scripts/build-client.mjs and docs/ARCHITECTURE.md).
 
     const zh = {
-      panel: '明窗',
-      title: '明窗',
+      panel: 'dsh-pane',
+      title: 'dsh-pane',
       description: '设备操作，全程可见。串口与 SSH，在 DSH 里实时观察、随时接手。',
-      emptyTitle: '明窗里还没有会话',
+      emptyTitle: 'dsh-pane 里还没有会话',
       emptyBody: '接一块开发板，或登录一台远程主机——操作会实时出现在这里。',
       step1: '用 USB 线连接开发板。',
       step2: '确认 Windows 设备管理器中出现了新的 COM 口。',
       step3: '在下方端口表中选择该端口，然后点击「连接」。',
       status: 'Pane View · 实时观察',
-      limitation: '会话与设备由 Host 托管；明窗只负责观察，发送与烧录仍在 Host 执行。',
+      limitation: '会话与设备由 Host 托管；dsh-pane 只负责观察，发送与烧录仍在 Host 执行。',
       portsHeading: '可用端口',
       refreshPorts: '刷新端口',
       refreshing: '正在刷新端口…',
@@ -288,8 +288,8 @@ window.__ModuleLoader__.load({
       disconnectToSwitch: '请先断开连接再切换端口。',
       sessionsHeading: '会话',
       sessionCount: '{count} 个会话',
-      historyHeading: 'Pane Trace · 复盘',
-      historyShort: '复盘',
+      historyHeading: '历史会话',
+      historyShort: '历史',
       reusableDevices: '设备管理',
       noDevices: '暂无设备',
       resizeRail: '拖动调整上下区域高度',
@@ -690,8 +690,8 @@ window.__ModuleLoader__.load({
       disconnectToSwitch: 'Disconnect before switching ports.',
       sessionsHeading: 'Sessions',
       sessionCount: '{count} sessions',
-      historyHeading: 'Pane Trace',
-      historyShort: 'Trace',
+      historyHeading: 'History',
+      historyShort: 'History',
       reusableDevices: 'Device management',
       noDevices: 'No devices',
       resizeRail: 'Drag to resize the two sections',
@@ -1332,10 +1332,10 @@ window.__ModuleLoader__.load({
       getCurrentSession: () => Promise.resolve(null),
       pollCurrentSession: () => Promise.resolve(null),
       getAiSummary: () => [
-        'dsh-pane AI Summary (明窗)',
+        'dsh-pane AI Summary',
         'session: none',
         'noActiveSession: true',
-        'message: No active session (无活动会话). 请先在明窗连接串口或使用 SSH 登录 / Connect a serial port or use SSH login in dsh-pane first.',
+        'message: No active session (无活动会话). 请先在 dsh-pane 连接串口或使用 SSH 登录 / Connect a serial port or use SSH login in dsh-pane first.',
         'visibleLines: 0',
         'storedLines: 0',
         'droppedLines: 0',
@@ -1471,7 +1471,7 @@ window.__ModuleLoader__.load({
       copySelectedText: () => '',
       copyText: () => '',
       getAiSummary: () => [
-        'dsh-pane AI Summary (明窗)',
+        'dsh-pane AI Summary',
         'status: no-session',
         'noActiveSession: true',
       ].join('\n'),
@@ -6962,7 +6962,7 @@ window.__ModuleLoader__.load({
           ? null
           : record.reconnectAttempt ?? null;
         const header = [
-          'dsh-pane AI Summary (明窗)',
+          'dsh-pane AI Summary',
           `status: ${record === null ? 'no-session' : record.state || 'unknown'}`,
           `session: ${record === null ? 'none' : (record.transport === 'ssh' ? record.label : record.path) || record.id}`,
           `port: ${record === null ? 'none' : (record.transport === 'ssh' ? `${record.host}:${record.port}` : record.path) || 'none'}`,
@@ -6996,7 +6996,7 @@ window.__ModuleLoader__.load({
         ];
         if (record === null) {
           header.push('noActiveSession: true');
-          header.push('message: No active session (无活动会话). 请先在明窗连接串口或使用 SSH 登录 / Connect a serial port or use SSH login in dsh-pane first.');
+          header.push('message: No active session (无活动会话). 请先在 dsh-pane 连接串口或使用 SSH 登录 / Connect a serial port or use SSH login in dsh-pane first.');
           return header.join('\n');
         }
         const lines = visibleLines(record);

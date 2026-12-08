@@ -94,7 +94,9 @@ test('locale metadata is complete in English and Chinese and points at the detai
     locales[locale] = meta;
   }
 
-  assert.notEqual(locales.en.title, locales.zh.title, 'English and Chinese titles must be localized');
+  // A product name may be a locale-invariant brand ("dsh-pane"); the copy that
+  // must actually be localized is the description.
+  assert.notEqual(locales.en.description, locales.zh.description, 'English and Chinese descriptions must be localized');
 });
 
 test('icon.svg is a small, well-formed SVG asset', () => {

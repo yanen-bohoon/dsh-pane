@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "明窗",
-    "description": "dsh-pane · 明窗：设备操作，全程可见。串口与 SSH 实时观察、随时接手，AI 与人类同权操作。",
+    "title": "dsh-pane",
+    "description": "dsh-pane：设备操作，全程可见。串口与 SSH 实时观察、随时接手，AI 与人类同权操作。",
     "detail": "docs/DETAIL.md"
   }
 }

@@ -39,7 +39,7 @@
 
 ```text
 ssh_terminal {"action":"profiles"}
-ssh_terminal {"action":"open","profileId":"profile-5e62d40890bb","name":"a001"}
+ssh_terminal {"action":"open","profileId":"<managed-profile-id>","name":"a001"}
 ssh_terminal {"action":"exec","sessionId":"ssh-1","command":"uname -a","timeoutMs":15000}
 ssh_terminal {"action":"close","sessionId":"ssh-1"}
 ```

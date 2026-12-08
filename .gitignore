@@ -8,6 +8,17 @@ dist/
 logs/
 recordings/
 
+# Local credentials and recovery snapshots
+backup/
+*.pem
+*.key
+*.p12
+*.pfx
+.env
+.env.*
+id_rsa
+id_ed25519
+
 # OS and editor noise
 .DS_Store
 Thumbs.db

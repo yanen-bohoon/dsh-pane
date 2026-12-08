@@ -123,6 +123,14 @@ export function createSerialCliBridge({
 
   async function handleRpc(payload) {
     const action = typeof payload?.action === 'string' ? payload.action : '';
+    // One place decides the caller's project, exactly as the RPC handler does:
+    // a request that names a DSH Session gets the key the Host resolves for it.
+    // Without this, `ssh-open --dsh-session` created a session in the default
+    // project while `status --dsh-session` reported the real workspace.
+    if (payload !== null && typeof payload === 'object' && typeof resolveCallerScope === 'function') {
+      const derived = resolveCallerScope(payload.dshSessionId);
+      if (typeof derived === 'string' && derived !== '') payload.projectKey = derived;
+    }
     try {
       if (action === 'status') {
         const sessions = typeof service.listSessions === 'function' ? service.listSessions() : [];

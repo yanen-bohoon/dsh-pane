@@ -193,5 +193,5 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 | 1 | ~~`client.js` 手写半没有文件边界~~ **已收敛**：`client.js` 现在只剩 3 行加载器外壳、约 11 行静态赋值与文档注释、102 行插件注册（组合根）；其余全是 `client-src/` 的 35 个生成区 | 组合根留在 `client.js` 是有意的——它必须知道全局 |
 | 2 | `serial-service.js` 仍是会话集合以外的编排中心：烧录窗口、终端输入、归档、presence 都在同一个类里 | 会话簿记已经交给 `session-registry`（谓词从 17 处降到 0），但编排还没按种类拆。新增种类是增量，新增**能力**仍要动这个类 |
 | 3 | 两条跨半共享通道并存 | 新人容易选错，需要本文第 3 节 |
-| 4 | `serial-log-model.js` 约 3,900 行，七个领域一个文件 | 已抽出 `card-layout-state` / `ssh-profile-model` / `history-browser-model`。**所有权已定**：`#history` 不再由模型持有——`SerialLogHistoryStore` 是记录的唯一所有者，模型通过 `#historyEntries()` 读穿，共享的**字段**变成了共享的**查询**。剩下的可以照 header 的领域图逐个拆，不再有共享字段挡路 |
-| 5 | `ssh/screen-unavailable` 及若干防御分支在"只剩一种 SSH 会话"之后已不可达 | 无害，但会误导读者 |
+| 4 | `serial-log-model.js` 约 3,860 行，七个领域一个文件 | 已抽出 `card-layout-state` / `ssh-profile-model` / `history-browser-model` / `session-view`。**所有权已定**：`#history` 不再由模型持有——`SerialLogHistoryStore` 是记录的唯一所有者，模型通过 `#historyEntries()` 读穿。投影（`visibleLines` / `lineId` / `buildSessionView`）已是纯函数。剩下的按 header 的领域图逐个搬，每次都是纯移动 |
+| 5 | `ssh/screen-unavailable` 在真实会话上不可达（`SshTerminalSession` 总是有屏幕） | **有意保留**：测试替身用它代替"没有屏幕的会话"，删掉要重写那批测试。代码里已注明 |

@@ -636,6 +636,9 @@ export class SerialLogService {
       );
     }
     if (typeof session.getScreenSnapshot !== 'function') {
+      // Unreachable for a real SshTerminalSession, which always has a screen.
+      // Kept because test doubles use it to stand in for a session without one;
+      // removing it would mean rewriting those tests to fake a whole PTY.
       throw new SshTerminalError('ssh/screen-unavailable', `Session ${String(sessionId)} does not expose a terminal screen`);
     }
     return session.getScreenSnapshot(options);

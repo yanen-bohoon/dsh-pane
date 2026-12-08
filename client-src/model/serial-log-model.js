@@ -19,6 +19,7 @@ import {
   isWriteBlockedState, normalizeTerminalInputState, normalizeSshProfile, normalizeSessionInfo, sessionInfoOf,
   draftSendState, sessionFilterCount,
 } from '../lib/model-normalizers.js';
+import { buildSessionView, lineId, visibleLines } from './session-view.js';
 import { SshProfileModel } from './ssh-profile-model.js';
 import { CardLayoutState } from './card-layout-state.js';
 import { HistoryBrowserModel } from './history-browser-model.js';
@@ -3053,7 +3054,7 @@ toggleSession = (cardId) => {
   exportVisibleText = (sessionId) => {
     const record = this.#target(sessionId);
     if (record === null) return '';
-    return this.#visibleLines(record).map(line => plainText(line.text)).join('\n');
+    return visibleLines(record).map(line => plainText(line.text)).join('\n');
   };
 
   setRawMode = (value, sessionId) => {
@@ -3190,7 +3191,7 @@ toggleSession = (cardId) => {
     if (this.#disposed) return;
     const record = this.#target(sessionId);
     if (record === null) return;
-    const id = this.#lineId(record, target);
+    const id = lineId(record, target);
     if (id === null) return;
     if (record.selected.has(id)) record.selected.delete(id);
     else record.selected.add(id);
@@ -3201,7 +3202,7 @@ toggleSession = (cardId) => {
     if (this.#disposed) return;
     const record = this.#target(sessionId);
     if (record === null) return;
-    const id = this.#lineId(record, target);
+    const id = lineId(record, target);
     if (id === null || record.selected.has(id)) return;
     record.selected.add(id);
     this.#publish();
@@ -3230,7 +3231,7 @@ toggleSession = (cardId) => {
     const record = this.#target(sessionId);
     if (record === null) return '';
     if (record.selected.size > 0) return this.selectedText(record.id);
-    return this.#visibleLines(record).map(line => plainText(line.text)).join('\n');
+    return visibleLines(record).map(line => plainText(line.text)).join('\n');
   };
 
   /** Copy log with a timestamp prefix on every line (toolbar copy action). */
@@ -3239,7 +3240,7 @@ toggleSession = (cardId) => {
     if (record === null) return '';
     const source = record.selected.size > 0
       ? record.lines.filter(line => record.selected.has(line.id))
-      : this.#visibleLines(record);
+      : visibleLines(record);
     return source.map(line => {
       const stamp = formatHostTime(line.hostTime, '');
       const text = plainText(line.text);
@@ -3310,7 +3311,7 @@ toggleSession = (cardId) => {
       header.push('message: No active session (无活动会话). 请先在 IO 工作台连接串口或使用 SSH 登录 / Connect a serial port or use SSH login in the IO Workbench first.');
       return header.join('\n');
     }
-    const lines = this.#visibleLines(record);
+    const lines = visibleLines(record);
     const totalLines = lines.length;
     const included = totalLines > limit ? lines.slice(totalLines - limit) : lines;
     const truncated = totalLines > limit;
@@ -3702,128 +3703,8 @@ toggleSession = (cardId) => {
   };
 
   // ──── Log view: filter, search, selection, copy ───────────────────────────────────
-  #visibleLines(record) {
-    const visibleRaw = record.paused
-      ? record.lines.slice(0, Math.max(0, record.lines.length - record.pendingLineCount))
-      : record.lines;
-    return Object.freeze(filterLogLines(visibleRaw, {
-      levelFilter: [...record.levelFilter],
-      tagFilter: record.tagFilter,
-      tagMode: record.tagMode,
-      includeFilter: record.includeFilter,
-      excludeFilter: record.excludeFilter,
-    }));
-  }
 
-  #lineId(record, target) {
-    if (typeof target === 'number') {
-      const byId = record.lines.find(line => line.id === target);
-      if (byId !== undefined) return byId.id;
-      const byIndex = record.lines[target];
-      return byIndex === undefined ? null : byIndex.id;
-    }
-    if (target !== null && typeof target === 'object') {
-      if (Number.isInteger(target.id) && record.lines.some(line => line.id === target.id)) return target.id;
-      const byIndex = record.lines.indexOf(target);
-      if (byIndex >= 0) return record.lines[byIndex].id;
-      if (typeof target.text === 'string') {
-        const byShape = record.lines.find(line => line.text === target.text && line.hostTime === target.hostTime);
-        if (byShape !== undefined) return byShape.id;
-      }
-      return null;
-    }
-    return null;
-  }
 
-  #buildSessionView(record) {
-    const isSsh = record.transport === 'ssh';
-    const visibleLines = this.#visibleLines(record);
-    const existingIds = new Set(record.lines.map(line => line.id));
-    for (const id of record.selected) {
-      if (!existingIds.has(id)) record.selected.delete(id);
-    }
-    const selectedLineIds = Object.freeze(record.lines
-      .filter(line => record.selected.has(line.id))
-      .map(line => line.id));
-    return Object.freeze({
-      id: record.id,
-      transport: isSsh ? 'ssh' : 'serial',
-      path: isSsh ? record.label : record.path,
-      name: isSsh ? '' : (this.#portFor(record)?.name || ''),
-      baudRate: isSsh ? 0 : record.baudRate,
-      kind: isSsh ? 'ssh' : record.kind,
-      stableId: record.stableId,
-      presencePolicy: record.presencePolicy ?? DEFAULT_PRESENCE_POLICY,
-      absenceTimeoutMs: Number.isInteger(record.absenceTimeoutMs) ? record.absenceTimeoutMs : 0,
-      reconnectDelaysMs: Array.isArray(record.reconnectDelaysMs)
-        ? Object.freeze([...record.reconnectDelaysMs])
-        : DEFAULT_RECONNECT_DELAYS_MS,
-      lastSeen: record.lastSeen ?? null,
-      offlineSince: record.offlineSince ?? null,
-      reconnectAttempt: record.reconnectAttempt ?? null,
-      offlineDurationMs: isSsh ? 0 : this.#offlineDurationMs(record),
-      restoredAt: record.restoredAt ?? null,
-      restoredFromPath: record.restoredFromPath ?? '',
-      offlineExpected: isSsh ? false : isPresenceState(record.state),
-      sendDisabled: isSsh ? false : isWriteBlockedState(record.state),
-      flashDisabled: isSsh ? false : isWriteBlockedState(record.state),
-      host: isSsh ? record.host : '',
-      user: isSsh ? record.user : '',
-      port: isSsh ? record.port : 0,
-      label: isSsh ? record.label : '',
-      identityFile: isSsh ? record.identityFile : '',
-      terminal: isSsh && record.terminal === true,
-      cols: isSsh ? record.cols : 0,
-      rows: isSsh ? record.rows : 0,
-      state: record.state,
-      status: record.state,
-      statusMessage: record.statusMessage,
-      error: record.error,
-      external: record.external,
-      socketOpen: record.socket !== null,
-      lines: record.paused
-        ? Object.freeze(record.lines.slice(0, Math.max(0, record.lines.length - record.pendingLineCount)))
-        : record.lines,
-      visibleLines,
-      filteredCount: visibleLines.length,
-      lineCount: record.lines.length,
-      pendingLines: record.paused ? record.pendingLineCount : 0,
-      paused: record.paused,
-      autoScroll: record.autoScroll,
-      hexView: record.hexView === true,
-      droppedLines: record.droppedLines,
-      bytesPerSecond: record.bytesPerSecond,
-      linesPerSecond: record.linesPerSecond,
-      rawMode: record.rawMode,
-      parsedMode: !record.rawMode,
-      levelFilter: Object.freeze([...record.levelFilter]),
-      levels: Object.freeze([...record.levelFilter]),
-      tagFilter: record.tagFilter,
-      tagMode: record.tagMode,
-      includeFilter: record.includeFilter,
-      excludeFilter: record.excludeFilter,
-      search: record.search,
-      selectedLineIds,
-      selectedCount: selectedLineIds.length,
-      copyStatus: record.copyStatus,
-      externalSessionAttached: record.external,
-      filterCount: sessionFilterCount(record),
-      filtersOpen: record.filtersOpen,
-      searchOpen: record.searchOpen,
-      sendDraft: Object.freeze({ ...record.sendDraft }),
-      sendStatus: record.sendStatus,
-      sendError: record.sendError,
-      lastBytesWritten: record.lastBytesWritten,
-      dataBits: record.dataBits,
-      parity: record.parity,
-      stopBits: record.stopBits,
-      flow: record.flow,
-      rts: record.rts,
-      dtr: record.dtr,
-      autoReconnect: record.autoReconnect,
-      maxLines: record.maxLines,
-    });
-  }
 
   // ──── Snapshot assembly ───────────────────────────────────────────────────────────
   #buildSnapshot() {
@@ -3832,7 +3713,10 @@ toggleSession = (cardId) => {
     const sessions = [];
     const views = new Map();
     for (const record of this.#sessions.values()) {
-      const view = this.#buildSessionView(record);
+      const view = buildSessionView(record, {
+      portFor: (value) => this.#portFor(value),
+      offlineDurationMs: (value) => this.#offlineDurationMs(value),
+    });
       sessions.push(view);
       views.set(record.id, view);
     }

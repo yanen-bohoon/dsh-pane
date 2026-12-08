@@ -2,7 +2,7 @@
 //
 // Every sheet is a pure render function over the snapshot it is given. They
 // never mutate the model directly; the handlers they build call it.
-import { parseAnsiSegments } from '../lib/model-helpers.js';
+import { formatHostTime, parseAnsiSegments } from '../lib/model-helpers.js';
 import { SETTINGS_DEFAULTS } from '../lib/settings-constants.js';
 import { sshAttributionColors } from '../model/ssh-terminal-viewport.js';
 import { CloseGlyph, FilterGlyph, HistoryGlyph, SettingsGlyph } from './glyphs.js';
@@ -393,6 +393,7 @@ function renderHistorySerialLog(entry, t, hex = false) {
         .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
         .replace(/[\r\n]/g, ' ');
       return h('div', { key: `history-${index}`, className: classes.join(' ') },
+        h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))),
         h('span', { className: hex ? 'dsl-log-hex' : 'dsl-log-msg' }, hex ? formatHexBytes(text) : text));
     }),
   );

@@ -8580,7 +8580,12 @@ window.__ModuleLoader__.load({
       background: var(--dsl-surface);
     }
     .dsl-history-viewport .dsl-archive-body { border: 0; min-height: 0; max-height: none; }
-    .dsl-history-log .dsl-log-row { display: block; padding: 1px 8px; }
+    .dsl-history-log .dsl-log-row {
+      display: grid;
+      grid-template-columns: 84px minmax(0, 1fr);
+      gap: 8px;
+      padding: 1px 8px;
+    }
     .dsl-history-log .dsl-log-msg { display: block; white-space: pre-wrap; }
     .dsl-archive-sheet { width: min(920px, calc(100vw - 40px)); max-height: min(760px, calc(100vh - 80px)); }
     .dsl-archive-meta { color: var(--dsl-muted); font-size: 11px; margin: 2px 0 8px; }
@@ -12479,6 +12484,7 @@ window.__ModuleLoader__.load({
             .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
             .replace(/[\r\n]/g, ' ');
           return h('div', { key: `history-${index}`, className: classes.join(' ') },
+            h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))),
             h('span', { className: hex ? 'dsl-log-hex' : 'dsl-log-msg' }, hex ? formatHexBytes(text) : text));
         }),
       );

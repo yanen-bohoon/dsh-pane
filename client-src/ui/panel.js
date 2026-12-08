@@ -3,7 +3,6 @@
 // `SerialLogPanel` is what the Host registers into the sidebar and the main
 // slot. It owns no data: everything comes from `props.model` and
 // `props.logModel`.
-
 import { NEW_SESSION_CARD_ID } from '../lib/model-constants.js';
 import { NO_MODEL, NO_WORKBENCH_MODEL } from '../lib/no-model.js';
 import { PANEL_CSS } from '../lib/panel-css.js';

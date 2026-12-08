@@ -1,5 +1,4 @@
 // Empty snapshot used as the initial state of Client models.
-
 import { DEFAULT_BAUD_RATE, EMPTY_LINES, SETTINGS_DEFAULTS } from './settings-constants.js';
 import { SSH_LOGIN_DRAFT } from './model-constants.js';
 

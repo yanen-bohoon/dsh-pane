@@ -2,7 +2,6 @@
 //
 // Cards are pure renders over `snapshot` plus the model they are handed; the
 // drag handlers close over the model but never hold state of their own.
-
 import { BAUD_RATES, DEFAULT_PRESENCE_POLICY, SSH_AUTH_MODES, SSH_DEFAULT_PORT, SSH_PORT_MAX, SSH_PORT_MIN } from '../lib/model-constants.js';
 import { ABSENCE_TIMEOUT_CHOICES_MS, normalizePresencePolicy, sshKeyStatusLabelKey } from '../lib/model-normalizers.js';
 import { isDshDarkTheme } from '../lib/theme.js';

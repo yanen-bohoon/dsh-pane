@@ -2,7 +2,6 @@
 //
 // They keep the views total: every method exists and returns an empty result,
 // so a missing model degrades to an empty panel instead of a thrown error.
-
 import { EMPTY_SERIAL_SNAPSHOT, EMPTY_SNAPSHOT } from './snapshots.js';
 import { SETTINGS_DEFAULTS, EMPTY_LINES } from './settings-constants.js';
 

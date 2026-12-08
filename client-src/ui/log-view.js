@@ -7,7 +7,6 @@
 // free variables here: that module is the loader boundary and cannot be
 // imported as an ES module, so importing it would make this file unloadable
 // on its own.
-
 import { splitSearchText } from '../lib/text.js';
 import { CONNECTION_ERROR_INFO, DEFAULT_CONNECTION_ERROR } from '../lib/error-copy.js';
 import { formatHostTime, hostTimeDate, normalizeSource, parseAnsiSegments } from '../lib/model-helpers.js';

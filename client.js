@@ -1063,7 +1063,6 @@ window.__ModuleLoader__.load({
     // @client-src:lib/snapshots
     // Empty snapshot used as the initial state of Client models.
 
-
     const EMPTY_SNAPSHOT = Object.freeze({
           status: 'idle',
           ports: Object.freeze([]),
@@ -1139,7 +1138,6 @@ window.__ModuleLoader__.load({
     //
     // They keep the views total: every method exists and returns an empty result,
     // so a missing model degrades to an empty panel instead of a thrown error.
-
 
     const NO_MODEL_SNAPSHOT = Object.freeze({ ...EMPTY_SNAPSHOT, status: 'ready' });
 
@@ -1603,7 +1601,6 @@ window.__ModuleLoader__.load({
 
     // @client-src:lib/errors
     // Port and RPC error normalisation shared by the Client state modules.
-
 
     function normalizePort(port) {
           if (port === null || typeof port !== 'object') return null;
@@ -8754,7 +8751,6 @@ window.__ModuleLoader__.load({
     // free variables here: that module is the loader boundary and cannot be
     // imported as an ES module, so importing it would make this file unloadable
     // on its own.
-
 
     /** Longer lines are truncated for rendering; the buffer keeps the full text. */
     const MAX_RENDER_LINE_CHARS = 4096;

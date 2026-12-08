@@ -1,5 +1,4 @@
 // Port and RPC error normalisation shared by the Client state modules.
-
 import { textValue } from './values.js';
 
 export function normalizePort(port) {

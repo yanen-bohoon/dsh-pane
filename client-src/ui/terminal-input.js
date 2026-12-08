@@ -2,7 +2,6 @@
 //
 // Turns the Host's `input` state (owner, waiting count, lease) and the
 // input-event frames into the labels the status bar shows.
-
 import { EMPTY_TERMINAL_VIEW_STORE } from '../model/ssh-terminal-viewport.js';
 import { SearchGlyph } from './glyphs.js';
 

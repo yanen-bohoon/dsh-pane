@@ -2,7 +2,6 @@
 //
 // The only place that touches the vendored xterm modules and the browser
 // clipboard. `SshTerminalView` receives `loadXterm` from here.
-
 import { SSH_TERMINAL_SCROLLBACK } from '../lib/settings-constants.js';
 import { XTERM_FIT_MODULE_PATH, XTERM_MODULE_PATH, XTERM_SEARCH_MODULE_PATH } from '../lib/ssh-terminal-viewport-constants.js';
 

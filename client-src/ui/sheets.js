@@ -2,7 +2,6 @@
 //
 // Every sheet is a pure render function over the snapshot it is given. They
 // never mutate the model directly; the handlers they build call it.
-
 import { parseAnsiSegments } from '../lib/model-helpers.js';
 import { SETTINGS_DEFAULTS } from '../lib/settings-constants.js';
 import { sshAttributionColors } from '../model/ssh-terminal-viewport.js';

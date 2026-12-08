@@ -3,7 +3,6 @@
 // The hand-written shell used to declare these for the whole UI. They live in a
 // generated region now so that every UI module can be a region too: regions may
 // read other regions, they may not read hand-written code (docs/ARCHITECTURE.md).
-
 import { en } from './i18n.js';
 
 export const React = require('react');

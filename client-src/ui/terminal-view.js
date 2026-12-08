@@ -3,7 +3,6 @@
 // `renderTerminalPane` is the entry point the workbench calls. The view owns
 // no connection state: it renders the session the model already adopted and
 // forwards input through `logModel`.
-
 import { keyEventToBytes } from '../../host/terminal-keys.js';
 import { errorMessage } from '../lib/settings-helpers.js';
 import { XTERM_STYLESHEET_PATH } from '../lib/ssh-terminal-viewport-constants.js';

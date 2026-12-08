@@ -2,7 +2,11 @@
   "name": "@local/dsh-serial-log",
   "version": "0.4.0",
   "private": true,
-  "description": "View local serial ports and SSH remote logs inside DSH.",
+  "description": "dsh-pane (明窗): observable, interruptible, replayable and interceptable serial and SSH operations for DSH.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yanen-bohoon/dsh-pane.git"
+  },
   "type": "module",
   "scripts": {
     "test": "node --test --test-isolation=none \"test/*.test.mjs\""

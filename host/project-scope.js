@@ -9,8 +9,9 @@
  * session opened in one project stayed visible from every other.
  *
  * This module owns the vocabulary. Callers keep their own error types: the
- * profile store wraps `projectKeyProblem` in its storage error, the service
- * resolves with a fallback.
+ * profile store and the bootstrap service wrap `projectKeyProblem` in their own
+ * error, the profile service resolves with a fallback. All three used to carry
+ * their own copy of the rule — with three different sets of checks.
  */
 
 /** Everything that did not declare a project lands here, never in "all". */

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+import { DEFAULT_PROJECT_KEY, resolveProjectKey } from './project-scope.js';
 import { JsonFileDocumentStore, SshStorageError } from './ssh-storage.js';
 import { SshBootstrapService } from './ssh-bootstrap-service.js';
 
@@ -22,7 +23,6 @@ import { SshBootstrapService } from './ssh-bootstrap-service.js';
 
 const AUDIT_VERSION = 1;
 const MAX_AUDIT_EVENTS = 500;
-const DEFAULT_PROJECT_KEY = 'io-workbench-default';
 
 /** Error with a stable SSH profile-service error code. */
 export class SshProfileServiceError extends Error {
@@ -177,11 +177,11 @@ export class SshAuditLog {
 }
 
 function normalizeProjectKey(value, fallback) {
-  const source = typeof value === 'string' && value.trim().length > 0 ? value : fallback;
-  if (typeof source !== 'string' || source.trim().length === 0) {
-    throw invalid('projectKey is required');
+  try {
+    return resolveProjectKey(value, fallback);
+  } catch (error) {
+    throw invalid(error.message);
   }
-  return source.trim();
 }
 
 function normalizeProfileId(value) {

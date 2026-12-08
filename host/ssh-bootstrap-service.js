@@ -1,4 +1,5 @@
 import { Client } from 'ssh2';
+import { projectKeyProblem } from './project-scope.js';
 import { normalizeSshOptions } from './ssh-options.js';
 import { computeHostKeyFingerprint } from './ssh-pty.js';
 import { SSH_FAILURE_CODES, classifySsh2Error } from './ssh-failure.js';
@@ -50,9 +51,8 @@ function invalid(message) {
 }
 
 function normalizeProjectKey(value) {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw invalid('projectKey must be a non-empty string');
-  }
+  const problem = projectKeyProblem(value);
+  if (problem !== null) throw invalid(problem);
   return value.trim();
 }
 

@@ -225,6 +225,22 @@ test('architecture: the loader boundary is the only ambient module', () => {
   assert.equal(ambientCandidates.length, 1, 'lib/ui-runtime must be a build region');
 });
 
+test('architecture: the project-scope rule lives only in project-scope.js', () => {
+  const offenders = [];
+  for (const file of hostFiles()) {
+    const relative = relOf(file);
+    if (relative === 'host/project-scope.js') continue;
+    const source = readFileSync(file, 'utf8');
+    if (source.includes("'io-workbench-default'")) offenders.push(`${relative} repeats DEFAULT_PROJECT_KEY`);
+    if (source.includes('RESERVED_PROJECT_KEYS')) offenders.push(`${relative} repeats the reserved-key set`);
+  }
+  assert.deepEqual(
+    offenders,
+    [],
+    'import from host/project-scope.js instead of restating what a project key is',
+  );
+});
+
 test('architecture: session kind is asked of the registry, never sniffed off a session', () => {
   const source = readFileSync(path.join(ROOT, 'host/serial-service.js'), 'utf8');
   assert.ok(

@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
+import { projectKeyProblem } from './project-scope.js';
 import { normalizeSshOptions } from './ssh-options.js';
 import { normalizeSha256Fingerprint } from './ssh-key-store.js';
 import { JsonFileDocumentStore, SshStorageError } from './ssh-storage.js';
@@ -22,9 +23,7 @@ const KEY_ID_PATTERN = /^[a-z][a-z0-9-]{0,63}$/;
 const AUTH_MODES = new Set(['managed', 'external']);
 const HOST_KEY_POLICIES = new Set(['dev-auto', 'strict']);
 const KEY_STATES = new Set(['ready', 'key-missing', 'installing', 'error']);
-const RESERVED_PROJECT_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 const MAX_ALIAS_LENGTH = 128;
-const MAX_PROJECT_KEY_LENGTH = 512;
 
 const PROFILE_FIELDS = new Set([
   'alias',
@@ -71,12 +70,9 @@ function defaultProfileIdFactory() {
 }
 
 function normalizeProjectKey(projectKey) {
-  if (typeof projectKey !== 'string') throw invalid('projectKey must be a non-empty string');
-  const value = projectKey.trim();
-  if (value.length === 0) throw invalid('projectKey must be a non-empty string');
-  if (value.length > MAX_PROJECT_KEY_LENGTH) throw invalid('projectKey is too long');
-  if (RESERVED_PROJECT_KEYS.has(value)) throw invalid('projectKey is not allowed');
-  return value;
+  const problem = projectKeyProblem(projectKey);
+  if (problem !== null) throw invalid(problem);
+  return projectKey.trim();
 }
 
 function normalizeProfileId(profileId) {

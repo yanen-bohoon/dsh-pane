@@ -3427,7 +3427,7 @@ toggleSession = (cardId) => {
       ? null
       : record.reconnectAttempt ?? null;
     const header = [
-      'IO Workbench AI Summary',
+      'dsh-pane AI Summary (明窗)',
       `status: ${record === null ? 'no-session' : record.state || 'unknown'}`,
       `session: ${record === null ? 'none' : (record.transport === 'ssh' ? record.label : record.path) || record.id}`,
       `port: ${record === null ? 'none' : (record.transport === 'ssh' ? `${record.host}:${record.port}` : record.path) || 'none'}`,
@@ -3461,7 +3461,7 @@ toggleSession = (cardId) => {
     ];
     if (record === null) {
       header.push('noActiveSession: true');
-      header.push('message: No active session (无活动会话). 请先在 IO 工作台连接串口或使用 SSH 登录 / Connect a serial port or use SSH login in the IO Workbench first.');
+      header.push('message: No active session (无活动会话). 请先在明窗连接串口或使用 SSH 登录 / Connect a serial port or use SSH login in dsh-pane first.');
       return header.join('\n');
     }
     const lines = visibleLines(record);

@@ -1,20 +1,20 @@
-// Locale dictionaries for the IO Workbench Client.
+// Locale dictionaries for the dsh-pane Client.
 //
 // Every user-facing string lives here. `client.js` keeps the plugin shell and
 // the composition; these dictionaries arrive through the `lib/i18n` generated
 // region (see scripts/build-client.mjs and docs/ARCHITECTURE.md).
 
 export const zh = {
-  panel: 'IO 工作台',
-  title: 'IO 工作台',
-  description: '在 DSH 内连接本机串口或 SSH 远程主机，实时查看日志。',
-  emptyTitle: '还没有会话',
-  emptyBody: '用 USB 连接开发板并刷新端口，或使用 SSH 登录远程主机。',
+  panel: '明窗',
+  title: '明窗',
+  description: '设备操作，全程可见。串口与 SSH，在 DSH 里实时观察、随时接手。',
+  emptyTitle: '明窗里还没有会话',
+  emptyBody: '接一块开发板，或登录一台远程主机——操作会实时出现在这里。',
   step1: '用 USB 线连接开发板。',
   step2: '确认 Windows 设备管理器中出现了新的 COM 口。',
   step3: '在下方端口表中选择该端口，然后点击「连接」。',
-  status: '本机串口与 SSH · 多会话',
-  limitation: '串口与 SSH 会话由 Host 共享；面板只读观察日志，发送与烧录由 Host 执行。',
+  status: 'Pane View · 实时观察',
+  limitation: '会话与设备由 Host 托管；明窗只负责观察，发送与烧录仍在 Host 执行。',
   portsHeading: '可用端口',
   refreshPorts: '刷新端口',
   refreshing: '正在刷新端口…',
@@ -148,8 +148,8 @@ export const zh = {
   disconnectToSwitch: '请先断开连接再切换端口。',
   sessionsHeading: '会话',
   sessionCount: '{count} 个会话',
-  historyHeading: '历史会话',
-  historyShort: '历史',
+  historyHeading: 'Pane Trace · 复盘',
+  historyShort: '复盘',
   reusableDevices: '设备管理',
   noDevices: '暂无设备',
   resizeRail: '拖动调整上下区域高度',
@@ -407,16 +407,16 @@ export const zh = {
 };
 
 export const en = {
-  panel: 'IO Workbench',
-  title: 'IO Workbench',
-  description: 'Connect local serial ports or SSH remote hosts and watch logs live inside DSH.',
-  emptyTitle: 'No sessions yet',
-  emptyBody: 'Connect a board over USB and refresh ports, or use SSH login for a remote host.',
+  panel: 'dsh-pane',
+  title: 'dsh-pane',
+  description: 'Every device operation, in plain sight — serial and SSH, live inside DSH.',
+  emptyTitle: 'Nothing in sight yet',
+  emptyBody: 'Plug in a board or sign in to a remote host — every operation shows up here live.',
   step1: 'Connect the development board with a USB cable.',
   step2: 'Confirm that Windows Device Manager lists a new COM port.',
   step3: 'Select that port row below, then choose Connect.',
-  status: 'Local serial & SSH · multi-session',
-  limitation: 'Serial and SSH sessions are shared with the Host; this panel observes logs while sending and flashing run on the Host.',
+  status: 'Pane View · live',
+  limitation: 'Sessions and devices are hosted by the Host; dsh-pane observes while sending and flashing still run on the Host.',
   portsHeading: 'Available ports',
   refreshPorts: 'Refresh ports',
   refreshing: 'Refreshing ports…',
@@ -550,8 +550,8 @@ export const en = {
   disconnectToSwitch: 'Disconnect before switching ports.',
   sessionsHeading: 'Sessions',
   sessionCount: '{count} sessions',
-  historyHeading: 'History',
-  historyShort: 'History',
+  historyHeading: 'Pane Trace',
+  historyShort: 'Trace',
   reusableDevices: 'Device management',
   noDevices: 'No devices',
   resizeRail: 'Drag to resize the two sections',

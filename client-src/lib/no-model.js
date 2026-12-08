@@ -56,10 +56,10 @@ export const NO_LOG_MODEL = Object.freeze({
   getCurrentSession: () => Promise.resolve(null),
   pollCurrentSession: () => Promise.resolve(null),
   getAiSummary: () => [
-    'IO Workbench AI Summary',
+    'dsh-pane AI Summary (明窗)',
     'session: none',
     'noActiveSession: true',
-    'message: No active session (无活动会话). 请先在 IO 工作台连接串口或使用 SSH 登录 / Connect a serial port or use SSH login in the IO Workbench first.',
+    'message: No active session (无活动会话). 请先在明窗连接串口或使用 SSH 登录 / Connect a serial port or use SSH login in dsh-pane first.',
     'visibleLines: 0',
     'storedLines: 0',
     'droppedLines: 0',
@@ -195,7 +195,7 @@ export const NO_WORKBENCH_MODEL = Object.freeze({
   copySelectedText: () => '',
   copyText: () => '',
   getAiSummary: () => [
-    'IO Workbench AI Summary',
+    'dsh-pane AI Summary (明窗)',
     'status: no-session',
     'noActiveSession: true',
   ].join('\n'),

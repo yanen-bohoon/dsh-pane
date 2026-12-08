@@ -155,12 +155,13 @@ test('apply registers complete English and Chinese dictionaries with every workb
 test('slot registrations stay inside slots.inject and keep the main/right-pane/header entry points', () => {
   const { injections, slotRegistrations, effects } = boot();
   assert.deepEqual(injections, [
+    'sidebar.right.pane.tab.title',
     'main',
     'sidebar.right.pane.tab',
     'conversation.session.header.utilities',
   ]);
-  assert.equal(slotRegistrations.length, 3);
-  assert.equal(effects.length, 6);
+  assert.equal(slotRegistrations.length, 4);
+  assert.equal(effects.length, 7);
   assert.ok(!injections.includes('sidebar.panellist'));
   for (const effect of effects) {
     assert.equal(typeof effect.label, 'string');
@@ -237,7 +238,7 @@ test('session cards show origin badges and the rail keeps a reusable history lis
   assert.match(flattenText(cards[1]), /Human/);
   const historyTree = renderPanel(booted).tree;
   assert.equal(byClass(historyTree, 'dsl-history-button').length, 1);
-  assert.match(flattenText(historyTree), /历史/);
+  assert.match(flattenText(historyTree), /复盘/);
   assert.equal(byClass(historyTree, 'dsl-reusable-item').length, 2);
   const firstHistory = byClass(historyTree, 'dsl-reusable-item')[0];
   assert.ok(firstHistory.props['data-dsl-device-key']);
@@ -765,7 +766,7 @@ test('the appbar has one title, send/layout switches, settings, and no duplicate
   const booted = await prepare(boot({ router }));
   const { tree } = renderPanel(booted);
   const appbar = singleton(byClass(tree, 'dsl-appbar'), () => true, 'appbar');
-  assert.match(flattenText(appbar), /IO 工作台/);
+  assert.match(flattenText(appbar), /明窗/);
   assert.equal(byClass(appbar, 'dsl-status-pill').length, 0);
   assert.equal(byClass(appbar, 'dsl-direction-button').length, 0);
   assert.equal(byClass(appbar, 'dsl-level-button').length, 0);

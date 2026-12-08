@@ -111,10 +111,20 @@ export function snapshotOf(session) {
 export function executionSessionMeta(exec = {}) {
   const source = exec !== null && typeof exec === 'object' ? exec : {};
   const nested = source.session !== null && typeof source.session === 'object' ? source.session : {};
+  // A DSH tool execution carries the owning Agent as `exec.agent`; its
+  // `agent.session` is the caller Session and `session.header.cwd` is the
+  // workspace. Without this branch every agent tool fell back to the default
+  // project, so `profiles` returned nothing and agent-opened sessions landed
+  // outside the panel's project.
+  const agent = source.agent !== null && typeof source.agent === 'object' ? source.agent : {};
+  const agentSession = agent.session !== null && typeof agent.session === 'object' ? agent.session : {};
+  const agentHeader = agentSession.header !== null && typeof agentSession.header === 'object' ? agentSession.header : {};
   const dshSessionId = [
     source.sessionId,
     source.agentSessionId,
     nested.id,
+    agentSession.id,
+    agent.sessionId,
   ].find(value => typeof value === 'string' && value.trim() !== '');
   const projectKey = [
     source.projectKey,
@@ -122,6 +132,8 @@ export function executionSessionMeta(exec = {}) {
     source.cwd,
     nested.projectKey,
     nested.workspace,
+    agentHeader.cwd,
+    agentSession.cwd,
   ].find(value => typeof value === 'string' && value.trim() !== '');
   return {
     origin: 'ai',

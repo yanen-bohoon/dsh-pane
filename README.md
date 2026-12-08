@@ -69,7 +69,7 @@ Agent 侧工具（当前实现名，`pane_*` 是后续产品命名）：
 | `serial_log` | `ports` `tail` `search` `wait` | 只读访问同一份串口缓冲 |
 | `serial_session` | `open` `close` `status` `list` `wait-online` `write` | 与人工共享同一个 Host 串口会话；`write` 以 `source:'agent'` 写入 |
 | `serial_flash` | `probe` `plan` `flash` `erase` | 无人审批、与人工同权；共用串口会话 |
-| `ssh_terminal` | `open` `list` `snapshot` `type` `keys` `write` `read` `wait` `exec` `interrupt` `archive` `close` | 持久 SSH 会话；`read` 默认读屏幕，`mode:"transcript"` 读转录 |
+| `ssh_terminal` | `profiles` `open` `list` `snapshot` `type` `keys` `write` `read` `wait` `exec` `interrupt` `archive` `close` | 持久 SSH 会话；`profiles` 列出本项目的托管档案，`open` 用 `profileId` 走托管密钥；`read` 默认读屏幕，`mode:"transcript"` 读转录 |
 
 Agent 不需要、也不能另开一个 COM 口或第二条 SSH 连接：所有操作都落在面板看到的同一个会话上。
 
@@ -196,6 +196,7 @@ node scripts/serial-cli.mjs status --dsh-session <session-id>
 - [硬件验收清单](docs/HARDWARE-ACCEPTANCE.md)
 - [Agent SSH 验收](docs/AGENT-SSH-ACCEPTANCE.md)
 - [间歇设备](docs/INTERMITTENT-DEVICE.md)
+- [Agent 插件调用积极性测试](docs/AGENT-PROACTIVITY.md)
 - [Issue 索引](issues/README.md)
 
 ## 状态

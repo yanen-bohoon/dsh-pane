@@ -245,6 +245,7 @@ test('ssh_terminal: definition exposes the SSH actions and no local shell action
   assert.match(tool.description, /full-screen TUI/);
   assert.deepEqual(tool.parameters.required, ['action']);
   assert.deepEqual(tool.parameters.properties.action.enum, [
+    'profiles',
     'open',
     'list',
     'snapshot',
@@ -347,6 +348,35 @@ test('ssh_terminal open: validates required fields and maps service errors', asy
   });
   const generic = await genericTool.execute({ action: 'open', host: 'h', user: 'u' }, {});
   assert.equal(generic.error.code, 'ssh/terminal-open-failed');
+});
+
+test('ssh_terminal profiles: lists managed profiles scoped to the caller project', async () => {
+  const calls = [];
+  const profileService = {
+    async list({ projectKey } = {}) {
+      calls.push(projectKey);
+      return {
+        profiles: [{
+          id: 'profile-a001',
+          alias: 'a001@127.0.0.1',
+          host: '127.0.0.1',
+          user: 'a001',
+          port: 12222,
+          keyStatus: 'managed',
+        }],
+      };
+    },
+  };
+  const tool = createSshTerminalTool({ service: createFakeService(), sshProfileService: profileService });
+
+  const result = await tool.execute({ action: 'profiles' }, { projectKey: 'C:/work/a' });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.action, 'profiles');
+  assert.equal(result.total, 1);
+  assert.equal(result.profiles[0].id, 'profile-a001');
+  assert.equal(result.profiles[0].alias, 'a001@127.0.0.1');
+  assert.deepEqual(calls, ['C:/work/a']);
 });
 
 test('ssh_terminal list: returns SSH sessions only and the latest active SSH id', async () => {

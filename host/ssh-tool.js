@@ -12,7 +12,7 @@ import {
   snapshotOf,
 } from './operation-result.js';
 
-const ACTIONS = ['open', 'list', 'snapshot', 'type', 'keys', 'write', 'read', 'wait', 'exec', 'interrupt', 'archive', 'close'];
+const ACTIONS = ['profiles', 'open', 'list', 'snapshot', 'type', 'keys', 'write', 'read', 'wait', 'exec', 'interrupt', 'archive', 'close'];
 const READ_MODES = ['screen', 'transcript'];
 const LINE_ENDINGS = ['none', 'lf', 'crlf', 'cr'];
 const LINE_ENDING_TEXT = Object.freeze({ none: '', lf: '\n', crlf: '\r\n', cr: '\r' });
@@ -29,7 +29,7 @@ const MAX_REGEX_CHARS = 512;
 const MAX_COMMAND_CHARS = 8000;
 
 
-const TOOL_DESCRIPTION = 'Open or use an SSH remote-login terminal shared by the human panel and AI. `open` always creates a real interactive terminal. Scope is SSH remote login only: the tool never starts a local shell, local PTY, ConPTY, or local command. `open` accepts either host/user/identityFile or a `profileId` for a managed SSH profile; with `profileId` the Host resolves and decrypts the managed key internally, so no private key, password, or encrypted key blob ever appears in tool arguments, results, or transcripts. Authentication is key/agent only: the Host connects through ssh2 and never prompts for a password. `snapshot` and `read` with mode="screen" (the default) return a bounded headless-screen view with rows, cursor, terminal dimensions, altScreen, title, and visible text with ANSI/OSC control sequences removed. `read` with mode="transcript" returns the bounded line transcript tee. `type` sends UTF-8 text to the same PTY with an optional Enter (`submit`); `keys` sends stable key names such as Tab, Enter, arrows, PageUp/PageDown, Delete and Ctrl combinations. Neither adds a local [input] marker: remote echo appears on the human terminal, and every agent command/key event is recorded in a separate input-event log that ships with the archive. `wait` supports screenRegex (visible screen text), prompt (shell-integration prompt or promptRegex), idleMs (output quiet) and timeoutMs, and returns the bounded screen snapshot at match time. `exec` sends one command to the same remote shell and waits for shell-integration prompt markers when available, otherwise for a POSIX sentinel carrying the exit code or an explicit promptRegex; it returns exitCode, screen and elapsedMs. Timeouts, Ctrl+C and SSH disconnects end the tool call with explicit error codes instead of hanging. This means full-screen TUI applications are visible through the same headless screen used by the human terminal. AI and the human share one SSH session: no second connection and no hidden terminal. Human and AI input is arbitrated: human keystrokes take priority, agent type/keys/exec operations execute one at a time, and an agent write attempted while the human is actively typing returns terminal/busy instead of inserting bytes into the human command line. AI and the human have the same rights: no DSH approval is required.';
+const TOOL_DESCRIPTION = 'Open or use an SSH remote-login terminal shared by the human panel and AI. `profiles` lists the managed SSH profiles visible to this project — use it when the human names a machine or alias instead of a host; pass the returned `id` as `profileId` to `open` so the Host resolves the key. `open` always creates a real interactive terminal. Scope is SSH remote login only: the tool never starts a local shell, local PTY, ConPTY, or local command. `open` accepts either host/user/identityFile or a `profileId` for a managed SSH profile; with `profileId` the Host resolves and decrypts the managed key internally, so no private key, password, or encrypted key blob ever appears in tool arguments, results, or transcripts. Authentication is key/agent only: the Host connects through ssh2 and never prompts for a password. `snapshot` and `read` with mode="screen" (the default) return a bounded headless-screen view with rows, cursor, terminal dimensions, altScreen, title, and visible text with ANSI/OSC control sequences removed. `read` with mode="transcript" returns the bounded line transcript tee. `type` sends UTF-8 text to the same PTY with an optional Enter (`submit`); `keys` sends stable key names such as Tab, Enter, arrows, PageUp/PageDown, Delete and Ctrl combinations. Neither adds a local [input] marker: remote echo appears on the human terminal, and every agent command/key event is recorded in a separate input-event log that ships with the archive. `wait` supports screenRegex (visible screen text), prompt (shell-integration prompt or promptRegex), idleMs (output quiet) and timeoutMs, and returns the bounded screen snapshot at match time. `exec` sends one command to the same remote shell and waits for shell-integration prompt markers when available, otherwise for a POSIX sentinel carrying the exit code or an explicit promptRegex; it returns exitCode, screen and elapsedMs. Timeouts, Ctrl+C and SSH disconnects end the tool call with explicit error codes instead of hanging. This means full-screen TUI applications are visible through the same headless screen used by the human terminal. AI and the human share one SSH session: no second connection and no hidden terminal. Human and AI input is arbitrated: human keystrokes take priority, agent type/keys/exec operations execute one at a time, and an agent write attempted while the human is actively typing returns terminal/busy instead of inserting bytes into the human command line. AI and the human have the same rights: no DSH approval is required.';
 
 const PARAMETERS = {
   type: 'object',
@@ -39,7 +39,7 @@ const PARAMETERS = {
     action: {
       type: 'string',
       enum: ACTIONS,
-      description: 'open starts an SSH session; list returns SSH sessions; snapshot returns the bounded current terminal screen; type sends text without a local marker; keys sends stable key names; write sends bytes; read returns the current screen (or transcript with mode="transcript"); wait waits for a screen regex, prompt, output idle, or a legacy transcript line; exec runs one command in the remote shell and waits for completion; interrupt sends Ctrl+C; archive stores the current colored session record; close disconnects.',
+      description: 'profiles lists managed SSH profiles for this project; open starts an SSH session; list returns SSH sessions; snapshot returns the bounded current terminal screen; type sends text without a local marker; keys sends stable key names; write sends bytes; read returns the current screen (or transcript with mode="transcript"); wait waits for a screen regex, prompt, output idle, or a legacy transcript line; exec runs one command in the remote shell and waits for completion; interrupt sends Ctrl+C; archive stores the current colored session record; close disconnects.',
     },
     mode: {
       type: 'string',
@@ -842,6 +842,33 @@ function buildTool({ service, sshProfileService = null }) {
       // an agent that does not declare one lands in the default project
       // instead of seeing every project. Every lookup below is filtered by it.
       const callerScope = resolveProjectKey(executionSessionMeta(exec).projectKey);
+
+      if (values.action === 'profiles') {
+        const profileService = sshProfileService ?? service?.sshProfileService ?? null;
+        if (profileService === null || typeof profileService.list !== 'function') {
+          return { ok: true, action: 'profiles', profiles: [], total: 0 };
+        }
+        try {
+          const listed = await profileService.list({ projectKey: callerScope });
+          const profiles = (Array.isArray(listed?.profiles) ? listed.profiles : []).map((profile) => ({
+            id: profile.id,
+            alias: profile.alias,
+            host: profile.host,
+            port: profile.port,
+            user: profile.user,
+            authMode: profile.authMode,
+            keyStatus: profile.keyStatus,
+            keyState: profile.keyState,
+            ...profile.lastConnectedAt === undefined ? {} : { lastConnectedAt: profile.lastConnectedAt },
+          }));
+          return { ok: true, action: 'profiles', profiles, total: profiles.length };
+        } catch (error) {
+          return failure(
+            serviceErrorCode(error, 'ssh/profile-list-failed'),
+            error instanceof Error ? error.message : String(error),
+          );
+        }
+      }
 
       if (values.action === 'open') {
         const profileService = sshProfileService ?? service?.sshProfileService ?? null;

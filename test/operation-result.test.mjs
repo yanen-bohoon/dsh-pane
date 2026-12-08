@@ -84,6 +84,12 @@ test('executionSessionMeta: takes the first non-empty alias and trims it', () =>
     { origin: 'ai', dshSessionId: 'agent-2', projectKey: '/c' },
   );
 
+  // A real DSH tool execution carries the Agent and its Session here.
+  assert.deepEqual(
+    executionSessionMeta({ agent: { session: { id: 'agent-session-1', header: { cwd: 'C:/work/a' } } } }),
+    { origin: 'ai', dshSessionId: 'agent-session-1', projectKey: 'C:/work/a' },
+  );
+
   // Nothing to report still carries the origin.
   assert.deepEqual(executionSessionMeta(), { origin: 'ai' });
   assert.deepEqual(executionSessionMeta(null), { origin: 'ai' });

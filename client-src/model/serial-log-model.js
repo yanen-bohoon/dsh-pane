@@ -269,6 +269,15 @@ export class SerialLogModel {
         if (result !== null && result.ok === true) {
           this.#sessionListAvailable = true;
           const value = result.value ?? {};
+          // The Host resolves the caller's project from its own session store
+          // and reports it back. Adopt it: otherwise the client compares
+          // `session/list` results against a key it never learned and rejects
+          // sessions the Host just approved.
+          if (typeof value.projectKey === 'string' && value.projectKey !== ''
+            && value.projectKey !== this.#projectKey) {
+            this.#projectKey = value.projectKey;
+            this.#sshProfileModel.setProjectKey(value.projectKey);
+          }
           const sessions = Array.isArray(value.sessions)
             ? value.sessions
             : (value.session === null || value.session === undefined ? [] : [value.session]);
@@ -651,7 +660,12 @@ export class SerialLogModel {
     // Defence in depth: the Host already filters `session/list`, but a session
     // reaching the client from any other path must not be adopted, streamed or
     // displayed when it belongs to another project.
-    if (!owned && !scopeAllows(info.projectKey ?? raw?.projectKey, this.#projectKey)) return null;
+    //
+    // The client only re-filters when it knows its own project. It learns that
+    // from configuration, not from the Host, so a panel that never received one
+    // has `null` here — and comparing `null` against the Host's answer would
+    // reject every session the Host just approved for this caller.
+    if (!owned && this.#projectKey !== null && !scopeAllows(info.projectKey ?? raw?.projectKey, this.#projectKey)) return null;
     const external = options.external === true;
     let record = this.#sessions.get(info.id) ?? null;
     let created = false;

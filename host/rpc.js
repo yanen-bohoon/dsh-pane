@@ -881,7 +881,9 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
           let options;
           try {
             const visibility = payloadProjectKey(payload);
-            options = visibility === undefined
+            // A null visibility is "the caller named nothing", not "no filter":
+            // treating it as a scope would widen the list to every project.
+            options = visibility === undefined || visibility === null
               ? { projectKey: resolveProjectKey(payload?.projectKey) }
               : (typeof visibility === 'string' ? { projectKey: visibility } : { scope: visibility });
           } catch {

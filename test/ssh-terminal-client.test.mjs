@@ -207,6 +207,32 @@ test('a Host terminal session renders the xterm terminal entry and no legacy inl
   assert.equal(byClass(tree, 'dsl-ssh-raw-input').length, 0, 'raw fallback appears only after a real load failure');
 });
 
+test('a terminal pane offers no auto-scroll or hex toggle', async () => {
+  // Both toggles drive the log-list panes only: the xterm view follows output
+  // by itself and renders no hex. Rendering them here would be controls that
+  // cannot do anything.
+  const terminalSession = {
+    id: 'ssh-terminal-9',
+    transport: 'ssh',
+    terminal: true,
+    host: 'buildbox.example',
+    user: 'dev',
+    port: 2222,
+    label: 'dev@buildbox.example',
+    state: 'connected',
+    cols: 120,
+    rows: 30,
+  };
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: [terminalSession] } },
+  });
+  const booted = await prepare(boot({ router }));
+  const tree = renderPanel(booted).tree;
+  const actions = (action) => findAll(tree, node => node.props?.['data-dsl-action'] === action);
+  assert.equal(actions('autoscroll').length, 0, 'auto-scroll belongs to the log-list pane');
+  assert.equal(actions('hex-view').length, 0, 'hex view belongs to the log-list pane');
+});
+
 test('SSH login adopts terminal:true and sends host/user/port/identity/password', async () => {
   let openedPayload = null;
   const router = makeRouter({

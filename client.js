@@ -11751,26 +11751,33 @@ window.__ModuleLoader__.load({
             'RX ', h('b', null, formatRate(session.bytesPerSecond))),
           h('span', { className: 'dsl-pane-metric' },
             h('b', null, formatCount(session.lineCount)), ' ', t('rowsUnit')),
-          h('button', {
-            type: 'button',
-            className: 'dsl-autoscroll-toggle',
-            title: t('autoScroll'),
-            'aria-label': t('autoScroll'),
-            'aria-pressed': session.autoScroll === false ? 'false' : 'true',
-            'data-dsl-action': 'autoscroll',
-            'data-dsl-session-id': session.id,
-            onClick: () => logModel.toggleAutoScroll(session.id),
-          }, t('autoScroll')),
-          h('button', {
-            type: 'button',
-            className: 'dsl-autoscroll-toggle',
-            title: t('hexMode'),
-            'aria-label': t('hexMode'),
-            'aria-pressed': session.hexView === true ? 'true' : 'false',
-            'data-dsl-action': 'hex-view',
-            'data-dsl-session-id': session.id,
-            onClick: () => logModel.toggleHexView(session.id),
-          }, t('hexMode')),
+          // The xterm view follows output by itself and renders no hex, so both
+          // toggles only make sense for the log-list panes. Rendering them on an SSH
+          // pane would be a control that cannot do anything.
+          isTerminal
+            ? null
+            : h('button', {
+              type: 'button',
+              className: 'dsl-autoscroll-toggle',
+              title: t('autoScroll'),
+              'aria-label': t('autoScroll'),
+              'aria-pressed': session.autoScroll === false ? 'false' : 'true',
+              'data-dsl-action': 'autoscroll',
+              'data-dsl-session-id': session.id,
+              onClick: () => logModel.toggleAutoScroll(session.id),
+            }, t('autoScroll')),
+          isTerminal
+            ? null
+            : h('button', {
+              type: 'button',
+              className: 'dsl-autoscroll-toggle',
+              title: t('hexMode'),
+              'aria-label': t('hexMode'),
+              'aria-pressed': session.hexView === true ? 'true' : 'false',
+              'data-dsl-action': 'hex-view',
+              'data-dsl-session-id': session.id,
+              onClick: () => logModel.toggleHexView(session.id),
+            }, t('hexMode')),
           copyStatusLabel(t, session) === ''
             ? null
             : h('span', { className: 'dsl-copy-status', 'aria-live': 'polite' }, copyStatusLabel(t, session)),

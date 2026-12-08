@@ -1,5 +1,5 @@
 import { normalizeSshOptions } from './ssh-options.js';
-import { scopeAllows } from './project-scope.js';
+import { resolveProjectKey, scopeAllows } from './project-scope.js';
 import { errorMessage, failure, serviceErrorCode, sessionInfo } from './operation-result.js';
 
 const LIST_FAILED = 'port/list-failed';
@@ -855,13 +855,17 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
           return { ok: true, value: { sessions: [] } };
         }
         try {
-          // A caller that names its project sees only that project. The panel
-          // sends its key once it has one; without it the list stays unscoped,
-          // which is why the agent tool always passes a resolved key instead.
-          const projectKey = typeof payload?.projectKey === 'string' && payload.projectKey.trim() !== ''
-            ? payload.projectKey.trim()
-            : undefined;
-          const sessions = service.listSessions(projectKey === undefined ? {} : { projectKey });
+          // Omitting the key means the default project, never "every project".
+          // The panel sends its key; a caller that sends nothing is treated as
+          // belonging to the default project, which is what keeps an agent in
+          // one project from listing another's sessions.
+          let projectKey;
+          try {
+            projectKey = resolveProjectKey(payload?.projectKey);
+          } catch {
+            return failure(TERMINAL_VALIDATION_FAILED, 'projectKey must be a non-empty string');
+          }
+          const sessions = service.listSessions({ projectKey });
           return { ok: true, value: { sessions: Array.isArray(sessions) ? sessions : [] } };
         } catch (error) {
           return failure(LIST_SESSIONS_FAILED, errorMessage(error));

@@ -36,6 +36,7 @@ function fakeTerminalSession(options) {
     terminal: true,
     async open() {},
     async close() {},
+    subscribe: () => () => {},
     getInfo: () => info,
     getState: () => 'connected',
     getStats: () => ({ totalBytes: 0, totalLines: 0, droppedLines: 0 }),
@@ -213,7 +214,7 @@ test('project scope: the RPC terminal surface refuses another project session', 
   await service.dispose();
 });
 
-test('project scope: session/list is filtered when the caller names a project', async () => {
+test('project scope: session/list never widens when the caller names no project', async () => {
   const service = createService();
   const a = await openIn(service, PROJECT_A, 'a.example');
   await openIn(service, PROJECT_B, 'b.example');
@@ -222,8 +223,41 @@ test('project scope: session/list is filtered when the caller names a project', 
   const scoped = await handler('session/list', { projectKey: PROJECT_A }, undefined, {});
   assert.deepEqual(scoped.value.sessions.map((entry) => entry.id), [a.getInfo().id]);
 
+  // Omitting the key means the default project, not "every project". A caller
+  // that never declares a scope is the one most likely to be an agent, so this
+  // is the case that must not leak.
   const unscoped = await handler('session/list', {}, undefined, {});
-  assert.equal(unscoped.value.sessions.length, 2, 'a caller that names no project keeps the old behaviour');
+  assert.deepEqual(unscoped.value.sessions, [], 'neither session belongs to the default project');
+
+  const wrongType = await handler('session/list', { projectKey: 42 }, undefined, {});
+  assert.equal(wrongType.ok, false);
+  assert.equal(wrongType.error.code, 'ssh/validation-failed');
+
+  await service.dispose();
+});
+
+test('project scope: a stream subscription is scoped like any other read', async () => {
+  const service = createService();
+  await openIn(service, PROJECT_A, 'a.example');
+  const b = await openIn(service, PROJECT_B, 'b.example');
+  const idB = b.getInfo().id;
+
+  const isNotFound = (error) => error?.code === 'session/not-found';
+
+  assert.throws(
+    () => service.subscribe(idB, () => {}, { projectKey: PROJECT_A }),
+    isNotFound,
+    'a guessed session id must not open a stream across projects',
+  );
+  assert.throws(
+    () => service.subscribe(idB, () => {}),
+    isNotFound,
+    'omitting the key must not widen to every project',
+  );
+
+  const unsubscribe = service.subscribe(idB, () => {}, { projectKey: PROJECT_B });
+  assert.equal(typeof unsubscribe, 'function', 'the owning project can still stream it');
+  unsubscribe();
 
   await service.dispose();
 });

@@ -1,4 +1,5 @@
 import { SerialSession, SerialSessionError } from './serial-session.js';
+import { resolveProjectKey } from './project-scope.js';
 import { ChildProcessSerialTransport } from './serial-transport.js';
 import { SessionRegistry, SESSION_KINDS } from './session-registry.js';
 import { normalizeSshOptions } from './ssh-options.js';
@@ -814,8 +815,11 @@ export class SerialLogService {
    * @param {(frame: object) => void} listener
    * @returns {() => void}
    */
-  subscribe(sessionId, listener) {
-    const session = this.#registry.session(sessionId);
+  subscribe(sessionId, listener, { projectKey } = {}) {
+    // A stream is a session's data, so it is scoped like every other read:
+    // omitting the key means the default project, never every project.
+    const scope = resolveProjectKey(projectKey);
+    const session = this.#registry.session(sessionId, { scope });
     if (session === null) {
       throw new SerialSessionError('session/not-found', `No active session ${sessionId}`);
     }

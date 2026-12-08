@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { DEFAULT_PROJECT_KEY } from '../host/project-scope.js';
 import {
   boot,
   prepare,
@@ -296,5 +297,9 @@ test('SshTerminalModel: terminal stream requests screen-capable reconnect mode',
   });
   const booted = await prepare(boot({ router }));
   const socket = booted.logModel.openTerminalStream('ssh-terminal-1');
-  assert.equal(socket.path, '/serialLog/ssh/terminal/stream?sessionId=ssh-terminal-1&screen=1');
+  assert.equal(
+    socket.path,
+    '/serialLog/ssh/terminal/stream?sessionId=ssh-terminal-1&screen=1&projectKey=' + DEFAULT_PROJECT_KEY,
+    'the stream carries the scope, so the Host can refuse a cross-project id',
+  );
 });

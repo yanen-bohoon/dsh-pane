@@ -1,5 +1,5 @@
 import { normalizeLevel, parseEspLogLine, ESP_LEVELS } from '../../host/esp-log.js';
-import { scopeAllows } from '../../host/project-scope.js';
+import { resolveProjectKey, scopeAllows } from '../../host/project-scope.js';
 import { textValue } from '../lib/values.js';
 import { normalizeError, errorFromResult, errorFromThrow, normalizePorts } from '../lib/errors.js';
 import { errorMessage, defaultSshDraftStorage } from '../lib/settings-helpers.js';
@@ -423,6 +423,11 @@ export class SerialLogModel {
     }
   }
 
+  /** The scope this panel acts in, resolved so it never widens to "all". */
+  #scopeKey() {
+    return resolveProjectKey(this.#projectKey);
+  }
+
   #historyKeyOf(record) {
     return record.transport === 'ssh'
       ? `ssh:${record.id}`
@@ -598,6 +603,10 @@ export class SerialLogModel {
   #adopt(raw, options = {}) {
     const info = normalizeSessionInfo(raw);
     if (info === null) return null;
+    // Defence in depth: the Host already filters `session/list`, but a session
+    // reaching the client from any other path must not be adopted, streamed or
+    // displayed when it belongs to another project.
+    if (!scopeAllows(info.projectKey ?? raw?.projectKey, this.#projectKey)) return null;
     const external = options.external === true;
     let record = this.#sessions.get(info.id) ?? null;
     let created = false;
@@ -774,7 +783,8 @@ export class SerialLogModel {
     if (this.#disposed || record === null || record.socket !== null) return;
     let socket;
     try {
-      socket = this.#openWebSocket('/serialLog/stream?sessionId=' + encodeURIComponent(record.id));
+      socket = this.#openWebSocket('/serialLog/stream?sessionId=' + encodeURIComponent(record.id)
+        + '&projectKey=' + encodeURIComponent(this.#scopeKey()));
     } catch (error) {
       record.error = normalizeError({
         code: 'serialLog/stream-open-failed',
@@ -3571,7 +3581,8 @@ toggleSession = (cardId) => {
     // `screen=1` requests the serialized screen snapshot before live bytes
     // and lets the Host skip the legacy raw replay for this subscriber.
     return this.#openWebSocket(
-      `${SSH_TERMINAL_STREAM_PATH}?sessionId=${encodeURIComponent(sessionId)}&screen=1`,
+      `${SSH_TERMINAL_STREAM_PATH}?sessionId=${encodeURIComponent(sessionId)}&screen=1`
+        + `&projectKey=${encodeURIComponent(this.#scopeKey())}`,
     );
   };
 

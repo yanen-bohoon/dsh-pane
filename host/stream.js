@@ -84,10 +84,14 @@ export function registerSerialLogStream({ webServer, connection, service, WebSoc
     if (typeof socket.once === 'function') socket.once('close', release);
 
     let sessionId = null;
+    let projectKey = null;
     try {
-      sessionId = new URL(request.url ?? '/', 'http://localhost').searchParams.get('sessionId');
+      const url = new URL(request.url ?? '/', 'http://localhost');
+      sessionId = url.searchParams.get('sessionId');
+      projectKey = url.searchParams.get('projectKey');
     } catch {
       sessionId = null;
+      projectKey = null;
     }
 
     try {
@@ -128,7 +132,7 @@ export function registerSerialLogStream({ webServer, connection, service, WebSoc
             } catch {
               // A closed socket ends through its close/error handler.
             }
-          });
+          }, { projectKey });
         } catch {
           closeWithoutSession(ws);
           cleanup();

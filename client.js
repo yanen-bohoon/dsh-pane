@@ -3712,6 +3712,11 @@ window.__ModuleLoader__.load({
         }
       }
 
+      /** The scope this panel acts in, resolved so it never widens to "all". */
+      #scopeKey() {
+        return resolveProjectKey(this.#projectKey);
+      }
+
       #historyKeyOf(record) {
         return record.transport === 'ssh'
           ? `ssh:${record.id}`
@@ -3887,6 +3892,10 @@ window.__ModuleLoader__.load({
       #adopt(raw, options = {}) {
         const info = normalizeSessionInfo(raw);
         if (info === null) return null;
+        // Defence in depth: the Host already filters `session/list`, but a session
+        // reaching the client from any other path must not be adopted, streamed or
+        // displayed when it belongs to another project.
+        if (!scopeAllows(info.projectKey ?? raw?.projectKey, this.#projectKey)) return null;
         const external = options.external === true;
         let record = this.#sessions.get(info.id) ?? null;
         let created = false;
@@ -4063,7 +4072,8 @@ window.__ModuleLoader__.load({
         if (this.#disposed || record === null || record.socket !== null) return;
         let socket;
         try {
-          socket = this.#openWebSocket('/serialLog/stream?sessionId=' + encodeURIComponent(record.id));
+          socket = this.#openWebSocket('/serialLog/stream?sessionId=' + encodeURIComponent(record.id)
+            + '&projectKey=' + encodeURIComponent(this.#scopeKey()));
         } catch (error) {
           record.error = normalizeError({
             code: 'serialLog/stream-open-failed',
@@ -6860,7 +6870,8 @@ window.__ModuleLoader__.load({
         // `screen=1` requests the serialized screen snapshot before live bytes
         // and lets the Host skip the legacy raw replay for this subscriber.
         return this.#openWebSocket(
-          `${SSH_TERMINAL_STREAM_PATH}?sessionId=${encodeURIComponent(sessionId)}&screen=1`,
+          `${SSH_TERMINAL_STREAM_PATH}?sessionId=${encodeURIComponent(sessionId)}&screen=1`
+            + `&projectKey=${encodeURIComponent(this.#scopeKey())}`,
         );
       };
 

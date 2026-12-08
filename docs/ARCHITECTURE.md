@@ -146,6 +146,9 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 2. **注册表的查询接受 `{ scope }`**：`get` / `sessionOfKind` / `entries` / `byKind` / `active` 都有。`scope` 为 `undefined` 表示"不筛"，只给 Host 内部用。
 3. **驱动面必须把调用方的作用域解析成具体值再往下传。** `ssh_terminal` 的 `resolveSession` 就是那个漏斗：所有 action 都过它，所以筛一处就够。
 4. **省略不等于"看全部"**：`resolveProjectKey(undefined)` 落进默认项目。任何"没传就全给"的默认值都会让隔离失效——测试里有一条专门盯这个。
+5. **流也是读**：`subscribe` 走的是同一套 scope。WS 升级时从查询串取 `projectKey` 解析后传给 `service.subscribe`，否则"列表筛掉了、猜个 id 还能订阅"——数据照样跨边界。客户端也把 scope 带进流地址。
+
+最容易漏的是第 5 条：列表、详情、操作都挡住了，唯独数据流没挡，而数据流恰恰是内容本身。
 
 新增维度时同理：加一个 scope 参数，不要加一个谓词。谓词会长在每个调用点，作用域参数只长在漏斗上。
 

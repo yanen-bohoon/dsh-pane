@@ -36,14 +36,19 @@ import { SerialLogSettingsStore } from './serial-log-settings-store.js';
  *   Session records       #sessions, #tabs, #closedTabIds, #openSocket, #handleFrame
  *   Cards and layout      #activeCardId, #cardLayout, #layout, #splitSessionId
  *   SSH login form        #sshForm, #sshStatus, #sshError, #sshAvailable, #sshController
- *   History and archive   #history (records), #historyBrowserModel, #archiveView
+ *   History and archive   #historyBrowserModel, #archiveView (records live in the store)
  *   Log view              #filterSessionId, selection, search, copy, export
  *   Settings              #settings, #settingsDraft
  *
  * `#cardLayout` is already a value object, so a domain that wants to expand a
- * card can be handed it instead of owning the field. The remaining shared
- * boundary is `#history`, which the card projection, the history browser and
- * the device list all read.
+ * card can be handed it instead of owning the field.
+ *
+ * `#history` used to be the third shared field: a copy of `SerialLogHistoryStore`
+ * that every mutation had to refresh by hand, read by the card projection, the
+ * history browser and the device list. It is gone — the store owns the records
+ * and `#historyEntries()` reads through. A shared *field* became a shared
+ * *query*, which is the ownership decision this file needed before any further
+ * extraction.
  */
 export class SerialLogModel {
   #portModel;
@@ -99,7 +104,6 @@ export class SerialLogModel {
   #dshSessionId = null;
   #projectKey = null;
   #historyStore = null;
-  #history = [];
   #sshScopeOverride = null;
   #archiveView = null;
   #terminalArchive = null;
@@ -165,7 +169,6 @@ export class SerialLogModel {
       onChange: () => this.#publish(),
     });
     this.#historyStore = options.historyStore ?? new SerialLogHistoryStore(null);
-    this.#history = typeof this.#historyStore.list === 'function' ? this.#historyStore.list() : [];
     if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
     const stored = this.#settingsStore.get() || {};
     const settings = Object.freeze({
@@ -421,7 +424,7 @@ export class SerialLogModel {
   }
 
   #visibleHistory() {
-    return this.#history.filter(entry => this.#scopeAllows(entry));
+    return this.#historyEntries().filter(entry => this.#scopeAllows(entry));
   }
 
   #visibleArchivedHistory() {
@@ -463,10 +466,17 @@ export class SerialLogModel {
       .sort((left, right) => (right.lastUsedAt ?? 0) - (left.lastUsedAt ?? 0));
   }
 
+  /**
+   * The history records. `SerialLogHistoryStore` owns them; this is a read,
+   * not a cached copy, so no mutation has to remember to refresh anything.
+   */
+  #historyEntries() {
+    return typeof this.#historyStore?.list === 'function' ? this.#historyStore.list() : [];
+  }
+
   #markArchived(key, at = this.#now()) {
     if (this.#historyStore === null || typeof this.#historyStore.markArchived !== 'function') return;
     this.#historyStore.markArchived(key, at);
-    this.#history = this.#historyStore.list();
   }
 
   #deviceLabelFor(record) {
@@ -551,8 +561,7 @@ export class SerialLogModel {
           autoReconnect: record.autoReconnect === true,
         },
     };
-    const saved = this.#historyStore.remember(entry);
-    if (saved !== null) this.#history = this.#historyStore.list();
+    this.#historyStore.remember(entry);
   }
 
   // ──── Session records and stream frames ───────────────────────────────────────────
@@ -1105,7 +1114,7 @@ export class SerialLogModel {
   updateSshProfile = (profileId, patch) => this.#sshProfileModel.update(profileId, patch);
 
   deleteDeviceRecord = async (historyKey) => {
-    const entry = this.#history.find((item) => item.key === historyKey) ?? null;
+    const entry = this.#historyEntries().find((item) => item.key === historyKey) ?? null;
     if (entry === null) {
       return { ok: false, error: { code: 'serialLog/history-not-found', message: 'device record not found' } };
     }
@@ -1116,14 +1125,12 @@ export class SerialLogModel {
       // ssh/profile-not-found.
       if (this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
         this.#historyStore.remove(historyKey);
-        this.#history = this.#historyStore.list();
         this.#publish();
       }
       return { ok: true };
     }
     if (this.#historyStore !== null && typeof this.#historyStore.remove === 'function') {
       this.#historyStore.remove(historyKey);
-      this.#history = this.#historyStore.list();
       this.#publish();
     }
     return { ok: true };
@@ -2404,7 +2411,6 @@ toggleSession = (cardId) => {
     if (this.#disposed || this.#historyStore === null || typeof this.#historyStore.remove !== 'function') return;
     if (typeof key !== 'string' || key === '') return;
     this.#historyStore.remove(key);
-    this.#history = this.#historyStore.list();
     this.#historyBrowserModel.resync();
   };
 
@@ -2578,7 +2584,7 @@ toggleSession = (cardId) => {
 
   openHistoryRecord = async (historyKey) => {
     if (this.#disposed) return null;
-    const entry = this.#history.find(item => item.key === historyKey) ?? null;
+    const entry = this.#historyEntries().find(item => item.key === historyKey) ?? null;
     if (entry === null) return null;
     const sessionId = textValue(entry.lastSessionId);
     this.#historyBrowserModel.hide();
@@ -2661,7 +2667,7 @@ toggleSession = (cardId) => {
 
   startHistorySession = (historyKey) => {
     if (this.#disposed) return Promise.resolve(null);
-    const entry = this.#history.find(item => item.key === historyKey) ?? null;
+    const entry = this.#historyEntries().find(item => item.key === historyKey) ?? null;
     if (entry === null) return Promise.resolve(null);
     this.#historyBrowserModel.hide();
     if (entry.transport === 'ssh') {

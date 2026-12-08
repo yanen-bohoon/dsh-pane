@@ -14,7 +14,7 @@ Host 半拥有设备能力，Client 半只能通过 RPC / WebSocket 观察和操
 
 | 层 | 职责 | 允许依赖 | 模块 |
 |---|---|---|---|
-| **L0 领域核心** | 纯函数与纯数据结构。不碰 `fs`/`net`/`child_process`/串口/ssh2，也不 import 任何 npm 包 | 只有 L0 | `line-assembler` `log-ring-buffer` `esp-log` `operation-result` `ssh-failure` `ssh-options` `terminal-keys` `terminal-text` `terminal-wait` `terminal-shell-integration` `terminal-input-arbiter` `data-batcher` `serial-open-options` |
+| **L0 领域核心** | 纯函数与纯数据结构。不碰 `fs`/`net`/`child_process`/串口/ssh2，也不 import 任何 npm 包 | 只有 L0 | `line-assembler` `log-ring-buffer` `esp-log` `operation-result` `ssh-failure` `ssh-options` `project-scope` `terminal-keys` `terminal-text` `terminal-wait` `terminal-shell-integration` `terminal-input-arbiter` `data-batcher` `serial-open-options` |
 | **L1 适配器** | 把外部世界翻译成 L0 的形状 | L0 与其他 L1 | `serial-transport` `serial-worker` `serial-native-close` `port-catalog` `ssh-pty` `ssh-askpass` `ssh-storage` `ssh-key-store` `ssh-profile-store` `ssh-bootstrap-service` `host-key-verifier` `ssh-terminal-archive` `terminal-screen` |
 | **L2 会话** | 一个资源生命周期：id、有界缓冲、订阅者、状态机 | L0 L1 | `serial-session` `ssh-terminal-session` |
 | **L3 应用服务** | 会话集合、id 分配、烧录窗口、归档、profile 编排 | L0–L2 | `serial-service` `ssh-profile-service`；会话集合本身由 `session-registry` 承担 |
@@ -135,6 +135,17 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 - 需要字节级一致（配哈希漂移测试）→ 学 `host/esp-log.js` + `scripts/sync-esp-log.mjs`。
 - 只需逻辑一致 → 放进 `host/` 并在 `REGIONS` 登记，学 `host/terminal-keys.js`。
 - 两条都不选、在 Client 侧重写一遍 —— 禁止。
+
+### 新增一个可见性维度
+
+项目作用域（`host/project-scope.js`）是第一个例子，照它的形状加：
+
+1. **词汇放在 L0**：`resolveProjectKey` / `scopeAllows`。规则只有一处，别在调用点各写一遍。
+2. **注册表的查询接受 `{ scope }`**：`get` / `sessionOfKind` / `entries` / `byKind` / `active` 都有。`scope` 为 `undefined` 表示"不筛"，只给 Host 内部用。
+3. **驱动面必须把调用方的作用域解析成具体值再往下传。** `ssh_terminal` 的 `resolveSession` 就是那个漏斗：所有 action 都过它，所以筛一处就够。
+4. **省略不等于"看全部"**：`resolveProjectKey(undefined)` 落进默认项目。任何"没传就全给"的默认值都会让隔离失效——测试里有一条专门盯这个。
+
+新增维度时同理：加一个 scope 参数，不要加一个谓词。谓词会长在每个调用点，作用域参数只长在漏斗上。
 
 ### 新增一个 SSH 失败码
 

@@ -1,3 +1,5 @@
+import { scopeAllows } from './project-scope.js';
+
 /**
  * The one place that knows which sessions are open.
  *
@@ -44,35 +46,46 @@ export class SessionRegistry {
     return entry;
   }
 
+  /**
+   * A scope of `undefined` or `null` means "no filter" and is only used inside
+   * the Host. Every caller that can be acting for a project passes a key.
+   */
+  #matches(entry, scope) {
+    if (scope === undefined || scope === null) return true;
+    return scopeAllows(entry.meta.projectKey, scope);
+  }
+
   /** @returns {Readonly<object> | null} */
-  get(id) {
-    return this.#entries.get(id) ?? null;
+  get(id, { scope } = {}) {
+    const entry = this.#entries.get(id) ?? null;
+    return entry !== null && this.#matches(entry, scope) ? entry : null;
   }
 
   /** The entry when it exists *and* is of `kind`, otherwise null. */
-  ofKind(id, kind) {
-    const entry = this.get(id);
+  ofKind(id, kind, { scope } = {}) {
+    const entry = this.get(id, { scope });
     return entry !== null && entry.kind === kind ? entry : null;
   }
 
   /** @returns {object | null} the session itself, or null when the id is unknown */
-  session(id) {
-    return this.get(id)?.session ?? null;
+  session(id, { scope } = {}) {
+    return this.get(id, { scope })?.session ?? null;
   }
 
   /** @returns {object | null} the session when it is of `kind`, otherwise null */
-  sessionOfKind(id, kind) {
-    return this.ofKind(id, kind)?.session ?? null;
+  sessionOfKind(id, kind, { scope } = {}) {
+    return this.ofKind(id, kind, { scope })?.session ?? null;
   }
 
   /** Every entry in open order. */
-  entries() {
-    return [...this.#entries.values()];
+  entries({ scope } = {}) {
+    const all = [...this.#entries.values()];
+    return scope === undefined || scope === null ? all : all.filter((entry) => this.#matches(entry, scope));
   }
 
   /** Every entry of one kind, in open order. */
-  byKind(kind) {
-    return this.entries().filter((entry) => entry.kind === kind);
+  byKind(kind, { scope } = {}) {
+    return this.entries({ scope }).filter((entry) => entry.kind === kind);
   }
 
   /**
@@ -81,8 +94,8 @@ export class SessionRegistry {
    * This replaces the "iterate everything and remember the last non-SSH one"
    * loops: the question was always "the active session *of this kind*".
    */
-  active(kind) {
-    const list = this.byKind(kind);
+  active(kind, { scope } = {}) {
+    const list = this.byKind(kind, { scope });
     return list.length === 0 ? null : list[list.length - 1];
   }
 

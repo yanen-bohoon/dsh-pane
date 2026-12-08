@@ -1,6 +1,7 @@
 import { boundTerminalLines, sanitizeTerminalText, sanitizeTerminalTitle } from './terminal-text.js';
 import { execCommand, isValidRegexSource, waitForTerminal } from './terminal-wait.js';
 import { KEY_NAMES, normalizeKeyName } from './terminal-keys.js';
+import { resolveProjectKey } from './project-scope.js';
 import {
   executionSessionMeta,
   failure,
@@ -607,10 +608,10 @@ function parseArgs(args = {}) {
   };
 }
 
-function sshSessionInfos(service) {
+function sshSessionInfos(service, projectKey) {
   if (service === null || typeof service !== 'object' || typeof service.listSessions !== 'function') return [];
   try {
-    const sessions = service.listSessions();
+    const sessions = service.listSessions({ projectKey });
     if (!Array.isArray(sessions)) return [];
     // Terminal sessions are the only SSH sessions, and `list` exposes them
     // to AI through the same id space as serial sessions.
@@ -622,15 +623,22 @@ function sshSessionInfos(service) {
   }
 }
 
-function resolveSession(service, sessionId) {
+/**
+ * Resolve the session an action targets, inside the caller's project scope.
+ *
+ * Every `ssh_terminal` action except `open` goes through here, so scoping this
+ * one function is what keeps project A from reaching a session opened in
+ * project B — by id or by "the latest one".
+ */
+function resolveSession(service, sessionId, projectKey) {
   if (service === null || typeof service !== 'object') return null;
 
   if (sessionId !== null) {
     if (typeof service.getSshTerminalSession === 'function') {
-      const terminal = service.getSshTerminalSession(sessionId);
+      const terminal = service.getSshTerminalSession(sessionId, { projectKey });
       if (terminal !== null && terminal !== undefined) return terminal;
     }
-    const session = typeof service.getSession === 'function' ? service.getSession(sessionId) : null;
+    const session = typeof service.getSession === 'function' ? service.getSession(sessionId, { projectKey }) : null;
     if (session === null || session === undefined) return null;
     const info = sessionInfo(session);
     return info?.transport === 'ssh' ? session : null;
@@ -638,21 +646,21 @@ function resolveSession(service, sessionId) {
 
   // No id: resolve the most recently opened SSH session so the AI
   // automatically attaches to a human-opened terminal session.
-  const infos = sshSessionInfos(service);
+  const infos = sshSessionInfos(service, projectKey);
   if (infos.length > 0) {
     const id = infos[infos.length - 1].id;
     if (typeof service.getSshTerminalSession === 'function') {
-      const terminal = service.getSshTerminalSession(id);
+      const terminal = service.getSshTerminalSession(id, { projectKey });
       if (terminal !== null && terminal !== undefined) return terminal;
     }
     if (typeof service.getSession === 'function') {
-      const session = service.getSession(id);
+      const session = service.getSession(id, { projectKey });
       if (session !== null && session !== undefined) return session;
     }
   }
 
   if (typeof service.getActiveSshTerminalSession === 'function') {
-    const activeTerminal = service.getActiveSshTerminalSession();
+    const activeTerminal = service.getActiveSshTerminalSession({ projectKey });
     if (activeTerminal !== null && activeTerminal !== undefined) return activeTerminal;
   }
   return null;
@@ -830,6 +838,10 @@ function buildTool({ service, sshProfileService = null }) {
       const parsed = parseArgs(args);
       if (!parsed.ok) return parsed.result;
       const values = parsed.value;
+      // The project this agent is working in. Resolved to a concrete key, so
+      // an agent that does not declare one lands in the default project
+      // instead of seeing every project. Every lookup below is filtered by it.
+      const callerScope = resolveProjectKey(executionSessionMeta(exec).projectKey);
 
       if (values.action === 'open') {
         const profileService = sshProfileService ?? service?.sshProfileService ?? null;
@@ -871,7 +883,7 @@ function buildTool({ service, sshProfileService = null }) {
         if (service === null || typeof service !== 'object') {
           return { ok: true, action: 'list', sessions: [], total: 0, activeSessionId: null };
         }
-        const sessions = sshSessionInfos(service);
+        const sessions = sshSessionInfos(service, callerScope);
         // The most recently opened SSH session (terminal or legacy) is active.
         const activeId = sessions.at(-1)?.id ?? null;
         return { ok: true, action: 'list', sessions, total: sessions.length, activeSessionId: activeId };
@@ -881,7 +893,7 @@ function buildTool({ service, sshProfileService = null }) {
         return failure('ssh/unavailable', 'SSH session service is unavailable');
       }
 
-      const session = resolveSession(service, values.sessionId);
+      const session = resolveSession(service, values.sessionId, callerScope);
       if (session === null) return noSession();
       const id = sessionInfo(session)?.id ?? values.sessionId ?? null;
 

@@ -1,4 +1,5 @@
 import { normalizeSshOptions } from './ssh-options.js';
+import { scopeAllows } from './project-scope.js';
 import { errorMessage, failure, serviceErrorCode, sessionInfo } from './operation-result.js';
 
 const LIST_FAILED = 'port/list-failed';
@@ -261,6 +262,26 @@ function validateOpenPayload(payload) {
       ...payload.reconnectDelaysMs === undefined ? {} : { reconnectDelaysMs: [...payload.reconnectDelaysMs] },
     },
   };
+}
+
+/** The project a caller acts for, or undefined when it did not say. */
+function payloadProjectKey(payload) {
+  return typeof payload?.projectKey === 'string' && payload.projectKey.trim() !== ''
+    ? payload.projectKey.trim()
+    : undefined;
+}
+
+/**
+ * True when a caller that named a project may not touch this live session.
+ *
+ * A caller that did not name one keeps the pre-scoping behaviour: the terminal
+ * RPC surface is driven by the panel, which only ever acts on ids it received
+ * from its own list. The agent tool is stricter — it always resolves a key.
+ */
+function scopeDeniesSession(service, projectKey, sessionId) {
+  if (projectKey === undefined) return false;
+  if (typeof service?.getSshTerminalSession !== 'function') return false;
+  return service.getSshTerminalSession(sessionId, { projectKey }) === null;
 }
 
 function validateSshOpenPayload(payload) {
@@ -708,6 +729,9 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
         if (service === undefined || typeof service.writeTerminalInput !== 'function') {
           return failure(TERMINAL_INPUT_FAILED, 'No SSH terminal service is available');
         }
+        if (scopeDeniesSession(service, payloadProjectKey(payload), validation.value.sessionId)) {
+          return failure(NOT_FOUND, `No active SSH terminal session ${validation.value.sessionId}`);
+        }
         try {
           const result = await service.writeTerminalInput(validation.value.sessionId, validation.value.data);
           const bytesWritten = result !== null && typeof result === 'object' && Number.isInteger(result.bytesWritten)
@@ -728,6 +752,9 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
         if (!validation.ok) return failure(validation.code ?? TERMINAL_VALIDATION_FAILED, validation.message);
         if (service === undefined || typeof service.resizeTerminal !== 'function') {
           return failure(TERMINAL_RESIZE_FAILED, 'No SSH terminal service is available');
+        }
+        if (scopeDeniesSession(service, payloadProjectKey(payload), validation.value.sessionId)) {
+          return failure(NOT_FOUND, `No active SSH terminal session ${validation.value.sessionId}`);
         }
         try {
           const result = service.resizeTerminal(validation.value.sessionId, validation.value.cols, validation.value.rows);
@@ -752,6 +779,9 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
         if (!validation.ok) return failure(validation.code ?? TERMINAL_VALIDATION_FAILED, validation.message);
         if (service === undefined || typeof service.archiveSshTerminal !== 'function') {
           return failure('ssh/archive-unavailable', 'No SSH terminal archive service is available');
+        }
+        if (scopeDeniesSession(service, payloadProjectKey(payload), validation.value.sessionId)) {
+          return failure(NOT_FOUND, `No active SSH terminal session ${validation.value.sessionId}`);
         }
         try {
           const archive = await service.archiveSshTerminal(validation.value.sessionId);
@@ -781,6 +811,12 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
         try {
           const archive = await service.getSshTerminalArchive(validation.value.sessionId);
           if (archive === null || archive === undefined) {
+            return failure('ssh/archive-not-found', `No archived terminal session ${validation.value.sessionId}`);
+          }
+          // An archive carries its own project, so the record decides — not the
+          // live session, which is already gone by the time anyone reads it.
+          const projectKey = payloadProjectKey(payload);
+          if (projectKey !== undefined && !scopeAllows(archive.projectKey, projectKey)) {
             return failure('ssh/archive-not-found', `No archived terminal session ${validation.value.sessionId}`);
           }
           return { ok: true, value: { archive } };
@@ -819,7 +855,13 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
           return { ok: true, value: { sessions: [] } };
         }
         try {
-          const sessions = service.listSessions();
+          // A caller that names its project sees only that project. The panel
+          // sends its key once it has one; without it the list stays unscoped,
+          // which is why the agent tool always passes a resolved key instead.
+          const projectKey = typeof payload?.projectKey === 'string' && payload.projectKey.trim() !== ''
+            ? payload.projectKey.trim()
+            : undefined;
+          const sessions = service.listSessions(projectKey === undefined ? {} : { projectKey });
           return { ok: true, value: { sessions: Array.isArray(sessions) ? sessions : [] } };
         } catch (error) {
           return failure(LIST_SESSIONS_FAILED, errorMessage(error));

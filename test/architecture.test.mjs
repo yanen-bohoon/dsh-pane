@@ -21,6 +21,7 @@ const L0_MODULES = Object.freeze([
   'host/operation-result.js',
   'host/ssh-failure.js',
   'host/ssh-options.js',
+  'host/project-scope.js',
   'host/terminal-keys.js',
   'host/terminal-text.js',
   'host/terminal-wait.js',

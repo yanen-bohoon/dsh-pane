@@ -132,9 +132,9 @@ export class SerialLogService {
    *
    * @returns {Array<object>}
    */
-  listSessions() {
+  listSessions({ projectKey } = {}) {
     const sessions = [];
-    for (const { kind: sessionKind, session, meta } of this.#registry.entries()) {
+    for (const { kind: sessionKind, session, meta } of this.#registry.entries({ scope: projectKey })) {
       const info = typeof session?.getInfo === 'function' ? session.getInfo() : {};
       const state = typeof session?.getState === 'function' ? session.getState() : null;
       if (sessionKind === SESSION_KINDS.SSH_TERMINAL) {
@@ -215,21 +215,21 @@ export class SerialLogService {
    * @param {string} sessionId
    * @returns {SerialSession | SshTerminalSession | null}
    */
-  getSession(sessionId) {
-    return this.#registry.session(sessionId);
+  getSession(sessionId, { projectKey } = {}) {
+    return this.#registry.session(sessionId, { scope: projectKey });
   }
 
   /**
    * @param {string} sessionId
    * @returns {SshTerminalSession | null}
    */
-  getSshTerminalSession(sessionId) {
-    return this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL);
+  getSshTerminalSession(sessionId, { projectKey } = {}) {
+    return this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL, { scope: projectKey });
   }
 
   /** The most recently opened SSH terminal session, or null when none is open. */
-  getActiveSshTerminalSession() {
-    return this.#registry.active(SESSION_KINDS.SSH_TERMINAL)?.session ?? null;
+  getActiveSshTerminalSession({ projectKey } = {}) {
+    return this.#registry.active(SESSION_KINDS.SSH_TERMINAL, { scope: projectKey })?.session ?? null;
   }
 
   #uniqueSessionIdFor(factory) {

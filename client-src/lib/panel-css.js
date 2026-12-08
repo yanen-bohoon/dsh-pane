@@ -22,6 +22,7 @@ export const PANEL_CSS = `.dsl-panel {
   --dsl-success-ink: color-mix(in srgb, var(--dsw-alias-state-success-primary) 68%, var(--dsw-alias-label-primary));
   --dsl-success-soft: color-mix(in srgb, var(--dsw-alias-state-success-primary) 12%, transparent);
   --dsl-warn: var(--dsw-alias-state-warn-primary);
+  --dsl-warn-ink: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 62%, var(--dsw-alias-label-primary));
   --dsl-warn-soft: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 12%, transparent);
   --dsl-danger: var(--dsw-alias-state-error-primary);
   --dsl-danger-soft: color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent);
@@ -1369,7 +1370,9 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 8px;
   padding: 1px 8px;
 }
-.dsl-history-log .dsl-log-msg { display: block; white-space: pre-wrap; }
+.dsl-history-log .dsl-log-msg { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Device output reads green, matching the RX marker in the live view. */
+.dsl-history-log .dsl-log-msg-rx { color: var(--dsl-success-ink); }
 .dsl-archive-sheet { width: min(920px, calc(100vw - 40px)); max-height: min(760px, calc(100vh - 80px)); }
 .dsl-archive-meta { color: var(--dsl-muted); font-size: 11px; margin: 2px 0 8px; }
 .dsl-archive-body {
@@ -1442,7 +1445,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-log-row.dsl-source-agent { background: color-mix(in srgb, var(--dsw-alias-json-tree-keyword) 9%, transparent); }
 .dsl-log-row.dsl-source-human { background: color-mix(in srgb, var(--dsw-alias-state-warn-primary) 10%, transparent); }
 .dsl-log-row.dsl-source-agent .dsl-log-msg { color: var(--dsw-alias-json-tree-keyword); }
-.dsl-log-row.dsl-source-human .dsl-log-msg { color: var(--dsw-alias-state-warn-primary); }
+.dsl-log-row.dsl-source-human .dsl-log-msg { color: var(--dsl-warn-ink); }
 .dsl-new-session-summary { cursor: default; }
 .dsl-new-session-body { display: flex; flex-direction: column; gap: 6px; }
 .dsl-new-session-choices {

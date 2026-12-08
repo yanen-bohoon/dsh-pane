@@ -394,7 +394,14 @@ function renderHistorySerialLog(entry, t, hex = false) {
         .replace(/[\r\n]/g, ' ');
       return h('div', { key: `history-${index}`, className: classes.join(' ') },
         h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))),
-        h('span', { className: hex ? 'dsl-log-hex' : 'dsl-log-msg' }, hex ? formatHexBytes(text) : text));
+        h('span', {
+          // Device output is the only line kind with no origin tint, so it takes
+          // the green the live view uses for RX. Agent and human lines already
+          // have their own colour and must not be repainted.
+          className: hex
+            ? 'dsl-log-hex'
+            : (source === null ? 'dsl-log-msg dsl-log-msg-rx' : 'dsl-log-msg'),
+        }, hex ? formatHexBytes(text) : text));
     }),
   );
 }

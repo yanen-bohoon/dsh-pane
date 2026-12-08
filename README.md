@@ -1,110 +1,203 @@
-# dsh-pane · 明窗
+<p align="center">
+  <img src="icon.svg" width="88" alt="dsh-pane icon">
+</p>
 
-> **Every device operation, in plain sight.**
-> **Agent 动手，你始终在场。**
+<h1 align="center">dsh-pane</h1>
 
-dsh-pane 把 Agent 对串口与 SSH 的调用收口为一组可观察、可打断、可复盘、可拦截的接口，让人不再事后翻日志，而是全过程在场。
+<p align="center">
+  <b>Every device operation, in plain sight.</b><br>
+  设备操作，全程可见。Agent 动手，你始终在场。
+</p>
 
-一块带细密刻度线的玻璃，一侧是波形 / 字节流，另一侧是人的光标——玻璃是透明的，但确实存在。这就是「明窗」。
+dsh-pane（中文名「明窗」——一块透明的玻璃，设备在动，你看得见）是 DeepSeek Harness（DSH）的串口 / SSH 工作台插件。它把 Agent 对串口与 SSH 的调用收口到同一组会话里：人和 AI 看到的是同一条字节流、同一个终端、同一份记录。人不用事后翻日志，AI 也不用另开一条连接。
 
-## 三个部件
+![dsh-pane 面板](docs/preview.png)
 
-| | 做什么 | 今天的实现 |
+## 它解决什么
+
+- **看不见**：Agent 打开串口、发指令、烧录，面板里应该同时看得到，而不是等它做完才汇报。
+- **对不上**：AI 开的会话和人工开的会话常常是两套状态；这里只有一个 Host 会话，谁开的都进同一个列表。
+- **收不住**：串口是独占资源。谁在发、发到哪、有没有人在等，必须在一个地方说得清。
+- **复盘难**：日志、终端画面、人工 / Agent 输入事件分开保存，事后能还原“谁在什么时候做了什么”。
+
+## 能力
+
+### Pane View：实时观察
+
+- 右侧栏工作台 + 会话标题栏入口按钮，不占用左侧栏。
+- 串口与 SSH 会话混排在同一个会话列表、同一套标签页和分栏里。
+- 三种布局：单栏、左右分栏、上下分栏；每个 pane 独立搜索、过滤、暂停、清空、保存、AI 摘要。
+- 串口发送：文本 / HEX、CRLF/LF/CR/无、UTF-8/ASCII；终端内单行输入条，或内联 CLI 模式。
+- ESP-IDF 日志解析：`I/W/E/D/V (time) TAG: message`；原始 / 解析双视图，级别、TAG、include/exclude、搜索组合过滤。
+- 有界缓冲：默认 100,000 行 / 32 MiB，超出丢最旧行并计数；实时字节/行速率、丢弃行数。
+- 深浅色跟随 DSH 主题；中英文界面；快捷键 `Ctrl/Cmd+K` 搜索、`Ctrl/Cmd+Shift+P` 暂停/继续、`Ctrl/Cmd+Shift+L` 清空、`Ctrl/Cmd+S` 保存、`Ctrl/Cmd+Enter` 连接/断开。
+
+### 历史（Pane Trace）：复盘
+
+- 只列真正留下内容的已结束会话：没有可显示内容的、没有会话记录的，不进入历史。
+- COM / SSH 分栏；每条记录带逐行时间戳，可切换 HEX 显示。
+- 打开记录查看终端存档；人工 / Agent 输入作为独立事件流水保存，谁输入了什么可审计。
+- **历史与设备是分开的**：删一条历史记录不会忘记设备；删设备也不会删掉它的历史记录。
+
+### 设备管理
+
+设备是“可以连的东西”（COM 口身份或 SSH 端点），不是某一次会话。设备单独持久化，可从设备行直接重连；历史记录只记录发生过什么。两者互不牵连。
+
+### SSH
+
+- 持久 SSH 终端会话，人类用 xterm.js 看，AI 用 `@xterm/headless` 镜像同一份 PTY 字节。
+- 屏幕快照返回可见行、光标、尺寸、`altScreen`、标题，ANSI/OSC 已剥离；也可读共享的有界转录。
+- 输入仲裁：人一敲键盘就接管，Agent 的排队操作需重新获取；输入标记区分 human / agent，远端输出标记为 device。
+- 认证：托管密钥（首次一次性密码引导，后续可轮换 / 修复）、外部 identity file、Host 侧不提示密码；主机密钥 TOFU，可查看指纹变更。
+- 断线重连保留会话与缓冲区；SSH 只观察远端转录，**没有本地 shell / 本地 PTY / ConPTY 路径**。
+
+### 烧录（ESP32）
+
+- `serial_flash`：`probe` / `plan` / `flash` / `erase`，与人工同权、无审批提示。
+- 烧录期间同一个串口会话被挂起再恢复，esptool 输出实时回到面板，标记 `flash` 来源。
+- 烧录前 `plan` 给出固件路径、SHA-256、大小、端口、offset 与命令预览；`plan` 不需要 esptool，`probe` / `flash` / `erase` 需要。
+- 设备在烧录中消失走 `flash/device-lost`；间歇设备离线时 `flash` 立即返回 `device/offline`（除非给 `waitForDeviceMs`）。
+
+### Agent 接口
+
+Agent 侧工具（当前实现名，`pane_*` 是后续产品命名）：
+
+| 工具 | 动作 | 说明 |
 |---|---|---|
-| **Pane View** | 前端实时流：会话、终端、字节流在同一块玻璃上 | 侧边栏工作台：共享会话列表、单栏 / 并排 / 上下分栏终端、实时日志 |
-| **Pane Trace** | 复盘：一次会话的完整记录，可回放、可检索 | 历史会话、终端存档、人机输入事件流水 |
-| **parity-guard** | 放行规则引擎：每条 Agent 调用先过校验，再决定放行还是拦截 | 设计中；当前由 Host 侧的会话 / 项目作用域与工具参数校验承担 |
+| `serial_log` | `ports` `tail` `search` `wait` | 只读访问同一份串口缓冲 |
+| `serial_session` | `open` `close` `status` `list` `wait-online` `write` | 与人工共享同一个 Host 串口会话；`write` 以 `source:'agent'` 写入 |
+| `serial_flash` | `probe` `plan` `flash` `erase` | 无人审批、与人工同权；共用串口会话 |
+| `ssh_terminal` | `open` `list` `snapshot` `type` `keys` `write` `read` `wait` `exec` `interrupt` `archive` `close` | 持久 SSH 会话；`read` 默认读屏幕，`mode:"transcript"` 读转录 |
 
-「校验位」放在最需要校验的地方。parity-guard 不是事后审计，而是调用路径上的一道闸。
+Agent 不需要、也不能另开一个 COM 口或第二条 SSH 连接：所有操作都落在面板看到的同一个会话上。
 
-## Agent 接口
+### 后台脚本
 
-Agent 侧统一收口到 `pane_*` 工具族：
+`scripts/serial-cli.mjs` 通过 `127.0.0.1` 上带 token 的本地 JSON-RPC 代理执行操作，适合 Agent 的后台脚本，不产生聊天通知：
 
-| 工具 | 作用 |
-|---|---|
-| `pane_open` | 打开串口 / SSH 会话 |
-| `pane_exec` | 向会话写入（文本或 HEX）并等待结果 |
-| `pane_read` | 读实时流、屏幕快照或历史区间 |
-| `pane_halt` | 中断当前操作 |
-| `pane_policy` | 查询 / 设置放行规则 |
-
-每条调用的状态显式建模成 **pending → visible → committed / vetoed**。这个三态本身就是「人机同权」最硬的技术表达：人看得见它要做什么，能在它发生前拦下，也能在它发生后复盘每一条字节。
-
-> 当前代码里的 Agent 工具仍叫 `serial_log` / `serial_session` / `serial_flash` / `ssh_terminal`；`pane_*` 是产品命名，重命名在下一批改动中落地。
-
-## Status
-
-The serial workbench and the SSH shared-terminal path are implemented: plugin shell, port discovery, multiple concurrent serial sessions, native USB reconnect, error diagnostics, bounded buffering and controls, ESP-IDF parsing/filters, settings persistence, keyboard/accessibility polish, the read-only AI `serial_log` tool, AI `serial_session` connection parity, AI/human-equal `serial_flash`, serial TX with text/HEX + inline CLI input, intermittent-device presence handling, and SSH remote sessions shared between human and AI through the `ssh_terminal` tool.
-
-**Current version:** v0.4.0. Automated suite: **666/666 passing**.
-
-The internal package id remains `@local/dsh-serial-log` for link-install compatibility; it is not the product name.
-
-## Development
-
-Run the unit tests with:
-
-```powershell
-node --test --test-isolation=none "test/*.test.mjs"
+```text
+status  open  ssh-open  close  read  write  tail  flash
 ```
 
-Install the local bundle from DSH's Plugins page using **Add plugin**, or point `plugin_manager` at this directory.
+所有动作由插件 Host 进程执行，脚本不直接打开 COM 口。
 
-## AI and human use
+## 项目隔离
 
-The panel is the human-facing view; the `serial_log` Agent tool provides bounded read-only `ports`, `tail`, `search`, and `wait` access to the same serial buffer. `serial_session` lets AI open/close the same Host serial session as a human, and its `write` action sends text or hex bytes through an existing session with `source: 'agent'`; the panel auto-attaches to an AI-created session. `serial_flash` can probe/plan and directly flash or erase without approval, same as a human, while the Host suspends and resumes the same session so human and AI keep seeing the same live output. Hardware connection, flashing, and disconnect use the same service for both.
+一个 DSH 工作区就是一个项目。作用域设置为三档：
 
-SSH is a separate, explicitly remote-only terminal path: `ssh_terminal` lets AI open/list/snapshot/write/read/wait/interrupt/close a persistent SSH session, and the same session appears in the human panel rail/tabs. A headless `@xterm/headless` screen mirrors the exact PTY bytes behind the human xterm.js view: `snapshot` and `read` (default `mode:"screen"`) return bounded visible rows, cursor, dimensions, `altScreen`, and `title` with ANSI/OSC sequences stripped; `read` with `mode:"transcript"` returns the shared bounded line log. AI snapshots never open a second SSH connection. The transcript is remote output only; human and agent input is recorded as a separate event list that ships with the archive, so both sides can audit who typed what. The human panel supports key/agent authentication and an optional in-memory password (used only for that live session, never persisted); the AI `ssh_terminal` path remains key/agent only (the Host never prompts for a password). There is no local shell, local PTY, or ConPTY path.
-
-`serial_flash` execution needs `esptool` available to the DSH Host (`python -m esptool`); `plan` works without it. The flashing workflow never lets AI open a separate COM port; AI and human have the same flash/erase rights with no approval prompt. Production serial I/O runs in-process by default, so opening and reconnecting a port is fast enough to catch the device boot banner; a child-process transport remains available when native-module isolation is required (the worker batches USB packets into bounded base64 IPC messages).
-
-## Intermittent Serial Devices
-
-A sender that sleeps for minutes and lets native USB disappear is supported as an expected offline state instead of an error. Set `presencePolicy: "intermittent"` together with a stable identity (`stableId`); `strict` remains the default for receivers and always-online boards.
-
-| Option | Meaning |
+| 级别 | 能看到什么 |
 |---|---|
-| `presencePolicy` | `strict` (default) or `intermittent`. Intermittent requires a `stableId`. |
-| `stableId` | PnP id or serial number used to rediscover the device; the old COM path is only a hint. |
-| `absenceTimeoutMs` | `0` (default) waits forever; a positive value ends the wait with `device/timeout` while keeping the session history. |
-| `reconnectDelaysMs` | Discovery backoff, defaults to `[250,500,1000,2000,5000,10000]`. |
-| `waitForDeviceMs` | For open/flash only: `0` returns a pending session, a positive budget waits for discovery. |
+| `global` | 全部项目、全部会话 |
+| `project`（默认） | 调用方 DSH 会话的 `cwd` 对应的项目 |
+| `session` | 只看到调用方这个 DSH 会话创建的东西 |
 
-An intermittent session keeps its id, buffered lines, subscribers, and log filters while in `waiting-device`; `serial_log` `tail`/`search` keep reading the buffer, and `serial_session wait-online` waits for the next wake-up instead of repeatedly calling `open`. When the device reappears the session path is migrated (for example `COM18 → COM21`), a workflow event is written into the shared buffer, and the session reconnects. Multiple matching devices produce `ambiguous` rather than a guess. `serial_flash` returns `device/offline` immediately for an offline session (unless `waitForDeviceMs` is given) and `flash/device-lost` if the device disappears during a write.
+规则只有一处：Host 从调用方 DSH 会话推导项目键，`session/list` 把它实际筛选用的键回传；客户端只接收、不推导，所有本地消费者（卡片、历史、设备管理）走同一个可见性谓词。**“还不知道项目”时不显示，而不是落回默认项目或展示全部。**
 
-## Firmware Flashing
+同一套作用域覆盖会话、SSH 配置档案、终端存档、设备与历史。
 
-- `esptool` must be installed for the Python used by DSH; `serial_flash` reports `flash/esptool-missing` otherwise.
-- AI prepares `plan` with firmware path, SHA-256, size, port, offset, and command preview.
-- No approval prompt: `flash` / `erase` run directly under the same rights as the human.
-- During flashing, the same serial session is suspended and resumed; esptool output appears live in the panel with a `flash` source marker.
+## 间歇设备
 
-## Target Environment
+会休眠、会让原生 USB 消失的发送端，按“预期离线”处理而不是报错。`presencePolicy: "intermittent"` + `stableId`：
 
-- DSH Desktop `0.2.2-rc.5` or newer
-- Windows 10/11, x64
-- ESP32 devices connected through:
-  - a USB-UART bridge such as CP2102, CH340, or FTDI
-  - an ESP32 native USB Serial/JTAG or USB OTG CDC interface
+| 选项 | 含义 |
+|---|---|
+| `presencePolicy` | `strict`（默认）或 `intermittent`；间歇模式必须有 `stableId` |
+| `stableId` | PnP id 或序列号；旧的 COM 路径只是提示 |
+| `absenceTimeoutMs` | `0`（默认）永久等待；正数在超时后以 `device/timeout` 结束并保留历史 |
+| `reconnectDelaysMs` | 发现退避，默认 `[250,500,1000,2000,5000,10000]` |
+| `waitForDeviceMs` | 仅用于 open / flash：`0` 立即返回待设备会话，正数等待发现 |
 
-## Documents
+`waiting-device` 期间会话 id、缓冲、订阅者、过滤器都保留；设备回来时路径迁移（例如 `COM18 → COM21`），工作流事件写入共享缓冲。多个匹配设备报 `ambiguous`，不猜。
 
-- [Product Requirements Document](PRD.md)
-- [Implementation detail](docs/DETAIL.md)
-- [Hardware acceptance checklist](docs/HARDWARE-ACCEPTANCE.md)
-- [Agent SSH acceptance tests](docs/AGENT-SSH-ACCEPTANCE.md)
-- [Issue Index](issues/README.md)
+## 安装
 
-## Architecture
+**前置条件**
 
-- A DSH bundle with a Host half that owns serial-port and SSH terminal access.
-- A Client half that registers a workbench tab in the right sidebar and a header utility button in the conversation title bar; the left-sidebar "more" entry is not used.
-- Multiple concurrent serial sessions plus SSH remote-login sessions in one shared session list, tab strip, and single / side-by-side / stacked pane layout; cards show Agent/Human origin, collapse after connecting, and reuse past sessions from the history button beside **+**.
-- Devices (what you connect to) and session history (what happened) are separate stores: deleting a history record never forgets the device, and deleting a device never erases its session records.
-- Raw serial log capture, host timestamps, filters, ESP-IDF parsing, serial transmit from a one-row composer or inline CLI, and a shared SSH transcript.
-- SSH only: no local shell, local PTY, or ConPTY.
+- DSH Desktop `0.2.2-rc.5` 或更新（内置 Node 24）
+- Windows 10 / 11 x64（主要开发与验收环境）
+- ESP32 设备通过 USB-UART 桥（CP2102 / CH340 / FTDI）或原生 USB Serial/JTAG 连接
 
-## Next Step
+**安装到 DSH**
 
-Complete the [issue 0011](issues/0011-hardware-acceptance.md) hardware acceptance matrix (ESP32-S3 dual USB, C3, CP2102, CH340, FTDI, Windows 10/11, hot-plug, 1 MB/s soak) and release v0.4.0.
+这个 bundle 没有发布到 npm，需要从本仓库安装：
+
+1. 用 DSH 的「插件 → 添加插件」选择本仓库目录；
+2. 确认 `@local/dsh-serial-log` 已加入当前 profile 的 bundle 列表并启用；
+3. 重启 / 重载插件后，右侧栏出现 `dsh-pane` 标签，会话标题栏右侧出现入口按钮。
+
+命令行等价方式（`dsh plugin` 的其余参数直接交给 pnpm）：
+
+```powershell
+dsh plugin --profile desktop add link:C:\path\to\dsh-pane
+```
+
+> 安装标识仍是 `@local/dsh-serial-log`，这是为了已有 profile 的 link 安装能继续工作，不是产品名。
+
+## 配置与数据
+
+设置（`dsh.serial-log.settings.v1`，浏览器 localStorage）：
+
+| 键 | 默认 | 说明 |
+|---|---|---|
+| `defaultBaudRate` | `115200` | 新会话默认波特率 |
+| `maxLines` | `100000` | 每会话保留行数上限 |
+| `maxBytes` | `33554432` | 每会话保留字节上限（32 MiB） |
+| `autoReconnect` | `true` | 原生 USB 按 `stableId` 自动重连 |
+| `defaultRawMode` | `false` | 默认原始 / 解析视图 |
+| `showTimestamps` | `false` | 行时间戳 |
+| `showLevel` | `false` | 行级别标记 |
+| `scopeLevel` | `project` | `global` / `project` / `session` |
+| `sendMode` | `composer` | `composer` / `cli` |
+
+其它本地数据：会话历史 `dsh.serial-log.session-history.v1`、设备 `dsh.serial-log.devices.v1`、SSH 草稿 `dsh.serial-log.ssh-draft.v1`。Host 侧 SSH 档案、审计、主机密钥与终端存档位于 `~/.dsh/storages/io-workbench/ssh/`；SSH 私钥由 DSH credentials 管理，密码从不落盘。
+
+## 架构
+
+- **Host 半**（`host/`，Node ESM）拥有全部串口与 SSH 访问：端口目录、会话注册表、传输、SSH PTY、归档、RPC、Agent 工具、CLI 代理。
+- **Client 半**（`client-src/` → 构建进单文件 `client.js`）只做展示与交互：工作台面板、卡片、终端视图、历史浏览器、设置。
+- 六层分层（L0 纯函数核心 → L5 组合根 + Client），三条硬规则由 `test/architecture.test.mjs` 执行：`host/` 不得 import `client-src/`；`client-src/` 只能 import 共享内核白名单；L0 不得 import npm / Node 内置 / 适配器。
+- 两半共享的纯模块走“生成区”：`scripts/build-client.mjs` 把 `client-src/**` 内联进 `client.js` 的标记区；`scripts/sync-esp-log.mjs` 把 `host/esp-log.js` 内联并做哈希漂移检查。
+- 测试覆盖单元、Host RPC、Client 渲染、架构守卫、生成区漂移与字节级一致性。
+
+## 开发
+
+```powershell
+# 全部测试
+npm test
+
+# 改了 client-src 后重建 client.js（不要手改生成区）
+node scripts/build-client.mjs
+
+# 改了 host/esp-log.js 后同步两半并校验
+node scripts/sync-esp-log.mjs
+```
+
+调试正在运行的插件（需要 `%TEMP%\dsh-serial-log-cli.json` 里的地址与 token）：
+
+```powershell
+node scripts/serial-cli.mjs status --dsh-session <session-id>
+```
+
+## 兼容性与已知限制
+
+- 主要面向 Windows 10/11 x64；非 Windows 有基本分支处理但未做验收。
+- `@local/dsh-serial-log` 是内部包名；`pane_*` 工具重命名尚未落地，当前 Agent 工具名见上表。
+- `parity-guard`（规则化的放行 / 拦截引擎）仍是路线图项；当前由 Host 侧作用域与参数校验承担同等职责。
+- 硬件验收矩阵（ESP32-S3 双 USB、C3、CP2102、CH340、FTDI、Windows 10/11、热插拔、1 MB/s 长稳）尚未全部跑完，见 `docs/HARDWARE-ACCEPTANCE.md`。
+- 二进制录制与 panic 地址解码未启用。
+
+## 文档
+
+- [产品需求](PRD.md)
+- [架构](docs/ARCHITECTURE.md)
+- [实现细节](docs/DETAIL.md)
+- [硬件验收清单](docs/HARDWARE-ACCEPTANCE.md)
+- [Agent SSH 验收](docs/AGENT-SSH-ACCEPTANCE.md)
+- [间歇设备](docs/INTERMITTENT-DEVICE.md)
+- [Issue 索引](issues/README.md)
+
+## 状态
+
+**v0.4.0** · 自动化测试 **666/666 通过**。
+
+串口工作台与 SSH 共享终端路径均已实现：插件外壳、端口发现、多并发串口会话、原生 USB 重连、错误诊断、有界缓冲与控制、ESP-IDF 解析与过滤、设置持久化、键盘与无障碍、只读 `serial_log`、`serial_session` 人机同权、`serial_flash` 无人审批烧录、串口 TX（文本 / HEX + 内联 CLI）、间歇设备、项目级隔离，以及人机共享的 SSH 终端。

@@ -1,4 +1,4 @@
-# IO Workbench SSH Agent — Extended Acceptance Report (T9–T13)
+# dsh-pane SSH Agent — Extended Acceptance Report (T9–T13)
 
 - 执行日期：2026-12-05
 - 插件：`@local/dsh-serial-log` **0.4.0**

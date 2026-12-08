@@ -1,4 +1,4 @@
-# IO Workbench SSH Agent Acceptance Report
+# dsh-pane SSH Agent Acceptance Report
 
 - 执行日期：2026-12-05
 - 执行方式：仅 AI Agent，使用 `ssh_terminal` 工具；无人工 UI 点击、截图或手工输入

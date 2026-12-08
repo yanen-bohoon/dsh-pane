@@ -1,11 +1,11 @@
-# IO Workbench — 产品需求文档（PRD）
+# dsh-pane — 产品需求文档（PRD）
 
 - **Status:** implemented through v0.4.0（issue 0011 真实硬件验收待完成）
 - **Next:** [0014 — SSH 终端交互升级](issues/0014-ssh-terminal-interaction.md)（真实 PTY + xterm.js + AI 屏幕操作，ready-for-agent）
 - **SSH key lifecycle:** [0025 — SSH 配置档案与托管密钥生命周期](issues/0025-ssh-key-lifecycle.md)（全局 `dev-auto`，ready-for-agent）
 - **Target release:** v0.4.0（v0.1–v0.3 已交付）
 - **Platform:** DSH Desktop on Windows 10/11 x64
-- **Repository:** local Git repository `dsh-serial-log`
+- **Repository:** https://github.com/yanen-bohoon/dsh-pane
 - **Last updated:** 2026-12-05
 
 > **文档说明（2026-12-05）**：本 PRD 最初按 v0.1 立项编写，实现已推进到 v0.4.0。下方与左侧栏全局面板、单活动串口会话、旧版只读 AI 工具相关的文字保留为历史需求背景；当前产品形态与接口以 [README](README.md) 和 [DETAIL](docs/DETAIL.md) 为准。本文的「Solution」「Implementation Decisions」「Milestones」「Out of Scope」已按 v0.4 更新。
@@ -25,10 +25,10 @@
 
 ## Solution
 
-提供一个 DSH bundle 插件 **IO Workbench / IO 工作台**（内部包 id 保持 `@local/dsh-serial-log`）：
+提供一个 DSH bundle 插件 **dsh-pane / dsh-pane**（内部包 id 保持 `@local/dsh-serial-log`）：
 
 - **Host 半**运行在 DSH 的 Windows 本机进程中，直接枚举和打开 COM 口，负责串口读取、行组装、环形缓冲、自动重连、SSH 远程会话和状态管理。
-- **Client 半**在右侧栏注册 **IO 工作台** tab，并在会话标题栏右侧栏控件旁提供入口按钮；面板显示串口 + SSH 混合会话列表、连接控制、实时日志、过滤器和状态信息。
+- **Client 半**在右侧栏注册 **dsh-pane** tab，并在会话标题栏右侧栏控件旁提供入口按钮；面板显示串口 + SSH 混合会话列表、连接控制、实时日志、过滤器和状态信息。
 - 同一个工作台同时识别并支持：
   - USB-UART 桥设备，如 CP2102、CH340、FTDI；
   - ESP32 原生 USB Serial/JTAG；
@@ -42,8 +42,8 @@
 ## User Stories
 
 1. 作为 DSH 用户，我希望通过 Plugins 页面安装 Serial Log 插件，以便不用离开 DSH 就能获得串口日志能力。
-2. 作为 DSH 用户，我希望在右侧栏看到 IO 工作台入口，以便快速打开串口/SSH 工作台。
-3. 作为 DSH 用户，我希望 IO 工作台在右侧栏持续打开而不是临时弹窗，以便长时间观察日志。
+2. 作为 DSH 用户，我希望在右侧栏看到 dsh-pane入口，以便快速打开串口/SSH 工作台。
+3. 作为 DSH 用户，我希望 dsh-pane在右侧栏持续打开而不是临时弹窗，以便长时间观察日志。
 4. 作为嵌入式开发者，我希望看到当前 Windows 上所有可用的 COM 口，以便选择正确的设备。
 5. 作为嵌入式开发者，我希望每个端口显示设备名称、VID、PID 和序列号，以便区分多个同类开发板。
 6. 作为嵌入式开发者，我希望端口被标记为“原生 USB”或“UART 桥”，以便知道应该关注波特率还是直接连接。
@@ -101,7 +101,7 @@
 58. 作为 AI Agent，我希望生成包含固件路径、哈希、偏移和完整命令的烧录计划，以便在需要时审查。
 59. 作为 AI Agent，我希望直接执行 esptool 烧录，以便把编译、烧录和启动日志验证串起来。
 60. 作为用户，我希望 AI 与人类拥有相同的连接、烧录和擦除权限，不经过审批，以便 agent loop 全自动运行。
-61. 作为用户，我希望烧录前 Host 保持同一个逻辑串口会话并暂停物理读取、烧录期间把 esptool 输出写回同一日志缓冲区，以便我始终能在 IO 工作台面板观察烧录进度，不会因为 AI 占用 COM 口失去观察权。
+61. 作为用户，我希望烧录前 Host 保持同一个逻辑串口会话并暂停物理读取、烧录期间把 esptool 输出写回同一日志缓冲区，以便我始终能在 dsh-pane面板观察烧录进度，不会因为 AI 占用 COM 口失去观察权。
 62. 作为 AI Agent，我希望擦除 Flash 是独立 action，不会被 flash 隐式触发，以便操作语义清楚。
 63. 作为用户，我希望烧录失败、芯片不匹配、esptool 缺失和校验失败都有明确错误和可恢复建议，以便快速处理。
 64. 作为用户，我希望烧录结束后 Host 自动恢复原串口会话并继续抓取启动日志，以便看到烧录后的启动结果。
@@ -123,7 +123,7 @@
 - 插件分为 **Host 半**和 **Client 半**：
   - Host 半运行在 DSH 的 Windows 本机 Node/Electron 进程中，拥有串口访问权限。
   - Client 半是 React 界面，通过 DSH Slot 注册到界面。
-- 主入口采用 **右侧栏 IO 工作台 tab** + 会话标题栏入口按钮：
+- 主入口采用 **右侧栏 dsh-pane tab** + 会话标题栏入口按钮：
   - 在 `conversation.session.header.utilities` 注册紧凑按钮；
   - 在 `sidebarRightTabs` / `sidebar.right.pane.tab` 注册 tab 和面板；
   - 这样串口/SSH 是机器级资源，切换 DSH 会话不会改变工作台状态。
@@ -245,7 +245,7 @@ Host 半注册四个 Agent 工具，让模型和人类共用同一批 Session �
 - 工具输出必须是有界的：默认 100 行，最大 500 行；`serial_log` 结果带 `session`、端口、时间范围、`totalMatches`、`truncated`、`droppedLines`，明确标注截断。
 - 工具读取的是插件自己的环形缓冲，不把完整串口日志写进 Session log；工具结果只包含必要的片段，便于人类复核，也避免上下文膨胀。
 - 面板的人类 UI 提供“复制 AI 摘要/当前日志片段”入口，方便用户把同一份有界上下文交给 AI；AI 工具结果与面板使用相同的解析、过滤和丢弃统计语义。
-- 如果当前没有活动会话，`serial_log` 返回明确的“请先在 IO 工作台面板连接设备”提示，不自动打开端口。
+- 如果当前没有活动会话，`serial_log` 返回明确的“请先在 dsh-pane面板连接设备”提示，不自动打开端口。
 
 ### AI Firmware Flashing
 
@@ -299,7 +299,7 @@ UI 对每类错误显示不同提示，而不是统一显示“连接失败”�
 ### Milestones
 
 - **v0.1（已交付）**：插件壳、端口枚举与分类、单活动串口会话、USB-UART 桥与 ESP32 原生 USB、实时原始日志、主机时间戳、暂停/清空/保存、自动重连、错误诊断、有界缓冲、ESP-IDF 解析、设置持久化、明暗主题/中英文。
-- **v0.2（已交付）**：右侧栏 IO 工作台 tab、多并发串口会话、串口发送（text/HEX + CLI）、UI 重构；AI 工具 `serial_log`/`serial_session`/无审批 `serial_flash` 早期形态。
+- **v0.2（已交付）**：右侧栏 dsh-pane tab、多并发串口会话、串口发送（text/HEX + CLI）、UI 重构；AI 工具 `serial_log`/`serial_session`/无审批 `serial_flash` 早期形态。
 - **v0.3（已交付）**：SSH 共享终端（`ssh_terminal` + `serialLog/ssh/terminal/open`）。
 - **v0.4（当前）**：间歇在线设备（`presencePolicy`/`stableId`）、AI/human session 生命周期一致、worker 串口隔离与原生句柄释放。
 - **发布门禁**：完成 issue 0011 的串口硬件矩阵与 SSH 验收（Agent 工具链 + 人类 UI）后发布 v0.4.0。

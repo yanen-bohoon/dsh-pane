@@ -1,4 +1,4 @@
-# IO Workbench — Acceptance Checklist (Hardware + SSH)
+# dsh-pane — Acceptance Checklist (Hardware + SSH)
 
 - **Issue:** [0011 — 真实硬件验收与发布](../issues/0011-hardware-acceptance.md)
 - **Date:** 2026-12-04（started）；**Last updated:** 2026-12-06

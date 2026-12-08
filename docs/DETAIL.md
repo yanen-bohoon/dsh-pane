@@ -17,7 +17,7 @@ This release (v0.4.0) provides port discovery, multiple concurrent serial sessio
 - a refreshable list of COM ports with VID, PID, serial number, PNP device ID, stable identity, and native-USB/UART-bridge/unknown classification;
 - multiple concurrent serial sessions, each with independent logs, tabs, streams, and per-pane controls;
 - 5–8 data bits, none/even/odd parity, 1–2 stop bits, none/RTS-CTS flow control, and configurable DTR/RTS; default DTR/RTS stay low so ESP32 boards are not reset;
-- a one-row terminal-internal send composer with text/HEX, CRLF/LF/CR/none, UTF-8/ASCII, send history, and a CLI mode with an inline `❯` prompt;
+- a one-row terminal-internal send composer with text/HEX, CRLF/LF/CR/none, UTF-8/ASCII, and a CLI mode with an inline `❯` prompt;
 - Host-side serial transmit (`session/write`) with human/agent source labels and TX lines in the same shared buffer;
 - SSH remote login in the same session list/tabs/panes, backed by one persistent terminal session and a shared transcript;
 - AI/human-equal `ssh_terminal` Agent tool (`open|list|snapshot|write|read|wait|interrupt|close`) and `serialLog/ssh/terminal/open` for the human form;
@@ -95,7 +95,7 @@ dsh-pane 是一个 DSH bundle：它在右侧栏添加「dsh-pane」标签，把�
 - 可刷新的 COM 口列表，含 VID、PID、序列号、PNP 设备 ID、稳定身份及原生 USB/UART 桥/未知分类；
 - 多个并发串口会话，每个会话有独立日志、标签、数据流和 pane 操作条；
 - 5–8 数据位、无/偶/奇校验、1–2 停止位、无/RTS-CTS 流控，以及可配置 DTR/RTS；默认保持低电平，避免 ESP32 复位；
-- 终端内单行发送栏：文本/HEX、CRLF/LF/CR/无、UTF-8/ASCII、发送历史；另有内联 `❯` 命令行模式；
+- 终端内单行发送栏：文本/HEX、CRLF/LF/CR/无、UTF-8/ASCII；另有内联 `❯` 命令行模式；
 - Host 串口发送（`session/write`），TX 行带 human/agent 来源，写回同一共享缓冲区；会话创建时会从端口目录补全设备身份（`kind`、`chip`，例如 `native` / `ESP32 USB Serial/JTAG`），写入策略据此选择；
 - SSH 远程登录与串口共用同一会话列表、标签和分栏，由持久终端会话和共享转录支撑；
 - AI 与人类同权的 `ssh_terminal` 工具（open/list/snapshot/write/read/wait/interrupt/close）及人类表单使用的 `serialLog/ssh/terminal/open`；

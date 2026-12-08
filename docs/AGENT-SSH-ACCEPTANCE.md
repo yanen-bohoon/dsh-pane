@@ -1,4 +1,4 @@
-# IO 工作台 SSH Agent 验收测试
+# dsh-pane SSH Agent 验收测试
 
 版本：`0.4.0`
 性质：**只由 AI Agent 执行的验收脚本**。不包含人类点击 UI、截图或手工输入步骤。  
@@ -379,7 +379,7 @@ T8 cleanup        pass/fail
 ## 12. 报告模板
 
 ```text
-IO Workbench SSH Agent Acceptance Report
+dsh-pane SSH Agent Acceptance Report
 
 pluginVersion: 0.3.0
 dshVersion:

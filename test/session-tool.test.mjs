@@ -92,6 +92,30 @@ test('serial_session open/close/status use the shared service without a human ga
   assert.equal(empty.session, null);
 });
 
+test('serial_session open carries the caller workspace from the Agent Session', async () => {
+  const service = createFakeService();
+  const tool = createSerialSessionTool({ service });
+
+  const opened = await tool.execute({
+    action: 'open',
+    portPath: 'COM7',
+    baudRate: 115200,
+    kind: 'native',
+  }, {
+    agent: { session: { id: 'agent-session-1', header: { cwd: 'C:/work/a' } } },
+  });
+
+  assert.equal(opened.ok, true);
+  assert.deepEqual(service.calls[0], ['service.open', {
+    path: 'COM7',
+    baudRate: 115200,
+    kind: 'native',
+    origin: 'ai',
+    dshSessionId: 'agent-session-1',
+    projectKey: 'C:/work/a',
+  }]);
+});
+
 test('serial_session opens another port without closing the existing session', async () => {
   const sessions = new Map();
   const calls = [];

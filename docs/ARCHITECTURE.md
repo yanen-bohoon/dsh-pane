@@ -20,7 +20,7 @@ Host 半拥有设备能力，Client 半只能通过 RPC / WebSocket 观察和操
 | **L3 应用服务** | 会话集合、id 分配、烧录窗口、归档、profile 编排 | L0–L2 | `serial-service` `ssh-profile-service` |
 | **L4 驱动面** | 把能力暴露给外部调用者 | L0–L3 | `rpc` `stream` `ssh-terminal-stream` `xterm-assets` `serial-cli-bridge` `agent-tool` `session-tool` `flash-tool` `ssh-tool` |
 | **L5 组合根** | 唯一 `new` 所有东西的地方 | 全部 | `index.js` |
-| **C Client 半** | 状态层 + 界面，只通过 RPC / WebSocket 说话 | L0 的共享部分 | `client-src/**`、`client.js` |
+| **C Client 半** | 状态层 + 界面，只通过 RPC / WebSocket 说话 | L0 的共享部分 | `client-src/lib/`（纯函数与常量）、`client-src/model/`（状态）、`client-src/ui/`（呈现）、`client.js`（外壳） |
 
 L0 大约 2,600 行，是**稳定核心**：它不含任何"怎么连设备"的知识，只含"日志长什么样、错误长什么样、终端屏幕怎么算"。换掉 `serialport` 或 `ssh2` 时 L0 一行都不用改。13 个模块里有 12 个**零 import**；`terminal-wait` 只 import `terminal-text`。
 
@@ -79,6 +79,12 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 | **生成区** | 只需逻辑一致，可以被剥 `import`、剥 `export`、重缩进 | `scripts/build-client.mjs` 的 `REGIONS` 登记 + seam guard | `client-src/**` 全部；`host/terminal-keys.js` |
 
 选哪条：**有漂移哈希测试用逐字块，否则用生成区。** 新增生成区必须同时改 `REGIONS` 和本文的清单。
+
+### 加载器边界
+
+`client-src/lib/ui-runtime.js` 是唯一调用 DSH loader 的 `require` 去拿 React 的模块，因此它不能被当作普通 ES 模块导入——`test/client-src-isolation.test.mjs` 把它列为显式豁免，其余每个 `client-src` 模块都必须能独立 `import`。
+
+推论：需要 `h` 或 `KIND_LABEL_KEY` 的界面模块**不要** import `ui-runtime`（那会传染不可导入性），把它们当工厂作用域里的自由变量用，并在模块头注释里写明。
 
 ## 扩展点
 
@@ -162,7 +168,7 @@ Host 和 Client 需要共用同一份逻辑时，只能选这两条之一，**�
 
 | # | 偏离 | 影响 |
 |---|---|---|
-| 1 | `client.js` 手写半约 6,700 行，没有文件边界：i18n、错误表、RPC 接线、全部 React 组件在同一个文件里 | 状态层有边界（`client-src/`），**界面层没有**。这是当前最大的腐化风险 |
+| 1 | `client.js` 手写半仍有约 3,400 行：终端视图、各种 sheet、卡片、rail/tabs、`SerialLogPanel` 与插件注册还在同一个文件里 | i18n、样式表、错误文案、文本工具、图标、日志行渲染已移入 `client-src/`；**剩余部分按 `ui/terminal-view`、`ui/sheets`、`ui/cards`、`ui/panel` 继续切**。这仍是最大的腐化风险 |
 | 2 | `serial-service.js` 是枢纽不是边界：会话集合、id 分配、meta、presence 计时、行 tap、归档、烧录窗口、终端输入都在一个类里 | 新增会话类型必须横切修改，见上文 |
 | 3 | 两条跨半共享通道并存 | 新人容易选错，需要本文第 3 节 |
 | 4 | `serial-log-model.js` 约 3,900 行，六个领域一个文件 | 已抽出 `card-layout-state` / `ssh-profile-model` / `history-browser-model`，剩余部分需要先定所有权再拆 |

@@ -12,6 +12,34 @@ const clientPath = path.join(root, 'client.js');
  */
 export const CLIENT_REGIONS = Object.freeze([
   Object.freeze({
+    id: 'lib/i18n',
+    file: 'client-src/lib/i18n.js',
+  }),
+  Object.freeze({
+    id: 'lib/ui-runtime',
+    file: 'client-src/lib/ui-runtime.js',
+  }),
+  Object.freeze({
+    id: 'lib/panel-css',
+    file: 'client-src/lib/panel-css.js',
+  }),
+  Object.freeze({
+    id: 'lib/error-copy',
+    file: 'client-src/lib/error-copy.js',
+  }),
+  Object.freeze({
+    id: 'lib/text',
+    file: 'client-src/lib/text.js',
+  }),
+  Object.freeze({
+    id: 'ui/glyphs',
+    file: 'client-src/ui/glyphs.js',
+  }),
+  Object.freeze({
+    id: 'ui/log-view',
+    file: 'client-src/ui/log-view.js',
+  }),
+  Object.freeze({
     id: 'lib/settings-constants',
     file: 'client-src/lib/settings-constants.js',
   }),

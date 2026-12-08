@@ -21,7 +21,21 @@ function modulesIn(directory) {
     .map(file => `${directory}/${file}`);
 }
 
-const MODULES = [...modulesIn('lib'), ...modulesIn('model')];
+/**
+ * `lib/ui-runtime.js` is the loader boundary. It is the one module that calls
+ * the DSH loader's `require` to obtain React, so it cannot be imported as a
+ * plain ES module. Everything else must still load on its own.
+ */
+const LOADER_BOUNDARY = new Set(['lib/ui-runtime.js']);
+
+const ALL_MODULES = [...modulesIn('lib'), ...modulesIn('model'), ...modulesIn('ui')];
+const MODULES = ALL_MODULES.filter(relative => !LOADER_BOUNDARY.has(relative));
+
+test('client-src: the loader boundary is a real module', () => {
+  for (const relative of LOADER_BOUNDARY) {
+    assert.ok(ALL_MODULES.includes(relative), `stale LOADER_BOUNDARY entry: ${relative}`);
+  }
+});
 
 test('client-src: every module imports on its own', async () => {
   assert.ok(MODULES.length > 0, 'no client-src modules found');

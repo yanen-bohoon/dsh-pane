@@ -286,28 +286,32 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-rail-splitter { flex: 0 0 6px; cursor: ns-resize; background: var(--dsl-line); opacity: .55; }
 .dsl-rail-splitter:hover { opacity: 1; }
 .dsl-rail-subtitle { font: var(--dsw-font-xs-strong-13, 500 13px/20px var(--dsl-font-heading)); color: var(--dsl-heading-muted); padding: 0 2px 4px; }
-.dsl-reusable-list { display: flex; flex-direction: column; gap: 2px; }
+.dsl-reusable-list { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 4px; }
 .dsl-reusable-item {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 8px;
   min-width: 0;
-  border: 0;
-  border-radius: var(--dsl-radius-sm);
-  padding: 4px 3px;
-  background: transparent;
+  min-height: 44px;
+  padding: 0 10px;
+  border: var(--dsl-hairline) solid var(--dsl-border-strong);
+  border-radius: var(--dsl-radius-md);
+  background: var(--dsl-surface);
+  overflow: hidden;
   color: var(--dsl-text);
   text-align: left;
-  cursor: pointer;
 }
-.dsl-reusable-item:hover { background: var(--dsl-hover); }
-.dsl-reusable-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; flex: 1; border: 0; padding: 0; background: transparent; color: var(--dsl-text); text-align: left; cursor: pointer; }
+.dsl-reusable-item[data-dsl-reusable-connected="true"] {
+  border-color: color-mix(in srgb, var(--dsl-primary) 32%, var(--dsl-border-strong));
+  background: var(--dsl-surface-muted);
+}
+.dsl-reusable-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; flex: 1; border: 0; padding: 0; background: transparent; color: var(--dsl-text); text-align: left; }
 .dsl-reusable-main b,
 .dsl-reusable-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsl-reusable-main b { font: var(--dsl-font-item-mono); color: var(--dsl-heading); }
-.dsl-reusable-main span { color: var(--dsl-muted); font-size: 10px; }
-.dsl-reusable-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
-.dsl-reusable-actions .dsl-btn { padding: 2px 8px; font-size: 10px; line-height: 1.5; }
+.dsl-reusable-main span { color: var(--dsl-muted); font-size: 12px; }
+.dsl-reusable-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+.dsl-reusable-actions .dsl-btn { flex: none; }
 .dsl-history-empty { color: var(--dsl-muted); font-size: 11px; padding: 8px 6px; }
 .dsl-history-list { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 4px; }
 .dsl-history-item {

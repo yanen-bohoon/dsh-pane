@@ -55,6 +55,7 @@ function renderRail(t, snapshot, portSnapshot, logModel) {
       'data-dsl-device-key': entry.key,
       'data-dsl-reusable-connected': busy ? 'true' : undefined,
     },
+      h('span', { className: busy ? 'dsl-dot' : 'dsl-dot dsl-dot-gray' }),
       h('div', { className: 'dsl-reusable-main' },
         h('b', null, deviceTitle),
         h('span', null, entry.transport === 'ssh'
@@ -64,7 +65,7 @@ function renderRail(t, snapshot, portSnapshot, logModel) {
       h('div', { className: 'dsl-reusable-actions' },
         h('button', {
           type: 'button',
-          className: 'dsl-btn',
+          className: 'dsl-btn dsl-small',
           'data-dsl-action': 'reusable-connect',
           disabled: busy,
           'aria-disabled': busy ? 'true' : undefined,
@@ -74,7 +75,7 @@ function renderRail(t, snapshot, portSnapshot, logModel) {
         }, busy ? t('stateConnected') : t('connectDevice')),
         h('button', {
           type: 'button',
-          className: 'dsl-btn',
+          className: 'dsl-btn dsl-small',
           'data-dsl-action': 'reusable-delete',
           onClick: () => { void logModel.deleteDeviceRecord(entry.key); },
         }, t('deleteShort')),

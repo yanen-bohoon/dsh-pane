@@ -8952,8 +8952,11 @@ window.__ModuleLoader__.load({
     .dsl-guard-link { border: 0; padding: 0; background: transparent; color: var(--dsl-text); font: inherit; cursor: pointer; }
     .dsl-guard-link:hover { color: var(--dsl-primary); }
     .dsl-guard-scrim { z-index: 60; }
-    .dsl-guard-sheet { width: min(560px, 100%); max-height: min(640px, calc(100vh - 80px)); overflow: auto; }
+    .dsl-guard-sheet { display: flex; flex-direction: column; width: min(560px, 100%); max-height: min(640px, calc(100vh - 80px)); overflow: hidden; }
+    .dsl-guard-sheet .dsl-sheet-head { flex: 0 0 auto; }
+    .dsl-guard-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding-right: 2px; }
     .dsl-guard-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .dsl-guard-table thead th { position: sticky; top: 0; z-index: 1; background: var(--dsl-surface-muted); }
     .dsl-guard-table th { text-align: left; color: var(--dsl-muted); font-weight: 500; padding: 6px 8px; border-bottom: var(--dsl-hairline) solid var(--dsl-line); }
     .dsl-guard-table td { padding: 7px 8px; border-bottom: var(--dsl-hairline) solid var(--dsl-line); vertical-align: top; }
     .dsl-guard-table tr:last-child td { border-bottom: 0; }
@@ -12839,7 +12842,7 @@ window.__ModuleLoader__.load({
             }, h(CloseGlyph, { size: 13 })),
           ),
           cls === 'custom'
-            ? h('div', { className: 'dsl-guard-custom' },
+            ? h('div', { className: 'dsl-guard-body' },
               custom.length === 0
                 ? h('p', { className: 'dsl-guard-empty' }, t('guardCustomEmpty'))
                 : h('div', { className: 'dsl-guard-custom-list' },
@@ -12868,20 +12871,22 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'dsl-btn dsl-small', onClick: addCustom }, t('guardCustomAdd')),
               ),
             )
-            : h('table', { className: 'dsl-guard-table' },
-              h('thead', null,
-                h('tr', null,
-                  h('th', null, t('guardRuleTitle')),
-                  h('th', null, t('guardRuleUsage')),
-                  h('th', { className: 'dsl-guard-count' }, t('guardRuleCount')),
+            : h('div', { className: 'dsl-guard-body' },
+              h('table', { className: 'dsl-guard-table' },
+                h('thead', null,
+                  h('tr', null,
+                    h('th', null, t('guardRuleTitle')),
+                    h('th', null, t('guardRuleUsage')),
+                    h('th', { className: 'dsl-guard-count' }, t('guardRuleCount')),
+                  ),
                 ),
-              ),
-              h('tbody', null,
-                rules.map((rule) => h('tr', { key: rule.id },
-                  h('td', null, h('code', { className: 'dsl-guard-rule' }, rule.title)),
-                  h('td', null, rule.usage),
-                  h('td', { className: 'dsl-guard-count' }, String(counts[rule.id] ?? 0)),
-                )),
+                h('tbody', null,
+                  rules.map((rule) => h('tr', { key: rule.id },
+                    h('td', null, h('code', { className: 'dsl-guard-rule' }, rule.title)),
+                    h('td', null, rule.usage),
+                    h('td', { className: 'dsl-guard-count' }, String(counts[rule.id] ?? 0)),
+                  )),
+                ),
               ),
             ),
         ),

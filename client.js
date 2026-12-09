@@ -430,6 +430,7 @@ window.__ModuleLoader__.load({
       sshTerminalInputWaiting: 'AI 等待中 · {count}',
       sshTerminalEventsTitle: '输入记录',
       sshTerminalInputEventAgent: 'AI',
+      sshTerminalBlocked: '已拦截',
       sshTerminalInputEventHuman: '人工',
       sshTerminalAiLegend: '紫色 = AI 输入',
       sshTerminalHumanLegend: '橙色 = 人工输入',
@@ -849,6 +850,7 @@ window.__ModuleLoader__.load({
       sshTerminalInputWaiting: 'AI waiting · {count}',
       sshTerminalEventsTitle: 'Input log',
       sshTerminalInputEventAgent: 'AI',
+      sshTerminalBlocked: 'Blocked',
       sshTerminalInputEventHuman: 'Human',
       sshTerminalAiLegend: 'Purple = AI input',
       sshTerminalHumanLegend: 'Amber = human input',
@@ -10051,6 +10053,19 @@ window.__ModuleLoader__.load({
       flex-direction: column;
       min-width: 0;
     }
+    .dsl-ssh-terminal-blocked {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 28px;
+      padding: 3px 8px;
+      border-bottom: var(--dsl-hairline) solid color-mix(in srgb, var(--dsl-danger) 28%, transparent);
+      background: var(--dsl-danger-soft);
+      color: var(--dsl-danger);
+      font-size: 12px;
+    }
+    .dsl-ssh-terminal-blocked b { flex: none; font-weight: 500; }
+    .dsl-ssh-terminal-blocked span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .dsl-ssh-terminal-bar {
       display: flex;
       align-items: center;
@@ -11329,7 +11344,7 @@ window.__ModuleLoader__.load({
      * Terminal-local toolbar/search row. It lives outside the xterm host so it
      * never covers terminal rows or the pane action bar.
      */
-    function SshTerminalControls({ t, viewport = null, input = null, events = [], origin = 'unknown', onArchive = null }) {
+    function SshTerminalControls({ t, viewport = null, input = null, events = [], blocked = [], origin = 'unknown', onArchive = null }) {
       const store = viewport !== null && typeof viewport.subscribe === 'function'
         ? viewport
         : EMPTY_TERMINAL_VIEW_STORE;
@@ -11360,6 +11375,7 @@ window.__ModuleLoader__.load({
       // the amber terminal highlight and the input-owner status instead.
       const visibleEvents = events.filter(event => event !== null && event.actor === 'agent');
       const latestEvent = visibleEvents.length > 0 ? visibleEvents[visibleEvents.length - 1] : null;
+      const latestBlocked = Array.isArray(blocked) && blocked.length > 0 ? blocked[blocked.length - 1] : null;
       const bindSearch = (element) => {
         viewport?.setSearchInput?.(element);
       };
@@ -11378,6 +11394,16 @@ window.__ModuleLoader__.load({
         className: 'dsl-ssh-terminal-controls',
         'data-dsl-terminal-controls': 'true',
       },
+        latestBlocked === null
+          ? null
+          : h('div', {
+            className: 'dsl-ssh-terminal-blocked',
+            role: 'status',
+            'data-dsl-terminal-blocked': 'true',
+          },
+            h('b', null, t('sshTerminalBlocked')),
+            h('span', null, `${latestBlocked.text ?? ''}${latestBlocked.rule?.title === undefined ? '' : ` — ${latestBlocked.rule.title}`}`),
+          ),
         latestEvent === null
           ? null
           : h('div', {
@@ -11520,6 +11546,7 @@ window.__ModuleLoader__.load({
           exitCode: null,
           input: normalizeTerminalInputState(input),
           inputEvents: Object.freeze([]),
+          blocked: Object.freeze([]),
           stats: null,
         });
       }
@@ -11689,6 +11716,9 @@ window.__ModuleLoader__.load({
               rows: Number.isInteger(frame.rows) ? frame.rows : this.#snapshot.rows,
               title: typeof session.title === 'string' ? session.title : this.#snapshot.title,
               input: normalizeTerminalInputState(session.input) ?? this.#snapshot.input,
+              blocked: Array.isArray(frame.blocked)
+                ? Object.freeze(frame.blocked.filter((notice) => notice !== null && typeof notice === 'object').slice(-20))
+                : this.#snapshot.blocked,
               stats: normalizeTerminalStats(frame.stats) ?? normalizeTerminalStats(session.stats) ?? this.#snapshot.stats,
             });
             // A Host with an idle screen can fold the snapshot into `ready`;
@@ -11720,7 +11750,10 @@ window.__ModuleLoader__.load({
                 // Attribution is a visual aid; never break the stream.
               }
               const events = [...(this.#snapshot.inputEvents ?? []), event].slice(-8);
-              this.#update({ inputEvents: Object.freeze(events) });
+              const blocked = event.kind === 'blocked'
+                ? Object.freeze([...(this.#snapshot.blocked ?? []), { text: event.text, rule: null, at: event.at }].slice(-20))
+                : this.#snapshot.blocked;
+              this.#update({ inputEvents: Object.freeze(events), blocked });
             }
             return;
           }
@@ -12228,6 +12261,7 @@ window.__ModuleLoader__.load({
           viewport,
           input: snapshot.input,
           events: snapshot.inputEvents,
+          blocked: snapshot.blocked,
           origin: session.origin,
           onArchive: () => logModel.archiveActiveSession(),
         }),
@@ -12666,6 +12700,7 @@ window.__ModuleLoader__.load({
             }, h(CloseGlyph, { size: 13 })),
           ),
           h('div', { className: 'dsl-sheet-body' },
+            renderGuardSection(t, snapshot, logModel),
             h('div', { className: 'dsl-field' },
               h('label', { htmlFor: 'dsl-settings-lines' }, t('settingsMaxLines')),
               h('input', {
@@ -12742,7 +12777,6 @@ window.__ModuleLoader__.load({
                 onChange: event => update({ showLevel: event.target.checked }),
               }),
             ),
-            renderGuardSection(t, snapshot, logModel),
             loadErrors.length === 0 ? null : h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, t('settingsLoadWarning', { count: loadErrors.length })),
             status.type === 'error'
               ? h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, `${t('settingsSaveFailed')} ${status.message ?? ''}`)

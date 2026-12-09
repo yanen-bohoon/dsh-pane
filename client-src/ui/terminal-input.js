@@ -44,7 +44,7 @@ function terminalInputEventLabel(t, event) {
  * Terminal-local toolbar/search row. It lives outside the xterm host so it
  * never covers terminal rows or the pane action bar.
  */
-export function SshTerminalControls({ t, viewport = null, input = null, events = [], origin = 'unknown', onArchive = null }) {
+export function SshTerminalControls({ t, viewport = null, input = null, events = [], blocked = [], origin = 'unknown', onArchive = null }) {
   const store = viewport !== null && typeof viewport.subscribe === 'function'
     ? viewport
     : EMPTY_TERMINAL_VIEW_STORE;
@@ -75,6 +75,7 @@ export function SshTerminalControls({ t, viewport = null, input = null, events =
   // the amber terminal highlight and the input-owner status instead.
   const visibleEvents = events.filter(event => event !== null && event.actor === 'agent');
   const latestEvent = visibleEvents.length > 0 ? visibleEvents[visibleEvents.length - 1] : null;
+  const latestBlocked = Array.isArray(blocked) && blocked.length > 0 ? blocked[blocked.length - 1] : null;
   const bindSearch = (element) => {
     viewport?.setSearchInput?.(element);
   };
@@ -93,6 +94,16 @@ export function SshTerminalControls({ t, viewport = null, input = null, events =
     className: 'dsl-ssh-terminal-controls',
     'data-dsl-terminal-controls': 'true',
   },
+    latestBlocked === null
+      ? null
+      : h('div', {
+        className: 'dsl-ssh-terminal-blocked',
+        role: 'status',
+        'data-dsl-terminal-blocked': 'true',
+      },
+        h('b', null, t('sshTerminalBlocked')),
+        h('span', null, `${latestBlocked.text ?? ''}${latestBlocked.rule?.title === undefined ? '' : ` — ${latestBlocked.rule.title}`}`),
+      ),
     latestEvent === null
       ? null
       : h('div', {

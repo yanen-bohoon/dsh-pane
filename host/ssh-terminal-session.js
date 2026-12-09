@@ -196,6 +196,7 @@ export class SshTerminalSession {
   #humanInputBuffer = '';
   #agentCommandLine = '';
   #commandGuard = null;
+  #blockedNotices = [];
   #inputEvents = [];
   #droppedLiveBytes = 0;
   #droppedLiveFrames = 0;
@@ -440,6 +441,15 @@ export class SshTerminalSession {
     return this.#inputEvents.slice(-max).map(event => ({ ...event }));
   }
 
+  /** Recent blocked commands, replayed to late-attached terminal viewers. */
+  getBlockedNotices() {
+    return this.#blockedNotices.map(notice => ({
+      text: notice.text,
+      rule: { ...notice.rule },
+      at: notice.at,
+    }));
+  }
+
   /**
    * Record raw output that a slow client could not receive. This is a
    * per-session counter: one slow viewer never affects another session's
@@ -616,6 +626,7 @@ export class SshTerminalSession {
       // Bounded-memory evidence for reconnecting clients: replay limits,
       // cumulative replay drops and live drops caused by slow WS consumers.
       stats: this.getStats(),
+      blocked: this.getBlockedNotices(),
     };
     this.#outputListeners.add(deliver);
     deliver(ready);
@@ -1357,6 +1368,12 @@ export class SshTerminalSession {
   #recordBlockedInput(command, rule) {
     const at = this.#now();
     const text = `[blocked] ${boundAgentEventText(command)} — ${rule.title}`;
+    this.#blockedNotices.push({
+      text: boundAgentEventText(command),
+      rule: { id: rule.id, class: rule.class, title: rule.title, usage: rule.usage },
+      at,
+    });
+    if (this.#blockedNotices.length > 20) this.#blockedNotices.splice(0, this.#blockedNotices.length - 20);
     this.#appendTranscript([{
       text,
       hostTime: at,

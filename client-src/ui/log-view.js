@@ -496,6 +496,19 @@ export const SSH_TERMINAL_CSS = `
   flex-direction: column;
   min-width: 0;
 }
+.dsl-ssh-terminal-blocked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 3px 8px;
+  border-bottom: var(--dsl-hairline) solid color-mix(in srgb, var(--dsl-danger) 28%, transparent);
+  background: var(--dsl-danger-soft);
+  color: var(--dsl-danger);
+  font-size: 12px;
+}
+.dsl-ssh-terminal-blocked b { flex: none; font-weight: 500; }
+.dsl-ssh-terminal-blocked span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsl-ssh-terminal-bar {
   display: flex;
   align-items: center;

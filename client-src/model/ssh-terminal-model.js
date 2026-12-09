@@ -69,6 +69,7 @@ export class SshTerminalModel {
       exitCode: null,
       input: normalizeTerminalInputState(input),
       inputEvents: Object.freeze([]),
+      blocked: Object.freeze([]),
       stats: null,
     });
   }
@@ -238,6 +239,9 @@ export class SshTerminalModel {
           rows: Number.isInteger(frame.rows) ? frame.rows : this.#snapshot.rows,
           title: typeof session.title === 'string' ? session.title : this.#snapshot.title,
           input: normalizeTerminalInputState(session.input) ?? this.#snapshot.input,
+          blocked: Array.isArray(frame.blocked)
+            ? Object.freeze(frame.blocked.filter((notice) => notice !== null && typeof notice === 'object').slice(-20))
+            : this.#snapshot.blocked,
           stats: normalizeTerminalStats(frame.stats) ?? normalizeTerminalStats(session.stats) ?? this.#snapshot.stats,
         });
         // A Host with an idle screen can fold the snapshot into `ready`;
@@ -269,7 +273,10 @@ export class SshTerminalModel {
             // Attribution is a visual aid; never break the stream.
           }
           const events = [...(this.#snapshot.inputEvents ?? []), event].slice(-8);
-          this.#update({ inputEvents: Object.freeze(events) });
+          const blocked = event.kind === 'blocked'
+            ? Object.freeze([...(this.#snapshot.blocked ?? []), { text: event.text, rule: null, at: event.at }].slice(-20))
+            : this.#snapshot.blocked;
+          this.#update({ inputEvents: Object.freeze(events), blocked });
         }
         return;
       }

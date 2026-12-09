@@ -259,6 +259,7 @@ function SshTerminalView({ t, session, logModel, loadXterm = defaultLoadXterm })
       viewport,
       input: snapshot.input,
       events: snapshot.inputEvents,
+      blocked: snapshot.blocked,
       origin: session.origin,
       onArchive: () => logModel.archiveActiveSession(),
     }),

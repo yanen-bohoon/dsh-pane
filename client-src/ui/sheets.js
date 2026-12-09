@@ -41,6 +41,7 @@ export function renderSettingsSheet(t, snapshot, logModel) {
         }, h(CloseGlyph, { size: 13 })),
       ),
       h('div', { className: 'dsl-sheet-body' },
+        renderGuardSection(t, snapshot, logModel),
         h('div', { className: 'dsl-field' },
           h('label', { htmlFor: 'dsl-settings-lines' }, t('settingsMaxLines')),
           h('input', {
@@ -117,7 +118,6 @@ export function renderSettingsSheet(t, snapshot, logModel) {
             onChange: event => update({ showLevel: event.target.checked }),
           }),
         ),
-        renderGuardSection(t, snapshot, logModel),
         loadErrors.length === 0 ? null : h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, t('settingsLoadWarning', { count: loadErrors.length })),
         status.type === 'error'
           ? h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, `${t('settingsSaveFailed')} ${status.message ?? ''}`)

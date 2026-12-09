@@ -257,6 +257,10 @@ test('SerialLogModel: switching sessions re-lists and restores the original proj
   assert.deepEqual(model.getSnapshot().sessions.map((session) => session.id), ['ssh-a']);
 
   model.setDshSessionId('session-b');
+  // The switch itself is synchronous: the scoped lists clear before the Host
+  // answers, so the panel can repaint without rebuilding every session view.
+  assert.deepEqual(model.getSnapshot().reusableDevices, []);
+  assert.deepEqual(model.getSnapshot().history, []);
   await new Promise((resolve) => { setTimeout(resolve, 0); });
   assert.deepEqual(model.getSnapshot().sessions, []);
   assert.deepEqual(model.getSnapshot().reusableDevices, []);

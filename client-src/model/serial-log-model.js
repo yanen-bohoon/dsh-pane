@@ -361,15 +361,34 @@ export class SerialLogModel {
     // back to it whenever it cannot resolve the new session, and every local
     // consumer would keep showing the previous project until the answer lands.
     this.#projectKey = null;
-    this.#sshProfileModel.setProjectKey(null);
-    // The Host derives the project from this id, so a new caller means a new
-    // scope: without re-listing, the previous project's sessions stay gone when
-    // the user switches back and nothing brings them in.
+    // Do not rebuild every session view here. The main view has just switched,
+    // so this publish only drops the previous project's scoped lists; the new
+    // scope's list is fetched after the switch has painted.
     this.#listController?.abort();
     this.#listController = null;
     this.#listRequest = null;
-    void this.refreshSessions();
-    this.#publish();
+    this.#publishLight({
+      projectKey: null,
+      reusableDevices: EMPTY_LINES,
+      history: EMPTY_LINES,
+      archivedHistory: EMPTY_LINES,
+      recentHistory: EMPTY_LINES,
+      historyBrowser: Object.freeze({
+        ...(this.#snapshot.historyBrowser ?? {}),
+        entries: EMPTY_LINES,
+        selectedKey: null,
+        archive: null,
+        loading: true,
+      }),
+    });
+    // A macrotask, not a microtask: the conversation switch paints first, then
+    // the Host round-trip and the full snapshot rebuild run. The SSH profile
+    // scope follows the adopted key inside refreshSessions, so it is not reset
+    // to null here.
+    setTimeout(() => {
+      if (this.#disposed || this.#dshSessionId !== next) return;
+      void this.refreshSessions();
+    }, 0);
   };
 
   /**
@@ -3997,6 +4016,24 @@ toggleSession = (cardId) => {
       maxLines: this.#settings.maxLines ?? SETTINGS_DEFAULTS.maxLines,
       maxBytes: this.#settings.maxBytes ?? SETTINGS_DEFAULTS.maxBytes,
     };
+  }
+
+  /**
+   * Publish a snapshot patch without rebuilding every session view. Used when
+   * the caller switches conversations: the panel repaints immediately with the
+   * previous project's lists hidden, while the new scope's list is fetched in a
+   * later task.
+   */
+  #publishLight(patch) {
+    if (this.#disposed) return;
+    this.#snapshot = Object.freeze({ ...this.#snapshot, ...patch });
+    for (const listener of [...this.#listeners]) {
+      try {
+        listener();
+      } catch {
+        // A bad subscriber must not break the next frame.
+      }
+    }
   }
 
   #publish() {

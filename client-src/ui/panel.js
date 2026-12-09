@@ -434,7 +434,17 @@ function SerialLogPanel(props) {
       ? props.dshSessionId
       : null);
   useEffectSafe(() => {
-    logModel.setDshSessionId(activeSessionId);
+    // Let the conversation switch paint before the workbench re-scopes itself.
+    // Doing this in the effect body made the panel's list refresh compete with
+    // the switch; a macrotask keeps the switch responsive.
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (!cancelled) logModel.setDshSessionId(activeSessionId);
+    }, 0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, [activeSessionId]);
   const useSync = typeof React.useSyncExternalStore === 'function'
     ? React.useSyncExternalStore

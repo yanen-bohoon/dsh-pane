@@ -65,6 +65,16 @@ export const SERIAL_LOG_ROUTES = Object.freeze([
     endpoint: 'ssh/terminal/archive-now',
   }),
   Object.freeze({
+    path: '/api/serialLog/ssh/guard/get',
+    method: 'serialLog/ssh/guard/get',
+    endpoint: 'ssh/guard/get',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/ssh/guard/set',
+    method: 'serialLog/ssh/guard/set',
+    endpoint: 'ssh/guard/set',
+  }),
+  Object.freeze({
     path: '/api/serialLog/ssh/profiles/list',
     method: 'serialLog/ssh/profiles/list',
     endpoint: 'ssh/profiles/list',
@@ -650,7 +660,40 @@ function validateWritePayload(payload) {
  * }} options
  * @returns {(endpoint: string, payload: unknown, signal: AbortSignal | undefined, peer: unknown) => Promise<object>}
  */
-export function createSerialLogRpcHandler({ catalog, service, sshProfileService = null, resolveCallerScope = null } = {}) {
+function validateGuardPatchPayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, code: SSH_VALIDATION_FAILED, message: 'ssh/guard/set payload must be an object' };
+  }
+  const patch = {};
+  if (payload.enabled !== undefined) {
+    if (payload.enabled === null || typeof payload.enabled !== 'object' || Array.isArray(payload.enabled)) {
+      return { ok: false, code: SSH_VALIDATION_FAILED, message: 'ssh/guard/set enabled must be an object' };
+    }
+    const enabled = {};
+    for (const cls of ['A', 'B', 'C', 'custom']) {
+      if (payload.enabled[cls] === undefined) continue;
+      if (typeof payload.enabled[cls] !== 'boolean') {
+        return { ok: false, code: SSH_VALIDATION_FAILED, message: `ssh/guard/set enabled.${cls} must be a boolean` };
+      }
+      enabled[cls] = payload.enabled[cls];
+    }
+    patch.enabled = enabled;
+  }
+  if (payload.custom !== undefined) {
+    if (!Array.isArray(payload.custom)) {
+      return { ok: false, code: SSH_VALIDATION_FAILED, message: 'ssh/guard/set custom must be an array' };
+    }
+    for (const item of payload.custom) {
+      if (typeof item !== 'string' || item.trim() === '' || item.length > 200) {
+        return { ok: false, code: SSH_VALIDATION_FAILED, message: 'ssh/guard/set custom entries must be non-empty strings under 200 characters' };
+      }
+    }
+    patch.custom = payload.custom;
+  }
+  return { ok: true, value: patch };
+}
+
+export function createSerialLogRpcHandler({ catalog, service, sshProfileService = null, resolveCallerScope = null, commandGuard = null } = {}) {
   if (catalog !== undefined && (catalog === null || typeof catalog.list !== 'function')) {
     throw new TypeError('createSerialLogRpcHandler catalog must provide a list function');
   }
@@ -814,6 +857,26 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
             ? error.code
             : 'ssh/archive-failed';
           return failure(code, errorMessage(error));
+        }
+      }
+
+      case 'ssh/guard/get': {
+        if (commandGuard === null || typeof commandGuard.snapshot !== 'function') {
+          return failure('ssh/guard-unavailable', 'SSH command guard is unavailable');
+        }
+        return { ok: true, value: { guard: commandGuard.snapshot() } };
+      }
+
+      case 'ssh/guard/set': {
+        if (commandGuard === null || typeof commandGuard.update !== 'function') {
+          return failure('ssh/guard-unavailable', 'SSH command guard is unavailable');
+        }
+        const validation = validateGuardPatchPayload(payload);
+        if (!validation.ok) return failure(validation.code ?? SSH_VALIDATION_FAILED, validation.message);
+        try {
+          return { ok: true, value: { guard: commandGuard.update(validation.value) } };
+        } catch (error) {
+          return failure('ssh/guard-save-failed', errorMessage(error));
         }
       }
 

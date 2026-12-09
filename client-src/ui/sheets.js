@@ -117,6 +117,7 @@ export function renderSettingsSheet(t, snapshot, logModel) {
             onChange: event => update({ showLevel: event.target.checked }),
           }),
         ),
+        renderGuardSection(t, snapshot, logModel),
         loadErrors.length === 0 ? null : h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, t('settingsLoadWarning', { count: loadErrors.length })),
         status.type === 'error'
           ? h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, `${t('settingsSaveFailed')} ${status.message ?? ''}`)
@@ -135,6 +136,132 @@ export function renderSettingsSheet(t, snapshot, logModel) {
           onClick: () => logModel.saveSettings(),
         }, t('settingsSave')),
       ),
+    ),
+    renderGuardCard(t, snapshot, logModel),
+  );
+}
+
+const GUARD_CLASSES = ['A', 'B', 'C', 'custom'];
+
+function guardLabelKey(cls) {
+  return cls === 'custom' ? 'guardClassCustom' : `guardClass${cls}`;
+}
+
+function guardTitleKey(cls) {
+  return cls === 'custom' ? 'guardClassCustomTitle' : `guardClass${cls}Title`;
+}
+
+function renderGuardSection(t, snapshot, logModel) {
+  const guard = snapshot.guard ?? {};
+  const enabled = guard.enabled ?? {};
+  return h('div', { className: 'dsl-guard' },
+    h('div', { className: 'dsl-guard-title' }, t('guardHeading')),
+    h('div', { className: 'dsl-guard-options' },
+      GUARD_CLASSES.map((cls) => h('label', { className: 'dsl-guard-option', key: cls },
+        h('button', {
+          type: 'button',
+          className: 'dsl-guard-link',
+          'data-dsl-guard-open': cls,
+          onClick: () => logModel.openGuardClass(cls),
+        }, t(guardLabelKey(cls))),
+        h('input', {
+          type: 'checkbox',
+          checked: enabled[cls] === true,
+          'data-dsl-guard-class': cls,
+          onChange: event => { void logModel.setGuardEnabled(cls, event.target.checked); },
+        }),
+      )),
+    ),
+  );
+}
+
+function renderGuardCard(t, snapshot, logModel) {
+  const cls = snapshot.guardClass;
+  if (cls === null || cls === undefined) return null;
+  const guard = snapshot.guard ?? {};
+  const counts = guard.counts ?? {};
+  const close = () => logModel.closeGuardClass();
+  const custom = Array.isArray(guard.custom) ? guard.custom : [];
+  const rules = Array.isArray(guard.rules) ? guard.rules.filter((rule) => rule.class === cls) : [];
+  const addCustom = () => {
+    const input = typeof document === 'undefined' ? null : document.getElementById('dsl-guard-custom-input');
+    const value = input !== null && typeof input === 'object' ? String(input.value ?? '') : '';
+    void logModel.addGuardCustom(value).then(() => {
+      if (input !== null && typeof input === 'object') input.value = '';
+    });
+  };
+  return h('div', {
+    className: 'dsl-scrim dsl-guard-scrim',
+    onClick: (event) => {
+      event.stopPropagation();
+      close();
+    },
+    'data-dsl-guard-scrim': 'true',
+  },
+    h('div', {
+      className: 'dsl-sheet dsl-guard-sheet',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': t(guardTitleKey(cls)),
+      onClick: event => event.stopPropagation(),
+    },
+      h('div', { className: 'dsl-sheet-head' },
+        h('span', { className: 'dsl-sheet-title' }, t(guardTitleKey(cls))),
+        h('span', { className: 'dsl-spacer' }),
+        h('button', {
+          type: 'button',
+          className: 'dsl-icon-btn',
+          title: t('guardClose'),
+          'aria-label': t('guardClose'),
+          onClick: close,
+        }, h(CloseGlyph, { size: 13 })),
+      ),
+      cls === 'custom'
+        ? h('div', { className: 'dsl-guard-custom' },
+          custom.length === 0
+            ? h('p', { className: 'dsl-guard-empty' }, t('guardCustomEmpty'))
+            : h('div', { className: 'dsl-guard-custom-list' },
+              custom.map((command) => h('div', { className: 'dsl-guard-custom-item', key: command },
+                h('code', { className: 'dsl-guard-rule' }, command),
+                h('span', { className: 'dsl-guard-count' }, String(counts[`custom:${command}`] ?? 0)),
+                h('button', {
+                  type: 'button',
+                  className: 'dsl-btn dsl-small',
+                  onClick: () => { void logModel.removeGuardCustom(command); },
+                }, t('guardCustomRemove')),
+              )),
+            ),
+          h('div', { className: 'dsl-guard-custom-row' },
+            h('input', {
+              id: 'dsl-guard-custom-input',
+              className: 'dsl-input',
+              placeholder: t('guardCustomHint'),
+              onKeyDown: (event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  addCustom();
+                }
+              },
+            }),
+            h('button', { type: 'button', className: 'dsl-btn dsl-small', onClick: addCustom }, t('guardCustomAdd')),
+          ),
+        )
+        : h('table', { className: 'dsl-guard-table' },
+          h('thead', null,
+            h('tr', null,
+              h('th', null, t('guardRuleTitle')),
+              h('th', null, t('guardRuleUsage')),
+              h('th', { className: 'dsl-guard-count' }, t('guardRuleCount')),
+            ),
+          ),
+          h('tbody', null,
+            rules.map((rule) => h('tr', { key: rule.id },
+              h('td', null, h('code', { className: 'dsl-guard-rule' }, rule.title)),
+              h('td', null, rule.usage),
+              h('td', { className: 'dsl-guard-count' }, String(counts[rule.id] ?? 0)),
+            )),
+          ),
+        ),
     ),
   );
 }

@@ -194,6 +194,8 @@ export class SshTerminalSession {
   #totalOutputChunks = 0;
   #totalTranscriptLines = 0;
   #humanInputBuffer = '';
+  #agentCommandLine = '';
+  #commandGuard = null;
   #inputEvents = [];
   #droppedLiveBytes = 0;
   #droppedLiveFrames = 0;
@@ -234,6 +236,7 @@ export class SshTerminalSession {
     queueTimeoutMs,
     inputQueueMax,
     now,
+    commandGuard,
   } = {}) {
     if (typeof id !== 'string' || id.length === 0) {
       throw new TypeError('SshTerminalSession requires a non-empty id');
@@ -298,6 +301,10 @@ export class SshTerminalSession {
       throw new TypeError('SshTerminalSession screenFactory must return a TerminalScreen-compatible object');
     }
     this.#now = typeof now === 'function' ? now : Date.now;
+    this.#commandGuard = commandGuard !== null && typeof commandGuard === 'object'
+      && typeof commandGuard.inspect === 'function'
+      ? commandGuard
+      : null;
     this.#closeTimeoutMs = typeof closeTimeoutMs === 'number'
       && Number.isFinite(closeTimeoutMs)
       && closeTimeoutMs > 0
@@ -898,11 +905,31 @@ export class SshTerminalSession {
     if (buffer.length === 0) return { bytesWritten: 0 };
 
     if (source !== 'agent') {
+      this.#agentCommandLine = '';
       return this.#inputArbiter.writeHuman(() => {
         this.#recordHumanInput(buffer);
         this.#emitInputEvent(buffer, { actor: 'human', kind, keys });
         return this.#writeToTransport(buffer, source);
       });
+    }
+
+    if (sensitive !== true && control !== true) {
+      const decision = this.#inspectAgentInput(buffer, { kind, keys });
+      if (decision !== null && decision.action === 'block') {
+        try {
+          await this.#writeToTransport(Buffer.from([0x03]), source);
+        } catch {
+          // The line was never sent; failing to clear a half-typed line must
+          // not replace the block error.
+        }
+        this.#recordBlockedInput(decision.command, decision.rule);
+        this.#commandGuard.record(decision.rule.id);
+        throw new SshTerminalError(
+          'terminal/command-blocked',
+          `Blocked by ${decision.rule.id}: ${decision.rule.title}`,
+          { rule: decision.rule, command: decision.command },
+        );
+      }
     }
 
     const record = () => {
@@ -1291,6 +1318,57 @@ export class SshTerminalSession {
       at,
     }]);
     this.#inputEvents.push({ actor: 'human', text: boundAgentEventText(maskControlCharacters(line)), at });
+  }
+
+  /**
+   * Inspect one agent chunk against the command guard. Completed lines are
+   * evaluated as they arrive; a partial line waits for its newline so typing a
+   * blocked command character by character cannot slip through.
+   */
+  #inspectAgentInput(buffer, { kind, keys } = {}) {
+    if (this.#commandGuard === null) return null;
+    if ((kind === 'key' || kind === 'keys') && Array.isArray(keys) && keys.includes('Enter')) {
+      const line = this.#agentCommandLine;
+      this.#agentCommandLine = '';
+      return this.#guardDecision(line);
+    }
+    this.#agentCommandLine += buffer.toString('utf8');
+    const parts = this.#agentCommandLine.split(/\r\n|\r|\n/u);
+    this.#agentCommandLine = parts.pop() ?? '';
+    for (const line of parts) {
+      const decision = this.#guardDecision(line);
+      if (decision === null) continue;
+      if (decision.action === 'block') {
+        this.#agentCommandLine = '';
+        return decision;
+      }
+      this.#commandGuard.record(decision.rule.id);
+    }
+    return null;
+  }
+
+  #guardDecision(line) {
+    const command = typeof line === 'string' ? line.trim() : '';
+    if (command === '') return null;
+    const decision = this.#commandGuard.inspect(command);
+    return decision === null ? null : { ...decision, command };
+  }
+
+  #recordBlockedInput(command, rule) {
+    const at = this.#now();
+    const text = `[blocked] ${boundAgentEventText(command)} — ${rule.title}`;
+    this.#appendTranscript([{
+      text,
+      hostTime: at,
+      source: 'agent',
+      kind: 'blocked',
+      direction: 'tx',
+      sessionId: this.id,
+      actor: 'agent',
+      at,
+    }]);
+    this.#inputEvents.push({ actor: 'agent', text: boundAgentEventText(command), at, blocked: true, rule: rule.id });
+    this.#emitInputEvent(Buffer.from(command, 'utf8'), { actor: 'agent', kind: 'blocked', text });
   }
 
   #recordAgentInput(buffer, { actor, kind, transcriptText, keys, sensitive } = {}) {

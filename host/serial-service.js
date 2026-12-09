@@ -30,6 +30,7 @@ export class SerialLogService {
    * CLI bridge and the agent tools all end up here.
    */
   #callerScope = null;
+  #commandGuard = null;
   #nextId = 0;
   #nextSshId = 0;
   #writeQueues = new Map();
@@ -118,6 +119,13 @@ export class SerialLogService {
    */
   setCallerScopeResolver(resolve) {
     this.#callerScope = typeof resolve === 'function' ? resolve : null;
+  }
+
+  /** Attach the agent-command guard used by every new SSH terminal session. */
+  setCommandGuard(guard) {
+    this.#commandGuard = guard !== null && typeof guard === 'object' && typeof guard.inspect === 'function'
+      ? guard
+      : null;
   }
 
   /** The project to record for a session, or undefined when it cannot be known. */
@@ -571,6 +579,7 @@ export class SerialLogService {
     if (typeof options.profileId === 'string' && options.profileId.length > 0) {
       sessionOptions.profileId = options.profileId;
     }
+    if (this.#commandGuard !== null) sessionOptions.commandGuard = this.#commandGuard;
     const session = this.createSshTerminalSession(sessionOptions);
     this.#registry.add({
       id: sessionId,

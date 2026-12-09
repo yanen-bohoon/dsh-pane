@@ -422,6 +422,46 @@ test('vertical and horizontal splits render both panes, mark the participant tea
   assert.equal(byClass(renderPanel(booted).tree, 'dsl-split-area')[0].props['data-layout'], 'split-h');
 });
 
+test('settings exposes the SSH command blacklist classes and their rule card', async () => {
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: sessionList() } },
+    'serialLog/ssh/guard/get': {
+      ok: true,
+      value: {
+        guard: {
+          enabled: { A: true, B: false, C: false, custom: false },
+          custom: [],
+          counts: { A1: 3 },
+          rules: [
+            { id: 'A1', class: 'A', title: 'rm -rf /', usage: '删除根目录' },
+            { id: 'B1', class: 'B', title: 'rm -rf /Users', usage: '删除绝对路径' },
+          ],
+        },
+      },
+    },
+  });
+  const booted = await prepare(boot({ router }));
+  booted.logModel.setSettingsOpen(true);
+  await new Promise((resolve) => { setTimeout(resolve, 0); });
+
+  const { tree } = renderPanel(booted);
+  const boxes = findAll(tree, node => node.props?.['data-dsl-guard-class'] !== undefined);
+  assert.equal(boxes.length, 4);
+  assert.equal(boxes.find(box => box.props['data-dsl-guard-class'] === 'A').props.checked, true);
+  assert.equal(boxes.find(box => box.props['data-dsl-guard-class'] === 'B').props.checked, false);
+
+  const openA = findAll(tree, node => node.props?.['data-dsl-guard-open'] === 'A')[0];
+  assert.ok(openA, 'A class must be clickable');
+  openA.props.onClick();
+  const { tree: withCard } = renderPanel(booted);
+  const card = singleton(byClass(withCard, 'dsl-guard-sheet'), () => true, 'guard card');
+  const table = singleton(byClass(card, 'dsl-guard-table'), () => true, 'guard table');
+  const serialized = JSON.stringify(table);
+  assert.ok(serialized.includes('rm -rf /'));
+  assert.ok(serialized.includes('删除根目录'));
+  assert.ok(serialized.includes('3'));
+});
+
 test('send mode lives in settings; the appbar keeps only the layout switch', async () => {
   const router = makeRouter({
     'serialLog/session/list': { ok: true, value: { sessions: sessionList() } },

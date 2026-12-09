@@ -5,6 +5,7 @@ import { normalizeError, errorFromResult, errorFromThrow, normalizePorts } from 
 import { errorMessage, defaultSshDraftStorage } from '../lib/settings-helpers.js';
 import { DEFAULT_BAUD_RATE, EMPTY_LINES, HISTORY_LINES_PER_SESSION, SETTINGS_DEFAULTS, SETTINGS_KEYS } from '../lib/settings-constants.js';
 import { EMPTY_SERIAL_SNAPSHOT } from '../lib/snapshots.js';
+import { EMPTY_GUARD } from '../lib/snapshots.js';
 import {
   COPY_TTL_MS, DEFAULT_PRESENCE_POLICY, DEFAULT_RECONNECT_DELAYS_MS, DRAFT_CARD_PREFIX, LAYOUTS, LINE_ENDINGS,
   NEW_SESSION_CARD_ID, RESTORED_BANNER_TTL_MS, SEND_MODES, SSH_AUTH_MODES, SSH_DEFAULT_PORT, SSH_DRAFT_CARD_ID,
@@ -58,6 +59,31 @@ import { SerialLogSettingsStore } from './serial-log-settings-store.js';
  * records and `#historyEntries()` reads through. A shared *field* became a
  * shared *query*.
  */
+function normalizeGuardSnapshot(value) {
+  const source = value !== null && typeof value === 'object' ? value : {};
+  const enabled = source.enabled !== null && typeof source.enabled === 'object' ? source.enabled : {};
+  const custom = Array.isArray(source.custom)
+    ? source.custom.filter((item) => typeof item === 'string' && item.trim() !== '')
+    : [];
+  const counts = source.counts !== null && typeof source.counts === 'object' && !Array.isArray(source.counts)
+    ? Object.fromEntries(Object.entries(source.counts).filter(([, count]) => Number.isInteger(count) && count >= 0))
+    : {};
+  const rules = Array.isArray(source.rules)
+    ? source.rules.filter((rule) => rule !== null && typeof rule === 'object' && typeof rule.id === 'string')
+    : [];
+  return Object.freeze({
+    enabled: Object.freeze({
+      A: enabled.A !== false,
+      B: enabled.B === true,
+      C: enabled.C === true,
+      custom: enabled.custom === true,
+    }),
+    custom: Object.freeze(custom),
+    counts: Object.freeze(counts),
+    rules: Object.freeze(rules),
+  });
+}
+
 export class SerialLogModel {
   #portModel;
   #openSession;
@@ -75,6 +101,10 @@ export class SerialLogModel {
   #settingsStatus = Object.freeze({ type: 'idle', message: '' });
   #settingsError = '';
   #settingsLoadErrors = EMPTY_LINES;
+  #guard = EMPTY_GUARD;
+  #guardClass = null;
+  #guardGet = null;
+  #guardSet = null;
   #disposed = false;
   #listeners = new Set();
   #snapshot = EMPTY_SERIAL_SNAPSHOT;
@@ -151,6 +181,8 @@ export class SerialLogModel {
     this.#terminalArchiveNow = typeof options.terminalArchiveNow === 'function' ? options.terminalArchiveNow : null;
     this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
     this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
+    this.#guardGet = typeof options.guardGet === 'function' ? options.guardGet : null;
+    this.#guardSet = typeof options.guardSet === 'function' ? options.guardSet : null;
     this.#now = typeof options.now === 'function' ? options.now : Date.now;
     this.#settingsStore = options.settingsStore ?? new SerialLogSettingsStore(null);
     if (!this.#settingsStore || typeof this.#settingsStore.get !== 'function') {
@@ -207,6 +239,7 @@ export class SerialLogModel {
     this.#restoreSshDraft();
     this.#sendMode = settings.sendMode;
     this.#snapshot = Object.freeze(this.#buildSnapshot());
+    if (this.#guardGet !== null) void this.refreshGuard();
   }
 
   getSnapshot = () => this.#snapshot;
@@ -2998,10 +3031,70 @@ toggleSession = (cardId) => {
     if (open === this.#settingsOpen) return;
     this.#settingsOpen = open;
     this.#publish();
+    if (open && this.#guardGet !== null) void this.refreshGuard();
   };
 
   toggleSettings = () => {
     this.setSettingsOpen(!this.#settingsOpen);
+  };
+
+  refreshGuard = async () => {
+    if (this.#disposed || this.#guardGet === null) return null;
+    try {
+      const result = await this.#guardGet({});
+      if (result?.ok === true && result.value?.guard !== undefined) {
+        this.#guard = normalizeGuardSnapshot(result.value.guard);
+        this.#publish();
+        return this.#guard;
+      }
+    } catch {
+      // Keep the last known guard state when the Host is unreachable.
+    }
+    return null;
+  };
+
+  setGuardEnabled = async (cls, enabled) => {
+    if (!['A', 'B', 'C', 'custom'].includes(cls)) return null;
+    return this.#updateGuard({ enabled: { ...this.#guard.enabled, [cls]: Boolean(enabled) } });
+  };
+
+  addGuardCustom = async (command) => {
+    const text = typeof command === 'string' ? command.trim() : '';
+    if (text === '' || text.length > 200 || this.#guard.custom.includes(text)) return null;
+    return this.#updateGuard({ custom: [...this.#guard.custom, text] });
+  };
+
+  removeGuardCustom = async (command) => {
+    const text = typeof command === 'string' ? command.trim() : '';
+    if (text === '') return null;
+    return this.#updateGuard({ custom: this.#guard.custom.filter((item) => item !== text) });
+  };
+
+  openGuardClass = (cls) => {
+    if (!['A', 'B', 'C', 'custom'].includes(cls)) return;
+    this.#guardClass = cls;
+    this.#publish();
+  };
+
+  closeGuardClass = () => {
+    if (this.#guardClass === null) return;
+    this.#guardClass = null;
+    this.#publish();
+  };
+
+  #updateGuard = async (patch) => {
+    if (this.#disposed || this.#guardSet === null) return null;
+    try {
+      const result = await this.#guardSet(patch);
+      if (result?.ok === true && result.value?.guard !== undefined) {
+        this.#guard = normalizeGuardSnapshot(result.value.guard);
+        this.#publish();
+        return this.#guard;
+      }
+    } catch {
+      // A failed save leaves the previous guard state in place.
+    }
+    return null;
   };
 
   toggleFilters = (sessionId) => {
@@ -4007,6 +4100,8 @@ toggleSession = (cardId) => {
       sshError: this.#sshError,
       sshAvailable: this.#sshAvailable,
       ...this.#sshProfileModel.getSnapshot(),
+      guard: this.#guard,
+      guardClass: this.#guardClass,
       settings: this.#settings,
       settingsDraft: this.#settingsDraft,
       settingsStatus: this.#settingsStatus,

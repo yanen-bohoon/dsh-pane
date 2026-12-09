@@ -18,6 +18,7 @@ import { HostKeyVerifier } from './host/host-key-verifier.js';
 import { Ssh2CommandRunner } from './host/ssh-bootstrap-service.js';
 import { SshProfileService, SshAuditLog } from './host/ssh-profile-service.js';
 import { resolveSshDataDirectory } from './host/ssh-storage.js';
+import { SshCommandGuard } from './host/ssh-command-guard.js';
 import { SshTerminalArchiveStore } from './host/ssh-terminal-archive.js';
 import {
   createSerialLogFetchHandler,
@@ -44,6 +45,8 @@ export function apply(ctx) {
   });
 
   const sshDataDir = resolveSshDataDirectory();
+  const commandGuard = new SshCommandGuard({ dataDir: sshDataDir });
+  service.setCommandGuard(commandGuard);
   service.setSshArchiveStore(new SshTerminalArchiveStore({ dataDir: sshDataDir }));
   let keyStore;
   const credentials = ctx.credentials;
@@ -78,7 +81,7 @@ export function apply(ctx) {
   service.setCallerScopeResolver(resolveCallerScope);
   const cliBridge = createSerialCliBridge({ service, flashTool, resolveCallerScope });
 
-  const handler = createSerialLogRpcHandler({ catalog, service, sshProfileService, resolveCallerScope });
+  const handler = createSerialLogRpcHandler({ catalog, service, sshProfileService, resolveCallerScope, commandGuard });
 
   for (const route of SERIAL_LOG_ROUTES) {
     const fetchHandler = createSerialLogFetchHandler({

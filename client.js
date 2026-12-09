@@ -239,6 +239,23 @@ window.__ModuleLoader__.load({
       settingsScopeProject: '当前项目',
       settingsScopeSession: '当前会话',
       settingsMaxBytes: '最大日志字节数',
+      guardHeading: 'SSH 命令黑名单',
+      guardClassA: 'A类',
+      guardClassB: 'B类',
+      guardClassC: 'C类',
+      guardClassCustom: '自定义',
+      guardClassATitle: 'A类 · 硬拦截',
+      guardClassBTitle: 'B类 · 拦截，需人工执行',
+      guardClassCTitle: 'C类 · 只记录',
+      guardClassCustomTitle: '自定义 · 全量匹配',
+      guardRuleTitle: '拦截项',
+      guardRuleUsage: '用途',
+      guardRuleCount: '历史拦截次数',
+      guardCustomHint: '输入一条完整命令，回车添加',
+      guardCustomAdd: '添加',
+      guardCustomEmpty: '还没有自定义命令',
+      guardCustomRemove: '删除',
+      guardClose: '关闭',
       settingsSave: '保存设置',
       settingsSaved: '设置已保存。',
       settingsSaveFailed: '设置保存失败。',
@@ -641,6 +658,23 @@ window.__ModuleLoader__.load({
       settingsScopeProject: 'Current project',
       settingsScopeSession: 'Current session',
       settingsMaxBytes: 'Max log bytes',
+      guardHeading: 'SSH command blacklist',
+      guardClassA: 'A',
+      guardClassB: 'B',
+      guardClassC: 'C',
+      guardClassCustom: 'Custom',
+      guardClassATitle: 'A · Hard block',
+      guardClassBTitle: 'B · Block, run manually',
+      guardClassCTitle: 'C · Log only',
+      guardClassCustomTitle: 'Custom · Exact match',
+      guardRuleTitle: 'Rule',
+      guardRuleUsage: 'Purpose',
+      guardRuleCount: 'Blocked',
+      guardCustomHint: 'Type a full command and press Enter',
+      guardCustomAdd: 'Add',
+      guardCustomEmpty: 'No custom commands yet',
+      guardCustomRemove: 'Remove',
+      guardClose: 'Close',
       settingsSave: 'Save settings',
       settingsSaved: 'Settings saved.',
       settingsSaveFailed: 'Could not save settings.',
@@ -1213,6 +1247,13 @@ window.__ModuleLoader__.load({
           lastUpdated: null,
         });
 
+    const EMPTY_GUARD = Object.freeze({
+      enabled: Object.freeze({ A: true, B: false, C: false, custom: false }),
+      custom: Object.freeze([]),
+      counts: Object.freeze({}),
+      rules: Object.freeze([]),
+    });
+
     const EMPTY_SERIAL_SNAPSHOT = Object.freeze({
           status: 'idle',
           session: null,
@@ -1273,6 +1314,8 @@ window.__ModuleLoader__.load({
           sshStatus: 'idle',
           sshError: null,
           sshAvailable: null,
+          guard: EMPTY_GUARD,
+          guardClass: null,
         });
     // @client-src:end
     // @client-src:lib/no-model
@@ -3593,6 +3636,31 @@ window.__ModuleLoader__.load({
      * records and `#historyEntries()` reads through. A shared *field* became a
      * shared *query*.
      */
+    function normalizeGuardSnapshot(value) {
+      const source = value !== null && typeof value === 'object' ? value : {};
+      const enabled = source.enabled !== null && typeof source.enabled === 'object' ? source.enabled : {};
+      const custom = Array.isArray(source.custom)
+        ? source.custom.filter((item) => typeof item === 'string' && item.trim() !== '')
+        : [];
+      const counts = source.counts !== null && typeof source.counts === 'object' && !Array.isArray(source.counts)
+        ? Object.fromEntries(Object.entries(source.counts).filter(([, count]) => Number.isInteger(count) && count >= 0))
+        : {};
+      const rules = Array.isArray(source.rules)
+        ? source.rules.filter((rule) => rule !== null && typeof rule === 'object' && typeof rule.id === 'string')
+        : [];
+      return Object.freeze({
+        enabled: Object.freeze({
+          A: enabled.A !== false,
+          B: enabled.B === true,
+          C: enabled.C === true,
+          custom: enabled.custom === true,
+        }),
+        custom: Object.freeze(custom),
+        counts: Object.freeze(counts),
+        rules: Object.freeze(rules),
+      });
+    }
+
     class SerialLogModel {
       #portModel;
       #openSession;
@@ -3610,6 +3678,10 @@ window.__ModuleLoader__.load({
       #settingsStatus = Object.freeze({ type: 'idle', message: '' });
       #settingsError = '';
       #settingsLoadErrors = EMPTY_LINES;
+      #guard = EMPTY_GUARD;
+      #guardClass = null;
+      #guardGet = null;
+      #guardSet = null;
       #disposed = false;
       #listeners = new Set();
       #snapshot = EMPTY_SERIAL_SNAPSHOT;
@@ -3686,6 +3758,8 @@ window.__ModuleLoader__.load({
         this.#terminalArchiveNow = typeof options.terminalArchiveNow === 'function' ? options.terminalArchiveNow : null;
         this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
         this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
+        this.#guardGet = typeof options.guardGet === 'function' ? options.guardGet : null;
+        this.#guardSet = typeof options.guardSet === 'function' ? options.guardSet : null;
         this.#now = typeof options.now === 'function' ? options.now : Date.now;
         this.#settingsStore = options.settingsStore ?? new SerialLogSettingsStore(null);
         if (!this.#settingsStore || typeof this.#settingsStore.get !== 'function') {
@@ -3742,6 +3816,7 @@ window.__ModuleLoader__.load({
         this.#restoreSshDraft();
         this.#sendMode = settings.sendMode;
         this.#snapshot = Object.freeze(this.#buildSnapshot());
+        if (this.#guardGet !== null) void this.refreshGuard();
       }
 
       getSnapshot = () => this.#snapshot;
@@ -6533,10 +6608,70 @@ window.__ModuleLoader__.load({
         if (open === this.#settingsOpen) return;
         this.#settingsOpen = open;
         this.#publish();
+        if (open && this.#guardGet !== null) void this.refreshGuard();
       };
 
       toggleSettings = () => {
         this.setSettingsOpen(!this.#settingsOpen);
+      };
+
+      refreshGuard = async () => {
+        if (this.#disposed || this.#guardGet === null) return null;
+        try {
+          const result = await this.#guardGet({});
+          if (result?.ok === true && result.value?.guard !== undefined) {
+            this.#guard = normalizeGuardSnapshot(result.value.guard);
+            this.#publish();
+            return this.#guard;
+          }
+        } catch {
+          // Keep the last known guard state when the Host is unreachable.
+        }
+        return null;
+      };
+
+      setGuardEnabled = async (cls, enabled) => {
+        if (!['A', 'B', 'C', 'custom'].includes(cls)) return null;
+        return this.#updateGuard({ enabled: { ...this.#guard.enabled, [cls]: Boolean(enabled) } });
+      };
+
+      addGuardCustom = async (command) => {
+        const text = typeof command === 'string' ? command.trim() : '';
+        if (text === '' || text.length > 200 || this.#guard.custom.includes(text)) return null;
+        return this.#updateGuard({ custom: [...this.#guard.custom, text] });
+      };
+
+      removeGuardCustom = async (command) => {
+        const text = typeof command === 'string' ? command.trim() : '';
+        if (text === '') return null;
+        return this.#updateGuard({ custom: this.#guard.custom.filter((item) => item !== text) });
+      };
+
+      openGuardClass = (cls) => {
+        if (!['A', 'B', 'C', 'custom'].includes(cls)) return;
+        this.#guardClass = cls;
+        this.#publish();
+      };
+
+      closeGuardClass = () => {
+        if (this.#guardClass === null) return;
+        this.#guardClass = null;
+        this.#publish();
+      };
+
+      #updateGuard = async (patch) => {
+        if (this.#disposed || this.#guardSet === null) return null;
+        try {
+          const result = await this.#guardSet(patch);
+          if (result?.ok === true && result.value?.guard !== undefined) {
+            this.#guard = normalizeGuardSnapshot(result.value.guard);
+            this.#publish();
+            return this.#guard;
+          }
+        } catch {
+          // A failed save leaves the previous guard state in place.
+        }
+        return null;
       };
 
       toggleFilters = (sessionId) => {
@@ -7542,6 +7677,8 @@ window.__ModuleLoader__.load({
           sshError: this.#sshError,
           sshAvailable: this.#sshAvailable,
           ...this.#sshProfileModel.getSnapshot(),
+          guard: this.#guard,
+          guardClass: this.#guardClass,
           settings: this.#settings,
           settingsDraft: this.#settingsDraft,
           settingsStatus: this.#settingsStatus,
@@ -8807,6 +8944,27 @@ window.__ModuleLoader__.load({
     .dsl-sheet-head .dsl-spacer { flex: 1; }
     .dsl-sheet-body { display: flex; flex-direction: column; gap: 6px; }
     .dsl-sheet .dsl-field { grid-template-columns: 156px minmax(0, 1fr); }
+    .dsl-guard { margin-top: 10px; padding-top: 10px; border-top: var(--dsl-hairline) solid var(--dsl-line); }
+    .dsl-guard-title { font: var(--dsw-font-xs-strong-13, 500 13px/20px var(--dsl-font-heading)); color: var(--dsl-heading); }
+    .dsl-guard-options { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; }
+    .dsl-guard-option { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsl-text); }
+    .dsl-guard-option input { width: 14px; height: 14px; margin: 0; accent-color: var(--dsl-primary); }
+    .dsl-guard-link { border: 0; padding: 0; background: transparent; color: var(--dsl-text); font: inherit; cursor: pointer; }
+    .dsl-guard-link:hover { color: var(--dsl-primary); }
+    .dsl-guard-scrim { z-index: 60; }
+    .dsl-guard-sheet { width: min(560px, 100%); max-height: min(640px, calc(100vh - 80px)); overflow: auto; }
+    .dsl-guard-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .dsl-guard-table th { text-align: left; color: var(--dsl-muted); font-weight: 500; padding: 6px 8px; border-bottom: var(--dsl-hairline) solid var(--dsl-line); }
+    .dsl-guard-table td { padding: 7px 8px; border-bottom: var(--dsl-hairline) solid var(--dsl-line); vertical-align: top; }
+    .dsl-guard-table tr:last-child td { border-bottom: 0; }
+    .dsl-guard-rule { font-family: var(--dsl-font-mono); font-size: 11px; color: var(--dsl-text); overflow-wrap: anywhere; }
+    .dsl-guard-count { text-align: right; color: var(--dsl-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .dsl-guard-empty { color: var(--dsl-muted); font-size: 12px; padding: 8px 0; }
+    .dsl-guard-custom-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+    .dsl-guard-custom-item { display: flex; align-items: center; gap: 8px; }
+    .dsl-guard-custom-item .dsl-guard-rule { flex: 1; }
+    .dsl-guard-custom-row { display: flex; gap: 6px; margin-top: 8px; }
+    .dsl-guard-custom-row .dsl-input { flex: 1; }
     .dsl-sheet-status { color: var(--dsl-success); font-size: 12px; }
     .dsl-sheet-status.dsl-sheet-error { color: var(--dsl-danger); }
     .dsl-sheet-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
@@ -12581,6 +12739,7 @@ window.__ModuleLoader__.load({
                 onChange: event => update({ showLevel: event.target.checked }),
               }),
             ),
+            renderGuardSection(t, snapshot, logModel),
             loadErrors.length === 0 ? null : h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, t('settingsLoadWarning', { count: loadErrors.length })),
             status.type === 'error'
               ? h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, `${t('settingsSaveFailed')} ${status.message ?? ''}`)
@@ -12599,6 +12758,132 @@ window.__ModuleLoader__.load({
               onClick: () => logModel.saveSettings(),
             }, t('settingsSave')),
           ),
+        ),
+        renderGuardCard(t, snapshot, logModel),
+      );
+    }
+
+    const GUARD_CLASSES = ['A', 'B', 'C', 'custom'];
+
+    function guardLabelKey(cls) {
+      return cls === 'custom' ? 'guardClassCustom' : `guardClass${cls}`;
+    }
+
+    function guardTitleKey(cls) {
+      return cls === 'custom' ? 'guardClassCustomTitle' : `guardClass${cls}Title`;
+    }
+
+    function renderGuardSection(t, snapshot, logModel) {
+      const guard = snapshot.guard ?? {};
+      const enabled = guard.enabled ?? {};
+      return h('div', { className: 'dsl-guard' },
+        h('div', { className: 'dsl-guard-title' }, t('guardHeading')),
+        h('div', { className: 'dsl-guard-options' },
+          GUARD_CLASSES.map((cls) => h('label', { className: 'dsl-guard-option', key: cls },
+            h('button', {
+              type: 'button',
+              className: 'dsl-guard-link',
+              'data-dsl-guard-open': cls,
+              onClick: () => logModel.openGuardClass(cls),
+            }, t(guardLabelKey(cls))),
+            h('input', {
+              type: 'checkbox',
+              checked: enabled[cls] === true,
+              'data-dsl-guard-class': cls,
+              onChange: event => { void logModel.setGuardEnabled(cls, event.target.checked); },
+            }),
+          )),
+        ),
+      );
+    }
+
+    function renderGuardCard(t, snapshot, logModel) {
+      const cls = snapshot.guardClass;
+      if (cls === null || cls === undefined) return null;
+      const guard = snapshot.guard ?? {};
+      const counts = guard.counts ?? {};
+      const close = () => logModel.closeGuardClass();
+      const custom = Array.isArray(guard.custom) ? guard.custom : [];
+      const rules = Array.isArray(guard.rules) ? guard.rules.filter((rule) => rule.class === cls) : [];
+      const addCustom = () => {
+        const input = typeof document === 'undefined' ? null : document.getElementById('dsl-guard-custom-input');
+        const value = input !== null && typeof input === 'object' ? String(input.value ?? '') : '';
+        void logModel.addGuardCustom(value).then(() => {
+          if (input !== null && typeof input === 'object') input.value = '';
+        });
+      };
+      return h('div', {
+        className: 'dsl-scrim dsl-guard-scrim',
+        onClick: (event) => {
+          event.stopPropagation();
+          close();
+        },
+        'data-dsl-guard-scrim': 'true',
+      },
+        h('div', {
+          className: 'dsl-sheet dsl-guard-sheet',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': t(guardTitleKey(cls)),
+          onClick: event => event.stopPropagation(),
+        },
+          h('div', { className: 'dsl-sheet-head' },
+            h('span', { className: 'dsl-sheet-title' }, t(guardTitleKey(cls))),
+            h('span', { className: 'dsl-spacer' }),
+            h('button', {
+              type: 'button',
+              className: 'dsl-icon-btn',
+              title: t('guardClose'),
+              'aria-label': t('guardClose'),
+              onClick: close,
+            }, h(CloseGlyph, { size: 13 })),
+          ),
+          cls === 'custom'
+            ? h('div', { className: 'dsl-guard-custom' },
+              custom.length === 0
+                ? h('p', { className: 'dsl-guard-empty' }, t('guardCustomEmpty'))
+                : h('div', { className: 'dsl-guard-custom-list' },
+                  custom.map((command) => h('div', { className: 'dsl-guard-custom-item', key: command },
+                    h('code', { className: 'dsl-guard-rule' }, command),
+                    h('span', { className: 'dsl-guard-count' }, String(counts[`custom:${command}`] ?? 0)),
+                    h('button', {
+                      type: 'button',
+                      className: 'dsl-btn dsl-small',
+                      onClick: () => { void logModel.removeGuardCustom(command); },
+                    }, t('guardCustomRemove')),
+                  )),
+                ),
+              h('div', { className: 'dsl-guard-custom-row' },
+                h('input', {
+                  id: 'dsl-guard-custom-input',
+                  className: 'dsl-input',
+                  placeholder: t('guardCustomHint'),
+                  onKeyDown: (event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      addCustom();
+                    }
+                  },
+                }),
+                h('button', { type: 'button', className: 'dsl-btn dsl-small', onClick: addCustom }, t('guardCustomAdd')),
+              ),
+            )
+            : h('table', { className: 'dsl-guard-table' },
+              h('thead', null,
+                h('tr', null,
+                  h('th', null, t('guardRuleTitle')),
+                  h('th', null, t('guardRuleUsage')),
+                  h('th', { className: 'dsl-guard-count' }, t('guardRuleCount')),
+                ),
+              ),
+              h('tbody', null,
+                rules.map((rule) => h('tr', { key: rule.id },
+                  h('td', null, h('code', { className: 'dsl-guard-rule' }, rule.title)),
+                  h('td', null, rule.usage),
+                  h('td', { className: 'dsl-guard-count' }, String(counts[rule.id] ?? 0)),
+                )),
+              ),
+            ),
         ),
       );
     }
@@ -14554,6 +14839,8 @@ window.__ModuleLoader__.load({
           openSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/open', request, signal),
           sshTerminalOpen: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/open', request, signal),
           sshProfilesList: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/list', request, signal),
+  guardGet: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/guard/get', request, signal),
+  guardSet: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/guard/set', request, signal),
           sshProfileUpdate: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/update', request, signal),
           sshProfileRepair: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/repair', request, signal),
           sshProfileRotate: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/profiles/rotate', request, signal),

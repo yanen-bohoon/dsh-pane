@@ -10,6 +10,13 @@ export const EMPTY_SNAPSHOT = Object.freeze({
       lastUpdated: null,
     });
 
+export const EMPTY_GUARD = Object.freeze({
+  enabled: Object.freeze({ A: true, B: false, C: false, custom: false }),
+  custom: Object.freeze([]),
+  counts: Object.freeze({}),
+  rules: Object.freeze([]),
+});
+
 export const EMPTY_SERIAL_SNAPSHOT = Object.freeze({
       status: 'idle',
       session: null,
@@ -70,4 +77,6 @@ export const EMPTY_SERIAL_SNAPSHOT = Object.freeze({
       sshStatus: 'idle',
       sshError: null,
       sshAvailable: null,
+      guard: EMPTY_GUARD,
+      guardClass: null,
     });

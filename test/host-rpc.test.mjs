@@ -876,6 +876,8 @@ test('the Host plugin registers every exact Fetch route and both upgrade streams
       '/api/serialLog/session/list',
       '/api/serialLog/session/open',
       '/api/serialLog/session/write',
+      '/api/serialLog/ssh/guard/get',
+      '/api/serialLog/ssh/guard/set',
       '/api/serialLog/ssh/host-key/changes',
       '/api/serialLog/ssh/profiles/audit',
       '/api/serialLog/ssh/profiles/create',

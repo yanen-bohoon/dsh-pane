@@ -1220,6 +1220,27 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-sheet-head .dsl-spacer { flex: 1; }
 .dsl-sheet-body { display: flex; flex-direction: column; gap: 6px; }
 .dsl-sheet .dsl-field { grid-template-columns: 156px minmax(0, 1fr); }
+.dsl-guard { margin-top: 10px; padding-top: 10px; border-top: var(--dsl-hairline) solid var(--dsl-line); }
+.dsl-guard-title { font: var(--dsw-font-xs-strong-13, 500 13px/20px var(--dsl-font-heading)); color: var(--dsl-heading); }
+.dsl-guard-options { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-top: 8px; }
+.dsl-guard-option { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dsl-text); }
+.dsl-guard-option input { width: 14px; height: 14px; margin: 0; accent-color: var(--dsl-primary); }
+.dsl-guard-link { border: 0; padding: 0; background: transparent; color: var(--dsl-text); font: inherit; cursor: pointer; }
+.dsl-guard-link:hover { color: var(--dsl-primary); }
+.dsl-guard-scrim { z-index: 60; }
+.dsl-guard-sheet { width: min(560px, 100%); max-height: min(640px, calc(100vh - 80px)); overflow: auto; }
+.dsl-guard-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.dsl-guard-table th { text-align: left; color: var(--dsl-muted); font-weight: 500; padding: 6px 8px; border-bottom: var(--dsl-hairline) solid var(--dsl-line); }
+.dsl-guard-table td { padding: 7px 8px; border-bottom: var(--dsl-hairline) solid var(--dsl-line); vertical-align: top; }
+.dsl-guard-table tr:last-child td { border-bottom: 0; }
+.dsl-guard-rule { font-family: var(--dsl-font-mono); font-size: 11px; color: var(--dsl-text); overflow-wrap: anywhere; }
+.dsl-guard-count { text-align: right; color: var(--dsl-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dsl-guard-empty { color: var(--dsl-muted); font-size: 12px; padding: 8px 0; }
+.dsl-guard-custom-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.dsl-guard-custom-item { display: flex; align-items: center; gap: 8px; }
+.dsl-guard-custom-item .dsl-guard-rule { flex: 1; }
+.dsl-guard-custom-row { display: flex; gap: 6px; margin-top: 8px; }
+.dsl-guard-custom-row .dsl-input { flex: 1; }
 .dsl-sheet-status { color: var(--dsl-success); font-size: 12px; }
 .dsl-sheet-status.dsl-sheet-error { color: var(--dsl-danger); }
 .dsl-sheet-actions { display: flex; align-items: center; gap: 8px; margin-top: 10px; }

@@ -53,6 +53,21 @@ Agent 输入（紫色）与人工输入（琥珀色）在同一个终端里一�
 - 认证：托管密钥（首次一次性密码引导，后续可轮换 / 修复）、外部 identity file、Host 侧不提示密码；主机密钥 TOFU，可查看指纹变更。
 - 断线重连保留会话与缓冲区；SSH 只观察远端转录，**没有本地 shell / 本地 PTY / ConPTY 路径**。
 
+### SSH 命令黑名单
+
+Agent 通过 SSH 发起的命令会在写入 PTY 之前经过 Host 侧黑名单；人类手动输入不检查。
+
+- **A 类（硬拦截，默认开启）**：删根 / 家目录 / 系统目录、格式化、写块设备、关机重启、停 SSH、写 `authorized_keys`、关防火墙、`curl … | sh` 等。
+- **B 类（拦截，需人工执行）**：工作区之外的 `rm -rf`、`git reset --hard` / `git clean -fdx`、强推主分支、停系统服务、`mount`、`crontab`、`ssh -R` 等。
+- **C 类（只记录）**：读私钥 / 凭据、`env`、`scp` / `rsync` 外传、`history` 等。
+- **自定义**：只做全量匹配，不做模糊识别。
+
+设置 → `SSH 命令黑名单` 里四类可以单独开关，默认只开 A；点类名查看该类规则、用途和历史拦截次数。命中时 Agent 拿到 `terminal/command-blocked` 和具体规则，终端顶部显示红色 `已拦截`，计数持久化在 Host 侧。
+
+按行检查：逐字符输入也会在 Enter 前检查整行。这是安全网，不是沙箱——混淆写法仍可能绕过，真正的强约束要靠白名单或逐条人工确认。
+
+![SSH 命令黑名单](docs/guard-blocked.png)
+
 ### 烧录（ESP32）
 
 - `serial_flash`：`probe` / `plan` / `flash` / `erase`，与人工同权、无审批提示。
@@ -192,4 +207,4 @@ node scripts/serial-cli.mjs status --dsh-session <session-id>
 
 **v0.4.0** · 自动化测试 **666/666 通过**。
 
-串口工作台与 SSH 共享终端路径均已实现：插件外壳、端口发现、多并发串口会话、原生 USB 重连、错误诊断、有界缓冲与控制、ESP-IDF 解析与过滤、设置持久化、键盘与无障碍、只读 `serial_log`、`serial_session` 人机同权、`serial_flash` 无人审批烧录、串口 TX（文本 / HEX + 内联 CLI）、间歇设备、项目级隔离，以及人机共享的 SSH 终端。
+串口工作台与 SSH 共享终端路径均已实现：插件外壳、端口发现、多并发串口会话、原生 USB 重连、错误诊断、有界缓冲与控制、ESP-IDF 解析与过滤、设置持久化、键盘与无障碍、只读 `serial_log`、`serial_session` 人机同权、`serial_flash` 无人审批烧录、串口 TX（文本 / HEX + 内联 CLI）、间歇设备、项目级隔离、人机共享的 SSH 终端，以及 Agent 命令黑名单（A / B / C + 自定义）。

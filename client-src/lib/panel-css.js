@@ -5,8 +5,10 @@
 
 export const PANEL_CSS = `.dsl-panel {
   --dsl-bg: var(--dsw-alias-bg-base);
-  --dsl-surface: var(--dsw-alias-bg-primary);
-  --dsl-surface-muted: var(--dsw-alias-bg-layer-1);
+  --dsl-surface: var(--dsw-alias-bg-layer-1);
+  --dsl-surface-muted: var(--dsw-alias-bg-layer-2);
+  --dsl-control: var(--dsw-alias-bg-layer-3);
+  --dsl-hover: var(--dsw-alias-interactive-bg-hover);
   --dsl-text: var(--dsw-alias-label-primary);
   --dsl-muted: var(--dsw-alias-label-secondary);
   --dsl-faint: var(--dsw-alias-label-tertiary);
@@ -29,19 +31,25 @@ export const PANEL_CSS = `.dsl-panel {
   --dsl-ai: var(--dsw-alias-json-tree-keyword);
   --dsl-ai-ink: color-mix(in srgb, var(--dsw-alias-json-tree-keyword) 78%, var(--dsw-alias-label-primary));
   --dsl-ai-soft: color-mix(in srgb, var(--dsw-alias-json-tree-keyword) 7%, var(--dsw-alias-bg-primary));
-  --dsl-shadow: 0 1px 3px color-mix(in srgb, var(--dsw-alias-label-primary) 8%, transparent);
+  --dsl-shadow: var(--dsl-elevation-soft);
   /* A surface one step away from the sheet, plus a hairline divider. Both are
      derived from the ink colour, so the step darkens in a light theme and
      lightens in a dark one — the direction follows the theme by construction,
      with no dark-mode branch to keep in sync. The host's bg-base/bg-primary
      tokens are not reliably distinguishable in light mode, which is why the
      history list and its detail pane used to render on the same colour. */
-  --dsl-layer: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, var(--dsw-alias-bg-primary));
-  --dsl-divider: color-mix(in srgb, var(--dsw-alias-label-primary) 14%, transparent);
-  /* Region boundaries. The host's border-l1 is too faint to separate whole
-     regions — the appbar, rail and pane used to be told apart by a 10px gap
-     alone — so structural edges get their own, heavier step. */
-  --dsl-edge: color-mix(in srgb, var(--dsw-alias-label-primary) 22%, transparent);
+  --dsl-layer: color-mix(in srgb, var(--dsw-alias-label-primary) 4%, var(--dsw-alias-bg-base));
+  --dsl-radius-sm: var(--dsw-radius-sm, 8px);
+  --dsl-radius-md: var(--dsw-radius-md, 12px);
+  --dsl-radius-lg: var(--dsw-radius-lg, 16px);
+  --dsl-radius-panel: var(--dsw-radius-panel, 28px);
+  --dsl-hairline: .5px;
+  --dsl-border: var(--dsw-alias-border-l2);
+  --dsl-border-strong: var(--dsw-alias-border-l3);
+  --dsl-border-control: var(--dsw-alias-border-l4);
+  --dsl-elevation-soft: var(--dsw-elevation-soft, 0 0 0 .5px var(--dsl-border-control), 0 4px 16px rgba(0, 0, 0, 0.03));
+  --dsl-elevation-panel: var(--dsw-elevation-panel, 0 0 0 .5px var(--dsl-border-control), 0 3px 8px rgba(0, 0, 0, 0.03));
+  --dsl-elevation-prominent: var(--dsw-elevation-prominent, 0 0 0 .5px var(--dsl-border-control), 0 3px 8px rgba(0, 0, 0, 0.04), 0 0 20px rgba(0, 0, 0, 0.05));
   --dsl-font-ui: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Inter", system-ui, sans-serif;
   --dsl-font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
   /* Heading typography comes from the host's type scale, not a local one:
@@ -101,7 +109,7 @@ export const PANEL_CSS = `.dsl-panel {
   min-width: 0;
   min-height: 44px;
   padding: 0 2px 10px;
-  border-bottom: 1px solid var(--dsl-edge);
+  border-bottom: var(--dsl-hairline) solid var(--dsl-line);
   flex: none;
 }
 .dsl-icon-btn {
@@ -110,13 +118,13 @@ export const PANEL_CSS = `.dsl-panel {
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 1px solid transparent;
-  border-radius: 7px;
+  border: var(--dsl-hairline) solid transparent;
+  border-radius: var(--dsl-radius-sm);
   background: transparent;
   color: var(--dsl-muted);
   flex: none;
 }
-.dsl-icon-btn:hover { background: var(--dsl-surface-muted); color: var(--dsl-text); }
+.dsl-icon-btn:hover { background: var(--dsl-hover); color: var(--dsl-text); }
 .dsl-icon-btn svg { width: 17px; height: 17px; }
 .dsl-sidebar-toggle svg { transition: transform .18s ease; }
 .dsl-sidebar-collapsed .dsl-sidebar-toggle svg { transform: rotate(180deg); }
@@ -165,9 +173,9 @@ export const PANEL_CSS = `.dsl-panel {
   flex-direction: column;
   gap: 8px;
   padding: 8px;
-  background: var(--dsl-layer);
-  border: 1px solid var(--dsl-edge);
-  border-radius: 10px;
+  background: var(--dsl-bg);
+  border: var(--dsl-hairline) solid var(--dsl-border);
+  border-radius: var(--dsl-radius-lg);
   scrollbar-width: thin;
   transition: opacity .16s ease;
 }
@@ -207,8 +215,8 @@ export const PANEL_CSS = `.dsl-panel {
   width: 100%;
   min-height: 112px;
   padding: 16px 10px;
-  border: 1px dashed var(--dsl-line-strong);
-  border-radius: 10px;
+  border: var(--dsl-hairline) dashed var(--dsl-border-strong);
+  border-radius: var(--dsl-radius-md);
   background: color-mix(in srgb, var(--dsl-surface-muted) 55%, transparent);
   color: var(--dsl-muted);
   display: flex;
@@ -227,7 +235,7 @@ export const PANEL_CSS = `.dsl-panel {
   place-items: center;
   width: 34px;
   height: 34px;
-  border: 1px solid var(--dsl-line-strong);
+  border: var(--dsl-hairline) solid var(--dsl-line-strong);
   border-radius: 50%;
   background: var(--dsl-surface);
 }
@@ -249,7 +257,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-origin-unknown { background: var(--dsl-surface-muted); color: var(--dsl-muted); }
 .dsl-history {
   flex: none;
-  border-top: 1px solid var(--dsl-edge);
+  border-top: var(--dsl-hairline) solid var(--dsl-line);
   padding-top: 3px;
 }
 .dsl-history > summary {
@@ -266,7 +274,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-history > summary::-webkit-details-marker { display: none; }
 .dsl-history > summary svg { width: 13px; height: 13px; }
 .dsl-history-count { margin-left: auto; font-variant-numeric: tabular-nums; }
-.dsl-rail-subsection { border-top: 1px solid var(--dsl-edge); margin-top: 6px; padding-top: 7px; }
+.dsl-rail-subsection { border-top: var(--dsl-hairline) solid var(--dsl-line); margin-top: 6px; padding-top: 7px; }
 /* Sessions on top, device management underneath; history sits with the sessions. */
 .dsl-rail-pane[data-dsl-pane="sessions"] { order: 1; }
 .dsl-rail-splitter { order: 2; }
@@ -285,14 +293,14 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 4px;
   min-width: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--dsl-radius-sm);
   padding: 4px 3px;
   background: transparent;
   color: var(--dsl-text);
   text-align: left;
   cursor: pointer;
 }
-.dsl-reusable-item:hover { background: var(--dsl-surface-muted); }
+.dsl-reusable-item:hover { background: var(--dsl-hover); }
 .dsl-reusable-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; flex: 1; border: 0; padding: 0; background: transparent; color: var(--dsl-text); text-align: left; cursor: pointer; }
 .dsl-reusable-main b,
 .dsl-reusable-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -309,18 +317,18 @@ export const PANEL_CSS = `.dsl-panel {
   min-height: 36px;
   padding: 3px 4px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--dsl-radius-sm);
   background: transparent;
   color: var(--dsl-text);
   text-align: left;
 }
-.dsl-history-item:hover { background: var(--dsl-surface-muted); }
+.dsl-history-item:hover { background: var(--dsl-hover); }
 .dsl-history-row { display: flex; align-items: stretch; gap: 3px; }
 .dsl-history-row .dsl-history-item { flex: 1 1 auto; min-width: 0; }
 .dsl-history-record {
   flex: none;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--dsl-radius-sm);
   background: transparent;
   color: var(--dsl-muted);
   font-size: 10px;
@@ -328,16 +336,15 @@ export const PANEL_CSS = `.dsl-panel {
   cursor: pointer;
   white-space: nowrap;
 }
-.dsl-history-record:hover { background: var(--dsl-surface-muted); color: var(--dsl-text); }
+.dsl-history-record:hover { background: var(--dsl-hover); color: var(--dsl-text); }
 .dsl-history-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
 .dsl-history-main b { font: var(--dsl-font-item-mono); color: var(--dsl-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsl-history-main span { color: var(--dsl-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsl-session {
   min-width: 0;
-  border: 1px solid var(--dsl-edge);
-  border-radius: 8px;
+  border: var(--dsl-hairline) solid var(--dsl-border-strong);
+  border-radius: var(--dsl-radius-md);
   background: var(--dsl-surface);
-  box-shadow: var(--dsl-shadow);
   overflow: hidden;
 }
 .dsl-session.dsl-dragging-card,
@@ -347,11 +354,11 @@ export const PANEL_CSS = `.dsl-panel {
   opacity: 1;
   background: var(--dsl-surface) !important;
   border-color: var(--dsl-primary);
-  box-shadow: 0 14px 32px color-mix(in srgb, var(--dsl-text) 22%, transparent);
+  box-shadow: var(--dsl-elevation-prominent);
 }
 .dsl-session.dsl-expanded { border-color: color-mix(in srgb, var(--dsl-primary) 35%, var(--dsl-line)); }
 .dsl-session.dsl-active-session {
-  border-color: color-mix(in srgb, var(--dsl-primary) 32%, var(--dsl-line));
+  border-color: var(--dsl-primary);
   background: var(--dsl-surface-muted);
 }
 .dsl-session.dsl-session-error { border-color: color-mix(in srgb, var(--dsl-danger) 40%, var(--dsl-line)); }
@@ -368,7 +375,7 @@ export const PANEL_CSS = `.dsl-panel {
   text-align: left;
   user-select: none;
 }
-.dsl-session-summary:hover { background: var(--dsl-surface-muted); }
+.dsl-session-summary:hover { background: var(--dsl-hover); }
 .dsl-drag-handle {
   flex: none;
   display: inline-flex;
@@ -410,7 +417,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-expanded .dsl-session-chevron { transform: rotate(180deg); }
 .dsl-session-body {
   padding: 7px 10px 10px;
-  border-top: 1px solid var(--dsl-edge);
+  border-top: var(--dsl-hairline) solid var(--dsl-line);
   background: var(--dsl-surface);
 }
 .dsl-presence-summary {
@@ -419,8 +426,8 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 1px;
   margin: 0 0 6px;
   padding: 6px 8px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 6px;
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
   background: var(--dsl-surface-muted);
   color: var(--dsl-muted);
   font-size: 12px;
@@ -469,15 +476,15 @@ export const PANEL_CSS = `.dsl-panel {
   height: 29px;
   min-width: 0;
   padding: 0 8px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 6px;
-  background: var(--dsl-surface-muted);
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
+  background: var(--dsl-control);
   color: var(--dsl-text);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 .dsl-input:hover,
-.dsl-select:hover { border-color: var(--dsl-line-strong); }
+.dsl-select:hover { border-color: var(--dsl-border-control); }
 .dsl-select {
   appearance: none;
   padding-right: 24px;
@@ -515,14 +522,14 @@ export const PANEL_CSS = `.dsl-panel {
   width: 100%;
   height: 30px;
   padding: 0 10px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 6px;
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
   background: var(--dsl-surface);
   color: var(--dsl-text);
   font-size: 12px;
   white-space: nowrap;
 }
-.dsl-btn:hover { background: var(--dsl-surface-muted); border-color: var(--dsl-line-strong); }
+.dsl-btn:hover { background: var(--dsl-hover); }
 .dsl-btn.dsl-primary { border-color: var(--dsl-primary); background: var(--dsl-primary); color: var(--dsl-on-primary); }
 .dsl-btn.dsl-primary:hover { background: var(--dsl-primary-hover); border-color: var(--dsl-primary-hover); }
 .dsl-btn.dsl-small { height: 28px; width: auto; padding: 0 10px; }
@@ -531,8 +538,8 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-session-empty {
   margin: 2px 0 6px;
   padding: 9px 10px;
-  border: 1px dashed var(--dsl-line-strong);
-  border-radius: 8px;
+  border: var(--dsl-hairline) dashed var(--dsl-border);
+  border-radius: var(--dsl-radius-md);
   background: var(--dsl-surface);
   color: var(--dsl-muted);
   font-size: 12px;
@@ -542,8 +549,8 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-error {
   margin: 2px 0 6px;
   padding: 7px 8px;
-  border: 1px solid color-mix(in srgb, var(--dsl-danger) 35%, var(--dsl-line));
-  border-radius: 6px;
+  border: var(--dsl-hairline) solid color-mix(in srgb, var(--dsl-danger) 35%, var(--dsl-line));
+  border-radius: var(--dsl-radius-sm);
   background: var(--dsl-danger-soft);
   color: var(--dsl-danger);
   font-size: 12px;
@@ -558,10 +565,9 @@ export const PANEL_CSS = `.dsl-panel {
   min-width: 0;
   min-height: 0;
   height: 100%;
-  border: 1px solid var(--dsl-line);
-  border-radius: 8px;
+  border: var(--dsl-hairline) solid var(--dsl-line);
+  border-radius: var(--dsl-radius-lg);
   background: var(--dsl-surface);
-  box-shadow: var(--dsl-shadow);
   overflow: hidden;
   container-type: inline-size;
   container-name: dsl-terminal;
@@ -584,15 +590,15 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 6px;
   height: 28px;
   padding: 0 10px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 6px;
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
   background: var(--dsl-surface);
   color: var(--dsl-text);
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
 }
-.dsl-terminal-empty-action:hover { background: var(--dsl-surface-muted); border-color: var(--dsl-line-strong); }
+.dsl-terminal-empty-action:hover { background: var(--dsl-hover); }
 .dsl-terminal-tabs {
   display: flex;
   align-items: center;
@@ -600,7 +606,7 @@ export const PANEL_CSS = `.dsl-panel {
   position: relative;
   min-height: 40px;
   padding: 5px 8px;
-  border-bottom: 1px solid var(--dsl-edge);
+  border-bottom: var(--dsl-hairline) solid var(--dsl-line);
   flex: none;
   min-width: 0;
 }
@@ -622,21 +628,21 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 6px;
   height: 30px;
   padding: 0 6px 0 10px;
-  border: 1px solid transparent;
-  border-radius: 6px;
+  border: var(--dsl-hairline) solid transparent;
+  border-radius: var(--dsl-radius-sm);
   background: transparent;
   color: var(--dsl-muted);
   font-size: 12px;
   white-space: nowrap;
   flex: none;
 }
-.dsl-term-tab:hover { background: var(--dsl-surface-muted); color: var(--dsl-text); }
+.dsl-term-tab:hover { background: var(--dsl-hover); color: var(--dsl-text); }
 .dsl-term-tab .dsl-tab-port { font-family: var(--dsl-font-mono); font-size: 12px; }
 .dsl-term-tab .dsl-tab-name { color: var(--dsl-muted); }
 .dsl-term-tab.dsl-term-tab-active {
-  border-color: color-mix(in srgb, var(--dsl-primary) 35%, var(--dsl-line));
-  background: color-mix(in srgb, var(--dsl-primary) 10%, var(--dsl-surface));
-  color: var(--dsl-primary);
+  border-color: var(--dsl-border-strong);
+  background: var(--dsl-control);
+  color: var(--dsl-text);
   box-shadow: inset 0 -2px 0 var(--dsl-primary);
   font-weight: 600;
 }
@@ -668,8 +674,8 @@ export const PANEL_CSS = `.dsl-panel {
   place-items: center;
   width: 28px;
   height: 28px;
-  border: 1px dashed var(--dsl-line-strong);
-  border-radius: 6px;
+  border: var(--dsl-hairline) dashed var(--dsl-border-strong);
+  border-radius: var(--dsl-radius-sm);
   background: transparent;
   color: var(--dsl-muted);
   flex: none;
@@ -705,13 +711,13 @@ export const PANEL_CSS = `.dsl-panel {
   min-height: 30px;
   padding: 0 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--dsl-radius-sm);
   background: transparent;
   color: var(--dsl-text);
   text-align: left;
   font-size: 12px;
 }
-.dsl-history-menu-item:hover { background: var(--dsl-surface-muted); }
+.dsl-history-menu-item:hover { background: var(--dsl-hover); }
 .dsl-tab-scroll .dsl-term-tab { display: inline-flex; }
 .dsl-tabs-spacer { flex: 1; min-width: 8px; }
 .dsl-send-mode,
@@ -719,8 +725,8 @@ export const PANEL_CSS = `.dsl-panel {
   display: inline-flex;
   gap: 2px;
   padding: 2px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 6px;
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
   background: var(--dsl-surface-muted);
   flex: none;
 }
@@ -728,7 +734,7 @@ export const PANEL_CSS = `.dsl-panel {
   height: 24px;
   padding: 0 8px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--dsl-radius-sm);
   background: transparent;
   color: var(--dsl-muted);
   font-size: 12px;
@@ -740,7 +746,7 @@ export const PANEL_CSS = `.dsl-panel {
   box-shadow: var(--dsl-shadow);
   font-weight: 500;
 }
-.dsl-layout-switch .dsl-icon-btn { width: 26px; height: 26px; border-radius: 4px; }
+.dsl-layout-switch .dsl-icon-btn { width: 26px; height: 26px; border-radius: var(--dsl-radius-sm); }
 .dsl-layout-switch .dsl-icon-btn.dsl-on { background: var(--dsl-surface); color: var(--dsl-primary); box-shadow: var(--dsl-shadow); }
 .dsl-search { position: relative; flex: 1 1 auto; min-width: 100px; max-width: 380px; }
 .dsl-search svg {
@@ -756,9 +762,9 @@ export const PANEL_CSS = `.dsl-panel {
   width: 100%;
   height: 30px;
   padding: 0 54px 0 28px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 6px;
-  background: var(--dsl-surface-muted);
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
+  background: var(--dsl-control);
   color: var(--dsl-text);
   font-size: 12px;
 }
@@ -769,7 +775,7 @@ export const PANEL_CSS = `.dsl-panel {
   top: 6px;
   height: 18px;
   padding: 0 5px;
-  border: 1px solid var(--dsl-line);
+  border: var(--dsl-hairline) solid var(--dsl-line);
   border-radius: 4px;
   background: var(--dsl-surface);
   color: var(--dsl-muted);
@@ -781,8 +787,8 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 5px;
   height: 28px;
   padding: 0 8px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 6px;
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
   background: var(--dsl-surface);
   color: var(--dsl-muted);
   font-size: 12px;
@@ -797,8 +803,8 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 5px;
   height: 28px;
   padding: 0 8px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 6px;
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
   background: var(--dsl-surface);
   color: var(--dsl-muted);
   font-size: 12px;
@@ -806,7 +812,7 @@ export const PANEL_CSS = `.dsl-panel {
   flex: none;
 }
 .dsl-mini-btn svg { width: 13px; height: 13px; color: var(--dsl-ai); }
-.dsl-mini-btn:hover { background: var(--dsl-surface-muted); border-color: var(--dsl-line-strong); }
+.dsl-mini-btn:hover { background: var(--dsl-hover); }
 .dsl-copy-status { color: var(--dsl-success-ink); font-size: 12px; white-space: nowrap; }
 .dsl-copy-status.dsl-send-error { color: var(--dsl-danger); }
 .dsl-split-area {
@@ -816,8 +822,8 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 6px;
   padding: 0;
   background: var(--dsl-surface-muted);
-  border: 1px solid var(--dsl-edge);
-  border-radius: 10px;
+  border: var(--dsl-hairline) solid var(--dsl-border);
+  border-radius: var(--dsl-radius-lg);
   /* The single-pane layout drops the pane's own border, so clip it to the
      rounded frame or its square corners would show through. */
   overflow: hidden;
@@ -838,8 +844,8 @@ export const PANEL_CSS = `.dsl-panel {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  border: 1px solid var(--dsl-edge);
-  border-radius: 6px;
+  border: var(--dsl-hairline) solid var(--dsl-line);
+  border-radius: var(--dsl-radius-md);
   background: var(--dsl-surface);
   container-type: inline-size;
   container-name: dsl-pane;
@@ -857,7 +863,7 @@ export const PANEL_CSS = `.dsl-panel {
   min-height: 34px;
   height: 34px;
   padding: 0 6px;
-  border-bottom: 1px solid var(--dsl-edge);
+  border-bottom: var(--dsl-hairline) solid var(--dsl-line);
   background: var(--dsl-surface-muted);
   color: var(--dsl-muted);
   font-size: 12px;
@@ -889,10 +895,10 @@ export const PANEL_CSS = `.dsl-panel {
   z-index: 40;
   min-width: 170px;
   padding: 4px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 7px;
+  border: var(--dsl-hairline) solid var(--dsl-border);
+  border-radius: var(--dsl-radius-md);
   background: var(--dsl-surface);
-  box-shadow: 0 10px 28px color-mix(in srgb, var(--dsl-text) 18%, transparent);
+  box-shadow: var(--dsl-elevation-prominent);
 }
 .dsl-export-menu:not([open]) .dsl-export-menu-list { display: none; }
 .dsl-export-menu-item {
@@ -903,13 +909,13 @@ export const PANEL_CSS = `.dsl-panel {
   min-height: 28px;
   padding: 0 7px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--dsl-radius-sm);
   background: transparent;
   color: var(--dsl-text);
   font-size: 12px;
   text-align: left;
 }
-.dsl-export-menu-item:hover { background: var(--dsl-surface-muted); }
+.dsl-export-menu-item:hover { background: var(--dsl-hover); }
 .dsl-export-menu-item svg { width: 13px; height: 13px; color: var(--dsl-muted); }
 .dsl-pane-actions .dsl-pane-search { flex: 1 1 150px; max-width: 240px; min-width: 110px; }
 .dsl-pane-actions .dsl-pane-search input { height: 26px; padding: 0 8px 0 26px; }
@@ -917,8 +923,8 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-pane-metric { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 12px; }
 .dsl-pane-metric b { color: var(--dsl-text); font: 600 12px/1 var(--dsl-font-mono); font-variant-numeric: tabular-nums; }
 .dsl-autoscroll-toggle {
-  border: 1px solid var(--dsl-line);
-  border-radius: 6px;
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
   padding: 2px 8px;
   background: transparent;
   color: var(--dsl-muted);
@@ -959,11 +965,11 @@ export const PANEL_CSS = `.dsl-panel {
   align-items: start;
   min-height: 27px;
   padding: 3px 10px;
-  border-bottom: 1px solid var(--dsl-divider);
+  border-bottom: var(--dsl-hairline) solid var(--dsl-line);
   font-variant-numeric: tabular-nums;
   cursor: default;
 }
-.dsl-log-row:hover { background: var(--dsl-surface-muted); }
+.dsl-log-row:hover { background: var(--dsl-hover); }
 .dsl-log-row.dsl-selected {
   background: color-mix(in srgb, var(--dsl-primary) 8%, var(--dsl-surface));
 }
@@ -1029,7 +1035,7 @@ export const PANEL_CSS = `.dsl-panel {
   min-width: 0;
   min-height: 36px;
   padding: 4px 6px;
-  border-top: 1px solid var(--dsl-edge);
+  border-top: var(--dsl-hairline) solid var(--dsl-line);
   background: var(--dsl-surface);
   position: static;
   flex: none;
@@ -1039,9 +1045,9 @@ export const PANEL_CSS = `.dsl-panel {
   min-width: 60px;
   height: 28px;
   padding: 0 7px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 5px;
-  background: var(--dsl-surface-muted);
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
+  background: var(--dsl-control);
   color: var(--dsl-text);
   font: 12px/1.2 var(--dsl-font-mono);
 }
@@ -1051,8 +1057,8 @@ export const PANEL_CSS = `.dsl-panel {
   display: inline-flex;
   gap: 1px;
   padding: 1px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 5px;
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
   background: var(--dsl-surface-muted);
   flex: none;
 }
@@ -1070,9 +1076,9 @@ export const PANEL_CSS = `.dsl-panel {
   width: 62px;
   height: 28px;
   padding: 0 4px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 5px;
-  background: var(--dsl-surface-muted);
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
+  background: var(--dsl-control);
   color: var(--dsl-text);
   font-size: 12px;
   flex: none;
@@ -1080,8 +1086,8 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-tc-send {
   height: 28px;
   padding: 0 8px;
-  border: 1px solid var(--dsl-primary);
-  border-radius: 5px;
+  border: 0;
+  border-radius: var(--dsl-radius-sm);
   background: var(--dsl-primary);
   color: var(--dsl-on-primary);
   font-size: 12px;
@@ -1095,7 +1101,7 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 6px;
   min-height: 28px;
   padding: 3px 8px 3px 4px;
-  border-top: 1px solid var(--dsl-divider);
+  border-top: var(--dsl-hairline) solid var(--dsl-line);
   background: var(--dsl-surface);
   font: 12px/1.4 var(--dsl-font-mono);
   position: sticky;
@@ -1134,7 +1140,7 @@ export const PANEL_CSS = `.dsl-panel {
   align-items: flex-start;
   gap: 7px;
   padding: 6px 9px;
-  border-bottom: 1px solid var(--dsl-edge);
+  border-bottom: var(--dsl-hairline) solid var(--dsl-line);
   background: var(--dsl-surface-muted);
   color: var(--dsl-text);
   font-size: 12px;
@@ -1172,7 +1178,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-term-composer.dsl-offline .dsl-tc-input:disabled { cursor: not-allowed; }
 .dsl-pane-error {
   padding: 6px 9px;
-  border-bottom: 1px solid color-mix(in srgb, var(--dsl-danger) 30%, var(--dsl-line));
+  border-bottom: var(--dsl-hairline) solid color-mix(in srgb, var(--dsl-danger) 30%, var(--dsl-line));
   background: var(--dsl-danger-soft);
   color: var(--dsl-danger);
   font-size: 12px;
@@ -1213,10 +1219,10 @@ export const PANEL_CSS = `.dsl-panel {
 }
 .dsl-sheet {
   width: min(560px, 100%);
-  border: 1px solid var(--dsl-edge);
-  border-radius: 12px;
-  background: var(--dsl-surface);
-  box-shadow: 0 18px 50px color-mix(in srgb, var(--dsl-text) 18%, transparent);
+  border: 0;
+  border-radius: var(--dsl-radius-panel);
+  background: var(--dsl-surface-muted);
+  box-shadow: var(--dsl-elevation-prominent);
   padding: 14px;
   color: var(--dsl-text);
   margin: auto;
@@ -1269,19 +1275,19 @@ export const PANEL_CSS = `.dsl-panel {
   overflow: auto;
   min-height: 0;
   background: var(--dsl-layer);
-  border: 1px solid var(--dsl-divider);
-  border-radius: 8px;
+  border: var(--dsl-hairline) solid var(--dsl-border);
+  border-radius: var(--dsl-radius-md);
 }
 .dsl-history-entry {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 6px 8px;
-  border-bottom: 1px solid var(--dsl-divider);
+  border-bottom: var(--dsl-hairline) solid var(--dsl-line);
   cursor: pointer;
 }
 .dsl-history-entry:last-child { border-bottom: 0; }
-.dsl-history-entry:hover { background: color-mix(in srgb, var(--dsl-text) 4%, transparent); }
+.dsl-history-entry:hover { background: var(--dsl-hover); }
 .dsl-history-entry.dsl-active {
   background: color-mix(in srgb, var(--dsl-primary) 10%, var(--dsl-layer));
   box-shadow: inset 2px 0 0 var(--dsl-primary);
@@ -1290,14 +1296,14 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-history-entry.dsl-active .dsl-history-entry-main span,
 .dsl-history-entry.dsl-active .dsl-history-badge { color: var(--dsl-text); }
 .dsl-history-entry.dsl-active .dsl-icon-btn { color: var(--dsl-text); }
-.dsl-history-group + .dsl-history-group { border-top: 1px solid var(--dsl-edge); }
+.dsl-history-group + .dsl-history-group { border-top: var(--dsl-hairline) solid var(--dsl-line); }
 .dsl-history-group-head {
   position: sticky;
   top: 0;
   z-index: 1;
   padding: 4px 8px;
   background: var(--dsl-layer);
-  border-bottom: 1px solid var(--dsl-divider);
+  border-bottom: var(--dsl-hairline) solid var(--dsl-line);
   color: var(--dsl-heading-muted);
   font: var(--dsl-font-label);
 }
@@ -1320,7 +1326,7 @@ export const PANEL_CSS = `.dsl-panel {
   left: 0;
   width: 26px;
   height: 16px;
-  border: 1px solid var(--dsl-edge);
+  border: var(--dsl-hairline) solid var(--dsl-border-strong);
   border-radius: 999px;
   background: var(--dsl-surface);
   transition: background .15s ease, border-color .15s ease;
@@ -1348,7 +1354,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-history-badge {
   flex: 0 0 auto;
   color: var(--dsl-muted);
-  border: 1px solid var(--dsl-line);
+  border: var(--dsl-hairline) solid var(--dsl-line);
   border-radius: 4px;
   padding: 1px 5px;
   font: 10px/1.4 var(--dsl-font-mono);
@@ -1359,8 +1365,8 @@ export const PANEL_CSS = `.dsl-panel {
   margin: 0;
   padding: 8px;
   background: var(--dsl-surface);
-  border: 1px solid var(--dsl-edge);
-  border-radius: 8px;
+  border: var(--dsl-hairline) solid var(--dsl-border);
+  border-radius: var(--dsl-radius-md);
   font: 11px/1.6 var(--dsl-font-mono);
   white-space: pre-wrap;
   word-break: break-all;
@@ -1370,8 +1376,8 @@ export const PANEL_CSS = `.dsl-panel {
   min-height: 0;
   flex: 1 1 auto;
   overflow: auto;
-  border: 1px solid var(--dsl-edge);
-  border-radius: 8px;
+  border: var(--dsl-hairline) solid var(--dsl-border);
+  border-radius: var(--dsl-radius-md);
   background: var(--dsl-surface);
 }
 .dsl-history-viewport .dsl-archive-body { border: 0; min-height: 0; max-height: none; }
@@ -1390,8 +1396,8 @@ export const PANEL_CSS = `.dsl-panel {
   min-height: 180px;
   max-height: min(560px, calc(100vh - 230px));
   overflow: auto;
-  border: 1px solid var(--dsl-edge);
-  border-radius: 6px;
+  border: var(--dsl-hairline) solid var(--dsl-border);
+  border-radius: var(--dsl-radius-md);
   background: var(--dsl-surface-muted);
 }
 .dsl-archive-terminal {
@@ -1471,8 +1477,8 @@ export const PANEL_CSS = `.dsl-panel {
   gap: 4px;
   min-width: 0;
   padding: 9px;
-  border: 1px solid var(--dsl-edge);
-  border-radius: 7px;
+  border: var(--dsl-hairline) solid var(--dsl-border);
+  border-radius: var(--dsl-radius-md);
   background: var(--dsl-surface-muted);
   color: var(--dsl-text);
   text-align: left;
@@ -1489,8 +1495,8 @@ export const PANEL_CSS = `.dsl-panel {
   flex-direction: column;
   gap: 6px;
   padding: 9px;
-  border: 1px solid var(--dsl-edge);
-  border-radius: 8px;
+  border: var(--dsl-hairline) solid var(--dsl-border);
+  border-radius: var(--dsl-radius-md);
   background: var(--dsl-surface);
 }
 .dsl-ssh-form-head { display: flex; align-items: center; gap: 6px; }
@@ -1520,10 +1526,10 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-key-status-external { color: var(--dsl-ai-ink); background: var(--dsl-ai-soft); }
 .dsl-key-status-warn { color: var(--dsl-warn); background: var(--dsl-warn-soft); }
 .dsl-ssh-hostkey-notice {
-  border: 1px solid color-mix(in srgb, var(--dsl-warn) 38%, transparent);
+  border: var(--dsl-hairline) solid color-mix(in srgb, var(--dsl-warn) 38%, transparent);
   background: var(--dsl-warn-soft);
   color: var(--dsl-muted);
-  border-radius: 6px;
+  border-radius: var(--dsl-radius-sm);
   padding: 7px 8px;
   font-size: 11px;
   line-height: 1.5;
@@ -1543,15 +1549,15 @@ export const PANEL_CSS = `.dsl-panel {
   font-weight: 700;
   color: var(--dsl-warn);
   background: var(--dsl-warn-soft);
-  border: 1px solid color-mix(in srgb, var(--dsl-warn) 42%, transparent);
+  border: var(--dsl-hairline) solid color-mix(in srgb, var(--dsl-warn) 42%, transparent);
 }
 .dsl-field code,
 .dsl-ssh-body code {
   display: block;
   min-width: 0;
   padding: 3px 7px;
-  border: 1px solid var(--dsl-line);
-  border-radius: 5px;
+  border: var(--dsl-hairline) solid var(--dsl-border-control);
+  border-radius: var(--dsl-radius-sm);
   background: var(--dsl-surface-muted);
   color: var(--dsl-text);
   font: 11.5px/1.45 var(--dsl-font-mono);

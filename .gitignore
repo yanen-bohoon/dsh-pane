@@ -19,6 +19,14 @@ backup/
 id_rsa
 id_ed25519
 
+# Local development docs (kept on disk, not published)
+/AGENTS.md
+/CONTEXT.md
+/PRD.md
+/docs/*
+!/docs/input-colors.png
+/issues/
+
 # OS and editor noise
 .DS_Store
 Thumbs.db

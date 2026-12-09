@@ -185,19 +185,8 @@ node scripts/serial-cli.mjs status --dsh-session <session-id>
 - 主要面向 Windows 10/11 x64；非 Windows 有基本分支处理但未做验收。
 - `@local/dsh-serial-log` 是内部包名；`pane_*` 工具重命名尚未落地，当前 Agent 工具名见上表。
 - `parity-guard`（规则化的放行 / 拦截引擎）仍是路线图项；当前由 Host 侧作用域与参数校验承担同等职责。
-- 硬件验收矩阵（ESP32-S3 双 USB、C3、CP2102、CH340、FTDI、Windows 10/11、热插拔、1 MB/s 长稳）尚未全部跑完，见 `docs/HARDWARE-ACCEPTANCE.md`。
+- 硬件验收矩阵（ESP32-S3 双 USB、C3、CP2102、CH340、FTDI、Windows 10/11、热插拔、1 MB/s 长稳）尚未全部跑完。
 - 二进制录制与 panic 地址解码未启用。
-
-## 文档
-
-- [产品需求](PRD.md)
-- [架构](docs/ARCHITECTURE.md)
-- [实现细节](docs/DETAIL.md)
-- [硬件验收清单](docs/HARDWARE-ACCEPTANCE.md)
-- [Agent SSH 验收](docs/AGENT-SSH-ACCEPTANCE.md)
-- [间歇设备](docs/INTERMITTENT-DEVICE.md)
-- [Agent 插件调用积极性测试](docs/AGENT-PROACTIVITY.md)
-- [Issue 索引](issues/README.md)
 
 ## 状态
 

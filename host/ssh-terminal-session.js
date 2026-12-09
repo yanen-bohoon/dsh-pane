@@ -927,7 +927,7 @@ export class SshTerminalSession {
         throw new SshTerminalError(
           'terminal/command-blocked',
           `Blocked by ${decision.rule.id}: ${decision.rule.title}`,
-          { rule: decision.rule, command: decision.command },
+          { rule: decision.rule, command: decision.command, hint: 'The human can run this command in the same terminal.' },
         );
       }
     }

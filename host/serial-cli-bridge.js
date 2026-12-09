@@ -251,7 +251,11 @@ export function createSerialCliBridge({
       }
       return failure('cli/invalid-action', `unknown action ${JSON.stringify(action)}`);
     } catch (error) {
-      return failure(error?.code ?? 'cli/failed', error instanceof Error ? error.message : String(error));
+      return failure(
+        typeof error?.code === 'string' ? error.code : 'cli/failed',
+        error instanceof Error ? error.message : String(error),
+        { details: error?.details },
+      );
     }
   }
 

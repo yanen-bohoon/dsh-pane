@@ -28,7 +28,9 @@ test('SshTerminalSession guard: an agent line is blocked before it reaches the P
 
   await assert.rejects(
     session.write('rm -rf /\n', { source: 'agent' }),
-    (error) => error.code === 'terminal/command-blocked' && error.details.rule.id === 'A1',
+    (error) => error.code === 'terminal/command-blocked'
+      && error.details.rule.id === 'A1'
+      && typeof error.details.hint === 'string',
   );
 
   // Only the Ctrl+C used to clear a half-typed line is written.

@@ -310,8 +310,24 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-reusable-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsl-reusable-main b { font: var(--dsl-font-item-mono); color: var(--dsl-heading); }
 .dsl-reusable-main span { color: var(--dsl-muted); font-size: 12px; }
-.dsl-reusable-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
-.dsl-reusable-actions .dsl-btn { flex: none; }
+.dsl-reusable-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; }
+.dsl-reusable-actions .dsl-btn.dsl-small {
+  flex: none;
+  width: auto;
+  height: 24px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: var(--dsl-radius-sm);
+  background: transparent;
+  color: var(--dsl-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+.dsl-reusable-actions .dsl-btn.dsl-small:hover { background: var(--dsl-hover); color: var(--dsl-text); }
+.dsl-reusable-actions .dsl-btn.dsl-small[data-dsl-action="reusable-delete"]:hover {
+  background: var(--dsl-danger-soft);
+  color: var(--dsl-danger);
+}
 .dsl-history-empty { color: var(--dsl-muted); font-size: 11px; padding: 8px 6px; }
 .dsl-history-list { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 4px; }
 .dsl-history-item {

@@ -65,7 +65,7 @@ token 存在时完全等于 DSH；宿主没注入时，用同样的数字 + 面�
 | L2 | 区块标题 | `.dsl-rail-title`、`.dsl-ssh-form-title` | `xs-strong-13` | heading |
 | L3 | 条目标题（标识符） | `.dsl-session-main b`、`.dsl-history-main b`、`.dsl-reusable-main b`、`.dsl-history-entry-main b` | `xxs-strong-12` | mono |
 | L3 | 条目标题（中文） | `.dsl-new-session-summary .dsl-session-main b`、`.dsl-new-session-choice b` | `xxs-strong-12` | heading |
-| L4 | 分组标签 | `.dsl-rail-subtitle`、`.dsl-history-group-head` | `xxxs-strong-11` | heading |
+| L4 | 分组标签 | `.dsl-history-group-head` | `xxxs-strong-11` | heading |
 | — | 状态标题 | `.dsl-session-empty b`、`.dsl-presence-summary b`、`.dsl-error b`、`.dsl-pane-error b` | `xxs-strong-12` | heading |
 
 ## 4. 逐项改动
@@ -77,7 +77,7 @@ token 存在时完全等于 DSH；宿主没注入时，用同样的数字 + 面�
 | `.dsl-empty-title` | 14 / 600 | `s-strong-14`，`--dsl-heading`，`balance` |
 | `.dsl-rail-title` | 12 / 600 | `xs-strong-13`，`--dsl-heading` |
 | `.dsl-ssh-form-title` | 12 / 600 | `xs-strong-13`，`--dsl-heading` |
-| `.dsl-rail-subtitle` | 10 / 600 / muted / 字距 `.03em` | `xxxs-strong-11`，`--dsl-heading-muted`，字距 `0` |
+| `.dsl-rail-subtitle` | 10 / 600 / muted / 字距 `.03em` | `xs-strong-13`，`--dsl-heading-muted`，字距 `0`（与 `会话` 同级） |
 | `.dsl-history-group-head` | 10 / 600 / muted / 字距 `.06em` | `xxxs-strong-11`，`--dsl-heading-muted`，字距 `0` |
 | `.dsl-session-main b` | `600 12.5/1.35 mono` | `500 12/18 mono`（`xxs-strong-12` 的数字） |
 | `.dsl-new-session-summary .dsl-session-main b` | 同上（mono） | `500 12/18`，heading 字体 |

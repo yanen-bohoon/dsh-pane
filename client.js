@@ -7678,24 +7678,6 @@ window.__ModuleLoader__.load({
     .dsl-icon-btn svg { width: 17px; height: 17px; }
     .dsl-sidebar-toggle svg { transition: transform .18s ease; }
     .dsl-sidebar-collapsed .dsl-sidebar-toggle svg { transform: rotate(180deg); }
-    .dsl-brand { display: flex; align-items: center; gap: 9px; flex: none; min-width: 0; }
-    .dsl-brand-mark {
-      display: grid;
-      place-items: center;
-      width: 28px;
-      height: 28px;
-      color: var(--dsl-text);
-      flex: none;
-    }
-    .dsl-brand-mark svg { width: 20px; height: 20px; }
-    .dsl-brand-name {
-      font: var(--dsw-font-s-strong-14, 500 14px/22px var(--dsl-font-heading));
-      color: var(--dsl-heading);
-      letter-spacing: 0;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
     .dsl-appbar-spacer { flex: 1; min-width: 4px; }
     .dsl-appbar-controls { display: flex; align-items: center; gap: 6px; flex: none; }
     .dsl-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dsl-success); flex: none; }
@@ -8291,7 +8273,6 @@ window.__ModuleLoader__.load({
     .dsl-history-menu-item:hover { background: var(--dsl-hover); }
     .dsl-tab-scroll .dsl-term-tab { display: inline-flex; }
     .dsl-tabs-spacer { flex: 1; min-width: 8px; }
-    .dsl-send-mode,
     .dsl-layout-switch {
       display: inline-flex;
       gap: 2px;
@@ -8300,23 +8281,6 @@ window.__ModuleLoader__.load({
       border-radius: var(--dsl-radius-sm);
       background: var(--dsl-surface-muted);
       flex: none;
-    }
-    .dsl-send-mode button {
-      height: 24px;
-      padding: 0 8px;
-      border: 0;
-      border-radius: var(--dsl-radius-sm);
-      background: transparent;
-      color: var(--dsl-muted);
-      font-size: 13px;
-      font-weight: 500;
-      white-space: nowrap;
-    }
-    .dsl-send-mode button.dsl-on {
-      background: var(--dsl-surface);
-      color: var(--dsl-text);
-      box-shadow: var(--dsl-shadow);
-      font-weight: 500;
     }
     .dsl-layout-switch .dsl-icon-btn { width: 26px; height: 26px; border-radius: var(--dsl-radius-sm); }
     .dsl-layout-switch .dsl-icon-btn.dsl-on { background: var(--dsl-surface); color: var(--dsl-primary); box-shadow: var(--dsl-shadow); }
@@ -9147,15 +9111,11 @@ window.__ModuleLoader__.load({
       }
       .dsl-rail { max-height: 42vh; padding-right: 0; }
       .dsl-terminal-card { min-height: 430px; }
-      .dsl-brand-name { font-size: 14px; }
       .dsl-sidebar-collapsed .dsl-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
       .dsl-sidebar-collapsed .dsl-terminal-card { min-height: 0; }
     }
     @container dsl (max-width: 560px) {
       .dsl-appbar { gap: 8px; }
-      .dsl-brand { gap: 6px; }
-      .dsl-brand-mark { width: 26px; height: 26px; }
-      .dsl-brand-name { font-size: 13px; }
       .dsl-rail-count { font-size: 12px; }
       .dsl-scrim { padding: 12px 8px; }
     }
@@ -12546,6 +12506,18 @@ window.__ModuleLoader__.load({
               ),
             ),
             h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-send-mode' }, t('sendModeLabel')),
+              h('select', {
+                id: 'dsl-settings-send-mode',
+                className: 'dsl-select',
+                value: draft.sendMode === 'cli' ? 'cli' : 'composer',
+                onChange: event => update({ sendMode: event.target.value }),
+              },
+                h('option', { value: 'composer' }, t('sendComposer')),
+                h('option', { value: 'cli' }, t('sendCli')),
+              ),
+            ),
+            h('div', { className: 'dsl-field' },
               h('label', { htmlFor: 'dsl-settings-parsed' }, t('parsedMode')),
               h('input', {
                 id: 'dsl-settings-parsed',
@@ -13047,25 +13019,6 @@ window.__ModuleLoader__.load({
     // Cards are pure renders over `snapshot` plus the model they are handed; the
     // drag handlers close over the model but never hold state of their own.
 
-    function renderSendModeSwitch(t, snapshot, logModel) {
-      return h('span', { className: 'dsl-send-mode', role: 'group', 'aria-label': t('sendModeLabel') },
-        h('button', {
-          type: 'button',
-          className: snapshot.sendMode === 'composer' ? 'dsl-on' : '',
-          'aria-pressed': snapshot.sendMode === 'composer' ? 'true' : 'false',
-          'data-dsl-send-mode': 'composer',
-          onClick: () => logModel.setSendMode('composer'),
-        }, t('sendComposer')),
-        h('button', {
-          type: 'button',
-          className: snapshot.sendMode === 'cli' ? 'dsl-on' : '',
-          'aria-pressed': snapshot.sendMode === 'cli' ? 'true' : 'false',
-          'data-dsl-send-mode': 'cli',
-          onClick: () => logModel.setSendMode('cli'),
-        }, t('sendCli')),
-      );
-    }
-
     function renderLayoutSwitch(t, snapshot, logModel) {
       return h('span', { className: 'dsl-layout-switch', role: 'group', 'aria-label': t('layoutLabel') },
         ['single', 'split-v', 'split-h'].map(layout => h('button', {
@@ -13092,13 +13045,8 @@ window.__ModuleLoader__.load({
           'data-dsl-action': 'toggle-rail',
           onClick: () => logModel.toggleRail(),
         }, PanelChevronGlyph()),
-        h('div', { className: 'dsl-brand' },
-          h('span', { className: 'dsl-brand-mark', 'aria-hidden': true }, SerialLogIcon({ size: 18, active: true })),
-          h('span', { className: 'dsl-brand-name' }, t('title')),
-        ),
         h('span', { className: 'dsl-appbar-spacer' }),
         h('div', { className: 'dsl-appbar-controls' },
-          renderSendModeSwitch(t, snapshot, logModel),
           renderLayoutSwitch(t, snapshot, logModel),
         ),
         h('button', {

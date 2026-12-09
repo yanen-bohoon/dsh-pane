@@ -128,24 +128,6 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-icon-btn svg { width: 17px; height: 17px; }
 .dsl-sidebar-toggle svg { transition: transform .18s ease; }
 .dsl-sidebar-collapsed .dsl-sidebar-toggle svg { transform: rotate(180deg); }
-.dsl-brand { display: flex; align-items: center; gap: 9px; flex: none; min-width: 0; }
-.dsl-brand-mark {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  color: var(--dsl-text);
-  flex: none;
-}
-.dsl-brand-mark svg { width: 20px; height: 20px; }
-.dsl-brand-name {
-  font: var(--dsw-font-s-strong-14, 500 14px/22px var(--dsl-font-heading));
-  color: var(--dsl-heading);
-  letter-spacing: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .dsl-appbar-spacer { flex: 1; min-width: 4px; }
 .dsl-appbar-controls { display: flex; align-items: center; gap: 6px; flex: none; }
 .dsl-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dsl-success); flex: none; }
@@ -741,7 +723,6 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-history-menu-item:hover { background: var(--dsl-hover); }
 .dsl-tab-scroll .dsl-term-tab { display: inline-flex; }
 .dsl-tabs-spacer { flex: 1; min-width: 8px; }
-.dsl-send-mode,
 .dsl-layout-switch {
   display: inline-flex;
   gap: 2px;
@@ -750,23 +731,6 @@ export const PANEL_CSS = `.dsl-panel {
   border-radius: var(--dsl-radius-sm);
   background: var(--dsl-surface-muted);
   flex: none;
-}
-.dsl-send-mode button {
-  height: 24px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--dsl-radius-sm);
-  background: transparent;
-  color: var(--dsl-muted);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.dsl-send-mode button.dsl-on {
-  background: var(--dsl-surface);
-  color: var(--dsl-text);
-  box-shadow: var(--dsl-shadow);
-  font-weight: 500;
 }
 .dsl-layout-switch .dsl-icon-btn { width: 26px; height: 26px; border-radius: var(--dsl-radius-sm); }
 .dsl-layout-switch .dsl-icon-btn.dsl-on { background: var(--dsl-surface); color: var(--dsl-primary); box-shadow: var(--dsl-shadow); }
@@ -1597,15 +1561,11 @@ export const PANEL_CSS = `.dsl-panel {
   }
   .dsl-rail { max-height: 42vh; padding-right: 0; }
   .dsl-terminal-card { min-height: 430px; }
-  .dsl-brand-name { font-size: 14px; }
   .dsl-sidebar-collapsed .dsl-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
   .dsl-sidebar-collapsed .dsl-terminal-card { min-height: 0; }
 }
 @container dsl (max-width: 560px) {
   .dsl-appbar { gap: 8px; }
-  .dsl-brand { gap: 6px; }
-  .dsl-brand-mark { width: 26px; height: 26px; }
-  .dsl-brand-name { font-size: 13px; }
   .dsl-rail-count { font-size: 12px; }
   .dsl-scrim { padding: 12px 8px; }
 }

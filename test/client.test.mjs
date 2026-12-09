@@ -422,7 +422,7 @@ test('vertical and horizontal splits render both panes, mark the participant tea
   assert.equal(byClass(renderPanel(booted).tree, 'dsl-split-area')[0].props['data-layout'], 'split-h');
 });
 
-test('send mode and layout switches live beside the appbar settings button, not in the terminal tab strip', async () => {
+test('send mode lives in settings; the appbar keeps only the layout switch', async () => {
   const router = makeRouter({
     'serialLog/session/list': { ok: true, value: { sessions: sessionList() } },
   });
@@ -431,15 +431,19 @@ test('send mode and layout switches live beside the appbar settings button, not 
   const appbar = singleton(byClass(tree, 'dsl-appbar'), () => true, 'appbar');
   const tabs = singleton(byClass(tree, 'dsl-terminal-tabs'), () => true, 'terminal tabs');
 
-  assert.equal(byClass(appbar, 'dsl-send-mode').length, 1);
+  assert.equal(byClass(appbar, 'dsl-send-mode').length, 0);
   assert.equal(byClass(appbar, 'dsl-layout-switch').length, 1);
   assert.equal(byClass(tabs, 'dsl-send-mode').length, 0);
   assert.equal(byClass(tabs, 'dsl-layout-switch').length, 0);
 
-  const sendMode = singleton(byClass(appbar, 'dsl-send-mode'), () => true, 'send-mode switch');
-  const cli = findAll(sendMode, node => node.type === 'button' && node.props?.['data-dsl-send-mode'] === 'cli')[0];
-  assert.ok(cli, 'appbar must expose the CLI send-mode button');
-  cli.props.onClick();
+  booted.logModel.setSettingsOpen(true);
+  const { tree: withSettings } = renderPanel(booted);
+  const sendMode = findAll(withSettings, node => node.type === 'select' && node.props?.id === 'dsl-settings-send-mode')[0];
+  assert.ok(sendMode, 'settings must expose the send-mode select');
+  sendMode.props.onChange({ target: { value: 'cli' } });
+  assert.equal(booted.logModel.getSnapshot().settingsDraft.sendMode, 'cli');
+
+  booted.logModel.saveSettings();
   assert.equal(booted.logModel.getSnapshot().sendMode, 'cli');
 });
 
@@ -759,14 +763,14 @@ test('the top-left chevron collapses and restores the session rail', async () =>
   assert.equal(byClass(tree, 'dsl-session').length, 2, 'rail content stays mounted for the CSS transition');
 });
 
-test('the appbar has one title, send/layout switches, settings, and no duplicate status/refresh/AI/baud controls', async () => {
+test('the appbar keeps the layout switch and settings, without duplicate status/refresh/AI/baud controls', async () => {
   const router = makeRouter({
     'serialLog/session/list': { ok: true, value: { sessions: sessionList() } },
   });
   const booted = await prepare(boot({ router }));
   const { tree } = renderPanel(booted);
   const appbar = singleton(byClass(tree, 'dsl-appbar'), () => true, 'appbar');
-  assert.match(flattenText(appbar), /dsh-pane/);
+  assert.equal(flattenText(appbar).includes('dsh-pane'), false, 'the panel title is not repeated inside the appbar');
   assert.equal(byClass(appbar, 'dsl-status-pill').length, 0);
   assert.equal(byClass(appbar, 'dsl-direction-button').length, 0);
   assert.equal(byClass(appbar, 'dsl-level-button').length, 0);
@@ -774,7 +778,8 @@ test('the appbar has one title, send/layout switches, settings, and no duplicate
   assert.equal(byClass(appbar, 'dsl-timestamp-button').length, 0);
   assert.equal(byClass(appbar, 'dsl-settings-button').length, 1);
   const buttons = findAll(appbar, node => node.type === 'button');
-  assert.equal(buttons.length, 7, 'rail toggle, send-mode pair, layout trio, and settings live in the appbar');
+  assert.equal(buttons.length, 5, 'rail toggle, layout trio, and settings live in the appbar');
+  assert.equal(findAll(appbar, node => node.props?.['data-dsl-send-mode'] !== undefined).length, 0);
   assert.equal(findAll(appbar, node => node.type === 'select').length, 0);
   assert.equal(findAll(appbar, node => node.props?.['data-dsl-action'] === 'ai-summary').length, 0);
   assert.equal(byClass(tree, 'dsl-log-time').length, 0, 'timestamps default to hidden');
@@ -787,8 +792,10 @@ test('the appbar has one title, send/layout switches, settings, and no duplicate
   const dialog = singleton(byClass(withSettings, 'dsl-sheet'), () => true, 'settings sheet');
   assert.equal(dialog.props.role, 'dialog');
   const parsed = findAll(withSettings, node => node.props?.id === 'dsl-settings-parsed')[0];
+  const sendMode = findAll(withSettings, node => node.props?.id === 'dsl-settings-send-mode')[0];
   const timestamps = findAll(withSettings, node => node.props?.id === 'dsl-settings-timestamps')[0];
   const level = findAll(withSettings, node => node.props?.id === 'dsl-settings-level')[0];
+  assert.ok(sendMode, 'settings must expose the send-mode select');
   assert.equal(parsed.props.checked, true);
   assert.equal(timestamps.props.checked, false);
   assert.equal(level.props.checked, false);

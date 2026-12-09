@@ -8,25 +8,6 @@ import { isDshDarkTheme } from '../lib/theme.js';
 import { ChevronGlyph, LayoutGlyph, PanelChevronGlyph, RefreshGlyph, SendGlyph, SerialLogIcon, SettingsGlyph, TerminalGlyph } from './glyphs.js';
 import { connectionErrorInfo, dotClassForState, formatPresenceDuration, kindLabel, presenceStatusBits, sanitizeId, tagClassForState, tagKeyForState } from './log-view.js';
 
-function renderSendModeSwitch(t, snapshot, logModel) {
-  return h('span', { className: 'dsl-send-mode', role: 'group', 'aria-label': t('sendModeLabel') },
-    h('button', {
-      type: 'button',
-      className: snapshot.sendMode === 'composer' ? 'dsl-on' : '',
-      'aria-pressed': snapshot.sendMode === 'composer' ? 'true' : 'false',
-      'data-dsl-send-mode': 'composer',
-      onClick: () => logModel.setSendMode('composer'),
-    }, t('sendComposer')),
-    h('button', {
-      type: 'button',
-      className: snapshot.sendMode === 'cli' ? 'dsl-on' : '',
-      'aria-pressed': snapshot.sendMode === 'cli' ? 'true' : 'false',
-      'data-dsl-send-mode': 'cli',
-      onClick: () => logModel.setSendMode('cli'),
-    }, t('sendCli')),
-  );
-}
-
 function renderLayoutSwitch(t, snapshot, logModel) {
   return h('span', { className: 'dsl-layout-switch', role: 'group', 'aria-label': t('layoutLabel') },
     ['single', 'split-v', 'split-h'].map(layout => h('button', {
@@ -53,13 +34,8 @@ export function renderAppbar(t, snapshot, logModel) {
       'data-dsl-action': 'toggle-rail',
       onClick: () => logModel.toggleRail(),
     }, PanelChevronGlyph()),
-    h('div', { className: 'dsl-brand' },
-      h('span', { className: 'dsl-brand-mark', 'aria-hidden': true }, SerialLogIcon({ size: 18, active: true })),
-      h('span', { className: 'dsl-brand-name' }, t('title')),
-    ),
     h('span', { className: 'dsl-appbar-spacer' }),
     h('div', { className: 'dsl-appbar-controls' },
-      renderSendModeSwitch(t, snapshot, logModel),
       renderLayoutSwitch(t, snapshot, logModel),
     ),
     h('button', {

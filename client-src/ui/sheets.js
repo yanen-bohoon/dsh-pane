@@ -79,6 +79,18 @@ export function renderSettingsSheet(t, snapshot, logModel) {
           ),
         ),
         h('div', { className: 'dsl-field' },
+          h('label', { htmlFor: 'dsl-settings-send-mode' }, t('sendModeLabel')),
+          h('select', {
+            id: 'dsl-settings-send-mode',
+            className: 'dsl-select',
+            value: draft.sendMode === 'cli' ? 'cli' : 'composer',
+            onChange: event => update({ sendMode: event.target.value }),
+          },
+            h('option', { value: 'composer' }, t('sendComposer')),
+            h('option', { value: 'cli' }, t('sendCli')),
+          ),
+        ),
+        h('div', { className: 'dsl-field' },
           h('label', { htmlFor: 'dsl-settings-parsed' }, t('parsedMode')),
           h('input', {
             id: 'dsl-settings-parsed',

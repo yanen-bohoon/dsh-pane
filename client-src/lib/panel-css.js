@@ -44,6 +44,16 @@ export const PANEL_CSS = `.dsl-panel {
   --dsl-edge: color-mix(in srgb, var(--dsw-alias-label-primary) 22%, transparent);
   --dsl-font-ui: "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Inter", system-ui, sans-serif;
   --dsl-font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", "JetBrains Mono", Consolas, monospace;
+  /* Heading typography comes from the host's type scale, not a local one:
+     --dsw-font-* is DSH's 24/20/16/14/13/12/11 ladder (strong = 500) and
+     --ds-font-family-code is its code family. The fallbacks repeat the same
+     numbers so the panel keeps its proportions if the host tokens change. */
+  --dsl-font-heading: var(--dsw-font-family, var(--dsl-font-ui));
+  --dsl-font-heading-mono: var(--ds-font-family-code, var(--dsl-font-mono));
+  --dsl-font-item-mono: 500 12px/18px var(--dsl-font-heading-mono);
+  --dsl-font-label: 500 11px/14px var(--dsl-font-heading);
+  --dsl-heading: var(--dsw-alias-label-primary);
+  --dsl-heading-muted: var(--dsw-alias-label-secondary);
   box-sizing: border-box;
   position: relative;
   display: flex;
@@ -121,9 +131,9 @@ export const PANEL_CSS = `.dsl-panel {
 }
 .dsl-brand-mark svg { width: 20px; height: 20px; }
 .dsl-brand-name {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -.1px;
+  font: var(--dsw-font-s-strong-14, 500 14px/22px var(--dsl-font-heading));
+  color: var(--dsl-heading);
+  letter-spacing: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -170,7 +180,7 @@ export const PANEL_CSS = `.dsl-panel {
   padding: 0 2px 2px;
   flex: none;
 }
-.dsl-rail-title { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.dsl-rail-title { font: var(--dsw-font-xs-strong-13, 500 13px/20px var(--dsl-font-heading)); color: var(--dsl-heading); white-space: nowrap; }
 .dsl-rail-count { color: var(--dsl-muted); font-size: 12px; white-space: nowrap; }
 .dsl-rail-head .dsl-spacer { flex: 1; }
 .dsl-tag {
@@ -267,7 +277,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-rail-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-right: 2px; }
 .dsl-rail-splitter { flex: 0 0 6px; cursor: ns-resize; background: var(--dsl-line); opacity: .55; }
 .dsl-rail-splitter:hover { opacity: 1; }
-.dsl-rail-subtitle { color: var(--dsl-muted); font-size: 10px; font-weight: 600; letter-spacing: .03em; padding: 0 2px 4px; }
+.dsl-rail-subtitle { font: var(--dsl-font-label); color: var(--dsl-heading-muted); padding: 0 2px 4px; }
 .dsl-reusable-list { display: flex; flex-direction: column; gap: 2px; }
 .dsl-reusable-item {
   display: flex;
@@ -286,7 +296,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-reusable-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; flex: 1; border: 0; padding: 0; background: transparent; color: var(--dsl-text); text-align: left; cursor: pointer; }
 .dsl-reusable-main b,
 .dsl-reusable-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dsl-reusable-main b { font: 600 11px/1.3 var(--dsl-font-mono); }
+.dsl-reusable-main b { font: var(--dsl-font-item-mono); color: var(--dsl-heading); }
 .dsl-reusable-main span { color: var(--dsl-muted); font-size: 10px; }
 .dsl-reusable-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
 .dsl-reusable-actions .dsl-btn { padding: 2px 8px; font-size: 10px; line-height: 1.5; }
@@ -320,7 +330,7 @@ export const PANEL_CSS = `.dsl-panel {
 }
 .dsl-history-record:hover { background: var(--dsl-surface-muted); color: var(--dsl-text); }
 .dsl-history-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
-.dsl-history-main b { font: 600 12px/1.3 var(--dsl-font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dsl-history-main b { font: var(--dsl-font-item-mono); color: var(--dsl-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsl-history-main span { color: var(--dsl-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dsl-session {
   min-width: 0;
@@ -378,11 +388,14 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-session-summary:focus-visible { outline-offset: -2px; }
 .dsl-session-main { display: flex; flex-direction: column; min-width: 0; gap: 1px; flex: 1; }
 .dsl-session-main b {
-  font: 600 12.5px/1.35 var(--dsl-font-mono);
-  color: var(--dsl-text);
+  font: var(--dsl-font-item-mono);
+  color: var(--dsl-heading);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.dsl-new-session-summary .dsl-session-main b {
+  font: var(--dsw-font-xxs-strong-12, 500 12px/18px var(--dsl-font-heading));
 }
 .dsl-session-main span {
   color: var(--dsl-muted);
@@ -413,7 +426,7 @@ export const PANEL_CSS = `.dsl-panel {
   font-size: 12px;
   line-height: 1.45;
 }
-.dsl-presence-summary b { color: var(--dsl-text); font-size: 12px; }
+.dsl-presence-summary b { font: var(--dsw-font-xxs-strong-12, 500 12px/18px var(--dsl-font-heading)); color: var(--dsl-heading); }
 .dsl-presence-summary.dsl-presence-offline {
   border-color: color-mix(in srgb, var(--dsl-warn) 35%, var(--dsl-line));
   background: var(--dsl-warn-soft);
@@ -525,7 +538,7 @@ export const PANEL_CSS = `.dsl-panel {
   font-size: 12px;
   line-height: 1.55;
 }
-.dsl-session-empty b { display: block; color: var(--dsl-text); font-size: 12px; margin-bottom: 2px; }
+.dsl-session-empty b { display: block; font: var(--dsw-font-xxs-strong-12, 500 12px/18px var(--dsl-font-heading)); color: var(--dsl-heading); margin-bottom: 2px; }
 .dsl-error {
   margin: 2px 0 6px;
   padding: 7px 8px;
@@ -536,7 +549,7 @@ export const PANEL_CSS = `.dsl-panel {
   font-size: 12px;
   line-height: 1.5;
 }
-.dsl-error b { display: block; color: var(--dsl-danger); font-size: 12px; }
+.dsl-error b { display: block; font: var(--dsw-font-xxs-strong-12, 500 12px/18px var(--dsl-font-heading)); color: var(--dsl-danger); }
 .dsl-error code { font-family: var(--dsl-font-mono); font-size: 11px; color: var(--dsl-muted); overflow-wrap: anywhere; }
 .dsl-terminal-card {
   position: relative;
@@ -1166,7 +1179,7 @@ export const PANEL_CSS = `.dsl-panel {
   line-height: 1.45;
   flex: none;
 }
-.dsl-pane-error b { display: block; font-size: 12px; }
+.dsl-pane-error b { display: block; font: var(--dsw-font-xxs-strong-12, 500 12px/18px var(--dsl-font-heading)); }
 .dsl-pane-error code { font-family: var(--dsl-font-mono); color: var(--dsl-muted); font-size: 11px; overflow-wrap: anywhere; }
 .dsl-empty {
   display: flex;
@@ -1181,7 +1194,7 @@ export const PANEL_CSS = `.dsl-panel {
   overflow: auto;
 }
 .dsl-empty-art { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--dsl-accent-soft); color: var(--dsl-accent); }
-.dsl-empty-title { margin: 2px 0 0; font-size: 14px; font-weight: 600; }
+.dsl-empty-title { margin: 2px 0 0; font: var(--dsw-font-s-strong-14, 500 14px/22px var(--dsl-font-heading)); color: var(--dsl-heading); text-wrap: balance; }
 .dsl-empty-body { margin: 0; color: var(--dsl-muted); font-size: 12px; max-width: 52ch; }
 .dsl-empty-steps { margin: 1px 0 0; padding-left: 18px; text-align: left; color: var(--dsl-muted); font-size: 12px; line-height: 1.8; max-width: 58ch; }
 .dsl-empty-actions { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
@@ -1210,7 +1223,7 @@ export const PANEL_CSS = `.dsl-panel {
 }
 .dsl-sheet.dsl-sheet-wide { width: min(640px, 100%); }
 .dsl-sheet-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-.dsl-sheet-title { font-size: 13.5px; font-weight: 600; }
+.dsl-sheet-title { font: var(--dsw-font-base-strong-16, 500 16px/24px var(--dsl-font-heading)); color: var(--dsl-heading); text-wrap: balance; }
 .dsl-sheet-subtitle { color: var(--dsl-muted); font-size: 12px; }
 .dsl-sheet-head .dsl-spacer { flex: 1; }
 .dsl-sheet-body { display: flex; flex-direction: column; gap: 6px; }
@@ -1247,8 +1260,8 @@ export const PANEL_CSS = `.dsl-panel {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--dsl-muted);
-  font-size: 11px;
+  color: var(--dsl-heading-muted);
+  font: 400 11px/14px var(--dsl-font-heading);
 }
 .dsl-switch-field { display: flex; align-items: center; gap: 6px; flex: none; }
 .dsl-switch-label { color: var(--dsl-muted); font-size: 11px; }
@@ -1285,10 +1298,8 @@ export const PANEL_CSS = `.dsl-panel {
   padding: 4px 8px;
   background: var(--dsl-layer);
   border-bottom: 1px solid var(--dsl-divider);
-  color: var(--dsl-muted);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: .06em;
+  color: var(--dsl-heading-muted);
+  font: var(--dsl-font-label);
 }
 /* Sliding switch. The button is a 26x24 hit target; the track is drawn by
    ::before at 26x16 so the control stays visually small without being a
@@ -1332,7 +1343,7 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-history-entry-main { display: flex; flex-direction: column; min-width: 0; flex: 1; gap: 1px; }
 .dsl-history-entry-main b,
 .dsl-history-entry-main span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dsl-history-entry-main b { font-size: 11.5px; }
+.dsl-history-entry-main b { font: var(--dsl-font-item-mono); color: var(--dsl-heading); }
 .dsl-history-entry-main span { color: var(--dsl-muted); font-size: 10px; }
 .dsl-history-badge {
   flex: 0 0 auto;
@@ -1470,7 +1481,7 @@ export const PANEL_CSS = `.dsl-panel {
   border-color: var(--dsl-primary);
   background: color-mix(in srgb, var(--dsl-primary) 8%, var(--dsl-surface));
 }
-.dsl-new-session-choice b { font-size: 12.5px; }
+.dsl-new-session-choice b { font: var(--dsw-font-xxs-strong-12, 500 12px/18px var(--dsl-font-heading)); color: var(--dsl-heading); }
 .dsl-new-session-choice-icon { display: flex; color: var(--dsl-primary); }
 .dsl-new-session-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 2px; }
 .dsl-ssh-form {
@@ -1483,7 +1494,7 @@ export const PANEL_CSS = `.dsl-panel {
   background: var(--dsl-surface);
 }
 .dsl-ssh-form-head { display: flex; align-items: center; gap: 6px; }
-.dsl-ssh-form-title { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.dsl-ssh-form-title { font: var(--dsw-font-xs-strong-13, 500 13px/20px var(--dsl-font-heading)); color: var(--dsl-heading); white-space: nowrap; }
 .dsl-ssh-form-head .dsl-spacer { flex: 1; }
 .dsl-ssh-form .dsl-field { grid-template-columns: 64px minmax(0, 1fr); margin-bottom: 2px; }
 .dsl-ssh-form-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
@@ -1567,7 +1578,7 @@ export const PANEL_CSS = `.dsl-panel {
   .dsl-brand { gap: 6px; }
   .dsl-brand-mark { width: 26px; height: 26px; }
   .dsl-brand-name { font-size: 13px; }
-  .dsl-rail-title, .dsl-rail-count { font-size: 12px; }
+  .dsl-rail-count { font-size: 12px; }
   .dsl-scrim { padding: 12px 8px; }
 }
 @container dsl-terminal (max-width: 620px) {

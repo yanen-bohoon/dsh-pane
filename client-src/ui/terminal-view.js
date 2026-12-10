@@ -273,6 +273,52 @@ function SshTerminalView({ t, session, logModel, loadXterm = defaultLoadXterm })
   );
 }
 
+// 工具栏这一排换不换行，不按固定容器宽猜，按它单行实际要多宽：英文语言包的 Auto-scroll /
+// Filter / rows 比中文宽，分栏布局的窄栏又落在另一套图标与间距里——实测同一条 360px 容器，
+// 中文单行 359.33px 就够、英文要 399.97px，一个阈值盖不住两个量集（中文的 359/360 临界还得保住）。
+// 所以单行时量一次 scrollWidth，装不下才挂标记让 CSS 换行。
+const ACTION_ROW_WRAP = 'data-dsl-pane-actions-wrap';
+const actionRowWatch = new WeakMap();
+
+export function measurePaneActionRow(node) {
+  if (node === null || node === undefined || typeof node.removeAttribute !== 'function') return;
+  // 量之前必须先摘掉标记：带着标记量到的是换行后的宽，永远「装得下」，会和换行状态来回抖。
+  if (node.hasAttribute(ACTION_ROW_WRAP)) node.removeAttribute(ACTION_ROW_WRAP);
+  if (node.scrollWidth > node.clientWidth) node.setAttribute(ACTION_ROW_WRAP, 'true');
+}
+
+// pane 宽度有三条变化路径：窗口 resize（不触发 React 渲染）、宿主拖侧栏、收起 rail / 切分栏
+// （触发渲染）。前者靠 ResizeObserver，后者靠 panel 每次渲染后的 syncPaneActionRows；宿主没有
+// ResizeObserver 时只剩渲染路径（拖动侧栏期间不重量，见自测记录「已知限制」）。
+// 返回 React 19 的 ref cleanup：卸载时先 disconnect、再从表里删掉，否则观察器会一直强持有已卸载
+// 的动作栏（评审 B1 实测：4 轮「关会话→重拉」累积 5 个观察器、离断数恒 0）。
+export function watchPaneActionRow(node) {
+  if (node === null || node === undefined) return undefined;
+  measurePaneActionRow(node);
+  const known = actionRowWatch.get(node);
+  if (known !== undefined) return known;
+  if (typeof ResizeObserver !== 'function') return undefined;
+  const state = { width: node.clientWidth, observer: null };
+  const cleanup = () => {
+    state.observer.disconnect();
+    actionRowWatch.delete(node);
+  };
+  state.observer = new ResizeObserver(() => {
+    // 换行只改高度、不改宽度：宽度没变就别重算，否则刚换的行会被自己当成一次尺寸变化。
+    if (Math.abs(node.clientWidth - state.width) < 0.5) return;
+    state.width = node.clientWidth;
+    measurePaneActionRow(node);
+  });
+  state.observer.observe(node);
+  actionRowWatch.set(node, cleanup);
+  return cleanup;
+}
+
+export function syncPaneActionRows(root) {
+  if (root === null || root === undefined || typeof root.querySelectorAll !== 'function') return;
+  for (const node of root.querySelectorAll('[data-dsl-pane-actions]')) watchPaneActionRow(node);
+}
+
 export function renderTerminalPane({
   t,
   logModel,
@@ -567,6 +613,8 @@ export function renderTerminalPane({
     h('div', {
       className: 'dsl-pane-actions',
       'data-dsl-pane-actions': session.id,
+      // 挂观察器并立刻按「单行是否装得下」决定换行；ref 返回的 cleanup 负责卸载时 disconnect。
+      ref: watchPaneActionRow,
     },
       h('span', { className: 'dsl-pane-metric dsl-pane-metric-rate' },
         'RX ', h('b', null, formatRate(session.bytesPerSecond))),

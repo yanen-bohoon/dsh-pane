@@ -10,7 +10,7 @@ import { beginReorderDrag, deviceTitleForSerial, renderAppbar, renderSessionCard
 import { CloseGlyph, PlusGlyph, TerminalGlyph } from './glyphs.js';
 import { connectionErrorInfo, copyLogText, dotClassForState, downloadLogText, eventTargetIsTerminal, kindLabel, shortcutTargetIsEditable } from './log-view.js';
 import { renderArchiveSheet, renderFilterSheet, renderHistoryBrowser, renderSettingsSheet } from './sheets.js';
-import { renderTerminalPane } from './terminal-view.js';
+import { renderTerminalPane, syncPaneActionRows } from './terminal-view.js';
 import { activeSearchInput } from './ui-state.js';
 
 /**
@@ -455,6 +455,7 @@ function SerialLogPanel(props) {
   const cliRefs = useRefSafe(null);
   const composerRefs = useRefSafe(null);
   const tabScrollRef = useRefSafe(null);
+  const panelRootRef = useRefSafe(null);
   if (!(logRefs.current instanceof Map)) logRefs.current = new Map();
   if (!(cliRefs.current instanceof Map)) cliRefs.current = new Map();
   if (!(composerRefs.current instanceof Map)) composerRefs.current = new Map();
@@ -495,6 +496,12 @@ function SerialLogPanel(props) {
     node.addEventListener('wheel', onWheel, { passive: false });
     return () => node.removeEventListener('wheel', onWheel);
   }, [logSnapshot.tabs]);
+  // 动作栏的换行由「单行实际所需宽」决定：切语言包/切分栏/收起 rail 都会改文案或 pane 宽但不一定
+  // 改 pane 宽度（改了宽度也行，但 ref 不会再触发），只有面板级 effect 能补量，所以放在每次渲染后。
+  // 窗口 resize 与宿主拖侧栏不触发渲染，由行上的 ResizeObserver 兜（无 RO 的宿主只剩这条路径）。
+  useEffectSafe(() => {
+    syncPaneActionRows(panelRootRef.current);
+  });
   const focusSearch = () => {
     setTimeout(() => {
       const element = activeSearchInput;
@@ -511,6 +518,7 @@ function SerialLogPanel(props) {
     className: 'dsl-panel',
     'aria-label': t('title'),
     'data-dsl-send-mode': logSnapshot.sendMode,
+    ref: node => { panelRootRef.current = node; },
     onKeyDown: event => handlePanelKeyDown(event, t, logModel, logSnapshot),
   },
     h('style', null, PANEL_CSS),

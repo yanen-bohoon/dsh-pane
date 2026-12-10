@@ -1622,12 +1622,21 @@ export const PANEL_CSS = `.dsl-panel {
   .dsl-tc-seg button { padding: 0 3px; }
   .dsl-tc-send { padding: 0 6px; }
 }
-/* 窄度量集（单栏、zh、卡片 ≤560px）下这一排的自然宽约 392px；指标、过滤与三个 flex:none
-   的图标按钮不收缩，搜索框最窄 110px，两个开关被挤窄时只会把文字压成两行——压到极限仍是
-   351.33px 内容宽 + 两侧 4px 内边距 = 359.33px，所以容器 ≤359 一定装不下（320px 下 clear
-   按钮 337.33..361.33，右边界越出视口右边界 320 共 41.33px）。360px 容器是第一个能单行装下
-   的宽度，但余量为 0，阈值取 359 正好盖住那 359.33px，又不把 360 白白换成两行。
-   到这里就允许换成两行：宁可多占一行，也不让 overflow:hidden 把按钮裁掉。 */
+/* 这一排什么时候换行，按它单行实际要多宽来定：英文语言包的 Auto-scroll / Filter / rows 比中文宽，
+   分栏布局的窄栏又落在另一套图标与间距里——实测同一条 360px 容器，中文单行 359.33px 就够、英文
+   要 399.97px，一个固定阈值盖不住两个量集。ui/terminal-view.js 单行时量一次 scrollWidth，装不下就挂
+   这个标记，这里只按标记换行：宁可多占一行，也不让 overflow:hidden 把按钮裁掉。 */
+.dsl-pane-actions[data-dsl-pane-actions-wrap="true"] {
+  flex-wrap: wrap;
+  height: auto;
+}
+/* 单栏、中文、卡片 ≤560px 的窄度量集：指标、过滤与三个 flex:none 的图标按钮不收缩，搜索框最窄
+   110px，两个开关被挤窄时只会把文字压成两行——压到极限是 351.33px 内容宽 + 两侧 4px 内边距 =
+   359.33px，所以容器 ≤359 一定装不下（320px 下 clear 按钮 337.33..361.33，右边界越出视口
+   41.33px），360px 是第一个能单行装下、但余量为 0 的容器。
+   注意这条是 ≤359 的**实际判据**，不是兜底：容器查询先换行，JS 量到的是换行后的布局、
+   scrollWidth 与 clientWidth 都等于容器宽，所以在 ≤359 永远不会挂标记——这一段的换行由 CSS 定，
+   JS 只负责 360 以上（脚本禁用时面板整体不渲染，这条规则也就没有作用对象）。 */
 @container dsl-pane (max-width: 359px) {
   .dsl-pane-actions { flex-wrap: wrap; height: auto; }
 }

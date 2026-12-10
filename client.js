@@ -9369,12 +9369,21 @@ window.__ModuleLoader__.load({
       .dsl-tc-seg button { padding: 0 3px; }
       .dsl-tc-send { padding: 0 6px; }
     }
-    /* 窄度量集（单栏、zh、卡片 ≤560px）下这一排的自然宽约 392px；指标、过滤与三个 flex:none
-       的图标按钮不收缩，搜索框最窄 110px，两个开关被挤窄时只会把文字压成两行——压到极限仍是
-       351.33px 内容宽 + 两侧 4px 内边距 = 359.33px，所以容器 ≤359 一定装不下（320px 下 clear
-       按钮 337.33..361.33，右边界越出视口右边界 320 共 41.33px）。360px 容器是第一个能单行装下
-       的宽度，但余量为 0，阈值取 359 正好盖住那 359.33px，又不把 360 白白换成两行。
-       到这里就允许换成两行：宁可多占一行，也不让 overflow:hidden 把按钮裁掉。 */
+    /* 这一排什么时候换行，按它单行实际要多宽来定：英文语言包的 Auto-scroll / Filter / rows 比中文宽，
+       分栏布局的窄栏又落在另一套图标与间距里——实测同一条 360px 容器，中文单行 359.33px 就够、英文
+       要 399.97px，一个固定阈值盖不住两个量集。ui/terminal-view.js 单行时量一次 scrollWidth，装不下就挂
+       这个标记，这里只按标记换行：宁可多占一行，也不让 overflow:hidden 把按钮裁掉。 */
+    .dsl-pane-actions[data-dsl-pane-actions-wrap="true"] {
+      flex-wrap: wrap;
+      height: auto;
+    }
+    /* 单栏、中文、卡片 ≤560px 的窄度量集：指标、过滤与三个 flex:none 的图标按钮不收缩，搜索框最窄
+       110px，两个开关被挤窄时只会把文字压成两行——压到极限是 351.33px 内容宽 + 两侧 4px 内边距 =
+       359.33px，所以容器 ≤359 一定装不下（320px 下 clear 按钮 337.33..361.33，右边界越出视口
+       41.33px），360px 是第一个能单行装下、但余量为 0 的容器。
+       注意这条是 ≤359 的**实际判据**，不是兜底：容器查询先换行，JS 量到的是换行后的布局、
+       scrollWidth 与 clientWidth 都等于容器宽，所以在 ≤359 永远不会挂标记——这一段的换行由 CSS 定，
+       JS 只负责 360 以上（脚本禁用时面板整体不渲染，这条规则也就没有作用对象）。 */
     @container dsl-pane (max-width: 359px) {
       .dsl-pane-actions { flex-wrap: wrap; height: auto; }
     }
@@ -12310,6 +12319,52 @@ window.__ModuleLoader__.load({
       );
     }
 
+    // 工具栏这一排换不换行，不按固定容器宽猜，按它单行实际要多宽：英文语言包的 Auto-scroll /
+    // Filter / rows 比中文宽，分栏布局的窄栏又落在另一套图标与间距里——实测同一条 360px 容器，
+    // 中文单行 359.33px 就够、英文要 399.97px，一个阈值盖不住两个量集（中文的 359/360 临界还得保住）。
+    // 所以单行时量一次 scrollWidth，装不下才挂标记让 CSS 换行。
+    const ACTION_ROW_WRAP = 'data-dsl-pane-actions-wrap';
+    const actionRowWatch = new WeakMap();
+
+    function measurePaneActionRow(node) {
+      if (node === null || node === undefined || typeof node.removeAttribute !== 'function') return;
+      // 量之前必须先摘掉标记：带着标记量到的是换行后的宽，永远「装得下」，会和换行状态来回抖。
+      if (node.hasAttribute(ACTION_ROW_WRAP)) node.removeAttribute(ACTION_ROW_WRAP);
+      if (node.scrollWidth > node.clientWidth) node.setAttribute(ACTION_ROW_WRAP, 'true');
+    }
+
+    // pane 宽度有三条变化路径：窗口 resize（不触发 React 渲染）、宿主拖侧栏、收起 rail / 切分栏
+    // （触发渲染）。前者靠 ResizeObserver，后者靠 panel 每次渲染后的 syncPaneActionRows；宿主没有
+    // ResizeObserver 时只剩渲染路径（拖动侧栏期间不重量，见自测记录「已知限制」）。
+    // 返回 React 19 的 ref cleanup：卸载时先 disconnect、再从表里删掉，否则观察器会一直强持有已卸载
+    // 的动作栏（评审 B1 实测：4 轮「关会话→重拉」累积 5 个观察器、离断数恒 0）。
+    function watchPaneActionRow(node) {
+      if (node === null || node === undefined) return undefined;
+      measurePaneActionRow(node);
+      const known = actionRowWatch.get(node);
+      if (known !== undefined) return known;
+      if (typeof ResizeObserver !== 'function') return undefined;
+      const state = { width: node.clientWidth, observer: null };
+      const cleanup = () => {
+        state.observer.disconnect();
+        actionRowWatch.delete(node);
+      };
+      state.observer = new ResizeObserver(() => {
+        // 换行只改高度、不改宽度：宽度没变就别重算，否则刚换的行会被自己当成一次尺寸变化。
+        if (Math.abs(node.clientWidth - state.width) < 0.5) return;
+        state.width = node.clientWidth;
+        measurePaneActionRow(node);
+      });
+      state.observer.observe(node);
+      actionRowWatch.set(node, cleanup);
+      return cleanup;
+    }
+
+    function syncPaneActionRows(root) {
+      if (root === null || root === undefined || typeof root.querySelectorAll !== 'function') return;
+      for (const node of root.querySelectorAll('[data-dsl-pane-actions]')) watchPaneActionRow(node);
+    }
+
     function renderTerminalPane({
       t,
       logModel,
@@ -12604,6 +12659,8 @@ window.__ModuleLoader__.load({
         h('div', {
           className: 'dsl-pane-actions',
           'data-dsl-pane-actions': session.id,
+          // 挂观察器并立刻按「单行是否装得下」决定换行；ref 返回的 cleanup 负责卸载时 disconnect。
+          ref: watchPaneActionRow,
         },
           h('span', { className: 'dsl-pane-metric dsl-pane-metric-rate' },
             'RX ', h('b', null, formatRate(session.bytesPerSecond))),
@@ -14781,6 +14838,7 @@ window.__ModuleLoader__.load({
       const cliRefs = useRefSafe(null);
       const composerRefs = useRefSafe(null);
       const tabScrollRef = useRefSafe(null);
+      const panelRootRef = useRefSafe(null);
       if (!(logRefs.current instanceof Map)) logRefs.current = new Map();
       if (!(cliRefs.current instanceof Map)) cliRefs.current = new Map();
       if (!(composerRefs.current instanceof Map)) composerRefs.current = new Map();
@@ -14821,6 +14879,12 @@ window.__ModuleLoader__.load({
         node.addEventListener('wheel', onWheel, { passive: false });
         return () => node.removeEventListener('wheel', onWheel);
       }, [logSnapshot.tabs]);
+      // 动作栏的换行由「单行实际所需宽」决定：切语言包/切分栏/收起 rail 都会改文案或 pane 宽但不一定
+      // 改 pane 宽度（改了宽度也行，但 ref 不会再触发），只有面板级 effect 能补量，所以放在每次渲染后。
+      // 窗口 resize 与宿主拖侧栏不触发渲染，由行上的 ResizeObserver 兜（无 RO 的宿主只剩这条路径）。
+      useEffectSafe(() => {
+        syncPaneActionRows(panelRootRef.current);
+      });
       const focusSearch = () => {
         setTimeout(() => {
           const element = activeSearchInput;
@@ -14837,6 +14901,7 @@ window.__ModuleLoader__.load({
         className: 'dsl-panel',
         'aria-label': t('title'),
         'data-dsl-send-mode': logSnapshot.sendMode,
+        ref: node => { panelRootRef.current = node; },
         onKeyDown: event => handlePanelKeyDown(event, t, logModel, logSnapshot),
       },
         h('style', null, PANEL_CSS),

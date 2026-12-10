@@ -28,6 +28,8 @@ import {
   textOf,
 } from './client-harness.mjs';
 import { PANEL_CSS as panelCssSource } from '../client-src/lib/panel-css.js';
+// 动作栏换行的判据是行为契约，这里直接驱动源码里的三个函数（不读源码字面量）。
+import { measurePaneActionRow, syncPaneActionRows, watchPaneActionRow } from '../client-src/ui/terminal-view.js';
 
 const REQUIRED_KEYS = [
   'panel',
@@ -887,6 +889,185 @@ test('a very narrow pane lets its action row wrap instead of clipping the icon b
     ['copy-log', 'pause', 'clear'],
     'the built client must render the three icon buttons as one wrap-around group',
   );
+});
+// —— 动作栏换行判据的行为契约（不锁源码字面量：等价重命名/重构照过，改坏行为必红）——
+const ACTION_ROW_ATTR = 'data-dsl-pane-actions-wrap';
+
+// 量测只碰这三样：两个宽度数 + 属性表；measures 数「这条栏被量了几次」，用量测行为断言调用次数，
+// 不靠选择器字符串去猜实现。
+function fakeActionRow(scrollWidth, clientWidth, initial = []) {
+  const names = new Set(initial);
+  const row = {
+    clientWidth,
+    // 单行所需宽（改它模拟 pane 从装得下变成装不下）。
+    singleLine: scrollWidth,
+    names,
+    measures: 0,
+    // 量一次就会读一次 scrollWidth：计数器挂在读数上，不依赖实现先调哪个属性。
+    get scrollWidth() {
+      row.measures += 1;
+      return row.singleLine;
+    },
+    hasAttribute: name => names.has(name),
+    removeAttribute: name => names.delete(name),
+    setAttribute: name => names.add(name),
+  };
+  return row;
+}
+
+test('measurePaneActionRow marks a row exactly when its single-line width exceeds the available width', () => {
+  const tight = fakeActionRow(400, 399);
+  measurePaneActionRow(tight);
+  assert.deepEqual([...tight.names], [ACTION_ROW_ATTR],
+    'en 419（单行 400 装不进 399 的 pane）必须挂标记，否则图标按钮被 overflow:hidden 裁掉');
+
+  const exact = fakeActionRow(400, 400);
+  measurePaneActionRow(exact);
+  assert.deepEqual([...exact.names], [],
+    'en 420（单行恰好装下、余量为 0）不该挂标记：白换一行只会少 19px 日志区');
+
+  const stale = fakeActionRow(400, 400, [ACTION_ROW_ATTR]);
+  measurePaneActionRow(stale);
+  assert.deepEqual([...stale.names], [],
+    '量之前必须先摘标记：带着标记量到的是换行后的宽（永远装得下），会和换行状态来回抖');
+});
+
+test('the panel CSS wraps the row on the attribute the measurement actually sets', () => {
+  const row = fakeActionRow(400, 399);
+  measurePaneActionRow(row);
+  const attribute = [...row.names][0];
+  const selector = `.dsl-pane-actions[${attribute}="true"]`;
+  const start = panelCssSource.indexOf(selector);
+  assert.notEqual(start, -1,
+    `量测挂的是 ${attribute}，CSS 就必须有 ${selector} 这条规则，否则挂了标记也换不了行`);
+  const rule = panelCssSource.slice(start, panelCssSource.indexOf('}', start));
+  assert.match(rule, /flex-wrap:\s*wrap;/, '标记命中后这一排必须允许换行');
+  assert.match(rule, /height:\s*auto;/, '换行后高度要跟着内容长，否则第二行被 34px 的固定高裁掉');
+});
+
+test('syncPaneActionRows measures every action row under the panel root', () => {
+  // 假 root 不关心实现查什么选择器：给它两行，它就得把这两行都量到（量的次数直接用 measures 数）。
+  // 这样断言的是「调到了哪些节点」，不是「代码里写了哪个选择器字符串」。
+  const rows = [fakeActionRow(400, 399), fakeActionRow(360, 360)];
+  let asked = 0;
+  const root = {
+    querySelectorAll: () => {
+      asked += 1;
+      return rows;
+    },
+  };
+  syncPaneActionRows(root);
+  assert.equal(asked, 1, '一次同步只该查一遍面板根，别按每行各查一次');
+  assert.deepEqual(rows.map(row => row.measures), [1, 1], '面板根下每一条动作栏各量一次（split-v 左右两栏）');
+  assert.deepEqual([...rows[0].names], [ACTION_ROW_ATTR],
+    'split-v 左栏（pane 380、单行 439）要换行，不能只量当前 pane');
+  assert.deepEqual([...rows[1].names], [], '装得下的那条栏不许被顺手换成两行');
+});
+
+test('unmounting an action row disconnects its ResizeObserver and forgets the node', () => {
+  const observers = [];
+  class FakeResizeObserver {
+    constructor(callback) {
+      this.callback = callback;
+      this.targets = [];
+      this.disconnected = 0;
+      observers.push(this);
+    }
+
+    observe(target) {
+      this.targets.push(target);
+    }
+
+    disconnect() {
+      this.disconnected += 1;
+      this.targets = [];
+    }
+  }
+
+  const previous = globalThis.ResizeObserver;
+  globalThis.ResizeObserver = FakeResizeObserver;
+  try {
+    const row = fakeActionRow(400, 399);
+    const cleanup = watchPaneActionRow(row);
+    assert.equal(typeof cleanup, 'function',
+      'ref 必须返回 cleanup，否则卸载时没人 disconnect（评审 B1：观察器会一直强持有已卸载的动作栏）');
+    assert.equal(observers.length, 1);
+    assert.deepEqual(observers[0].targets, [row]);
+
+    cleanup();
+    assert.equal(observers[0].disconnected, 1, '卸载必须 disconnect');
+    assert.deepEqual(observers[0].targets, [], '离断后观察器不再持有这个节点');
+
+    watchPaneActionRow(row);
+    assert.equal(observers.length, 2,
+      '离断后的节点重新挂载必须建新观察器；拿回已经 disconnect 的旧观察器，pane 变宽变窄就再也不会重量');
+    assert.equal(observers[0].disconnected, 1);
+  } finally {
+    if (previous === undefined) delete globalThis.ResizeObserver;
+    else globalThis.ResizeObserver = previous;
+  }
+});
+
+test('without ResizeObserver the row still measures on attach, and only a render can recover a width change', () => {
+  // 这是交付里写明的已知限制，不是"支持"：宿主没有 ResizeObserver 时，拖动侧栏 / 窗口变窄
+  // 不会触发重量，要等下一次 React 渲染（切语言包、切分栏、收起 rail…）才补得上。
+  const previous = globalThis.ResizeObserver;
+  delete globalThis.ResizeObserver;
+  try {
+    const row = fakeActionRow(400, 400);
+    assert.equal(watchPaneActionRow(row), undefined, '没有 RO 就不该假装挂了观察器（也就没有 cleanup）');
+    assert.deepEqual([...row.names], [], '挂载时 400 恰好装得下 → 不挂标记');
+
+    row.clientWidth = 360;
+    assert.deepEqual([...row.names], [],
+      '无 RO + 无渲染：这一帧不会重量，标记还是旧的（已知限制，验收 1/2 在不触发渲染的宽度变化上不成立）');
+
+    syncPaneActionRows({ querySelectorAll: () => [row] });
+    assert.deepEqual([...row.names], [ACTION_ROW_ATTR], '下一次渲染后的 sync 会把标记补上');
+  } finally {
+    if (previous === undefined) delete globalThis.ResizeObserver;
+    else globalThis.ResizeObserver = previous;
+  }
+});
+
+test('the panel re-measures every action row after each render', async () => {
+  const effects = [];
+  const previousEffect = fakeReact.useEffect;
+  const previousRef = fakeReact.useRef;
+  fakeReact.useEffect = (callback, deps) => { effects.push({ callback, deps }); };
+  fakeReact.useRef = () => ({ current: null });
+  try {
+    const router = makeRouter({
+      'serialLog/session/list': { ok: true, value: { sessions: sessionList() } },
+    });
+    const booted = await prepare(boot({ router }));
+    const { tree } = renderPanel(booted);
+    const panel = singleton(byClass(tree, 'dsl-panel'), () => true, 'panel root');
+    assert.equal(typeof panel.props.ref, 'function',
+      '面板根要能自报节点，否则渲染后没有可量的对象');
+
+    // 「每次渲染后重量」在 React 里就是不传依赖数组（传 [] 只在首挂跑一次）；不断言"只有这一个"，
+    // 免得面板将来加别的无依赖 effect 时误红 —— 只断言"跑它就会重量，而且每跑一次就重量一次"。
+    const perRender = effects.filter(entry => entry.deps === undefined);
+    assert.ok(perRender.length >= 1,
+      '找不到不传依赖数组的 effect：传 [] 的 effect 只在首挂跑，切语言包就补不上英文那一段了');
+
+    const rows = [fakeActionRow(400, 399), fakeActionRow(360, 360)];
+    panel.props.ref({ querySelectorAll: () => rows });
+    const runRender = () => { for (const entry of perRender) entry.callback(); };
+    runRender();
+    assert.deepEqual(rows.map(row => row.measures), [1, 1], '一次渲染后每条栏各量一次');
+    assert.deepEqual(rows.map(row => [...row.names]), [[ACTION_ROW_ATTR], []],
+      '切语言包不改 pane 宽度，只有这条路径能补上英文那一段');
+    runRender();
+    assert.deepEqual(rows.map(row => row.measures), [2, 2],
+      '再渲染一次就要再量一次：只在首挂量一次（依赖数组 []）的写法必须在这里红');
+  } finally {
+    if (previousEffect === undefined) delete fakeReact.useEffect;
+    else fakeReact.useEffect = previousEffect;
+    if (previousRef === undefined) delete fakeReact.useRef;
+    else fakeReact.useRef = previousRef;
+  }
 });
 
 test('the appbar keeps the layout switch and settings, without duplicate status/refresh/AI/baud controls', async () => {

@@ -202,6 +202,8 @@ node scripts/serial-cli.mjs status --dsh-session <session-id>
 - `parity-guard`（规则化的放行 / 拦截引擎）仍是路线图项；当前由 Host 侧作用域与参数校验承担同等职责。
 - 硬件验收矩阵（ESP32-S3 双 USB、C3、CP2102、CH340、FTDI、Windows 10/11、热插拔、1 MB/s 长稳）尚未全部跑完。
 - 二进制录制与 panic 地址解码未启用。
+- 动作栏换行在挂载时量一次、之后靠 `ResizeObserver` 跟随 pane 宽度：**没有尺寸观察器能力的宿主需重新渲染一次才恢复**（宿主拖侧栏 / 窗口变窄后，英文 380–419 与分栏窄栏会保持被裁，切语言包、切分栏或收起 rail 后自动补上）。
+- 动作栏的卸载清理依赖宿主 React ≥19 的 `ref` cleanup：宿主退到 React 18 或更老时卸载不会回调 ref 返回值，`ResizeObserver` 不再断开（观察器数量随开关会话线性增长、已卸载的动作栏仍被持有，且不报错）。发现办法：跑 `test/client.test.mjs` 的 `unmounting an action row disconnects its ResizeObserver and forgets the node`，或在浏览器里数 `ResizeObserver` 的 `disconnect` 次数（每次卸载应 +1）；宿主仍是 18 时需改成「可遍历集合 + effect cleanup」兜底。
 
 ## 状态
 

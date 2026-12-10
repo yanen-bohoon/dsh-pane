@@ -26,6 +26,7 @@ import {
   sshSession,
   textOf,
 } from './client-harness.mjs';
+import { PANEL_CSS as panelCssSource } from '../client-src/lib/panel-css.js';
 
 const REQUIRED_KEYS = [
   'panel',
@@ -822,6 +823,19 @@ test('the top-left chevron collapses and restores the session rail', async () =>
   tree = renderPanel(booted).tree;
   assert.equal(actionButton(tree, 'toggle-rail').props['aria-expanded'], 'true');
   assert.equal(byClass(tree, 'dsl-session').length, 2, 'rail content stays mounted for the CSS transition');
+});
+
+// 677px 宽的窗口属于「窄宽度」分支：rail 和终端区叠成一列，rail 藏在 auto 那一行里。
+// 收起时如果 rail 仍参与布局，终端区就被挤到窗口底部，只剩一条空状态。
+// 断言读源码而不是 client.js：真实回归多半是「改了 panel-css.js 忘了构建」。
+test('the narrow layout drops a collapsed rail and keeps the terminal card full height', () => {
+  const block = panelCssSource.slice(panelCssSource.indexOf('@container dsl (max-width: 720px)'));
+  const narrow = block.slice(0, block.indexOf('@container dsl (max-width: 560px)'));
+  assert.match(narrow, /\.dsl-sidebar-collapsed \.dsl-rail\s*\{[^}]*display:\s*none;/,
+    'the collapsed rail must leave the grid, or its auto row still reserves the terminal height');
+  // min-height 不跟着清掉，终端卡片就会继承桌面级的 430px 保底，极窄宽度下被压成一条带子。
+  assert.match(narrow, /\.dsl-sidebar-collapsed \.dsl-terminal-card\s*\{[^}]*min-height:\s*0;/,
+    'a collapsed rail must lift the desktop min-height, or the card collapses on very narrow widths');
 });
 
 test('the appbar keeps the layout switch and settings, without duplicate status/refresh/AI/baud controls', async () => {

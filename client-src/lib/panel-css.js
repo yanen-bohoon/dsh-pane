@@ -145,6 +145,8 @@ export const PANEL_CSS = `.dsl-panel {
   transition: grid-template-columns .18s ease;
 }
 .dsl-sidebar-collapsed .dsl-workspace { grid-template-columns: 0 minmax(0, 1fr); }
+/* 窄宽度下 rail 与终端区叠成一列（见下方 @container），收起时必须把 rail 移出布局：
+   只归零列宽的话，它仍占着 auto 那一行，把终端区挤到窗口底部。 */
 .dsl-sidebar-collapsed .dsl-rail { visibility: hidden; opacity: 0; overflow: hidden; padding: 0; }
 .dsl-rail {
   min-width: 0;
@@ -1586,6 +1588,7 @@ export const PANEL_CSS = `.dsl-panel {
   .dsl-rail { max-height: 42vh; padding-right: 0; }
   .dsl-terminal-card { min-height: 430px; }
   .dsl-sidebar-collapsed .dsl-workspace { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .dsl-sidebar-collapsed .dsl-rail { display: none; }
   .dsl-sidebar-collapsed .dsl-terminal-card { min-height: 0; }
 }
 @container dsl (max-width: 560px) {

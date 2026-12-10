@@ -880,7 +880,7 @@ function buildTool({ service, sshProfileService = null }) {
           try {
             const session = await profileService.openTerminal({
               profileId: values.profileId,
-              origin: 'ai',
+              channel: 'tool',
               ...meta.projectKey === undefined ? {} : { projectKey: meta.projectKey },
               ...meta.dshSessionId === undefined ? {} : { dshSessionId: meta.dshSessionId },
               ...values.cols === undefined ? {} : { cols: values.cols },

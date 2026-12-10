@@ -282,7 +282,7 @@ test('ssh_terminal open: forwards only supplied options and returns the SSH sess
   assert.deepEqual(service.calls[0], ['openSshTerminal', {
     host: 'example.com',
     user: 'alice',
-    origin: 'ai',
+    channel: 'tool',
   }]);
   assert.deepEqual(minimal.session, {
     id: 'ssh-1',
@@ -313,7 +313,7 @@ test('ssh_terminal open: forwards only supplied options and returns the SSH sess
     connectTimeoutMs: 5000,
     cols: 100,
     rows: 40,
-    origin: 'ai',
+    channel: 'tool',
   }]);
 });
 

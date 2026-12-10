@@ -149,7 +149,7 @@ function profileServiceErrorCode(error) {
 }
 
 function sessionMetaOf(payload) {
-  const meta = { origin: payload.origin === 'ai' ? 'ai' : 'human' };
+  const meta = { channel: 'panel' };
   if (typeof payload.dshSessionId === 'string' && payload.dshSessionId.trim() !== '') {
     meta.dshSessionId = payload.dshSessionId.trim();
   }
@@ -768,7 +768,7 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
           return failure(TERMINAL_OPEN_FAILED, 'No SSH terminal service is available');
         }
         try {
-          const session = await service.openSshTerminal(validation.value);
+          const session = await service.openSshTerminal({ ...validation.value, channel: 'panel' });
           const value = { session: sessionInfo(session) };
           if (session?.profile !== undefined && session.profile !== null) value.profile = session.profile;
           return { ok: true, value };

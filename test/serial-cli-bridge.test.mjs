@@ -56,7 +56,7 @@ function createFakeService() {
       return {
         getInfo: () => ({
           id: 'ssh-cli-1',
-          origin: options.origin,
+          origin: options.channel === 'cli' ? 'ai' : 'human',
           host: options.host,
           user: options.user,
           port: options.port ?? 22,
@@ -224,7 +224,7 @@ test('serial CLI bridge: ssh-open marks the session as AI, not human', async () 
   try {
     const opened = await rpc(endpoint, { action: 'ssh-open', host: 'example.com', user: 'dev' });
     assert.equal(opened.body.ok, true);
-    assert.equal(service.sshOpenOptions.origin, 'ai');
+    assert.equal(service.sshOpenOptions.channel, 'cli');
     assert.equal(opened.body.session.origin, 'ai');
   } finally {
     await bridge.dispose();

@@ -106,7 +106,7 @@ export function snapshotOf(session) {
  * opens do not go through here; they carry their own meta.
  *
  * @param {object} [exec] DSH execution context.
- * @returns {{ origin: 'ai', dshSessionId?: string, projectKey?: string }}
+ * @returns {{ channel: 'tool', dshSessionId?: string, projectKey?: string }}
  */
 export function executionSessionMeta(exec = {}) {
   const source = exec !== null && typeof exec === 'object' ? exec : {};
@@ -136,7 +136,7 @@ export function executionSessionMeta(exec = {}) {
     agentSession.cwd,
   ].find(value => typeof value === 'string' && value.trim() !== '');
   return {
-    origin: 'ai',
+    channel: 'tool',
     ...dshSessionId === undefined ? {} : { dshSessionId: dshSessionId.trim() },
     ...projectKey === undefined ? {} : { projectKey: projectKey.trim() },
   };

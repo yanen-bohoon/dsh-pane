@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { DEFAULT_PROJECT_KEY, resolveProjectKey } from './project-scope.js';
 import { JsonFileDocumentStore, SshStorageError } from './ssh-storage.js';
 import { SshBootstrapService } from './ssh-bootstrap-service.js';
+import { resolveSessionOrigin } from './session-origin.js';
 
 /**
  * Profile-level SSH connection service.
@@ -535,7 +536,7 @@ export class SshProfileService {
       // This call is already inside the profile service; the session service
       // must create the PTY directly instead of routing back into this method.
       profileResolved: true,
-      origin: options.origin === 'ai' ? 'ai' : 'human',
+      origin: resolveSessionOrigin(options),
       ...(typeof options.dshSessionId === 'string' ? { dshSessionId: options.dshSessionId } : {}),
     };
 

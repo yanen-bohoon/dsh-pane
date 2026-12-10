@@ -74,7 +74,7 @@ test('serial_session open/close/status use the shared service without a human ga
     kind: 'native',
     stableId: 'stable-7',
     autoReconnect: true,
-    origin: 'ai',
+    channel: 'tool',
   }]);
 
   const status = await tool.execute({ action: 'status' }, {});
@@ -110,7 +110,7 @@ test('serial_session open carries the caller workspace from the Agent Session', 
     path: 'COM7',
     baudRate: 115200,
     kind: 'native',
-    origin: 'ai',
+    channel: 'tool',
     dshSessionId: 'agent-session-1',
     projectKey: 'C:/work/a',
   }]);

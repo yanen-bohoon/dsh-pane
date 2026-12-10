@@ -69,30 +69,30 @@ test('session projections answer null instead of throwing on a foreign object', 
 test('executionSessionMeta: takes the first non-empty alias and trims it', () => {
   assert.deepEqual(
     executionSessionMeta({ sessionId: '  dsh-1  ', projectKey: ' /repo ' }),
-    { origin: 'ai', dshSessionId: 'dsh-1', projectKey: '/repo' },
+    { channel: 'tool', dshSessionId: 'dsh-1', projectKey: '/repo' },
   );
 
   // The nested DSH shape, and the workspace/cwd aliases.
   assert.deepEqual(
     executionSessionMeta({ session: { id: 'nested-1', workspace: '/w' } }),
-    { origin: 'ai', dshSessionId: 'nested-1', projectKey: '/w' },
+    { channel: 'tool', dshSessionId: 'nested-1', projectKey: '/w' },
   );
 
   // Blank strings are skipped rather than trimmed to ''.
   assert.deepEqual(
     executionSessionMeta({ sessionId: '   ', agentSessionId: 'agent-2', workspace: '  ', cwd: '/c' }),
-    { origin: 'ai', dshSessionId: 'agent-2', projectKey: '/c' },
+    { channel: 'tool', dshSessionId: 'agent-2', projectKey: '/c' },
   );
 
   // A real DSH tool execution carries the Agent and its Session here.
   assert.deepEqual(
     executionSessionMeta({ agent: { session: { id: 'agent-session-1', header: { cwd: 'C:/work/a' } } } }),
-    { origin: 'ai', dshSessionId: 'agent-session-1', projectKey: 'C:/work/a' },
+    { channel: 'tool', dshSessionId: 'agent-session-1', projectKey: 'C:/work/a' },
   );
 
   // Nothing to report still carries the origin.
-  assert.deepEqual(executionSessionMeta(), { origin: 'ai' });
-  assert.deepEqual(executionSessionMeta(null), { origin: 'ai' });
+  assert.deepEqual(executionSessionMeta(), { channel: 'tool' });
+  assert.deepEqual(executionSessionMeta(null), { channel: 'tool' });
 });
 
 test('errorMessage: reads a thrown value without assuming it is an Error', () => {

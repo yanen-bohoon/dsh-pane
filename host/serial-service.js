@@ -13,9 +13,15 @@ import { Ssh2PtyTransport } from './ssh-pty.js';
  * its meaning; SSH sessions are addressed by id or through
  * `getActiveSshTerminalSession()`.
  */
-function normalizeSessionMeta({ origin, dshSessionId, projectKey, createdAt } = {}, now = Date.now()) {
+import { originForChannel, resolveSessionOrigin } from './session-origin.js';
+
+function normalizeSessionMeta({ channel, origin, dshSessionId, projectKey, createdAt } = {}, now = Date.now()) {
   const meta = {};
-  if (origin === 'ai' || origin === 'human') meta.origin = origin;
+  if (channel === 'panel' || channel === 'cli' || channel === 'tool') {
+    meta.origin = originForChannel(channel);
+  } else if (origin === 'ai' || origin === 'human') {
+    meta.origin = origin;
+  }
   if (typeof dshSessionId === 'string' && dshSessionId.trim() !== '') meta.dshSessionId = dshSessionId.trim();
   if (typeof projectKey === 'string' && projectKey.trim() !== '') meta.projectKey = projectKey.trim();
   if (Number.isFinite(createdAt)) meta.createdAt = createdAt;
@@ -306,6 +312,7 @@ export class SerialLogService {
     absenceTimeoutMs,
     reconnectDelaysMs,
     waitForDeviceMs,
+    channel,
     origin,
     dshSessionId,
     projectKey,
@@ -433,6 +440,7 @@ export class SerialLogService {
       kind: SESSION_KINDS.SERIAL,
       session,
       meta: normalizeSessionMeta({
+        channel,
         origin,
         dshSessionId,
         projectKey: this.#projectKeyOf(projectKey, dshSessionId),
@@ -527,7 +535,7 @@ export class SerialLogService {
         }
         const bootstrapped = await this.sshProfileService.bootstrapAndOpen({
           ...options,
-          origin: options.origin ?? 'human',
+          origin: resolveSessionOrigin(options),
         });
         if (bootstrapped.session !== null && typeof bootstrapped.session === 'object') {
           bootstrapped.session.profile = bootstrapped.profile;
@@ -542,12 +550,12 @@ export class SerialLogService {
       if (options.reinstall === true) {
         const repaired = await this.sshProfileService.repair({
           ...options,
-          origin: options.origin ?? 'human',
+          origin: resolveSessionOrigin(options),
         });
         const session = await this.sshProfileService.openTerminal({
           profileId: options.profileId,
           projectKey: this.#projectKeyOf(options.projectKey, options.dshSessionId),
-          origin: options.origin ?? 'human',
+          origin: resolveSessionOrigin(options),
           dshSessionId: options.dshSessionId,
           cols: options.cols,
           rows: options.rows,
@@ -559,7 +567,7 @@ export class SerialLogService {
       }
       const session = await this.sshProfileService.openTerminal({
         ...options,
-        origin: options.origin ?? 'human',
+        origin: resolveSessionOrigin(options),
       });
       return session;
     }
@@ -586,6 +594,7 @@ export class SerialLogService {
       kind: SESSION_KINDS.SSH_TERMINAL,
       session,
       meta: normalizeSessionMeta({
+        channel: options.channel,
         origin: options.origin,
         dshSessionId: options.dshSessionId,
         projectKey: this.#projectKeyOf(options.projectKey, options.dshSessionId),

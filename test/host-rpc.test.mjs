@@ -124,7 +124,7 @@ test('session/open validates its payload and returns the opened session', async 
     path: 'COM3',
     baudRate: 115200,
     kind: 'bridge',
-    origin: 'human',
+    channel: 'panel',
     maxLines: 500,
     maxBytes: 65536,
   });
@@ -166,7 +166,7 @@ test('session/open forwards stableId and autoReconnect and keeps the stable id i
     kind: 'native',
     stableId: 'usb-stable-1',
     autoReconnect: true,
-    origin: 'human',
+    channel: 'panel',
   });
   assert.deepEqual(result, {
     ok: true,
@@ -231,7 +231,7 @@ test('session/open forwards serial framing, flow, and signal options', async () 
     flow: 'rtscts',
     rts: true,
     dtr: true,
-    origin: 'human',
+    channel: 'panel',
   });
   assert.deepEqual(result, {
     ok: true,
@@ -595,7 +595,7 @@ test('session/open Fetch route dispatches the short session/open endpoint', asyn
     result: {
       ok: true,
       value: {
-        session: { id: 'session-2', path: 'COM3', baudRate: 115200, origin: 'human' },
+        session: { id: 'session-2', path: 'COM3', baudRate: 115200, channel: 'panel' },
       },
     },
   });
@@ -745,7 +745,7 @@ test('ssh/terminal/open validates and forwards normalized SSH options and return
     identityFile: 'C:\\keys\\id_ed25519',
     password: 'secret',
     maxLines: 500,
-    origin: 'human',
+    channel: 'panel',
   });
   assert.deepEqual(result, {
     ok: true,

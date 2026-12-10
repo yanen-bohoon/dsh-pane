@@ -46,7 +46,7 @@ test('session/open forwards intermittent presence options to the service', async
     absenceTimeoutMs: 0,
     reconnectDelaysMs: [10, 20, 40],
     waitForDeviceMs: 0,
-    origin: 'human',
+    channel: 'panel',
   });
   assert.deepEqual(result, {
     ok: true,
@@ -90,7 +90,7 @@ test('session/open allows an intermittent open without a port path but keeps str
     stableId: 'rpc-stable-nopath',
     presencePolicy: 'intermittent',
     waitForDeviceMs: 0,
-    origin: 'human',
+    channel: 'panel',
   });
   assert.equal(result.value.session.path, '');
   assert.equal(result.value.session.state, 'waiting-device');

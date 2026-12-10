@@ -106,7 +106,7 @@ test('serial_session open forwards presence options and permits an intermittent 
     waitForDeviceMs: 0,
     absenceTimeoutMs: 0,
     reconnectDelaysMs: [5, 10],
-    origin: 'ai',
+    channel: 'tool',
   }]);
   assert.equal(result.session.state, 'waiting-device');
 });

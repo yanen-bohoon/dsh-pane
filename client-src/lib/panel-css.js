@@ -862,6 +862,8 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-pane-actions .dsl-spacer { flex: 1; }
 .dsl-pane-actions .dsl-icon-btn { width: 25px; height: 25px; }
 .dsl-pane-actions .dsl-icon-btn svg { width: 14px; height: 14px; }
+/* 三个图标按钮绑成一组：窄到放不下时整组换行，不会只剩一个按钮单独掉到下一行。 */
+.dsl-pane-actions .dsl-pane-action-group { display: flex; align-items: center; gap: inherit; flex: none; }
 .dsl-pane-actions .dsl-filter-summary { height: 25px; padding: 0 6px; font-size: 12px; }
 .dsl-pane-actions .dsl-filter-summary svg { width: 12px; height: 12px; }
 .dsl-pane-actions .dsl-mini-btn { height: 25px; padding: 0 6px; font-size: 12px; gap: 4px; }
@@ -1619,6 +1621,15 @@ export const PANEL_CSS = `.dsl-panel {
   .dsl-tc-select { width: 48px; }
   .dsl-tc-seg button { padding: 0 3px; }
   .dsl-tc-send { padding: 0 6px; }
+}
+/* 窄度量集（单栏、zh、卡片 ≤560px）下这一排的自然宽约 392px；指标、过滤与三个 flex:none
+   的图标按钮不收缩，搜索框最窄 110px，两个开关被挤窄时只会把文字压成两行——压到极限仍是
+   351.33px 内容宽 + 两侧 4px 内边距 = 359.33px，所以容器 ≤359 一定装不下（320px 下 clear
+   按钮 337.33..361.33，右边界越出视口右边界 320 共 41.33px）。360px 容器是第一个能单行装下
+   的宽度，但余量为 0，阈值取 359 正好盖住那 359.33px，又不把 360 白白换成两行。
+   到这里就允许换成两行：宁可多占一行，也不让 overflow:hidden 把按钮裁掉。 */
+@container dsl-pane (max-width: 359px) {
+  .dsl-pane-actions { flex-wrap: wrap; height: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
   .dsl-panel *,

@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   DEFAULT_PORTS,
   actionButton,
@@ -836,6 +837,56 @@ test('the narrow layout drops a collapsed rail and keeps the terminal card full 
   // min-height 不跟着清掉，终端卡片就会继承桌面级的 430px 保底，极窄宽度下被压成一条带子。
   assert.match(narrow, /\.dsl-sidebar-collapsed \.dsl-terminal-card\s*\{[^}]*min-height:\s*0;/,
     'a collapsed rail must lift the desktop min-height, or the card collapses on very narrow widths');
+});
+
+// 320px 视口下面板只有 300px 宽，而这一排的控件都不收缩（指标 + 两个开关 + 搜索框 110px
+// 起 + 过滤 + 三个图标按钮），overflow:hidden 于是把「暂停」「清空」裁到卡片外（实测
+// right=336 / 361）。修复是「极窄容器下允许换行」，所以断言两半：① 窄容器里这一排必须能
+// 换成多行且高度跟随；② 三个动作按钮绑成一组，换行时整组一起走，不会只剩一个掉到下一行。
+// 两条都读 client-src 源码，不碰 client.js 产物；最后再用渲染树确认产物真的这么渲染。
+test('a very narrow pane lets its action row wrap instead of clipping the icon buttons', async () => {
+  // 阈值区间来自实测（无头 Edge、单栏、zh、卡片 ≤560px 的窄度量集）：359px 容器里这一排
+  // 单行需要 359.33px（差 0.33px 被裁），360px 是第一个能单行装下的容器但余量为 0。
+  // 所以门槛只能落在 359~360：调小会把 321~359px 重新推回裁按钮（340px 裁 2 个、358px 裁
+  // 1 个），调大只会把 360px 这种「刚好装下」的容器白白换成两行。
+  const WRAP_THRESHOLD_MIN = 359;
+  const WRAP_THRESHOLD_MAX = 360;
+  const thresholds = [...panelCssSource.matchAll(/@container dsl-pane \(max-width: (\d+)px\) \{/g)]
+    .filter((match) => {
+      const body = panelCssSource.slice(match.index, panelCssSource.indexOf('\n}', match.index));
+      return /\.dsl-pane-actions\s*\{[^}]*flex-wrap:\s*wrap;/.test(body)
+        && /\.dsl-pane-actions\s*\{[^}]*height:\s*auto;/.test(body);
+    })
+    .map((match) => Number(match[1]));
+  assert.ok(
+    thresholds.some(width => width >= WRAP_THRESHOLD_MIN && width <= WRAP_THRESHOLD_MAX),
+    `the action row must wrap at a ${WRAP_THRESHOLD_MIN}~${WRAP_THRESHOLD_MAX}px container `
+    + `(found: ${thresholds.length === 0 ? 'no wrapping block' : thresholds.join(' / ')}); below `
+    + `${WRAP_THRESHOLD_MIN}px a 359.33px single line still clips the icon buttons, above `
+    + `${WRAP_THRESHOLD_MAX}px panes that already fit get wrapped for nothing`,
+  );
+
+  const viewSource = readFileSync(new URL('../client-src/ui/terminal-view.js', import.meta.url), 'utf8');
+  const groupStart = viewSource.indexOf("className: 'dsl-pane-action-group'");
+  assert.notEqual(groupStart, -1, 'the three pane action buttons must render inside one group');
+  const groupSource = viewSource.slice(groupStart, viewSource.indexOf('\n      ),', groupStart));
+  for (const action of ['copy-log', 'pause', 'clear']) {
+    assert.match(groupSource, new RegExp(`actionButton\\(\\s*'${action}'`),
+      `a wrapped row must carry ${action} with the group, not leave it behind on its own line`);
+  }
+
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: sessionList() } },
+  });
+  const booted = await prepare(boot({ router }));
+  const { tree } = renderPanel(booted);
+  const bar = singleton(byClass(tree, 'dsl-pane-actions'), () => true, 'pane action row');
+  const group = singleton(byClass(bar, 'dsl-pane-action-group'), () => true, 'pane action group');
+  assert.deepEqual(
+    findAll(group, node => node.type === 'button').map(node => node.props['data-dsl-action']),
+    ['copy-log', 'pause', 'clear'],
+    'the built client must render the three icon buttons as one wrap-around group',
+  );
 });
 
 test('the appbar keeps the layout switch and settings, without duplicate status/refresh/AI/baud controls', async () => {

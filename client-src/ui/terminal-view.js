@@ -635,21 +635,24 @@ export function renderTerminalPane({
         onClick: () => logModel.toggleFilters(session.id),
       }, h(FilterGlyph, { size: 12 }), t('filterButton'), ' ',
         h('b', null, session.filterCount)),
-      actionButton('copy-log', `${t('copyVisible')} ${session.path}`, h(CopyGlyph, { size: 14 }), {
-        onClick: () => {
-          const copied = copyLogText(logModel.copyTimestampedText(session.id));
-          logModel.setCopyStatus(copied ? 'copied' : 'failed', session.id);
-        },
-      }),
-      actionButton(
-        'pause',
-        `${session.paused ? t('resume') : t('pause')} ${session.path}`,
-        session.paused ? h(PlayGlyph, { size: 14 }) : h(PauseGlyph, { size: 14 }),
-        { onClick: () => logModel.togglePause(session.id), pressed: session.paused },
+      // 三个动作按钮固定成一组：工具栏在极窄面板下换行时，它们要整组落到下一行。
+      h('span', { className: 'dsl-pane-action-group' },
+        actionButton('copy-log', `${t('copyVisible')} ${session.path}`, h(CopyGlyph, { size: 14 }), {
+          onClick: () => {
+            const copied = copyLogText(logModel.copyTimestampedText(session.id));
+            logModel.setCopyStatus(copied ? 'copied' : 'failed', session.id);
+          },
+        }),
+        actionButton(
+          'pause',
+          `${session.paused ? t('resume') : t('pause')} ${session.path}`,
+          session.paused ? h(PlayGlyph, { size: 14 }) : h(PauseGlyph, { size: 14 }),
+          { onClick: () => logModel.togglePause(session.id), pressed: session.paused },
+        ),
+        actionButton('clear', `${t('clear')} ${session.path}`, h(ClearGlyph, { size: 14 }), {
+          onClick: () => logModel.clear(session.id),
+        }),
       ),
-      actionButton('clear', `${t('clear')} ${session.path}`, h(ClearGlyph, { size: 14 }), {
-        onClick: () => logModel.clear(session.id),
-      }),
     ),
     terminalView !== null
       ? terminalView

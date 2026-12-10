@@ -11,6 +11,7 @@ function createFakeService() {
   let writeActive = 0;
   const writeEvents = [];
   const sshWrites = [];
+  let sshOpenOptions = null;
   const service = {
     listSessions: () => [...sessions.values()].map((session) => session.getInfo()),
     getSession: (id) => sessions.get(id) ?? null,
@@ -50,6 +51,24 @@ function createFakeService() {
         return { bytesWritten: String(data).length };
       },
     } : null),
+    async openSshTerminal(options) {
+      sshOpenOptions = options;
+      return {
+        getInfo: () => ({
+          id: 'ssh-cli-1',
+          origin: options.origin,
+          host: options.host,
+          user: options.user,
+          port: options.port ?? 22,
+          transport: 'ssh',
+          terminal: true,
+          state: 'connected',
+        }),
+      };
+    },
+    get sshOpenOptions() {
+      return sshOpenOptions;
+    },
     get sshWrites() {
       return sshWrites;
     },
@@ -195,6 +214,18 @@ test('serial CLI bridge: stream rejects a zero or permanent timeout', async () =
       assert.equal(body.error.code, 'cli/invalid-timeout');
     }
     void service;
+  } finally {
+    await bridge.dispose();
+  }
+});
+
+test('serial CLI bridge: ssh-open marks the session as AI, not human', async () => {
+  const { bridge, endpoint, service } = await boot();
+  try {
+    const opened = await rpc(endpoint, { action: 'ssh-open', host: 'example.com', user: 'dev' });
+    assert.equal(opened.body.ok, true);
+    assert.equal(service.sshOpenOptions.origin, 'ai');
+    assert.equal(opened.body.session.origin, 'ai');
   } finally {
     await bridge.dispose();
   }

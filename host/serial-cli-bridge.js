@@ -162,7 +162,7 @@ export function createSerialCliBridge({
           absenceTimeoutMs: payload.absenceTimeoutMs,
           reconnectDelaysMs: payload.reconnectDelaysMs,
           autoReconnect: payload.autoReconnect,
-          origin: 'agent',
+          origin: 'ai',
         });
         return { ok: true, action, session: sessionInfo(session) };
       }
@@ -182,7 +182,7 @@ export function createSerialCliBridge({
         const projectKey = typeof derived === 'string' && derived !== ''
           ? derived
           : (typeof payload.projectKey === 'string' && payload.projectKey !== '' ? payload.projectKey : undefined);
-        const options = { host: payload.host, user: payload.user, origin: 'agent' };
+        const options = { host: payload.host, user: payload.user, origin: 'ai' };
         const port = Number(payload.port);
         if (Number.isInteger(port) && port > 0) options.port = port;
         if (dshSessionId !== null) options.dshSessionId = dshSessionId;

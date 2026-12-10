@@ -88,7 +88,7 @@ const PARAMETERS = {
     },
     sessionId: {
       type: 'string',
-      description: 'SSH session id from open/list. Defaults to the most recently opened SSH session.',
+      description: 'SSH session id from open/list. Defaults to the most recently opened SSH session in this project, which may be human-opened; pass an id to target a specific session.',
     },
     text: {
       type: 'string',

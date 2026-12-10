@@ -411,14 +411,36 @@ function readSources() {
   return sources;
 }
 
+/**
+ * `readFileSync(clientPath, 'utf8')` 既不剥 BOM 也不认 UTF-16：BOM 会作为 U+FEFF 留在文本里，
+ * 让「生成区已是最新」误判成真、文件原封不动；UTF-16 则连区域标记都匹配不上，只会抛一条
+ * 与编码毫无关系的 `missing marker`。所以先按字节判一次，让报错直接说清是编码问题、构建修不了它。
+ */
+function assertClientIsUtf8Text(bytes) {
+  const bom = bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 'utf8 BOM'
+    : bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf16le BOM'
+      : bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf16be BOM'
+        : null;
+  const kind = bom ?? (bytes.includes(0) ? 'NUL 字节（多半是 UTF-16）' : null);
+  if (kind === null) return;
+  throw new Error(
+    `client.js 不是 UTF-8 文本（检测到 ${kind}）：构建不会修编码问题。`
+    + '先用 git restore -- client.js 从 git 取回快照（或手动转成无 BOM 的 UTF-8），再重跑本轮构建',
+  );
+}
+
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) {
-  const current = fs.readFileSync(clientPath, 'utf8');
+  const bytes = fs.readFileSync(clientPath);
+  assertClientIsUtf8Text(bytes);
+  const current = bytes.toString('utf8');
   const { contents, changed } = buildClient(current, readSources());
-  if (changed.length === 0) {
+  if (changed.length === 0 && contents === current) {
     console.log('client.js generated regions already up to date');
   } else {
-    fs.writeFileSync(clientPath, contents);
-    console.log(`client.js rebuilt: ${changed.join(', ')}`);
+    // 生成区没变也要写回：工作副本可能被别的工具写成 CRLF，字节变了就是脏，
+    // 这里统一成 UTF-8 / LF，免得下次只剩行尾噪声 diff。（BOM/UTF-16 走上面的报错分支。）
+    fs.writeFileSync(clientPath, contents, 'utf8');
+    console.log(changed.length === 0 ? 'client.js normalized to UTF-8 / LF' : `client.js rebuilt: ${changed.join(', ')}`);
   }
 
   const { violations } = inspectClientBundle(contents);

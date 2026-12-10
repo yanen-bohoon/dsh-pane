@@ -1,0 +1,9 @@
+# 只钉构建产物与源码文本，不做全仓 * text=auto 重规范化：
+# Windows 上 core.autocrlf=true 会把工作区写成 CRLF，与脚本写出的 LF 一比就是
+# 一次几十行的纯行尾噪声 diff。策略见 README「架构」一节。
+client.js text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+*.md text eol=lf
+locale/*.json text eol=lf
+.gitattributes text eol=lf

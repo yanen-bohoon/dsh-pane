@@ -248,7 +248,9 @@ dsh plugin --profile desktop add link:C:\path\to\dsh-pane
 - **Client 半**（`client-src/` → 构建进单文件 `client.js`）只做展示与交互：工作台面板、卡片、终端视图、历史浏览器、设置。
 - 六层分层（L0 纯函数核心 → L5 组合根 + Client），三条硬规则由 `test/architecture.test.mjs` 执行：`host/` 不得 import `client-src/`；`client-src/` 只能 import 共享内核白名单；L0 不得 import npm / Node 内置 / 适配器。
 - 两半共享的纯模块走“生成区”：`scripts/build-client.mjs` 把 `client-src/**` 内联进 `client.js` 的标记区；`scripts/sync-esp-log.mjs` 把 `host/esp-log.js` 内联并做哈希漂移检查。
-- 测试覆盖单元、Host RPC、Client 渲染、架构守卫、生成区漂移与字节级一致性。
+- 构建产物的编码与行尾已钉死：`scripts/build-client.mjs` 按 UTF-8 / LF 显式写出 `client.js`；`.gitattributes` 把产物与源码文本锁定为 `text eol=lf`（`*.js`、`*.mjs`、`*.md`、`locale/*.json` 按文件名全仓匹配，`index.js`、`host/**`、`test/**` 都在内，`.gitattributes` 自身也在）；`test/encoding.test.mjs` 按字节守卫工作副本无 BOM、无 NUL、不含 CRLF。
+- 产物写坏了怎么修，按三种情况分：① 行尾（工作副本是 CRLF，`git diff` 出现整文件噪声）——跑一次 `node scripts/build-client.mjs` 就归一回 LF；② UTF-8 BOM、③ UTF-16——构建**修不了**编码，会直接报 `client.js 不是 UTF-8 文本（检测到 … BOM）`，要用 `git restore -- client.js` 从 git 取回快照（或手动转成无 BOM 的 UTF-8）再重跑构建。发现方式都是 `npm test` 里 `test/encoding.test.mjs` 那条约红；`.gitattributes` 生效之前就已检出的旧工作副本会先红一次，跑一次构建或 `git restore` 即自愈。本卡之后 `git restore -- client.js` 是安全的（`eol=lf` 让它落成 LF）；历史上出现整文件噪声 diff 是因为当时没有这条规则。
+- 测试覆盖单元、Host RPC、Client 渲染、架构守卫、生成区漂移、编码/行尾与字节级一致性。
 
 ## 开发
 

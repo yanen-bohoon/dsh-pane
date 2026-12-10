@@ -1,9 +1,18 @@
-# 只钉构建产物与源码文本，不做全仓 * text=auto 重规范化：
-# Windows 上 core.autocrlf=true 会把工作区写成 CRLF，与脚本写出的 LF 一比就是
-# 一次几十行的纯行尾噪声 diff。策略见 README「架构」一节。
+# 只钉构建产物与源码文本，不做全仓 * text=auto：Windows 上 core.autocrlf=true 会把工作区写成 CRLF，
+# 与脚本写出的 LF 一比对就是一次几十行的纯行尾噪声 diff。策略见 README「架构」一节。
+# 被跟踪的 179 个文本文件全部在此钉住（没钉的由 test/encoding.test.mjs 变红兜住，所以不需要 * 兜底）。
 client.js text eol=lf
 *.mjs text eol=lf
 *.js text eol=lf
 *.md text eol=lf
 locale/*.json text eol=lf
 .gitattributes text eol=lf
+.gitignore text eol=lf
+cordis.patch.yml text eol=lf
+package.json text eol=lf
+package-lock.json text eol=lf
+# icon.svg 是 6 行纯文本 XML（607 字节、无 NUL、严格 UTF-8 可解），按文本钉才能让图标改动出可读 diff；
+# 把真文本标成 binary 等于让评审看不见它怎么改的。
+icon.svg text eol=lf
+# 两张 png 是仓库里唯一的真二进制：binary = -text -diff -merge，git 不再对它做行尾转换或文本 diff。
+*.png binary

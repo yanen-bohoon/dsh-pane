@@ -34,32 +34,48 @@ function sourceFiles(dir, out = []) {
 }
 
 /**
- * 判「属性真实生效」只能问 git，不能翻 .gitattributes 文本：删掉一行冗余规则、行为不变却能让文本断言变红，
- * 那种锁是空锁。沙箱里子进程接不了管道（spawn EPERM），所以让 git 把结果写进临时文件再读回来。
+ * 沙箱里子进程接不了管道（spawn EPERM），所以让 git 把 stdout 写进临时文件再读回来。
+ * 读的是字节而不是字符串：路径与值里可能有中文。
  */
-function effectiveAttributes(patterns, paths) {
-  const out = path.join(os.tmpdir(), `dsh-attrs-${process.pid}-${Math.random().toString(16).slice(2)}.txt`);
+function gitStdout(args) {
+  const out = path.join(os.tmpdir(), `dsh-git-${process.pid}-${Math.random().toString(16).slice(2)}.bin`);
   const fd = openSync(out, 'w');
-  const spawned = spawnSync('git', ['check-attr', ...patterns, '--', ...paths], {
-    cwd: root,
-    stdio: ['ignore', fd, 'ignore'],
-  });
+  const spawned = spawnSync('git', args, { cwd: root, stdio: ['ignore', fd, 'ignore'] });
   closeSync(fd);
   try {
-    assert.equal(spawned.error, undefined, `git check-attr 没能启动：${spawned.error?.code ?? ''}`);
-    assert.equal(spawned.status, 0, `git check-attr 退出码 ${spawned.status}`);
-    const table = new Map();
-    for (const line of readFileSync(out, 'utf8').split('\n')) {
-      if (line === '') continue;
-      const [file, attribute, value] = line.split(': ');
-      if (value === undefined) continue;
-      if (!table.has(file)) table.set(file, new Map());
-      table.get(file).set(attribute, value);
-    }
-    return table;
+    assert.equal(spawned.error, undefined, `git ${args[0]} 没能启动：${spawned.error?.code ?? ''}`);
+    assert.equal(spawned.status, 0, `git ${args[0]} 退出码 ${spawned.status}`);
+    return readFileSync(out);
   } finally {
     unlinkSync(out);
   }
+}
+
+function trackedFiles() {
+  return gitStdout(['ls-files', '-z']).toString('utf8').split('\0').filter(Boolean);
+}
+
+/**
+ * 判「属性真实生效」只能问 git，不能翻 .gitattributes 文本：删掉一行冗余规则、行为不变却能让文本断言变红，
+ * 那种锁是空锁。-z 让路径/属性名/值都以 NUL 分隔，路径里有空格也不用转义。
+ */
+function effectiveAttributes(patterns, paths) {
+  const fields = gitStdout(['check-attr', '-z', ...patterns, '--', ...paths]).toString('utf8').split('\0');
+  const table = new Map();
+  for (let i = 0; i + 2 < fields.length; i += 3) {
+    const [file, attribute, value] = [fields[i], fields[i + 1], fields[i + 2]];
+    if (!table.has(file)) table.set(file, new Map());
+    table.get(file).set(attribute, value);
+  }
+  return table;
+}
+
+/**
+ * 文本/二进制由用例自己按字节判（前 8000 字节里出现 NUL 就算二进制，与 git 的判定口径一致）。
+ * 不能拿 .gitattributes 自己的值来分类：那样「把 png 标成文本」也照样绿，守卫就成了自证循环。
+ */
+function isBinary(relative) {
+  return readBytes(relative).subarray(0, 8000).includes(0);
 }
 
 test('client.js 工作区副本无 BOM、无 NUL、不用 CRLF', () => {
@@ -79,6 +95,17 @@ test('client.js 工作区副本无 BOM、无 NUL、不用 CRLF', () => {
     bytes.includes(CRLF),
     false,
     'client.js 含 CRLF：这类行尾问题跑 node scripts/build-client.mjs 会按 LF 重写',
+  );
+  // 成对的 CRLF 挡不住孤立 CR：CR-only 的客户副本 includes(CRLF) 为 false，守卫会绿，
+  // 而构建会因为找不到 region 标记直接抛错，所以「CR 必须紧跟 LF」也单独扫一遍。
+  const loneCr = [];
+  for (let i = 0; i < bytes.length; i += 1) {
+    if (bytes[i] === 0x0d && bytes[i + 1] !== 0x0a) loneCr.push(i);
+  }
+  assert.equal(
+    loneCr.length,
+    0,
+    `client.js 有 ${loneCr.length} 处孤立 CR（首个在偏移 ${loneCr[0]}）：多半是编辑器按 CR 存盘，git restore -- client.js 取回快照再重跑构建`,
   );
 });
 
@@ -123,6 +150,58 @@ test('.gitattributes 对产物与源码文本真实生效（text + eol=lf）', (
     assert.equal(attributes.get('text'), 'set', `${file} 的 text 属性没生效（应为 set）`);
     assert.equal(attributes.get('eol'), 'lf', `${file} 的 eol 不是 lf`);
   }
+});
+
+// 样本断言只钉了几条规则，新增一种文件类型忘了钉照样绿；这条按「全部被跟踪文件」批量问 git，
+// 把「未钉文件的回流」堵住。文本要 text=set + eol=lf，二进制要 text/diff 都是 unset（= binary）。
+test('每个被跟踪文本文件都被钉住（text + eol=lf），二进制被标成 binary', () => {
+  const files = trackedFiles();
+  const table = effectiveAttributes(['text', 'eol', 'diff'], files);
+
+  const text = [];
+  const binary = [];
+  for (const file of files) (isBinary(file) ? binary : text).push(file);
+  assert.ok(text.length > 0 && binary.length > 0, `分类结果不合理：文本 ${text.length} 个、二进制 ${binary.length} 个`);
+
+  const describe = (file, key) => {
+    const value = table.get(file)?.get(key);
+    return value === undefined ? '缺失' : value;
+  };
+
+  const offenders = [];
+  for (const file of text) {
+    if (describe(file, 'text') !== 'set') {
+      offenders.push(`${file}: text=${describe(file, 'text')}（新增文件类型时到 .gitattributes 补一条 text eol=lf）`);
+    } else if (describe(file, 'eol') !== 'lf') {
+      offenders.push(`${file}: eol=${describe(file, 'eol')}（应为 lf）`);
+    }
+  }
+  for (const file of binary) {
+    if (describe(file, 'text') !== 'unset' || describe(file, 'diff') !== 'unset') {
+      offenders.push(`${file}: 二进制没标 binary（text=${describe(file, 'text')} diff=${describe(file, 'diff')}）`);
+    }
+  }
+
+  assert.deepEqual(offenders, [], `这些被跟踪文件的行尾/编码策略没钉住：\n  ${offenders.join('\n  ')}`);
+});
+
+// 读的是 ls-files --eol 的 i/ 字段（索引里存的那份），不是工作副本：工作副本是不是 CRLF 只反映这台机器
+// 检出时的 core.autocrlf，不代表仓库。这条同时挡住两件事：CRLF 入库（i/crlf）、单 CR 入库
+// （git 把带孤立 CR 的文本当二进制原样存，报 i/-text，不再归一化）。
+test('被跟踪的文本文件在仓库里存的就是 LF（挡住 CRLF 与单 CR 入库）', () => {
+  const rows = gitStdout(['ls-files', '--eol', '-z']).toString('utf8').split('\0').filter(Boolean);
+  const offenders = [];
+
+  for (const row of rows) {
+    const tab = row.indexOf('\t');
+    const indexEol = row.slice(0, tab).trim().split(/\s+/)[0];
+    const file = row.slice(tab + 1);
+    const head = readBytes(file).subarray(0, 8000);
+    if (head.length === 0 || head.includes(0)) continue; // 空文件没有行尾可谈；二进制不要求 LF
+    if (indexEol !== 'i/lf') offenders.push(`${file}: 仓库里存的是 ${indexEol}（应为 i/lf）`);
+  }
+
+  assert.deepEqual(offenders, [], `这些文本文件入库的行尾不是纯 LF：\n  ${offenders.join('\n  ')}`);
 });
 
 // Node 的默认写盘编码本来就是 utf8，这个参数在运行时行为上分不出来（评审的 M6 变异全绿就是这个原因），

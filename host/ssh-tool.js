@@ -644,8 +644,12 @@ function resolveSession(service, sessionId, projectKey) {
     return info?.transport === 'ssh' ? session : null;
   }
 
-  // No id: resolve the most recently opened SSH session so the AI
-  // automatically attaches to a human-opened terminal session.
+  // No id: the SSH tab the human is currently showing wins; if the Host has no
+  // active hint, fall back to the most recently opened session.
+  if (typeof service.getActiveSshTerminalSession === 'function') {
+    const activeTerminal = service.getActiveSshTerminalSession({ projectKey });
+    if (activeTerminal !== null && activeTerminal !== undefined) return activeTerminal;
+  }
   const infos = sshSessionInfos(service, projectKey);
   if (infos.length > 0) {
     const id = infos[infos.length - 1].id;
@@ -657,11 +661,6 @@ function resolveSession(service, sessionId, projectKey) {
       const session = service.getSession(id, { projectKey });
       if (session !== null && session !== undefined) return session;
     }
-  }
-
-  if (typeof service.getActiveSshTerminalSession === 'function') {
-    const activeTerminal = service.getActiveSshTerminalSession({ projectKey });
-    if (activeTerminal !== null && activeTerminal !== undefined) return activeTerminal;
   }
   return null;
 }

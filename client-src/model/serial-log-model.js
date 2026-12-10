@@ -92,6 +92,8 @@ export class SerialLogModel {
   #sshTerminalOpen = null;
   #terminalInput = null;
   #terminalResize = null;
+  #terminalActive = null;
+  #lastNotifiedActiveSsh = null;
   #openWebSocket;
   #listSessions = null;
   #getCurrentSession = null;
@@ -177,6 +179,7 @@ export class SerialLogModel {
       : (typeof options.openSshTerminal === 'function' ? options.openSshTerminal : null);
     this.#terminalInput = typeof options.terminalInput === 'function' ? options.terminalInput : null;
     this.#terminalResize = typeof options.terminalResize === 'function' ? options.terminalResize : null;
+    this.#terminalActive = typeof options.terminalActive === 'function' ? options.terminalActive : null;
     this.#terminalArchive = typeof options.terminalArchive === 'function' ? options.terminalArchive : null;
     this.#terminalArchiveNow = typeof options.terminalArchiveNow === 'function' ? options.terminalArchiveNow : null;
     this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
@@ -4131,8 +4134,26 @@ toggleSession = (cardId) => {
     }
   }
 
+  /**
+   * Tell the Host which SSH tab the panel is showing. The Agent's default
+   * session then follows the human's current view, not the open order.
+   */
+  #syncActiveSsh() {
+    if (this.#terminalActive === null) return;
+    const sessionId = this.#activeSessionId;
+    if (sessionId === null || sessionId === this.#lastNotifiedActiveSsh) return;
+    const record = this.#sessions.get(sessionId);
+    if (record === undefined || record.transport !== 'ssh') return;
+    this.#lastNotifiedActiveSsh = sessionId;
+    void Promise.resolve(this.#terminalActive({
+      sessionId,
+      ...(this.#projectKey === null ? {} : { projectKey: this.#projectKey }),
+    })).catch(() => {});
+  }
+
   #publish() {
     if (this.#disposed) return;
+    this.#syncActiveSsh();
     this.#snapshot = Object.freeze(this.#buildSnapshot());
     for (const listener of [...this.#listeners]) {
       try {

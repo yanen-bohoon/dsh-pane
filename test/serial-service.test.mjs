@@ -722,6 +722,9 @@ test('SerialLogService: openSshTerminal stores SSH sessions without replacing th
   assert.equal(service.getSshTerminalSession(serial.getInfo().id), null);
   assert.equal(service.getSession('ssh-2'), secondSsh);
   assert.equal(service.getActiveSshTerminalSession(), secondSsh);
+  assert.equal(service.setActiveSshTerminal('ssh-1'), true);
+  assert.equal(service.getActiveSshTerminalSession(), firstSsh, 'the panel-selected SSH tab wins over open order');
+  assert.equal(service.setActiveSshTerminal('missing'), false);
   assert.equal(service.getActiveSession(), serial, 'the latest serial session stays active for serial tools');
   assert.equal(service.listSessions()[0].transport, undefined, 'serial entries keep their existing shape');
   assert.deepEqual(service.listSessions()[1], {

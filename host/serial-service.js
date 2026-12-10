@@ -37,6 +37,7 @@ export class SerialLogService {
    */
   #callerScope = null;
   #commandGuard = null;
+  #activeSshByProject = new Map();
   #nextId = 0;
   #nextSshId = 0;
   #writeQueues = new Map();
@@ -262,7 +263,31 @@ export class SerialLogService {
 
   /** The most recently opened SSH terminal session, or null when none is open. */
   getActiveSshTerminalSession({ projectKey, scope } = {}) {
+    const key = typeof projectKey === 'string' ? projectKey : '';
+    const preferred = this.#activeSshByProject.get(key);
+    if (preferred !== undefined) {
+      const session = this.#registry.sessionOfKind(preferred, SESSION_KINDS.SSH_TERMINAL, { scope: scope ?? projectKey });
+      if (session !== null) return session;
+      this.#activeSshByProject.delete(key);
+    }
     return this.#registry.active(SESSION_KINDS.SSH_TERMINAL, { scope: scope ?? projectKey })?.session ?? null;
+  }
+
+  /**
+   * Remember which SSH terminal the panel is currently showing, so an Agent
+   * that omits `sessionId` attaches to the session the human is looking at
+   * rather than whichever one happened to open last.
+   *
+   * @param {string} sessionId
+   * @param {{ projectKey?: string }} [options]
+   * @returns {boolean}
+   */
+  setActiveSshTerminal(sessionId, { projectKey } = {}) {
+    if (typeof sessionId !== 'string' || sessionId === '') return false;
+    const session = this.#registry.sessionOfKind(sessionId, SESSION_KINDS.SSH_TERMINAL, { scope: projectKey });
+    if (session === null) return false;
+    this.#activeSshByProject.set(typeof projectKey === 'string' ? projectKey : '', sessionId);
+    return true;
   }
 
   #uniqueSessionIdFor(factory) {
@@ -845,6 +870,9 @@ export class SerialLogService {
       }
     }
     this.#registry.remove(sessionId);
+    for (const [key, activeId] of this.#activeSshByProject) {
+      if (activeId === sessionId) this.#activeSshByProject.delete(key);
+    }
     this.#detachLineTap(sessionId);
     this.#emitSessionEnd(sessionId);
     return true;

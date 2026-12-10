@@ -55,6 +55,11 @@ export const SERIAL_LOG_ROUTES = Object.freeze([
     endpoint: 'ssh/terminal/resize',
   }),
   Object.freeze({
+    path: '/api/serialLog/ssh/terminal/active',
+    method: 'serialLog/ssh/terminal/active',
+    endpoint: 'ssh/terminal/active',
+  }),
+  Object.freeze({
     path: '/api/serialLog/ssh/terminal/archive',
     method: 'serialLog/ssh/terminal/archive',
     endpoint: 'ssh/terminal/archive',
@@ -570,6 +575,17 @@ function validateTerminalResizePayload(payload) {
   return { ok: true, value: { sessionId, cols: payload.cols, rows: payload.rows } };
 }
 
+function validateTerminalActivePayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/active payload must be an object' };
+  }
+  const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId.trim() : '';
+  if (sessionId.length === 0) {
+    return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/active requires a non-empty sessionId' };
+  }
+  return { ok: true, value: { sessionId } };
+}
+
 function validateTerminalArchivePayload(payload) {
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
     return { ok: false, code: TERMINAL_VALIDATION_FAILED, message: 'ssh/terminal/archive payload must be an object' };
@@ -830,6 +846,23 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
             : TERMINAL_RESIZE_FAILED;
           return failure(code, errorMessage(error));
         }
+      }
+
+      case 'ssh/terminal/active': {
+        const validation = validateTerminalActivePayload(payload);
+        if (!validation.ok) return failure(validation.code ?? TERMINAL_VALIDATION_FAILED, validation.message);
+        if (service === undefined || typeof service.setActiveSshTerminal !== 'function') {
+          return failure('ssh/unavailable', 'No SSH terminal service is available');
+        }
+        const projectKey = payloadProjectKey(payload);
+        if (scopeDeniesSession(service, projectKey, validation.value.sessionId)) {
+          return failure(NOT_FOUND, `No active SSH terminal session ${validation.value.sessionId}`);
+        }
+        const active = service.setActiveSshTerminal(validation.value.sessionId, { projectKey });
+        if (active !== true) {
+          return failure(NOT_FOUND, `No active SSH terminal session ${validation.value.sessionId}`);
+        }
+        return { ok: true, value: { sessionId: validation.value.sessionId, active: true } };
       }
 
       case 'ssh/terminal/archive-now': {

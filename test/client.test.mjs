@@ -422,6 +422,27 @@ test('vertical and horizontal splits render both panes, mark the participant tea
   assert.equal(byClass(renderPanel(booted).tree, 'dsl-split-area')[0].props['data-layout'], 'split-h');
 });
 
+test('activating an SSH tab tells the Host which session the Agent should reuse', async () => {
+  const router = makeRouter({
+    'serialLog/session/list': {
+      ok: true,
+      value: {
+        sessions: [
+          sshSession('ssh-1'),
+          sshSession('ssh-2', { host: 'other.example', label: 'dev@other.example' }),
+        ],
+      },
+    },
+  });
+  const booted = await prepare(boot({ router }));
+  booted.logModel.activateSession('ssh-2');
+  await new Promise((resolve) => { setTimeout(resolve, 0); });
+
+  const calls = booted.calls.filter(call => call.endpoint === 'serialLog/ssh/terminal/active');
+  assert.ok(calls.length > 0, 'activating an SSH tab must notify the Host');
+  assert.equal(calls.at(-1).payload.sessionId, 'ssh-2');
+});
+
 test('settings exposes the SSH command blacklist classes and their rule card', async () => {
   const router = makeRouter({
     'serialLog/session/list': { ok: true, value: { sessions: sessionList() } },

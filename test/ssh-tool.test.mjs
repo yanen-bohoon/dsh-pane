@@ -549,6 +549,18 @@ test('ssh_terminal snapshot: validates bounds, reports unknown sessions and line
   assert.match(unavailable.error.message, /mode="transcript"/);
 });
 
+test('ssh_terminal: no sessionId follows the panel active tab, not open order', async () => {
+  const first = new FakeTerminalSession({ id: 'ssh-1', screen: { lines: ['first'] } });
+  const second = new FakeTerminalSession({ id: 'ssh-2', screen: { lines: ['second'] } });
+  const service = createFakeService({ sessions: [first, second] });
+  service.getActiveSshTerminalSession = () => first;
+  const tool = createSshTerminalTool({ service });
+
+  const result = await tool.execute({ action: 'read' });
+  assert.equal(result.ok, true);
+  assert.equal(result.sessionId, 'ssh-1');
+});
+
 test('ssh_terminal read: defaults to the screen and keeps transcript available explicitly', async () => {
   const session = new FakeTerminalSession({
     screen: { lines: ['screen-line'], totalLines: 1, cursor: { x: 3, y: 0 } },

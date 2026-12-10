@@ -831,6 +831,28 @@ test('ssh/terminal/open passes through SSH error codes and reports unavailable o
   assert.equal(unavailable.error.code, 'ssh/terminal-open-failed');
 });
 
+test('ssh/terminal/active remembers the panel tab and rejects unknown sessions', async () => {
+  let active = null;
+  const handler = createSerialLogRpcHandler({
+    service: {
+      getSshTerminalSession: id => (id === 'ssh-1' ? { getInfo: () => ({ id }) } : null),
+      setActiveSshTerminal(sessionId) {
+        if (sessionId !== 'ssh-1') return false;
+        active = sessionId;
+        return true;
+      },
+    },
+  });
+
+  const ok = await handler('ssh/terminal/active', { sessionId: 'ssh-1' }, undefined, {});
+  assert.equal(ok.ok, true);
+  assert.equal(active, 'ssh-1');
+
+  const missing = await handler('ssh/terminal/active', { sessionId: 'ssh-missing' }, undefined, {});
+  assert.equal(missing.ok, false);
+  assert.equal(missing.error.code, 'session/not-found');
+});
+
 test('the Host plugin registers every exact Fetch route and both upgrade streams', async () => {
   const mod = await import('../index.js');
   const effects = [];
@@ -886,6 +908,7 @@ test('the Host plugin registers every exact Fetch route and both upgrade streams
       '/api/serialLog/ssh/profiles/repair',
       '/api/serialLog/ssh/profiles/rotate',
       '/api/serialLog/ssh/profiles/update',
+      '/api/serialLog/ssh/terminal/active',
       '/api/serialLog/ssh/terminal/archive',
       '/api/serialLog/ssh/terminal/archive-now',
       '/api/serialLog/ssh/terminal/input',

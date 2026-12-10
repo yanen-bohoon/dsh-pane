@@ -6,8 +6,12 @@
  * every open/close/read/tail/write/status/flash operation is executed by the
  * plugin's Host process, which owns the port.
  *
- * Endpoint discovery: the plugin writes dsh-serial-log-cli.json
- * ({ url, token, pid }). Override with DSH_SERIAL_CLI_URL and DSH_SERIAL_CLI_TOKEN.
+ * Endpoint discovery: the plugin writes one fixed-location file per host instance
+ * (`cli-<pid>-<token prefix>.json`, { url, token, pid }) under the user's data
+ * directory, plus a copy of the first instance's file in the temp directory for
+ * older CLIs; older hosts still write dsh-serial-log-cli.json into the temp
+ * directory and remain supported.
+ * Override with DSH_SERIAL_CLI_URL and DSH_SERIAL_CLI_TOKEN.
  *
  * Host missing: 既不静默失败，也不自己决定启动。默认以退出码 3 + 一条结构化 JSON
  * 告诉 Agent「需要宿主，先问 owner」；人记住过「直接开」才按偏好启动。
@@ -17,7 +21,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { stripAnsi } from '../host/serial-cli-bridge.js';
+import { isInstanceDiscoveryFileName, isProcessAlive, probeHostHealth, resolveStableDiscoveryDirectory, stripAnsi } from '../host/serial-cli-bridge.js';
 
 const DEFAULT_TAIL_TIMEOUT_MS = 6 * 60 * 60 * 1000;
 const MAX_TAIL_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
@@ -78,14 +82,47 @@ function parseArgs(argv) {
 }
 
 /**
- * 接头文件的候选位置。工人沙箱会把 TEMP 重定向到会话私有目录，而宿主写在
- * 未重定向的用户 Temp 里——只盯着 os.tmpdir() 就会「宿主在跑也报没开」。
+ * 固定目录里每个宿主实例一份 `cli-<pid>-<token 前 8 位>.json`，按「先发布的优先」排
+ * （mtime 升序，同刻按文件名）。多实例时命令行因此固定连到最先启动的那个；它退出后
+ * 后面那份立刻顶上，不会出现「明明还有宿主在跑却报没开」。
+ */
+function instanceDiscoveryFiles(directory = resolveStableDiscoveryDirectory()) {
+  let names;
+  try {
+    names = fs.readdirSync(directory);
+  } catch {
+    return [];
+  }
+  return names
+    .filter(isInstanceDiscoveryFileName)
+    .map((name) => path.join(directory, name))
+    .map((file) => {
+      try {
+        return { file, mtimeMs: fs.statSync(file).mtimeMs };
+      } catch {
+        return null;
+      }
+    })
+    .filter((entry) => entry !== null)
+    .sort((left, right) => left.mtimeMs - right.mtimeMs || left.file.localeCompare(right.file))
+    .map((entry) => entry.file);
+}
+
+/**
+ * 接头文件的候选位置。
+ *
+ * 固定目录（`%LOCALAPPDATA%\dsh-serial-log\`，其它平台见 `resolveStableDiscoveryDirectory`）
+ * 排第一：宿主写在那里，跟 TEMP 是否被重定向无关，工人沙箱也照样读得到；目录里每个
+ * 实例一份，逐个判活。后面的临时目录候选是给**还没升级的宿主**留的——老宿主仍按
+ * os.tmpdir() 写，照样能用。
+ *
  * 显式设了 DSH_SERIAL_CLI_DISCOVERY_FILE 就只认它（测试和高级用户要的就是「别去别处找」）。
  */
 function discoveryCandidates() {
   const override = process.env.DSH_SERIAL_CLI_DISCOVERY_FILE;
   if (typeof override === 'string' && override.trim() !== '') return [override];
-  const candidates = [path.join(os.tmpdir(), DISCOVERY_NAME)];
+  const candidates = instanceDiscoveryFiles();
+  candidates.push(path.join(os.tmpdir(), DISCOVERY_NAME));
   if (process.env.LOCALAPPDATA) candidates.push(path.join(process.env.LOCALAPPDATA, 'Temp', DISCOVERY_NAME));
   if (process.env.USERPROFILE) candidates.push(path.join(process.env.USERPROFILE, 'AppData', 'Local', 'Temp', DISCOVERY_NAME));
   if (process.env.SystemRoot) candidates.push(path.join(process.env.SystemRoot, 'Temp', DISCOVERY_NAME));
@@ -142,43 +179,33 @@ function readDiscoveries() {
   return found;
 }
 
-/**
- * 进程还在吗。EPERM 表示「存在但没权限打开」——由 IDE 派出的工人对宿主就是这么被拒绝的，
- * 把它当成死会让「宿主明明在跑」变成退出码 3；只有 ESRCH 才是真的不存在。
- */
-function processAlive(pid, kill = process.kill) {
-  if (!Number.isInteger(pid) || pid <= 0) return false;
-  try {
-    kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error?.code !== 'ESRCH';
-  }
-}
-
-/** 宿主的 /health 免 token：它说 pid 是谁，就是谁在跑。 */
+/** 宿主的 /health 免 token：三态（alive / dead / unknown，见 probeHostHealth）。 */
 async function healthPid(file) {
-  try {
-    const response = await fetch(`${file.url}/health`, { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS) });
-    if (!response.ok) return null;
-    const body = await response.json();
-    return body?.ok === true ? { pid: body.pid } : null;
-  } catch {
-    return null;
-  }
+  return probeHostHealth(file.url, { timeoutMs: HEALTH_TIMEOUT_MS });
 }
 
 /**
  * 判活的唯一入口。
  *
- * /health 能通就以它为准：pid 与文件对不上说明文件旧了，但那个 url 上确实有宿主在应答——
- * 这时判「没开」会引导 Agent 去启动第二个桌面端，比误判「在跑」危险得多。
- * /health 连不上时退回「文件 + pid 存活」：宁可当作活着，也不要误判没开。
+ * - `alive`：端点应了，pid 以它为准（文件里的 pid 可能过期，但那个 url 上确实有宿主
+ *   在应答——判「没开」会引导去启动第二个实例，比误判「在跑」危险）。
+ * - `dead`：确认那个端点**不是我们的宿主**（HTTP 答了，但不是 /health 的 JSON），或者
+ *   确实没有人在听（连接被拒、主机/名字不可达、URL 本身非法）。这里**不**退回「pid
+ *   活着就算活」：残留文件里的 pid 被无关进程复用时，那会让命令行永久报「在跑」、
+ *   `host open` 永不启动（评审 S1 实测）。
+ * - `unknown`：问了没回（超时）。拿不到证据时才回退「进程还活着吗」这条旁证——只回退
+ *   超时这一类。否则宿主越忙（事件循环被卡 >1.5 秒）越容易被判没开，每跑一次 `host
+ *   open` 就再开一个窗口（评审 B3 实测的发射循环）。
+ *
+ * `unknown` + pid 也不在 = 死文件；`unknown` + pid 活着 = 按活着处理（保守方向）。
  */
-async function resolveHost(file, { health = healthPid, kill = process.kill } = {}) {
-  const alive = await health(file);
-  if (alive !== null) return Number.isInteger(alive.pid) ? { ...file, pid: alive.pid } : file;
-  return processAlive(file.pid, kill) ? file : null;
+async function resolveHost(file, { health = healthPid } = {}) {
+  const probe = await health(file);
+  if (probe.state === 'dead') return null;
+  if (probe.state === 'alive') {
+    return Number.isInteger(probe.pid) ? { ...file, pid: probe.pid } : file;
+  }
+  return isProcessAlive(file.pid) ? file : null;
 }
 
 /**
@@ -685,7 +712,6 @@ if (isDirectRun) {
 
 export {
   tailTimeout,
-  processAlive,
   parseDisplayIcons,
   findAppPath,
   registryAppPath,
@@ -694,6 +720,7 @@ export {
   resolveHost,
   findLiveHost,
   discoveryCandidates,
+  instanceDiscoveryFiles,
   readDiscoveries,
   runCaptured,
   launcherEnv,

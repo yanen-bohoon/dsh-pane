@@ -132,17 +132,43 @@ host remember [--path exe] [--yes] [--ask always] 记住路径；静默自动启
 
 记住的选择写在 `%LOCALAPPDATA%\dsh-serial-log\launcher.json`，里面只有 app / appPath / askBeforeLaunch / 时间，没有 token、没有 URL。
 
-**怎么判断宿主在不在**：按候选顺序（见下）**逐个**读接头文件，每读到一份就打一次免 token 的 `GET /health`——它说 pid 是谁，就是谁在跑；**第一个判活的候选就是宿主**，某个候选里只剩一份死文件就继续试下一个，绝不因为「读到一份文件」或「读到一份死文件」就下结论。`/health` 连不上时退回「文件 + pid 存活」，`EPERM`（进程在、但没权限打开，被 IDE 派出的工人对宿主就是这样）一律算活着。宁可当作活着，也不要误判没开：误判的代价是给 owner 弹出第二个桌面端。
+**怎么判断宿主在不在**：按候选顺序（见下）**逐个**读接头文件，每读到一份就打一次免 token 的 `GET /health`，结果分三态，**第一个判活的候选就是宿主**，某份是死文件就继续试下一个，绝不因为「读到一份文件」或「读到一份死文件」就下结论：
+
+| `/health` 的结果 | 怎么算 |
+|---|---|
+| 回了 `{ok:true, pid}` | **活着**，pid 以它为准（文件里的 pid 可能过期） |
+| 端口答了但答的不是我们的 `/health`（非 2xx、body 不是 JSON、形状不对：`text/html` / `text/plain` / 空 body / 302 无 `Location`），或者确实没人：连接被拒（`ECONNREFUSED`）、主机或名字不可达、URL 本身非法（`http://%` 这类） | **死**：不退回「pid 活着就算活」，否则残留文件里的 pid 被无关进程复用时，命令行会永久报「在跑」、`host open` 永不启动 |
+| 问了没回（超时），或认不出的错误（例如对端接了就砍连接 `UND_ERR_SOCKET`、空 host 的 `http://` 走的是 `TimeoutError`、`file:` 这类非 http 协议） | **拿不到证据**：只这一类回退「宿主进程还活着吗」——活着就按在跑处理，pid 也不在才算死 |
+
+第二条与第三条的分界是「有没有拿到否定的答案」：超时说明不了任何事，而**一旦拿不到证据就去启动**，宿主越忙（事件循环被卡 >1.5 秒）越容易被再开一个窗口，每次调用都再开一个（评审 B3 实测的发射循环）。第三条兜不住的情况只有「超时 + pid 恰好被无关进程复用」，这个残余风险写在自测记录里。
+
+**接头文件写在哪**（两处，内容逐字相同）：
+
+1. **固定目录**（与临时目录策略无关，主位置）：`%LOCALAPPDATA%\dsh-serial-log\cli-<pid>-<token 前 8 位>.json`（其它平台：`$XDG_RUNTIME_DIR/dsh-serial-log/`，没有 `XDG_RUNTIME_DIR` 就退化到 `~/.local/state/dsh-serial-log/`）。**每个宿主实例一份**：多开桌面端、或同一进程里两个窗口各加载一次插件，各自写自己的文件，谁都不会因为「别人先到」而沉默。
+2. **老位置**（过渡期兼容，见下）：`%TEMP%\dsh-serial-log-cli.json`，给还没升级的老 CLI 用。
+
+两处的内容都是 `{ url, token, pid }`；目录 0700、文件 0600（Windows 上 mode 位不生效，实际由 `%LOCALAPPDATA%` 继承的 ACL 决定：当前用户可读写，SYSTEM 与 Administrators 完全控制，由 IDE 派生的工人组只读——工人 CLI 必须读得到）。
+
+- 宿主启动时：目标位置已有**别人的活文件**（pid 活着、且那个 url 的 `/health` 回的也是这个 pid）就不覆盖；已死的旧文件（pid 不在或 `/health` 明确没人应）直接覆盖。探测超时不当成「被占用」：被写的是本实例自己那份，拒写等于让自己隐身。
+- 宿主正常退出：只删自己写的那两处（token 与 pid 双重比对）；别人的活文件、读不出来的半截文件都不碰。
+- 写文件用「临时文件 + rename」的原子替换（与 `host/ssh-storage.js` 同一份实现），另一个宿主不会读到半截内容。
+
+**过渡双写（老 CLI 兼容）**：这台机器上除本 worktree 外的检出跑的都还是老 CLI，而老 CLI 只读 `%TEMP%\dsh-serial-log-cli.json`；宿主不写老位置的话，老 CLI 面对活着的宿主会报「没开」并提示去开桌面端。所以宿主同时写老位置，两处内容一致。
+
+**老 CLI + 多实例的上限（已知限制，别据此再启动）**：老位置是**单文件**，多个实例时由最先发布的那份占用（后到者不覆盖它）；先到者退出后老位置被清掉，此时**老 CLI 看不到还活着的第二个实例**（老 CLI 没有目录扫描能力），它会报「没开」并建议开桌面端。**这个「没开」不是事实：不要据此执行启动**（`host open` 或按提示启动都会多开一个实例）。过渡期请优先用新 CLI；判不准就先跑一次新 CLI 的 `host status`。**撤除条件**：全仓检出都换成含固定目录的 CLI 之后，删掉双写与这一节。
+
+**多实例时命令行连谁**：固定目录里按「先发布的优先」（文件 mtime 升序）逐个判活，所以连到**最先启动**的那个宿主；它退出后下一个立刻顶上。先到者的窗口里那些串口会话，Agent 用命令行看不到。
 
 **接头文件候选位置**（按顺序逐个判活，第一个活着的胜出）：
 
-1. `DSH_SERIAL_CLI_DISCOVERY_FILE`（设了就只认它，测试与高级用户用）
-2. `os.tmpdir()`
-3. `%LOCALAPPDATA%\Temp`
-4. `%USERPROFILE%\AppData\Local\Temp`
-5. `%SystemRoot%\Temp`
+1. `DSH_SERIAL_CLI_DISCOVERY_FILE`（设了就**只认它、宿主也只写它**——不再写其它位置，所以也就没有老 CLI 兼容；测试与高级用户用）
+2. 固定目录里的全部实例文件 `cli-<pid>-<token 前 8 位>.json`（先发布的优先；其它平台见上）
+3. `os.tmpdir()`
+4. `%LOCALAPPDATA%\Temp`
+5. `%USERPROFILE%\AppData\Local\Temp`
+6. `%SystemRoot%\Temp`
 
-后三条是为沙箱环境准备的：工人进程的 `TEMP` 被重定向到会话私有目录，而宿主写在未重定向的用户 Temp 里。**启动宿主时 CLI 会把 `TEMP`/`TMP` 还原成 `%LOCALAPPDATA%\Temp` 再传给它**，否则「由工人拉起来的宿主」会把接头文件写进只有本会话看得见的目录，别的会话就再也找不到它。
+后四条是老宿主与沙箱环境留下的：工人进程的 `TEMP` 被重定向到会话私有目录，老宿主写在未重定向的用户 Temp 里。**启动宿主时 CLI 仍会把 `TEMP`/`TMP` 还原成 `%LOCALAPPDATA%\Temp` 再传给它**，这样即使被拉起来的是老版本宿主，文件也落在别的会话看得见的地方。
 
 可执行文件**逐级**找：偏好里的 `appPath` → `DSH_SERIAL_APP_PATH` → 卸载项的 `DisplayIcon` → 开始菜单里名字含 `DeepSeek Harness` 的快捷方式；显式路径失效也继续往下试，全都不中才报 `not-found`，`tried` 里同时列出试过的具体路径与探测位置（`registry:` / `start-menu:` / `platform:` 前缀）。测试和高级用户用 `DSH_SERIAL_CLI_LAUNCHER` 指向替身，避免真的弹出桌面端。
 
@@ -237,7 +263,7 @@ node scripts/build-client.mjs
 node scripts/sync-esp-log.mjs
 ```
 
-调试正在运行的插件（需要 `%TEMP%\dsh-serial-log-cli.json` 里的地址与 token）：
+调试正在运行的插件（地址与 token 在 `%LOCALAPPDATA%\dsh-serial-log\cli-<pid>-*.json`；老宿主仍在 `%TEMP%\dsh-serial-log-cli.json`）：
 
 ```powershell
 node scripts/serial-cli.mjs status --dsh-session <session-id>

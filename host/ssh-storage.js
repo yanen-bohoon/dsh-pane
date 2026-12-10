@@ -66,6 +66,56 @@ function assertPath(value, name = 'path') {
 }
 
 /**
+ * Replace a text file atomically: write a sibling temporary file, then rename it
+ * over the target, so a concurrent reader sees either the old or the new
+ * content — never a half-written file.
+ *
+ * The document store below is the original user of this; the serial CLI
+ * discovery file needs the same guarantee (another host may be replacing its
+ * own file at the same instant), so it is one shared implementation rather
+ * than a second copy.
+ *
+ * @param {{
+ *   path: string,
+ *   text: string,
+ *   directoryMode?: number | null,
+ *   fileMode?: number,
+ *   fs?: object,
+ *   tmpIdFactory?: () => string,
+ * }} options
+ * @returns {Promise<void>}
+ */
+export async function writeFileAtomically({
+  path: targetPath,
+  text,
+  directoryMode = null,
+  fileMode = DEFAULT_FILE_MODE,
+  fs = DEFAULT_FILE_SYSTEM,
+  tmpIdFactory = randomTempId,
+} = {}) {
+  assertPath(targetPath, 'path');
+  if (typeof text !== 'string') throw new TypeError('atomic write requires the file text');
+  const directory = dirname(targetPath);
+  const temporaryPath = `${targetPath}.${tmpIdFactory()}.tmp`;
+  await fs.mkdir(directory, { recursive: true, ...(directoryMode === null ? {} : { mode: directoryMode }) });
+  if (directoryMode !== null) {
+    try {
+      await fs.chmod(directory, directoryMode);
+    } catch {
+      // Windows has no POSIX mode to enforce; the directory inherits the
+      // current user's profile ACL instead.
+    }
+  }
+  await fs.writeFile(temporaryPath, text, { encoding: 'utf8', mode: fileMode });
+  await fs.rename(temporaryPath, targetPath);
+  try {
+    await fs.chmod(targetPath, fileMode);
+  } catch {
+    // Same as above: the file lives under the current user's profile.
+  }
+}
+
+/**
  * JSON document store used by the profile and host-key records. Writes are
  * serialized in one process and replaced atomically (temp file + rename), with
  * owner-only permissions where the platform supports them.
@@ -149,19 +199,15 @@ export class JsonFileDocumentStore {
       } catch {
         throw new SshStorageError('ssh/storage-unavailable', 'SSH storage is unavailable');
       }
-      const temporaryPath = `${this.#path}.${this.#tmpIdFactory()}.tmp`;
       try {
-        await this.#fileSystem.mkdir(dirname(this.#path), { recursive: true });
-        await this.#fileSystem.writeFile(temporaryPath, text, { encoding: 'utf8', mode: DEFAULT_FILE_MODE });
-        await this.#fileSystem.rename(temporaryPath, this.#path);
+        await writeFileAtomically({
+          path: this.#path,
+          text,
+          fs: this.#fileSystem,
+          tmpIdFactory: this.#tmpIdFactory,
+        });
       } catch {
         throw new SshStorageError('ssh/storage-unavailable', 'SSH storage is unavailable');
-      }
-      try {
-        await this.#fileSystem.chmod(this.#path, DEFAULT_FILE_MODE);
-      } catch {
-        // Windows has no POSIX mode to enforce; the file lives under the
-        // current user's DSH home and inherits that profile's ACL.
       }
     };
     this.#queue = this.#queue.then(operation, operation);

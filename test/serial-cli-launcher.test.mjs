@@ -4,16 +4,24 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import { spawn } from 'node:child_process';
-import { createSerialCliBridge } from '../host/serial-cli-bridge.js';
+import http from 'node:http';
+import {
+  createSerialCliBridge,
+  instanceDiscoveryFile,
+  instanceDiscoveryFileName,
+  isProcessAlive,
+  resolveStableDiscoveryDirectory,
+} from '../host/serial-cli-bridge.js';
 import {
   discoveryCandidates,
   findAppPath,
   hostNotRunning,
+  instanceDiscoveryFiles,
   isNewDiscovery,
   launcherEnv,
   parseDisplayIcons,
-  processAlive,
   registryAppPath,
   resolveHost,
   runCaptured,
@@ -30,31 +38,68 @@ const DISCOVERY_NAME = 'dsh-serial-log-cli.json';
 // 纯函数：直接测，不碰真注册表、不碰真宿主
 // ---------------------------------------------------------------------------
 
-test('serial-cli unit: processAlive 把 EPERM 当活着，只有 ESRCH 才算死', () => {
-  assert.equal(processAlive(process.pid), true);
-  // 工人沙箱里对被别的用户启动的宿主就是 EPERM：当成死会让「宿主在跑」变成退出码 3。
-  assert.equal(processAlive(14068, () => { throw Object.assign(new Error('denied'), { code: 'EPERM' }); }), true);
-  assert.equal(processAlive(999999, () => { throw Object.assign(new Error('gone'), { code: 'ESRCH' }); }), false);
-  // 认不出的错误码宁可当作活着：误判「在跑」最多白问一次，误判「没开」会弹第二个桌面端。
-  assert.equal(processAlive(1234, () => { throw Object.assign(new Error('what'), { code: 'EACCES' }); }), true);
-  assert.equal(processAlive(1234, () => undefined), true);
-  assert.equal(processAlive(0), false);
-  assert.equal(processAlive(-1), false);
-  assert.equal(processAlive('42'), false);
-  assert.equal(processAlive(1.5), false);
+test('serial-cli unit: isProcessAlive 把 EPERM 当活着，只有 ESRCH 才算死', () => {
+  assert.equal(isProcessAlive(process.pid), true);
+  // 工人沙箱里对被别的用户启动的宿主就是 EPERM：当成死会让宿主把自己的活文件当残留覆盖掉。
+  assert.equal(isProcessAlive(14068, () => { throw Object.assign(new Error('denied'), { code: 'EPERM' }); }), true);
+  assert.equal(isProcessAlive(999999, () => { throw Object.assign(new Error('gone'), { code: 'ESRCH' }); }), false);
+  // 认不出的错误码宁可当作活着：误判「在跑」最多多打一次 /health，误判「没开」会弹第二个桌面端。
+  assert.equal(isProcessAlive(1234, () => { throw Object.assign(new Error('what'), { code: 'EACCES' }); }), true);
+  assert.equal(isProcessAlive(1234, () => undefined), true);
+  assert.equal(isProcessAlive(0), false);
+  assert.equal(isProcessAlive(-1), false);
+  assert.equal(isProcessAlive('42'), false);
+  assert.equal(isProcessAlive(1.5), false);
 });
 
-test('serial-cli unit: resolveHost 以 /health 为准，连不上时退回文件 + pid 存活', async () => {
-  const file = { file: 'x.json', url: 'http://127.0.0.1:1', token: 't', pid: 111, mtimeMs: 1 };
-  const deny = () => { throw Object.assign(new Error('denied'), { code: 'EPERM' }); };
-  const gone = () => { throw Object.assign(new Error('gone'), { code: 'ESRCH' }); };
+test('serial-cli unit: resolveHost 三态——alive 认 /health、dead 判死、unknown 才回退 pid', async () => {
+  const file = { file: 'x.json', url: 'http://127.0.0.1:1', token: 't', pid: process.pid, mtimeMs: 1 };
 
-  assert.equal((await resolveHost(file, { health: async () => ({ pid: 111 }) })).pid, 111);
+  assert.equal((await resolveHost(file, { health: async () => ({ state: 'alive', pid: 111 }) })).pid, 111);
   // pid 对不上：文件旧了，但那个 url 上确实有宿主在应答——判「没开」会引导去启动第二个实例。
-  assert.equal((await resolveHost(file, { health: async () => ({ pid: 222 }) })).pid, 222);
-  // /health 连不上（沙箱里就是这条路）：EPERM 的 pid 仍然算在跑。
-  assert.equal(await resolveHost(file, { health: async () => null, kill: deny }), file);
-  assert.equal(await resolveHost(file, { health: async () => null, kill: gone }), null);
+  assert.equal((await resolveHost(file, { health: async () => ({ state: 'alive', pid: 222 }) })).pid, 222);
+  // dead：那个端点确实没人。不再看 pid —— 残留文件 + pid 被无关进程复用不再误报（评审 S1）。
+  assert.equal(await resolveHost(file, { health: async () => ({ state: 'dead' }) }), null);
+  // unknown：只有「问了没回」这一类回退「pid 还活着」，否则宿主越忙越容易被再开一个窗口（评审 B3）。
+  assert.equal((await resolveHost(file, { health: async () => ({ state: 'unknown' }) })).pid, process.pid);
+  assert.equal(await resolveHost({ ...file, pid: 999999 }, { health: async () => ({ state: 'unknown' }) }), null);
+});
+
+test('serial-cli unit: 固定目录按平台解析（Windows LOCALAPPDATA，其它平台 XDG_RUNTIME_DIR 退化 ~/.local/state）', () => {
+  assert.equal(
+    resolveStableDiscoveryDirectory({ env: { LOCALAPPDATA: 'C:\\local' }, platform: 'win32', home: 'C:\\home' }),
+    path.join('C:\\local', 'dsh-serial-log'),
+  );
+  // LOCALAPPDATA 缺失（极简环境）时退化到 <home>\AppData\Local，而不是报错或写别处。
+  assert.equal(
+    resolveStableDiscoveryDirectory({ env: {}, platform: 'win32', home: 'C:\\home' }),
+    path.join('C:\\home', 'AppData', 'Local', 'dsh-serial-log'),
+  );
+  // 其它平台先找标准目录，找不到再退化。
+  assert.equal(
+    resolveStableDiscoveryDirectory({ env: { XDG_RUNTIME_DIR: '/run/user/1000' }, platform: 'linux', home: '/home/dev' }),
+    path.join('/run/user/1000', 'dsh-serial-log'),
+  );
+  assert.equal(
+    resolveStableDiscoveryDirectory({ env: {}, platform: 'darwin', home: '/Users/dev' }),
+    path.join('/Users/dev', '.local', 'state', 'dsh-serial-log'),
+  );
+  assert.equal(
+    resolveStableDiscoveryDirectory({ env: { XDG_RUNTIME_DIR: '  ' }, platform: 'linux', home: '/home/dev' }),
+    path.join('/home/dev', '.local', 'state', 'dsh-serial-log'),
+  );
+});
+
+test('serial-cli unit: 实例文件名带 pid 与 token 前缀，同一进程的两个实例不会互相顶掉', () => {
+  const first = instanceDiscoveryFile({ pid: 4242, token: 'aaaaaaaa-1111-2222-3333-444444444444', directory: '/d' });
+  const second = instanceDiscoveryFile({ pid: 4242, token: 'bbbbbbbb-1111-2222-3333-444444444444', directory: '/d' });
+  assert.equal(path.basename(first), 'cli-4242-aaaaaaaa.json');
+  assert.equal(path.basename(second), 'cli-4242-bbbbbbbb.json');
+  assert.notEqual(first, second);
+  // 非 UUID 的 token（测试/高级用法）也能落到合法名字上，且不含路径分隔符。
+  assert.equal(path.basename(instanceDiscoveryFile({ pid: 7, token: 'second-token', directory: '/d' })), 'cli-7-secondto.json');
+  assert.equal(path.basename(instanceDiscoveryFile({ pid: 7, token: '---', directory: '/d' })), 'cli-7-anon.json');
+  assert.ok(instanceDiscoveryFiles('/definitely/not/here').length === 0);
 });
 
 test('serial-cli unit: 接头文件候选路径按顺序去重，显式覆盖只认自己', () => {
@@ -69,7 +114,13 @@ test('serial-cli unit: 接头文件候选路径按顺序去重，显式覆盖只
     process.env.USERPROFILE = 'C:\\user';
     process.env.SystemRoot = 'C:\\Windows';
     const candidates = discoveryCandidates();
-    assert.equal(candidates[0], path.join(os.tmpdir(), DISCOVERY_NAME));
+    // 固定目录里的实例文件排在最前；目录不存在时这一档为空，不影响后面的老位置。
+    if (process.platform === 'win32') {
+      assert.deepEqual(instanceDiscoveryFiles(), []);
+      assert.equal(candidates[0], path.join(os.tmpdir(), DISCOVERY_NAME));
+    }
+    // 临时目录里的老位置仍然在，老宿主照样能用。
+    assert.ok(candidates.includes(path.join(os.tmpdir(), DISCOVERY_NAME)));
     assert.ok(candidates.includes(path.join('C:\\local', 'Temp', DISCOVERY_NAME)));
     assert.ok(candidates.includes(path.join('C:\\user', 'AppData', 'Local', 'Temp', DISCOVERY_NAME)));
     assert.ok(candidates.includes(path.join('C:\\Windows', 'Temp', DISCOVERY_NAME)));
@@ -288,6 +339,8 @@ test('serial-cli unit: tail 超时上限没变（既有行为）', () => {
 
 function workspace() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'serial-cli-launcher-'));
+  // 子进程的 TEMP 会指到这里（候选路径 + runCaptured 的探测文件），先建好。
+  fs.mkdirSync(path.join(dir, 'tmp'), { recursive: true });
   return {
     dir,
     discovery: path.join(dir, 'discovery.json'),
@@ -319,6 +372,8 @@ function cliEnv(space, extra) {
     LOCALAPPDATA: path.join(space.dir, 'localappdata'),
     USERPROFILE: path.join(space.dir, 'userprofile'),
     APPDATA: path.join(space.dir, 'empty-appdata'),
+    // 固定位置：Windows 看 LOCALAPPDATA，其它平台看 XDG_RUNTIME_DIR，都指到 space 里。
+    XDG_RUNTIME_DIR: path.join(space.dir, 'xdg-runtime'),
     ...extra,
   };
 }
@@ -406,6 +461,44 @@ async function bootBridge(space) {
   });
   const endpoint = await bridge.ready;
   return { bridge, endpoint };
+}
+
+/**
+ * 让「固定目录」与「老位置」都落进测试自己的临时目录：Windows 看 LOCALAPPDATA，
+ * 其它平台看 XDG_RUNTIME_DIR，老位置跟着 TEMP 走（宿主双写两处，测试进程也得两处都指对）。
+ * 改完必须 restore()，否则后面的用例会读到别人的路径。
+ */
+function redirectStableLocation(space) {
+  const saved = { ...process.env };
+  process.env.LOCALAPPDATA = path.join(space.dir, 'localappdata');
+  process.env.XDG_RUNTIME_DIR = path.join(space.dir, 'xdg-runtime');
+  process.env.TEMP = path.join(space.dir, 'tmp');
+  process.env.TMP = path.join(space.dir, 'tmp');
+  delete process.env.DSH_SERIAL_CLI_DISCOVERY_FILE;
+  return {
+    directory: resolveStableDiscoveryDirectory(),
+    legacy: path.join(space.dir, 'tmp', DISCOVERY_NAME),
+    restore: () => {
+      for (const key of ['LOCALAPPDATA', 'XDG_RUNTIME_DIR', 'TEMP', 'TMP', 'DSH_SERIAL_CLI_DISCOVERY_FILE']) {
+        if (saved[key] === undefined) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+    },
+  };
+}
+
+/** 读一份 JSON 接头文件（不存在或坏掉就返回 null）。 */
+function readJson(file) {
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** 固定目录里的实例文件（已排序，与命令行的扫描口径一致）。 */
+function instanceFiles() {
+  return instanceDiscoveryFiles();
 }
 
 test('serial-cli host: 宿主不在时 status 退出码 3，JSON 符合契约', async () => {
@@ -887,6 +980,531 @@ test('serial-cli host: 宿主在时既有动作输出与 RPC 返回逐字一致'
     assert.equal(read.stdout, await call({ action: 'read', sessionId: 'serial-log-1' }));
   } finally {
     await bridge.dispose();
+    space.dispose();
+  }
+});
+
+// ---------------------------------------------------------------------------
+// 固定目录（多实例各写各的）+ 过渡期双写老位置
+// 宿主：%LOCALAPPDATA%\dsh-serial-log\cli-<pid>-<token 前 8 位>.json（其它平台见
+//       resolveStableDiscoveryDirectory）+ %TEMP%\dsh-serial-log-cli.json（给老 CLI）
+// 命令行：固定目录里逐个判活 → 老临时目录候选（老宿主照样能用）
+// ---------------------------------------------------------------------------
+
+test('serial-cli host: 默认写两处（固定目录里自己那份 + 老位置），内容逐字一致，目录与文件只有当前用户可读写', async () => {
+  const space = workspace();
+  const redirected = redirectStableLocation(space);
+  try {
+    // 不传 discoveryFile：走默认，也就是「固定目录 + 老位置」双写。
+    const bridge = createSerialCliBridge({ service: createFakeService() });
+    const endpoint = await bridge.ready;
+    try {
+      const expected = { url: endpoint.url, token: endpoint.token, pid: process.pid };
+      // 主位置：固定目录里本实例那份，文件名带 pid 与 token 前缀。
+      assert.equal(bridge.discoveryFile, instanceDiscoveryFile({ token: bridge.token }));
+      assert.ok(bridge.discoveryFile.startsWith(redirected.directory), `固定目录跑出测试目录: ${bridge.discoveryFile}`);
+      assert.deepEqual(readJson(bridge.discoveryFile), expected);
+      // 老位置：过渡期给还没升级的老 CLI 写的那份，内容与主位置逐字相同。
+      assert.deepEqual(readJson(redirected.legacy), expected);
+      assert.equal(
+        fs.readFileSync(bridge.discoveryFile, 'utf8'),
+        fs.readFileSync(redirected.legacy, 'utf8'),
+      );
+      // 目录里只有本实例一份（原子写不留 .tmp 残留），token 没落到别处。
+      assert.deepEqual(fs.readdirSync(redirected.directory), [path.basename(bridge.discoveryFile)]);
+      if (process.platform !== 'win32') {
+        // Windows 上 mode 位不生效（由 %LOCALAPPDATA% 继承的用户 ACL 兜住），POSIX 才有 0700/0600。
+        assert.equal(fs.statSync(redirected.directory).mode & 0o777, 0o700);
+        assert.equal(fs.statSync(bridge.discoveryFile).mode & 0o777, 0o600);
+      }
+    } finally {
+      await bridge.dispose();
+    }
+  } finally {
+    redirected.restore();
+    space.dispose();
+  }
+});
+
+test('serial-cli host: 正常退出把两处都清掉，命令行随后报 host-not-running（退出码 3）', async () => {
+  const space = workspace();
+  const redirected = redirectStableLocation(space);
+  try {
+    const bridge = createSerialCliBridge({ service: createFakeService() });
+    await bridge.ready;
+    assert.notEqual(readJson(bridge.discoveryFile), null);
+    assert.notEqual(readJson(redirected.legacy), null);
+
+    // 子进程按默认顺序找（不设 DSH_SERIAL_CLI_DISCOVERY_FILE）。
+    const running = await runCli(space, ['host', 'status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(running.code, 0);
+    assert.equal(JSON.parse(running.stdout).host.running, true);
+
+    await bridge.dispose();
+    assert.equal(fs.existsSync(bridge.discoveryFile), false);
+    assert.equal(fs.existsSync(redirected.legacy), false);
+
+    const stopped = await runCli(space, ['host', 'status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(stopped.code, 0);
+    assert.deepEqual(JSON.parse(stopped.stdout), { ok: true, host: { running: false } });
+    const action = await runCli(space, ['status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(action.code, 3);
+    assert.equal(JSON.parse(action.stdout).error, 'host-not-running');
+  } finally {
+    redirected.restore();
+    space.dispose();
+  }
+});
+
+test('serial-cli host: 老位置与固定目录里的死文件（pid 不存在或 /health 对不上）都直接覆盖', async () => {
+  const space = workspace();
+  const redirected = redirectStableLocation(space);
+  const token = 'fixed-token-0000-1111-2222-333333333333';
+  try {
+    fs.mkdirSync(redirected.directory, { recursive: true });
+    fs.mkdirSync(path.dirname(redirected.legacy), { recursive: true });
+    // ① pid 不存在：固定目录里「自己那份」的旧残留 + 老位置，两处都该被覆盖。
+    const ownFile = instanceDiscoveryFile({ token });
+    fs.writeFileSync(ownFile, JSON.stringify({ url: 'http://127.0.0.1:1', token: 'stale', pid: 999999 }));
+    fs.writeFileSync(redirected.legacy, JSON.stringify({ url: 'http://127.0.0.1:1', token: 'stale', pid: 999999 }));
+    const first = createSerialCliBridge({ service: createFakeService(), token });
+    const firstEndpoint = await first.ready;
+    const expected = { url: firstEndpoint.url, token, pid: process.pid };
+    assert.deepEqual(readJson(ownFile), expected);
+    assert.deepEqual(readJson(redirected.legacy), expected);
+    await first.dispose();
+    assert.equal(fs.existsSync(ownFile), false);
+    assert.equal(fs.existsSync(redirected.legacy), false);
+
+    // ② pid 活着，但那个 url 上没人应答 → /health 对不上，同样算死文件。
+    fs.writeFileSync(redirected.legacy, JSON.stringify({ url: 'http://127.0.0.1:1', token: 'stale', pid: process.pid }));
+    const second = createSerialCliBridge({ service: createFakeService(), token });
+    const secondEndpoint = await second.ready;
+    assert.deepEqual(readJson(redirected.legacy), { url: secondEndpoint.url, token, pid: process.pid });
+    await second.dispose();
+  } finally {
+    redirected.restore();
+    space.dispose();
+  }
+});
+
+test('serial-cli host: 别人的活文件不覆盖也不删；自己那份各写各的（多实例同进程）', async () => {
+  const space = workspace();
+  const redirected = redirectStableLocation(space);
+  try {
+    const owner = createSerialCliBridge({ service: createFakeService() });
+    const ownerEndpoint = await owner.ready;
+    const ownerLegacy = fs.readFileSync(redirected.legacy, 'utf8');
+    const ownerFile = owner.discoveryFile;
+
+    // 第二个实例（另一个 token）启动：老位置是别人的活文件，不动；自己那份照写。
+    const second = createSerialCliBridge({ service: createFakeService(), token: 'second-token' });
+    const secondEndpoint = await second.ready;
+    assert.notEqual(secondEndpoint.token, ownerEndpoint.token);
+    assert.notEqual(second.discoveryFile, ownerFile);
+    assert.equal(fs.readFileSync(redirected.legacy, 'utf8'), ownerLegacy);
+    assert.deepEqual(readJson(second.discoveryFile), {
+      url: secondEndpoint.url, token: 'second-token', pid: process.pid,
+    });
+    // 两个实例各一份：目录里两份都在（这正是 B1 的修法）。
+    assert.deepEqual(instanceFiles().map((file) => path.basename(file)).sort(), [
+      path.basename(ownerFile),
+      path.basename(second.discoveryFile),
+    ].sort());
+    // 命令行扫目录逐个判活：两个都活着时连到先发布的那份（老位置也是它）。
+    const both = await runCli(space, ['host', 'status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(both.code, 0);
+    assert.deepEqual(JSON.parse(both.stdout).host, { running: true, url: ownerEndpoint.url, pid: process.pid });
+
+    // 第二个实例退出：不许删别人的活文件，只清自己那份。
+    await second.dispose();
+    assert.equal(fs.readFileSync(redirected.legacy, 'utf8'), ownerLegacy);
+    assert.notEqual(readJson(ownerFile), null);
+    assert.equal(fs.existsSync(second.discoveryFile), false);
+
+    // 主人退出才清自己那两处。
+    await owner.dispose();
+    assert.equal(fs.existsSync(redirected.legacy), false);
+    assert.equal(fs.existsSync(ownerFile), false);
+  } finally {
+    redirected.restore();
+    space.dispose();
+  }
+});
+
+test('serial-cli host: 读不出来的坏文件不删（可能是别人正在原子替换中的产物）', async () => {
+  const space = workspace();
+  const redirected = redirectStableLocation(space);
+  try {
+    const bridge = createSerialCliBridge({ service: createFakeService() });
+    await bridge.ready;
+    // 半截内容 = 另一个宿主的非原子写被截断的瞬间。
+    fs.writeFileSync(redirected.legacy, '{"url":"http://127.0.0.1:5');
+    await bridge.dispose();
+    assert.equal(fs.readFileSync(redirected.legacy, 'utf8'), '{"url":"http://127.0.0.1:5');
+    // 自己那份照常清掉。
+    assert.equal(fs.existsSync(bridge.discoveryFile), false);
+  } finally {
+    redirected.restore();
+    space.dispose();
+  }
+});
+
+test('serial-cli host: 残留文件里的 pid 被无关活进程复用、端口连接被拒时不误报在跑，host open 能正常启动', async () => {
+  const space = workspace();
+  const redirected = redirectStableLocation(space);
+  const { bridge, endpoint } = await bootBridge(space);
+  try {
+    // 残留：文件名合法（是某个实例的），pid 是本测试进程（活着），url 是一个确实没人监听的端口
+    // ——fetch 会得到 ECONNREFUSED（`dead`），S1 的修复必须保住。
+    const port = await closedPort();
+    fs.mkdirSync(redirected.directory, { recursive: true });
+    const residue = path.join(redirected.directory, instanceDiscoveryFileName(process.pid, 'residue-0000'));
+    fs.writeFileSync(residue, JSON.stringify({ url: `http://127.0.0.1:${port}`, token: 'stale', pid: process.pid }));
+
+    const status = await runCli(space, ['host', 'status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(status.code, 0);
+    assert.deepEqual(JSON.parse(status.stdout), { ok: true, host: { running: false } });
+    const action = await runCli(space, ['status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(action.code, 3);
+    assert.equal(JSON.parse(action.stdout).error, 'host-not-running');
+
+    // 关键：不能因为残留文件就 already:true —— 那会让 `host open` 永不启动。
+    const opened = await runCli(space, ['host', 'open', '--wait', '20'], {
+      DSH_SERIAL_CLI_DISCOVERY_FILE: '',
+      DSH_SERIAL_CLI_LAUNCHER: writeStubLauncher(space),
+      STUB_DISCOVERY: redirected.legacy,
+      STUB_URL: endpoint.url,
+      STUB_TOKEN: endpoint.token,
+      STUB_DELAY_MS: '150',
+    });
+    assert.equal(opened.code, 0);
+    assert.equal(JSON.parse(opened.stdout).launched, true);
+    assert.equal(launcherRuns(space), 1);
+  } finally {
+    await bridge.dispose();
+    redirected.restore();
+    space.dispose();
+  }
+});
+
+/** 一个此刻确实没人监听的端口：先 bind 一次拿到，再关掉；之后的 fetch 得到 ECONNREFUSED。 */
+async function closedPort() {
+  const server = http.createServer(() => {});
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  await new Promise((resolve) => server.close(resolve));
+  return port;
+}
+
+/**
+ * 「活但忙」的宿主端点：接受连接；`/health` 等 delayMs 才回（`Infinity` = 接受但不回包），
+ * `/rpc` 立刻回。用来验证慢 /health 不会把活宿主判死、更不会因此再开一个窗口（评审 B3）。
+ */
+async function startSlowHost(delayMs) {
+  const server = http.createServer((request, response) => {
+    if (request.url.startsWith('/rpc')) {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ ok: true, action: 'status', sessions: [] }));
+      return;
+    }
+    if (delayMs === Infinity) return;
+    setTimeout(() => {
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ ok: true, pid: process.pid }));
+    }, delayMs);
+  });
+  server.unref?.();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  return {
+    url: `http://127.0.0.1:${port}`,
+    close: () => {
+      try {
+        server.closeAllConnections?.();
+      } catch {}
+      server.unref?.();
+      return new Promise((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+/** 一个「端口答了，但答的不是我们的 /health」的端点：回指定的状态码与 body。 */
+async function startFakeEndpoint({ status = 200, contentType = 'text/plain', body = 'not json' } = {}) {
+  const server = http.createServer((request, response) => {
+    response.writeHead(status, { 'content-type': contentType });
+    response.end(body);
+  });
+  server.unref?.();
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  return {
+    url: `http://127.0.0.1:${port}`,
+    close: () => {
+      try {
+        server.closeAllConnections?.();
+      } catch {}
+      return new Promise((resolve) => server.close(() => resolve()));
+    },
+  };
+}
+
+test('serial-cli host: 端口答了 200 但不是我们的 JSON（html/text/空/302）→ 判死，动作能正常启动（评审 M1）', async () => {
+  const space = workspace();
+  const redirected = redirectStableLocation(space);
+  const endpoints = [];
+  try {
+    fs.mkdirSync(redirected.directory, { recursive: true });
+    const bodies = [
+      ['html', 'text/html', '<html>not our host</html>'],
+      ['text', 'text/plain', 'pong'],
+      ['empty', 'application/json', ''],
+      ['redirect', 'text/plain', ''],
+    ];
+    for (const [label, contentType, body] of bodies) {
+      // 302 不给 Location：fetch 不会跟，原样返回那个 302（非 2xx）。
+      const status = label === 'redirect' ? 302 : 200;
+      const fake = await startFakeEndpoint({ status, contentType, body });
+      endpoints.push(fake);
+      const entry = path.join(redirected.directory, instanceDiscoveryFileName(process.pid, `fake-${label}`));
+      fs.writeFileSync(entry, JSON.stringify({ url: fake.url, token: 'stale', pid: process.pid }));
+      const probe = await runCli(space, ['host', 'status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+      assert.equal(probe.code, 0);
+      assert.deepEqual(JSON.parse(probe.stdout), { ok: true, host: { running: false } }, label);
+      fs.rmSync(entry, { force: true });
+    }
+
+    // 评审构造的那个死角：残留文件里 pid 被无关活进程复用 + 那个端口回 200 非 JSON。
+    // 修之前这里会永久 running:true、host open 永远不启动。
+    const fake = await startFakeEndpoint({});
+    endpoints.push(fake);
+    const residue = path.join(redirected.directory, instanceDiscoveryFileName(process.pid, 'deadlock0'));
+    fs.writeFileSync(residue, JSON.stringify({ url: fake.url, token: 'stale', pid: process.pid }));
+
+    const action = await runCli(space, ['status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(action.code, 3);
+    assert.equal(JSON.parse(action.stdout).error, 'host-not-running');
+
+    const { bridge, endpoint } = await bootBridge(space);
+    try {
+      const opened = await runCli(space, ['host', 'open', '--wait', '20'], {
+        DSH_SERIAL_CLI_DISCOVERY_FILE: '',
+        DSH_SERIAL_CLI_LAUNCHER: writeStubLauncher(space),
+        STUB_DISCOVERY: redirected.legacy,
+        STUB_URL: endpoint.url,
+        STUB_TOKEN: endpoint.token,
+        STUB_DELAY_MS: '150',
+      });
+      assert.equal(opened.code, 0);
+      assert.equal(JSON.parse(opened.stdout).launched, true);
+      assert.equal(launcherRuns(space), 1);
+    } finally {
+      await bridge.dispose();
+    }
+  } finally {
+    for (const fake of endpoints) await fake.close();
+    redirected.restore();
+    space.dispose();
+  }
+});
+
+test('serial-cli host: 慢 /health（3 秒后才回、判活超时）但宿主进程活着 → 报在跑，host open 与静默自动启动都不再开窗口（评审 B3）', async () => {
+  const space = workspace();
+  const redirected = redirectStableLocation(space);
+  const slow = await startSlowHost(3000);
+  try {
+    // 真宿主在服务，只是忙着（3 秒才回 /health，超过命令行的 1.5 秒判活超时）。
+    fs.mkdirSync(redirected.directory, { recursive: true });
+    fs.writeFileSync(
+      path.join(redirected.directory, instanceDiscoveryFileName(process.pid, 'slow-0000')),
+      JSON.stringify({ url: slow.url, token: 'slow-token', pid: process.pid }),
+    );
+
+    const status = await runCli(space, ['host', 'status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(status.code, 0);
+    assert.deepEqual(JSON.parse(status.stdout), {
+      ok: true,
+      host: { running: true, url: slow.url, pid: process.pid },
+    });
+
+    // 关键：不许因为「问了没回」就去启动。评审在这里实测过 1→2→3 的发射循环。
+    const opened = await runCli(space, ['host', 'open', '--wait', '1'], {
+      DSH_SERIAL_CLI_DISCOVERY_FILE: '',
+      DSH_SERIAL_CLI_LAUNCHER: writeStubLauncher(space),
+    });
+    assert.equal(opened.code, 0);
+    assert.equal(JSON.parse(opened.stdout).already, true);
+    assert.equal(launcherRuns(space), 0);
+
+    // 静默自动启动那条路径（askBeforeLaunch:false）同样不许启动。
+    fs.writeFileSync(space.prefs, JSON.stringify({
+      app: 'desktop', appPath: writeStubLauncher(space), askBeforeLaunch: false,
+    }, null, 2));
+    const action = await runCli(space, ['status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(action.code, 0);
+    assert.deepEqual(JSON.parse(action.stdout), { ok: true, action: 'status', sessions: [] });
+    assert.equal(launcherRuns(space), 0);
+  } finally {
+    await slow.close();
+    redirected.restore();
+    space.dispose();
+  }
+});
+
+test('serial-cli host: /health 永不回包（unknown）→ 进程活着按在跑、进程不在按死文件', async () => {
+  const space = workspace();
+  const redirected = redirectStableLocation(space);
+  const mute = await startSlowHost(Infinity);
+  try {
+    fs.mkdirSync(redirected.directory, { recursive: true });
+    const entry = path.join(redirected.directory, instanceDiscoveryFileName(process.pid, 'mute-0000'));
+    fs.writeFileSync(entry, JSON.stringify({ url: mute.url, token: 'mute-token', pid: process.pid }));
+
+    const alive = await runCli(space, ['host', 'status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(alive.code, 0);
+    assert.deepEqual(JSON.parse(alive.stdout), {
+      ok: true,
+      host: { running: true, url: mute.url, pid: process.pid },
+    });
+
+    // 同一份文件、pid 改成一个不存在的 → unknown + pid 不在 = 死文件。
+    const deadPid = 999999;
+    fs.writeFileSync(entry, JSON.stringify({ url: mute.url, token: 'mute-token', pid: deadPid }));
+    const dead = await runCli(space, ['host', 'status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(dead.code, 0);
+    assert.deepEqual(JSON.parse(dead.stdout), { ok: true, host: { running: false } });
+
+    const opened = await runCli(space, ['host', 'open', '--wait', '1'], {
+      DSH_SERIAL_CLI_DISCOVERY_FILE: '',
+      DSH_SERIAL_CLI_LAUNCHER: writeStubLauncher(space),
+    });
+    assert.equal(opened.code, 4);
+    assert.equal(JSON.parse(opened.stdout).reason, 'timeout');
+    assert.equal(launcherRuns(space), 1);
+  } finally {
+    await mute.close();
+    redirected.restore();
+    space.dispose();
+  }
+});
+
+/** 替身宿主进程：用真的 createSerialCliBridge 起一个实例，写出接头文件后挂住，到点优雅退出。 */
+function writeHostStub(space) {
+  const bridgeUrl = pathToFileURL(path.join(import.meta.dirname, '..', 'host', 'serial-cli-bridge.js')).href;
+  const file = path.join(space.dir, `host-stub-${randomUUID()}.mjs`);
+  fs.writeFileSync(file, `import fs from 'node:fs';
+import { createSerialCliBridge } from ${JSON.stringify(bridgeUrl)};
+const bridge = createSerialCliBridge({ service: { listSessions: () => [], onLine: () => () => {} } });
+const endpoint = await bridge.ready;
+fs.writeFileSync(process.env.HOST_READY, JSON.stringify({
+  url: endpoint.url, token: endpoint.token, pid: process.pid, discoveryFile: bridge.discoveryFile,
+}));
+setTimeout(async () => { await bridge.dispose(); process.exit(0); }, Number(process.env.HOST_LIFE_MS));
+`, 'utf8');
+  return file;
+}
+
+/** 等到某个文件出现且能解析（宿主 ready 的标志）。 */
+async function waitForJson(file, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const parsed = readJson(file);
+    if (parsed !== null) return parsed;
+    if (Date.now() >= deadline) throw new Error(`timed out waiting for ${file}`);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+}
+
+/** 等一个子进程自己退出。 */
+function waitForExit(child, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('child did not exit in time')), timeoutMs);
+    child.on('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+test('serial-cli host: 两个宿主实例同时发布，命令行打到活着的那个；先到者退出后仍能找到第二个', async () => {
+  const space = workspace();
+  const redirected = redirectStableLocation(space);
+  const stub = writeHostStub(space);
+  const spawnHost = (readyFile, lifeMs) => spawn(process.execPath, [stub], {
+    // 两个实例与命令行共用同一套「固定目录 + 老位置」，且都不设覆盖变量。
+    env: { ...cliEnv(space, { DSH_SERIAL_CLI_DISCOVERY_FILE: '' }), HOST_READY: readyFile, HOST_LIFE_MS: String(lifeMs) },
+    stdio: 'ignore',
+    windowsHide: true,
+  });
+  const first = spawnHost(path.join(space.dir, 'ready-a.json'), 4000);
+  let second = null;
+  try {
+    const hostA = await waitForJson(path.join(space.dir, 'ready-a.json'), 20000);
+    second = spawnHost(path.join(space.dir, 'ready-b.json'), 60000);
+    const hostB = await waitForJson(path.join(space.dir, 'ready-b.json'), 20000);
+    assert.notEqual(hostA.pid, hostB.pid);
+    assert.notEqual(hostA.discoveryFile, hostB.discoveryFile);
+
+    // 两个实例各写各的：固定目录里两份都在，谁都不会因为「别人先到」而沉默（B1 的修法）。
+    assert.deepEqual(instanceFiles().map((file) => path.basename(file)).sort(), [
+      path.basename(hostA.discoveryFile),
+      path.basename(hostB.discoveryFile),
+    ].sort());
+    // 老位置只有一份单文件：先到者占用，后到者不覆盖。
+    assert.equal(readJson(redirected.legacy).pid, hostA.pid);
+
+    // 两个都活着：命令行连到先发布的那个（先到者优先，README 有写）。
+    const both = await runCli(space, ['host', 'status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(both.code, 0);
+    assert.deepEqual(JSON.parse(both.stdout).host, { running: true, url: hostA.url, pid: hostA.pid });
+
+    // 先到者正常退出：它自己那两处被清掉，命令行必须立刻找到还活着的第二个。
+    await waitForExit(first, 30000);
+    assert.equal(fs.existsSync(hostA.discoveryFile), false);
+    assert.equal(fs.existsSync(redirected.legacy), false);
+
+    const after = await runCli(space, ['host', 'status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(after.code, 0);
+    assert.deepEqual(JSON.parse(after.stdout).host, { running: true, url: hostB.url, pid: hostB.pid });
+    const action = await runCli(space, ['status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: '' });
+    assert.equal(action.code, 0);
+    assert.equal(JSON.parse(action.stdout).ok, true);
+  } finally {
+    first.kill();
+    second?.kill();
+    redirected.restore();
+    space.dispose();
+  }
+});
+
+test('serial-cli host: 设了 DSH_SERIAL_CLI_DISCOVERY_FILE 就只写/只读它，固定目录有活宿主也不捡', async () => {
+  const space = workspace();
+  const redirected = redirectStableLocation(space);
+  try {
+    // 宿主侧：覆盖变量在场时只写那一份，不往系统临时目录、也不往固定目录写。
+    const override = path.join(space.dir, 'only-here.json');
+    process.env.DSH_SERIAL_CLI_DISCOVERY_FILE = override;
+    const bridge = createSerialCliBridge({ service: createFakeService() });
+    const endpoint = await bridge.ready;
+    assert.deepEqual(readJson(override), { url: endpoint.url, token: bridge.token, pid: process.pid });
+    assert.equal(fs.existsSync(redirected.legacy), false);
+    assert.deepEqual(instanceFiles(), []);
+    await bridge.dispose();
+
+    // 命令行侧：覆盖指向不存在的路径 → 必须报「不在」，哪怕固定目录里有活宿主。
+    delete process.env.DSH_SERIAL_CLI_DISCOVERY_FILE;
+    const alive = createSerialCliBridge({ service: createFakeService() });
+    await alive.ready;
+    try {
+      const elsewhere = path.join(space.dir, 'nowhere.json');
+      const status = await runCli(space, ['host', 'status'], { DSH_SERIAL_CLI_DISCOVERY_FILE: elsewhere });
+      assert.equal(status.code, 0);
+      assert.deepEqual(JSON.parse(status.stdout), { ok: true, host: { running: false } });
+    } finally {
+      await alive.dispose();
+    }
+  } finally {
+    redirected.restore();
     space.dispose();
   }
 });

@@ -98,6 +98,54 @@ status  open  ssh-open  ssh-write  close  read  write  tail  flash
 
 所有动作由插件 Host 进程执行，脚本不直接打开 COM 口。
 
+#### 宿主没开的时候（退出码 3 / 4）
+
+接头文件找不到、或文件里的进程已经没了、`/health` 也不再应答，才是「宿主没在运行」。脚本既不静默失败、也不自己决定启动：
+
+| 码 | 含义 |
+|---|---|
+| 0 | 成功 |
+| 1 | 一般失败（原有） |
+| 2 | `tail` 超时且没有匹配行（原有） |
+| 3 | 需要宿主：宿主没在跑，也没有被允许直接启动 |
+| 4 | 启动宿主失败：找不到可执行文件（`reason:"not-found"`）或等到超时（`reason:"timeout"`） |
+
+**Agent 的硬规矩：拿到退出码 3 必须先告诉 owner 并等他同意，同意后才执行 `launchCommand`；不许自己决定启动。** 这条规矩同时写在退出码 3 的 `prompt` 文案里——文档可能缺失，命令行的输出一定跟着 Agent 走。
+
+退出码 3 时 stdout 只有一行：
+
+```json
+{"ok":false,"error":"host-not-running","action":"status","prompt":"Agent 想用串口插件（status），但桌面端宿主没在运行。请先把这件事告诉 owner 并等他同意，同意后才执行 node \"...\\scripts\\serial-cli.mjs\" host open --app desktop；不要自己决定启动。","canLaunch":["desktop"],"launchCommand":"node \"...\\scripts\\serial-cli.mjs\" host open --app desktop"}
+```
+
+`launchCommand` 是绝对路径（`fileURLToPath` 算出来的），Agent 的 cwd 不在仓库根也能直接执行。
+
+宿主自己的三个动作：
+
+```text
+host status                                      宿主在不在（两种结果都是退出码 0）
+host open [--app desktop] [--wait 秒]            不在就启动，并等这一次启动写出的、/health 确认活着的接头文件（默认等 60 秒）
+host remember [--path exe] [--yes] [--ask always] 记住路径；静默自动启动要显式 --yes
+```
+
+`host remember` 不带 `--yes` 只记路径、仍然每次先问；带 `--yes` 才写 `askBeforeLaunch:false`（此后宿主没开就静默启动，只在 stderr 留一行说明），所以 `--yes` 只在 owner 明确说过「以后不用问」时才许带。`--ask always` 改回每次都问。`--path` 必须指向已存在、CLI 能启动的类型（`.exe`/`.cmd`/`.bat`/`.mjs`/`.js`），否则退出码 64，绝不写一条「记住了但用不了」的偏好。
+
+记住的选择写在 `%LOCALAPPDATA%\dsh-serial-log\launcher.json`，里面只有 app / appPath / askBeforeLaunch / 时间，没有 token、没有 URL。
+
+**怎么判断宿主在不在**：按候选顺序（见下）**逐个**读接头文件，每读到一份就打一次免 token 的 `GET /health`——它说 pid 是谁，就是谁在跑；**第一个判活的候选就是宿主**，某个候选里只剩一份死文件就继续试下一个，绝不因为「读到一份文件」或「读到一份死文件」就下结论。`/health` 连不上时退回「文件 + pid 存活」，`EPERM`（进程在、但没权限打开，被 IDE 派出的工人对宿主就是这样）一律算活着。宁可当作活着，也不要误判没开：误判的代价是给 owner 弹出第二个桌面端。
+
+**接头文件候选位置**（按顺序逐个判活，第一个活着的胜出）：
+
+1. `DSH_SERIAL_CLI_DISCOVERY_FILE`（设了就只认它，测试与高级用户用）
+2. `os.tmpdir()`
+3. `%LOCALAPPDATA%\Temp`
+4. `%USERPROFILE%\AppData\Local\Temp`
+5. `%SystemRoot%\Temp`
+
+后三条是为沙箱环境准备的：工人进程的 `TEMP` 被重定向到会话私有目录，而宿主写在未重定向的用户 Temp 里。**启动宿主时 CLI 会把 `TEMP`/`TMP` 还原成 `%LOCALAPPDATA%\Temp` 再传给它**，否则「由工人拉起来的宿主」会把接头文件写进只有本会话看得见的目录，别的会话就再也找不到它。
+
+可执行文件**逐级**找：偏好里的 `appPath` → `DSH_SERIAL_APP_PATH` → 卸载项的 `DisplayIcon` → 开始菜单里名字含 `DeepSeek Harness` 的快捷方式；显式路径失效也继续往下试，全都不中才报 `not-found`，`tried` 里同时列出试过的具体路径与探测位置（`registry:` / `start-menu:` / `platform:` 前缀）。测试和高级用户用 `DSH_SERIAL_CLI_LAUNCHER` 指向替身，避免真的弹出桌面端。
+
 ## 项目隔离
 
 一个 DSH 工作区就是一个项目。作用域设置为三档：

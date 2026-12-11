@@ -81,6 +81,20 @@ export class SerialTransport {
     throw new Error('SerialTransport.onClose must be implemented');
   }
 
+  /**
+   * 源头回压：按住接收，让字节停在驱动缓冲里（串口是一个流，支持暂停）。
+   *
+   * 返回 false 表示这次没有停住——端口没开，或这个实现没有可暂停的读。
+   * 默认实现就是「停不住」，这样只实现读/写的假传输层不会被回压流程要求
+   * 额外的能力。
+   */
+  pauseReading() {
+    return false;
+  }
+
+  /** 放开接收；与 pauseReading() 成对，可重复调用。 */
+  resumeReading() {}
+
   async setSignals() {
     throw new Error('SerialTransport.setSignals must be implemented');
   }
@@ -163,6 +177,7 @@ export class SerialPortTransport extends SerialTransport {
   #errorListeners = new Set();
   #closeListeners = new Set();
   #portListeners = [];
+  #readingPaused = false;
   closeTimeoutMs;
 
   constructor({
@@ -240,6 +255,7 @@ export class SerialPortTransport extends SerialTransport {
       ? new this.SerialPortClass(options)
       : this.portFactory(options);
     this.#port = port;
+    this.#readingPaused = false;
 
     const onData = (chunk) => {
       for (const listener of this.#dataListeners) listener(chunk);
@@ -278,6 +294,12 @@ export class SerialPortTransport extends SerialTransport {
   }
 
   async close() {
+    // 关闭前先放开接收，否则暂停中的流会让 close 流程卡在等待上。注意：放开之后
+    // 紧跟着的 #discardReceive 会 PurgeComm(PURGE_RXCLEAR) 把驱动里已收到、还没
+    // 交出的字节丢掉——这是本类「断开就是立刻放手」的既有语义，不是「会读出来」。
+    // 暂停中关闭因此会丢尾巴，丢多少由会话侧按码率估算后记进 dropped 账
+    // （host/serial-session.js 的 #accountPausedClose）。
+    this.resumeReading();
     const port = this.#port;
     if (port === null) return;
 
@@ -467,6 +489,29 @@ export class SerialPortTransport extends SerialTransport {
     return () => this.#closeListeners.delete(listener);
   }
 
+  /**
+   * 按住接收。SerialPort 本身就是一个 Duplex 流：`pause()` 之后 Node 不再发起
+   * 新的 `_read`，绑定层的 pending read 也就不会再要字节，数据停在驱动 RX
+   * 缓冲里——这是「传输中途不丢帧」的前提。
+   *
+   * 已经在暂停时返回 false：重复调用不该被记成再一次暂停。
+   */
+  pauseReading() {
+    const port = this.#port;
+    if (port === null || typeof port.pause !== 'function' || this.#readingPaused) return false;
+    port.pause();
+    this.#readingPaused = true;
+    return true;
+  }
+
+  resumeReading() {
+    if (!this.#readingPaused) return;
+    this.#readingPaused = false;
+    const port = this.#port;
+    if (port === null || typeof port.resume !== 'function') return;
+    port.resume();
+  }
+
   async setSignals({ dtr, rts } = {}) {
     if (this.#port === null) throw new Error('Serial port is not open');
     await invokeCallbackMethod(this.#port, 'set', [{ dtr, rts }]);
@@ -549,6 +594,7 @@ export class ChildProcessSerialTransport extends SerialTransport {
   #openWaiter = null;
   #closeNotified = false;
   #exitWaiters = new Set();
+  #readingPaused = false;
 
   constructor({
     path,
@@ -643,6 +689,7 @@ export class ChildProcessSerialTransport extends SerialTransport {
     this.#closing = false;
     this.#closeNotified = false;
     this.#exitHandled = false;
+    this.#readingPaused = false;
     this.#attachChild(child);
 
     await new Promise((resolve, reject) => {
@@ -679,6 +726,8 @@ export class ChildProcessSerialTransport extends SerialTransport {
   }
 
   async close() {
+    // 关闭前先放开接收：暂停中的流不应该影响 close 与退出等待。
+    this.resumeReading();
     const child = this.#child;
     if (child === null) return;
 
@@ -793,6 +842,39 @@ export class ChildProcessSerialTransport extends SerialTransport {
     return () => this.#closeListeners.delete(listener);
   }
 
+  /**
+   * 按住接收（跨进程）。真正的串口句柄在 worker 里，所以这里只是把一个
+   * `pauseRead` 请求按顺序投过去；worker 收到后先把它已经读出来的那批字节
+   * flush 掉，再 `port.pause()`。
+   *
+   * 返回 true 表示请求已交给 worker，worker 在同一批 IPC 消息里执行——背压
+   * 只要求尽快停住，不需要为此多一次往返。
+   */
+  pauseReading() {
+    const child = this.#child;
+    if (child === null || !this.#opened || this.#readingPaused || this.#closing) return false;
+    this.#readingPaused = true;
+    try {
+      child.send({ type: 'pauseRead' });
+      return true;
+    } catch {
+      this.#readingPaused = false;
+      return false;
+    }
+  }
+
+  resumeReading() {
+    if (!this.#readingPaused) return;
+    this.#readingPaused = false;
+    const child = this.#child;
+    if (child === null) return;
+    try {
+      child.send({ type: 'resumeRead' });
+    } catch {
+      // worker 已经走了：读随进程一起消失，不需要再恢复。
+    }
+  }
+
   #attachChild(child) {
     child.on?.('message', (message) => this.#handleMessage(message));
     child.on?.('error', (error) => this.#handleChildError(error));
@@ -831,6 +913,7 @@ export class ChildProcessSerialTransport extends SerialTransport {
     }
     if (message.type === 'close' || message.type === 'closed') {
       this.#opened = false;
+      this.#readingPaused = false;
       this.#rejectWriteWaiters(toTransportError(new Error('Serial worker closed'), 'session/closed'));
       return;
     }
@@ -866,6 +949,8 @@ export class ChildProcessSerialTransport extends SerialTransport {
   #handleChildExit(code, signal) {
     if (this.#exitHandled) return;
     this.#exitHandled = true;
+    // 进程没了，读也一起没了：暂停状态必须清掉，否则重连后永远「暂停」。
+    this.#readingPaused = false;
     const wasOpen = this.#opened;
     this.#opened = false;
     const exitedError = toTransportError(

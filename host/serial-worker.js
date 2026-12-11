@@ -50,9 +50,44 @@ function fatal(error) {
   sendAndExit({ type: 'error', error: errorPayload(error) }, 1);
 }
 
-process.on('uncaughtException', fatal);
-process.on('unhandledRejection', fatal);
-process.on('disconnect', () => process.exit(0));
+/**
+ * 只有真的被 fork 成 worker（有 IPC 通道）时才挂进程级钩子。
+ *
+ * 这样这个文件可以被测试直接 import 来驱动 `applyReadControl()`，不会把
+ * `uncaughtException` 之类的钩子挂到测试进程上。
+ */
+const isWorkerEntry = typeof process.send === 'function';
+if (isWorkerEntry) {
+  process.on('uncaughtException', fatal);
+  process.on('unhandledRejection', fatal);
+  process.on('disconnect', () => process.exit(0));
+}
+
+/**
+ * 源头回压的读取控制。抽成导出函数是为了让「先 flush 已读字节、再 pause」这个
+ * 顺序有真用例守着（父进程只把 `pauseRead` 投过来，顺序全靠这里）。
+ *
+ * 必须先 flush 再 pause：`DataBatcher` 里攒着的字节是**已经**从驱动读出来的，
+ * 不先交出去，它们就会跟着一次 pause 停在 worker 里、和「暂停之后的字节」混在
+ * 一起，边界就不干净了。
+ *
+ * @param {{type?: string}} message
+ * @param {{port?: object | null, dataBatcher?: object | null}} target
+ * @returns {boolean} 这条消息是否属于读取控制
+ */
+export function applyReadControl(message, { port: targetPort = null, dataBatcher: batcher = null } = {}) {
+  if (message === null || typeof message !== 'object') return false;
+  if (message.type === 'pauseRead') {
+    batcher?.flush();
+    targetPort?.pause?.();
+    return true;
+  }
+  if (message.type === 'resumeRead') {
+    targetPort?.resume?.();
+    return true;
+  }
+  return false;
+}
 
 async function closePort() {
   if (closing) return;
@@ -125,8 +160,9 @@ function openPort({ path, baudRate = 115200, dataBits, parity, stopBits, rtscts 
   });
 }
 
-process.on('message', (message) => {
+function handleWorkerMessage(message) {
   if (message === null || typeof message !== 'object') return;
+  if (applyReadControl(message, { port, dataBatcher })) return;
   if (message.type === 'open') {
     openPort(message);
     return;
@@ -179,4 +215,7 @@ process.on('message', (message) => {
   if (message.type === 'close') {
     closePort();
   }
-});
+}
+
+// 只有真被 fork 成 worker 才接消息；被测试 import 时不挂任何进程钩子。
+if (isWorkerEntry) process.on('message', handleWorkerMessage);

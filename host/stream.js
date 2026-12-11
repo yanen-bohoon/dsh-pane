@@ -1,8 +1,16 @@
+import { readBackpressureTransition, READ_BACKPRESSURE_POLL_MS } from './read-backpressure.js';
+
 export const SERIAL_LOG_STREAM_PATH = '/serialLog/stream';
 
 // A slow renderer must not make the Host retain unlimited WebSocket frames.
 // Data frames are disposable because a fresh subscriber gets a snapshot of the
 // bounded ring buffer; snapshots themselves are always attempted.
+//
+// This is the last gate, not the first line of defence: source backpressure
+// (below) pauses the serial read at READ_BACKPRESSURE_HIGH_WATERMARK_BYTES, so
+// this branch should almost never fire. It stays because a consumer that never
+// drains, or a service without backpressure, still must not grow the Host
+// without bound.
 const MAX_WS_BUFFERED_BYTES = 8 * 1024 * 1024;
 
 /**
@@ -68,7 +76,14 @@ function closeWithoutSession(ws) {
  * }} options
  * @returns {() => void}
  */
-export function registerSerialLogStream({ webServer, connection, service, WebSocketServer, resolveCallerScope = null } = {}) {
+export function registerSerialLogStream({
+  webServer,
+  connection,
+  service,
+  WebSocketServer,
+  resolveCallerScope = null,
+  watermarkPollMs = READ_BACKPRESSURE_POLL_MS,
+} = {}) {
   if (webServer === null || typeof webServer !== 'object' || typeof webServer.registerUpgrade !== 'function') {
     throw new TypeError('registerSerialLogStream requires webServer.registerUpgrade');
   }
@@ -83,6 +98,9 @@ export function registerSerialLogStream({ webServer, connection, service, WebSoc
   }
 
   const wss = new WebSocketServer({ noServer: true });
+
+  // 每个消费者一个按名，专门用来按会话隔离源头回压。
+  let consumerSeq = 0;
 
   const handler = async (request, socket, head) => {
     let admission;
@@ -132,9 +150,65 @@ export function registerSerialLogStream({ webServer, connection, service, WebSoc
       wss.handleUpgrade(request, socket, head, (ws) => {
         let unsubscribe = null;
         let cleanedUp = false;
+        // 这条连接的背压闸门状态（见下面的 checkWatermark）。
+        let readPaused = false;
+        let watermarkTimer = null;
+        // 会话已经收尾（收到 state:disconnected）：它那边的读取闸门被 reset 了，
+        // 这条连接再按住也没有意义，等它重新 connected 再恢复水位判断。
+        let sessionClosed = false;
+        const consumerToken = `ws-${++consumerSeq}`;
+        const pushBackpressure = typeof service.setConsumerBackpressure === 'function'
+          ? (stalled) => {
+            try {
+              service.setConsumerBackpressure(sessionId, consumerToken, stalled, { projectKey });
+            } catch {
+              // 会话已关或没有回压通道：8 MiB 兜底闸门仍然是最后一道闸。
+            }
+          }
+          : null;
+
+        const stopWatermarkTimer = () => {
+          if (watermarkTimer !== null) {
+            clearTimeout(watermarkTimer);
+            watermarkTimer = null;
+          }
+        };
+
+        /**
+         * 发送缓冲过水位就按住串口读，回到低水位再放开。
+         *
+         * `bufferedAmount` 只在 socket 排空时下降，不发帧就没人来查；所以暂停
+         * 期间必须自己定时看（见 READ_BACKPRESSURE_POLL_MS）。
+         */
+        const checkWatermark = () => {
+          if (pushBackpressure === null || sessionClosed) return;
+          const buffered = typeof ws.bufferedAmount === 'number' ? ws.bufferedAmount : 0;
+          const action = readBackpressureTransition({ paused: readPaused, bufferedBytes: buffered });
+          if (action !== null) {
+            readPaused = action === 'pause';
+            pushBackpressure(readPaused);
+          }
+          if (readPaused) {
+            if (watermarkTimer === null) {
+              watermarkTimer = setTimeout(() => {
+                watermarkTimer = null;
+                checkWatermark();
+              }, watermarkPollMs);
+              watermarkTimer.unref?.();
+            }
+            return;
+          }
+          stopWatermarkTimer();
+        };
+
         const cleanup = () => {
           if (cleanedUp) return;
           cleanedUp = true;
+          stopWatermarkTimer();
+          // 断开/切标签/宿主 dispose：不管刚才有没有暂停，都把这个消费者的按名
+          // 撤掉——留下的按名会让会话「永远暂停」，重新连上也读不到数据。
+          readPaused = false;
+          pushBackpressure?.(false);
           try {
             unsubscribe?.();
           } catch {
@@ -180,6 +254,17 @@ export function registerSerialLogStream({ webServer, connection, service, WebSoc
                 // buffer, so its lines are re-deliveries, not new lines.
                 streamLines += frameLineCount(frame);
               }
+              if (frame?.type === 'state' && frame.state === 'disconnected') {
+                // 会话已经收尾，它那边的读取闸门被 reset 了（按名全清）。本连接
+                // 的暂停状态必须跟着作废，否则同一条 ws 跨「关闭→重开」会一直以为
+                // 自己在暂停态，再也不去按住新端口的源头。
+                readPaused = false;
+                sessionClosed = true;
+                stopWatermarkTimer();
+              } else if (frame?.type === 'state' && frame.state === 'connected') {
+                // 同一条 ws 上的会话重开了：水位判断重新生效。
+                sessionClosed = false;
+              }
               if (frame?.type !== 'snapshot'
                 && typeof ws.bufferedAmount === 'number'
                 && ws.bufferedAmount > MAX_WS_BUFFERED_BYTES) {
@@ -195,6 +280,10 @@ export function registerSerialLogStream({ webServer, connection, service, WebSoc
               ws.send(JSON.stringify(counted ? { ...frame, ...accountingOf() } : frame));
             } catch {
               // A closed socket ends through its close/error handler.
+            } finally {
+              // 每一帧之后都看一眼水位：暂停/恢复都按会话发出去。丢帧那条路径
+              // 也要走一遍，否则停摆进入 8 MiB 之后再也按不住源头。
+              checkWatermark();
             }
           }, { projectKey });
         } catch {

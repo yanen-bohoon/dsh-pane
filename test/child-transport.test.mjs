@@ -421,3 +421,34 @@ test('ChildProcessSerialTransport: open timeout kills the child and rejects', as
   await assert.rejects(transport.open(), /timed out/);
   assert.equal(children[0].killed[0], 'SIGTERM');
 });
+
+test('ChildProcessSerialTransport: 源头回压的 pauseRead/resumeRead 按顺序投给 worker', async () => {
+  const { forkImpl, children } = createForked((child, message) => {
+    if (message.type === 'open') queueMicrotask(() => child.emit('message', { type: 'open' }));
+  });
+  const transport = new ChildProcessSerialTransport({
+    path: 'COM18',
+    baudRate: 115200,
+    forkImpl,
+    workerPath: 'worker.js',
+    closeTimeoutMs: 300,
+  });
+
+  assert.equal(transport.pauseReading(), false, '还没打开时没有可暂停的读');
+  await transport.open();
+  assert.equal(transport.pauseReading(), true);
+  assert.equal(transport.pauseReading(), false, '重复按住不该重复投');
+  transport.resumeReading();
+  transport.resumeReading();
+  assert.deepEqual(
+    children[0].sent.map((message) => message.type),
+    ['open', 'pauseRead', 'resumeRead'],
+    '按住/放开各投一次，顺序与调用一致',
+  );
+
+  // worker 崩了：暂停状态必须跟着作废，否则重连后永远「暂停」。
+  children[0].emit('exit', 1, null);
+  assert.equal(transport.pauseReading(), false, '进程没了就没有可暂停的读');
+
+  await transport.close().catch(() => {});
+});

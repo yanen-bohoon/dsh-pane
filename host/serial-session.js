@@ -1,5 +1,6 @@
 import { LineAssembler } from './line-assembler.js';
 import { LogRingBuffer } from './log-ring-buffer.js';
+import { ReadBackpressureGate, PAUSED_READ_CAPACITY_BYTES, readBytesPerSecond, safeReadPauseMs } from './read-backpressure.js';
 
 const OPEN_FAILED = 'port/open-failed';
 const CLOSE_FAILED = 'session/close-failed';
@@ -18,6 +19,9 @@ const DEFAULT_STATS_INTERVAL_MS = 1000;
 // 33 ms keeps typing latency imperceptible while capping a flood at ~30 frames
 // per second instead of one frame per USB packet.
 const DEFAULT_DATA_FLUSH_INTERVAL_MS = 33;
+// 一帧的硬上限，不随后面的缓冲容量变化：33 ms × 2000 行 ≈ 60 000 行/s，已经
+// 高于任何串口的实际码率，再放大只会让单帧传输成本（JSON + 解析 + 渲染预算）
+// 线性变差。这是「一帧最多多少行」的唯一裁决处，见 splitDataFrame()。
 const MAX_PENDING_DATA_LINES = 2000;
 const MAX_PENDING_DATA_BYTES = 256 * 1024;
 const DEFAULT_PANEL_SNAPSHOT_MAX_LINES = 2000;
@@ -26,6 +30,13 @@ const DEFAULT_DATA_BITS = 8;
 const DEFAULT_PARITY = 'none';
 const DEFAULT_STOP_BITS = 1;
 const DEFAULT_FLOW = 'none';
+
+// 暂停中被丢掉驱动尾巴的三条路径。三条都记账，cause 各自可分辨。
+const PAUSED_DISCARD_LABELS = Object.freeze({
+  'close-while-paused': '关闭会话',
+  'suspend-while-paused': '烧录挂起',
+  'lost-while-paused': '端口丢失',
+});
 
 const DATA_BITS_VALUES = [5, 6, 7, 8];
 const PARITY_VALUES = ['none', 'even', 'odd'];
@@ -177,8 +188,28 @@ export class SerialSession {
   // second and stalls every viewer. The timer bounds the frame rate; the line
   // and byte caps bound one frame's size.
   #pendingData = [];
+  // 与 #pendingData 一一对应的字节数：分帧时按硬上限切，不必重算一遍长度。
+  #pendingDataLineBytes = [];
   #pendingDataBytes = 0;
   #pendingDataDropped = 0;
+  // 源头回压：消费者按住读取时，串口的读停在驱动缓冲里。
+  #readBackpressure;
+  // 从传输层读进来的**原始字节**（含还没成行的半行）。`#totalBytes` 只数已装配
+  // 成行的字节，用它判「暂停期间有没有读到东西」会把半行漏掉。
+  #receivedBytes = 0;
+  // 暂停太久、驱动缓冲吃不下之后「估计」丢掉的字节换来的行数。真实字节数操作
+  // 系统不会透出来，所以这笔账只能按码率推算，并如实标成估算。
+  #readOverflowLines = 0;
+  // 暂停中关闭会话：close 会 purge 驱动里已收到、还没交出的字节（既有
+  // close-rx-abort 语义），这笔同样只能估算，单独记账。
+  #readPurgedLines = 0;
+  // 最近一段已经记过账的暂停段号（同一段暂停不重复记账）。
+  #accountedEpisodeId = 0;
+  // 估算「暂停期间到达了多少字节」的基准：优先用暂停前的实测吞吐（USB CDC 的
+  // 标称码率往往只是名义值），没有历史就退回标称码率。
+  #statsLastReceivedBytes = 0;
+  #observedBytesPerSecond = 0;
+  #bytesPerSecondAtPause = 0;
   #dataFlushTimer = null;
   #statsLastAt = 0;
   #statsLastBytes = 0;
@@ -270,6 +301,13 @@ export class SerialSession {
     this.rts = rts === true;
     this.dtr = dtr === true;
     this.#buffer = new LogRingBuffer({ maxLines, maxBytes });
+    this.#readBackpressure = new ReadBackpressureGate({
+      pause: () => this.#pauseTransportReading(),
+      resume: () => this.#resumeTransportReading(),
+      safePauseMs: () => safeReadPauseMs(this.baudRate),
+      bytesRead: () => this.#receivedBytes,
+      onOverflow: (info) => this.#reportReadOverflow(info),
+    });
     this.#assembler = new LineAssembler({ maxLineChars });
     this.#flashAssembler = new LineAssembler({ maxLineChars });
     this.#statsIntervalMs = typeof statsIntervalMs === 'number' && Number.isFinite(statsIntervalMs) && statsIntervalMs > 0
@@ -338,8 +376,35 @@ export class SerialSession {
       totalLines: this.#totalLines,
       currentBufferLines: buffer.lines,
       currentBufferBytes: buffer.bytes,
-      droppedLines: buffer.droppedLines,
+      droppedLines: this.#droppedLinesTotal(buffer.droppedLines),
     };
+  }
+
+  /**
+   * 源头回压的入口：某个消费者（一条 WebSocket）收不动时按住这条会话的读取。
+   *
+   * 按 token 记名，所以同一会话的多个消费者互不干扰、不同会话也互不干扰：
+   * 全部放开才恢复读取。返回 true 表示这一下真的停住了串口。
+   *
+   * @param {string} token
+   * @returns {boolean}
+   */
+  holdReading(token) {
+    return this.#readBackpressure.hold(token);
+  }
+
+  /** 某个消费者恢复消费（或断开），放开它按住的读取。 */
+  releaseReading(token) {
+    const released = this.#readBackpressure.release(token);
+    // 最后一个消费者也走了：暂停期间攒下的行必须立刻送给新订阅者/重连的客户端，
+    // 不能等下一次 33ms 心跳。
+    if (released) this.#flushDataFrame();
+    return released;
+  }
+
+  /** 读取回压的当前状态与最近一次暂停/恢复的事实（自测与排障用）。 */
+  getReadBackpressure() {
+    return this.#readBackpressure.snapshot();
   }
 
   /**
@@ -359,6 +424,8 @@ export class SerialSession {
     this.#suspendedForFlash = true;
     this.#reconnectGeneration += 1;
     this.#cancelReconnect();
+    // 烧录挂起要交出端口：暂停中这样做同样会丢掉驱动里的尾巴，先记账。
+    this.#accountPausedDiscard('suspend-while-paused');
     this.#flush();
 
     try {
@@ -713,6 +780,10 @@ export class SerialSession {
     this.#cancelReconnect();
     this.#cancelAbsenceTimer();
     this.#stopStats();
+    // 暂停中关闭会把驱动里的尾巴 purge 掉：先把这笔账记上，再放开读取/释放端口。
+    this.#accountPausedDiscard('close-while-paused');
+    // 关闭必须放开读取：留下「永远暂停」的会话，下次打开就是读不到数据。
+    this.#readBackpressure.reset();
 
     if (this.#state === 'disconnected' && this.#transport === null) {
       this.#closing = false;
@@ -895,6 +966,9 @@ export class SerialSession {
   }
 
   #detachTransport() {
+    // 端口要走了：暂停状态跟着作废（没有端口就没有「暂停」），但消费者按住的
+    // 意向保留——重连后 #setState('connected') 会重新按住。
+    this.#readBackpressure.detach();
     for (const unsubscribe of this.#transportUnsubscribers.splice(0)) {
       try {
         unsubscribe?.();
@@ -904,8 +978,151 @@ export class SerialSession {
     }
   }
 
+  /** 按住串口读取。返回 false 表示眼下没有可暂停的端口。 */
+  #pauseTransportReading() {
+    const transport = this.#transport;
+    if (transport === null || typeof transport.pauseReading !== 'function') return false;
+    // 先把「暂停前这一刻的吞吐」记下来：暂停期间没有新字节，每秒的 stats 只会
+    // 把实测吞吐刷成 0，之后估算就没基准了。
+    this.#bytesPerSecondAtPause = this.#observedBytesPerSecond > 0
+      ? this.#observedBytesPerSecond
+      : readBytesPerSecond(this.baudRate);
+    try {
+      return transport.pauseReading() !== false;
+    } catch {
+      return false;
+    }
+  }
+
+  #resumeTransportReading() {
+    const transport = this.#transport;
+    if (transport === null || typeof transport.resumeReading !== 'function') return;
+    try {
+      transport.resumeReading();
+    } catch {
+      // 端口可能已经拔了：恢复只是尽力而为，不能让收尾流程报错。
+    }
+  }
+
+  /**
+   * 暂停太久、驱动缓冲已经吃不下：必须如实告警，不许静默。
+   *
+   * 操作系统不会透出「溢出丢了多少字节」的计数，所以这里按码率推算超出安全
+   * 窗口的那一段最坏丢了多少字节，再按本会话实测的平均行长折成行数，并明确
+   * 标成估算（`estimated: true`）。这条告警走既有的 `dropped` 帧口径，客户端
+   * 的「已丢弃 N 行」提示会亮起来，而且这些行重载也补不回。
+   */
+  #reportReadOverflow({ pausedMs, safePauseMs: safeMs, excessMs }) {
+    const bytesPerSecond = this.#estimateBytesPerSecond();
+    const lostBytes = Math.round((bytesPerSecond * excessMs) / 1000);
+    const estimatedLines = this.#linesForBytes(lostBytes);
+    this.#readOverflowLines += estimatedLines;
+    this.#emit({
+      type: 'dropped',
+      count: estimatedLines,
+      total: this.#droppedLinesTotal(),
+      cause: 'read-paused-overflow',
+      estimated: true,
+      pausedMs,
+      safePauseMs: safeMs,
+      estimatedBytes: lostBytes,
+      bytesPerSecond,
+      averageLineBytes: this.#averageLineBytes(),
+      message: `读取已暂停 ${Math.round(pausedMs)}ms，超过驱动缓冲可吸收的 ${Math.round(safeMs)}ms，`
+        + `超出安全窗口的这段时间内约 ${estimatedLines} 行已在设备/驱动侧丢弃`
+        + `（估算基准 ${Math.round(bytesPerSecond)} B/s、实测平均行长 ${this.#averageLineBytes().toFixed(1)} B）`,
+    });
+  }
+
+  /**
+   * 暂停中丢掉驱动里的尾巴：close / 烧录挂起 / 端口丢失，三条路径都要记账。
+   *
+   * close 会 purge 是既有 `U-serial-close-rx-abort` 卡的明确语义（断开就是立刻放手，
+   * 尾巴故意丢掉），本卡不改它；但**不许静默**——「断开即冻结」那张卡的重拉对账靠
+   * `snapshot.droppedLines` 的增量判「缺了多少」，不记账它就只能落到 `unknown`
+   * （用户看到「断开期间可能有未显示的数据」，而我们其实能给出量级）。
+   *
+   * 估算式：`吞吐 × 暂停时长 − 暂停期间已读原始字节`，再按链路吸收容量封顶
+   * （驱动里最多存得下这么多；超出部分在暂停期间已按溢出告警记过账）。
+   *
+   * 估算为 0 时**照样发帧**，并把 `quantity` 标成 `unknown`：
+   * - 这个算式 ≤ 0 只说明「暂停期间的在途读取已经把估算吃掉了」，**不等于驱动里
+   *   真的没有剩余字节**（操作系统不透出驱动队列长度）；
+   * - 所以既不许静默跳过（以前那条 `return` 就是「真的清了字节却一条帧都不发」），
+   *   也不许报一个精确的 0 或编一个数——如实标「数量未知」，`estimatedBytes` 为
+   *   `null`，行数按至少 1 行（客户端提示与丢行总账需要的最小下限）。
+   *
+   * @param {'close-while-paused' | 'suspend-while-paused' | 'lost-while-paused'} cause
+   */
+  #accountPausedDiscard(cause) {
+    const episode = this.#readBackpressure.currentEpisode();
+    if (episode === null) return;
+    // 同一段暂停只记一次账：close / 烧录挂起 / 端口丢失三条路径可能前后脚都被
+    // 触发（例如端口先自己断了，随后用户又点了断开）。
+    if (episode.id === this.#accountedEpisodeId) return;
+    this.#accountedEpisodeId = episode.id;
+    const bytesPerSecond = this.#estimateBytesPerSecond();
+    const arrivedBytes = Math.round((bytesPerSecond * episode.pausedMs) / 1000);
+    const estimatedBytes = Math.min(
+      PAUSED_READ_CAPACITY_BYTES,
+      Math.max(0, arrivedBytes - episode.bytesRead),
+    );
+    const quantity = estimatedBytes > 0 ? 'estimated' : 'unknown';
+    const lines = quantity === 'estimated' ? this.#linesForBytes(estimatedBytes) : 1;
+    this.#readPurgedLines += lines;
+    const label = PAUSED_DISCARD_LABELS[cause] ?? '丢弃';
+    const frame = {
+      type: 'dropped',
+      count: lines,
+      total: this.#droppedLinesTotal(),
+      cause,
+      estimated: true,
+      // `estimated` 只说「这不是实测值」；能不能给出数看 `quantity`：
+      // estimated → 有正数估算；unknown → 数量未知（estimatedBytes 为 null）。
+      quantity,
+      pausedMs: episode.pausedMs,
+      estimatedBytes: quantity === 'estimated' ? estimatedBytes : null,
+      bytesPerSecond,
+      averageLineBytes: this.#averageLineBytes(),
+    };
+    frame.message = quantity === 'estimated'
+      ? `暂停中${label}：驱动里约 ${estimatedBytes} 字节（约 ${lines} 行）未读出即被丢弃`
+        + `（估算基准 ${Math.round(bytesPerSecond)} B/s、实测平均行长 ${this.#averageLineBytes().toFixed(1)} B）`
+      : `暂停中${label}：驱动/流缓冲里可能还有未读出的字节，但数量未知`
+        + `（估算到达量 ${arrivedBytes} B ≤ 暂停期间已读 ${episode.bytesRead} B，操作系统的驱动队列长度不透出），`
+        + `按至少 ${lines} 行记账`;
+    this.#emit(frame);
+  }
+
+  /**
+   * 估算用的字节率：优先「暂停前实测吞吐」，没有历史才退回标称码率。
+   *
+   * 为什么不能只用码率：USB CDC 设备（ESP32 原生 USB 就是一例）的 baudRate 只是
+   * 名义值，实际吞吐可以差一个量级；用实测值才不会把「丢了 40 KB」说成「丢了 4 KB」。
+   */
+  #estimateBytesPerSecond() {
+    if (this.#bytesPerSecondAtPause > 0) return this.#bytesPerSecondAtPause;
+    return readBytesPerSecond(this.baudRate);
+  }
+
+  /** 本会话实测的平均行长（字节），用于把估算字节折成行数。 */
+  #averageLineBytes() {
+    return this.#totalLines > 0 ? Math.max(1, this.#totalBytes / this.#totalLines) : 80;
+  }
+
+  /** 估算字节对应的行数：至少 1 行，因为「有字节没读出」本身就是事实。 */
+  #linesForBytes(bytes) {
+    return Math.max(1, Math.ceil(Math.max(0, bytes) / this.#averageLineBytes()));
+  }
+
+  /** 丢行总账：环形缓冲挤出 + 读取暂停溢出 + 暂停中关闭 purge，都「重载也补不回」。 */
+  #droppedLinesTotal(bufferDroppedLines = this.#buffer.getStats().droppedLines) {
+    return bufferDroppedLines + this.#readOverflowLines + this.#readPurgedLines;
+  }
+
   #handleData(chunk) {
     this.#markSeen();
+    this.#receivedBytes += Buffer.isBuffer(chunk) ? chunk.length : (chunk?.length ?? 0);
     const lines = this.#assembler.push(chunk, Date.now());
     if (lines.length > 0) this.#appendLines(lines, { coalesce: true });
   }
@@ -952,6 +1169,9 @@ export class SerialSession {
       return;
     }
     if (this.#state === 'disconnected' || this.#state === 'error') return;
+    // 端口自己没了：暂停中寄存的尾巴跟着句柄一起消失，记账后再收尾。
+    this.#accountPausedDiscard('lost-while-paused');
+    this.#readBackpressure.detach();
     this.#flush();
     this.#stopStats();
     this.#setState('disconnected');
@@ -975,6 +1195,8 @@ export class SerialSession {
     this.#cancelReconnect();
     this.#cancelAbsenceTimer();
     this.#stopStats();
+    // 设备丢了：暂停中寄存的尾巴也跟着没了，记账后再交还端口。
+    this.#accountPausedDiscard('lost-while-paused');
     this.#flush();
 
     const transport = this.#transport;
@@ -1201,6 +1423,8 @@ export class SerialSession {
     this.#reconnectGeneration += 1;
     const generation = this.#reconnectGeneration;
     this.#cancelReconnect();
+    // 重连同样要先把端口交出去：暂停中寄存的尾巴跟着旧句柄消失，记账后再放。
+    this.#accountPausedDiscard('lost-while-paused');
     this.#flush();
 
     const transport = this.#transport;
@@ -1346,28 +1570,30 @@ export class SerialSession {
   }
 
   #appendLines(lines, { coalesce = false } = {}) {
-    let bytes = 0;
-    for (const line of lines) {
-      bytes += Buffer.byteLength(line.text, 'utf8');
-    }
+    const bytes = [];
+    for (const line of lines) bytes.push(Buffer.byteLength(line.text, 'utf8'));
+    let total = 0;
+    for (const value of bytes) total += value;
     this.#totalLines += lines.length;
-    this.#totalBytes += bytes;
+    this.#totalBytes += total;
 
     const dropped = this.#buffer.append(lines);
     if (coalesce) {
-      this.#queueDataFrame(lines, dropped);
+      this.#queueDataFrame(lines, bytes, dropped);
       return;
     }
     // Transmit and flash lines skip the batch, so anything received earlier
     // must reach viewers first; otherwise a TX line lands above the RX lines it
     // followed in the device stream.
     this.#flushDataFrame();
-    this.#emit({ type: 'data', lines });
+    for (const frame of splitDataFrame(lines, MAX_PENDING_DATA_LINES, bytes, MAX_PENDING_DATA_BYTES)) {
+      this.#emit(frame);
+    }
     if (dropped > 0) {
       this.#emit({
         type: 'dropped',
         count: dropped,
-        total: this.#buffer.getStats().droppedLines,
+        total: this.#droppedLinesTotal(),
       });
     }
   }
@@ -1378,10 +1604,11 @@ export class SerialSession {
    * batched. A large burst flushes at once instead of waiting, so latency and
    * frame size stay bounded in both directions.
    */
-  #queueDataFrame(lines, dropped) {
-    for (const line of lines) {
+  #queueDataFrame(lines, lineBytes, dropped) {
+    for (const [index, line] of lines.entries()) {
       this.#pendingData.push(line);
-      this.#pendingDataBytes += Buffer.byteLength(line.text, 'utf8');
+      this.#pendingDataLineBytes.push(lineBytes[index]);
+      this.#pendingDataBytes += lineBytes[index];
     }
     this.#pendingDataDropped += dropped;
 
@@ -1404,18 +1631,24 @@ export class SerialSession {
       this.#dataFlushTimer = null;
     }
     const lines = this.#pendingData;
+    const lineBytes = this.#pendingDataLineBytes;
     const dropped = this.#pendingDataDropped;
     if (lines.length === 0 && dropped === 0) return;
     this.#pendingData = [];
+    this.#pendingDataLineBytes = [];
     this.#pendingDataBytes = 0;
     this.#pendingDataDropped = 0;
 
-    if (lines.length > 0) this.#emit({ type: 'data', lines });
+    // 一个 chunk 一次读出几千行时，整段当一帧会打破「一帧最多 2000 行 /
+    // 256 KiB」——渲染侧是按帧做预算的，所以这里按硬上限切开发。
+    for (const frame of splitDataFrame(lines, MAX_PENDING_DATA_LINES, lineBytes, MAX_PENDING_DATA_BYTES)) {
+      this.#emit(frame);
+    }
     if (dropped > 0) {
       this.#emit({
         type: 'dropped',
         count: dropped,
-        total: this.#buffer.getStats().droppedLines,
+        total: this.#droppedLinesTotal(),
       });
     }
   }
@@ -1433,7 +1666,7 @@ export class SerialSession {
         baudRate: this.baudRate,
       },
       lines,
-      droppedLines: snapshot.droppedLines,
+      droppedLines: this.#droppedLinesTotal(snapshot.droppedLines),
     };
     return frame;
   }
@@ -1443,6 +1676,9 @@ export class SerialSession {
     this.#statsLastAt = Date.now();
     this.#statsLastBytes = this.#totalBytes;
     this.#statsLastLines = this.#totalLines;
+    this.#statsLastReceivedBytes = this.#receivedBytes;
+    this.#observedBytesPerSecond = 0;
+    this.#bytesPerSecondAtPause = 0;
     this.#statsTimer = setInterval(() => this.#emitStats(), this.#statsIntervalMs);
     this.#statsTimer.unref?.();
   }
@@ -1469,6 +1705,10 @@ export class SerialSession {
     this.#statsLastAt = now;
     this.#statsLastBytes = this.#totalBytes;
     this.#statsLastLines = this.#totalLines;
+    // 原始字节口径的实测吞吐：暂停/关闭时按它估算「期间到达了多少字节」。
+    const receivedBytes = this.#receivedBytes - this.#statsLastReceivedBytes;
+    this.#statsLastReceivedBytes = this.#receivedBytes;
+    if (elapsed > 0) this.#observedBytesPerSecond = Math.round(receivedBytes / elapsed);
 
     this.#emit({
       type: 'stats',
@@ -1476,7 +1716,7 @@ export class SerialSession {
       linesPerSecond,
       totalBytes: this.#totalBytes,
       totalLines: this.#totalLines,
-      droppedLines: this.#buffer.getStats().droppedLines,
+      droppedLines: this.#droppedLinesTotal(),
     });
   }
 
@@ -1489,6 +1729,8 @@ export class SerialSession {
     // ends the session, otherwise the pane looks empty right after a burst.
     this.#flushDataFrame();
     this.#state = state;
+    // 新端口刚连上：还有消费者按着就立刻把读取停住，别先灌一批再停。
+    if (state === 'connected') this.#readBackpressure.reapply();
     const frame = { type: 'state', state };
     if (message !== undefined) frame.message = message;
     if (code !== undefined) frame.code = code;
@@ -1513,6 +1755,43 @@ export class SerialSession {
       }
     }
   }
+}
+
+/**
+ * 把一批行按「一帧最多多少行 / 多少字节」切开。
+ *
+ * 合帧上限（MAX_PENDING_DATA_LINES / MAX_PENDING_DATA_BYTES）只保证「攒到上限
+ * 就立刻发」，并没有保证「一次 push 进来的几千行不会被整段发成一帧」。渲染侧
+ * 是按帧做预算的，所以这里补上硬上限：环形缓冲再大、一次读进几万行，任何一帧
+ * 也不会超过上限。
+ */
+function splitDataFrame(lines, maxLines, lineBytes, maxBytes = 0) {
+  if (!Array.isArray(lines) || lines.length === 0) return [];
+  const lineLimit = Number.isInteger(maxLines) && maxLines > 0 ? maxLines : lines.length;
+  const byteLimit = Number.isFinite(maxBytes) && maxBytes > 0 ? maxBytes : Number.POSITIVE_INFINITY;
+  // 缺参时按行文本现算，而不是当成 0——当成 0 会静默绕过字节上限，将来新增调用点
+  // 忘了传就再也守不住「一帧最多 256 KiB」。
+  const bytesOf = (index) => {
+    const given = lineBytes?.[index];
+    if (Number.isFinite(given)) return given;
+    const text = lines[index]?.text;
+    return typeof text === 'string' ? Buffer.byteLength(text, 'utf8') : 0;
+  };
+  const frames = [];
+  let start = 0;
+  while (start < lines.length) {
+    let end = Math.min(lines.length, start + lineLimit);
+    let bytes = 0;
+    for (let index = start; index < end; index += 1) bytes += bytesOf(index);
+    // 字节超了就从尾巴上退，但至少留一行：单行本身就可能比一个小上限还长。
+    while (end > start + 1 && bytes > byteLimit) {
+      end -= 1;
+      bytes -= bytesOf(end);
+    }
+    frames.push({ type: 'data', lines: lines.slice(start, end) });
+    start = end;
+  }
+  return frames;
 }
 
 function delayOf(ms) {

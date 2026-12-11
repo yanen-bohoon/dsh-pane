@@ -732,18 +732,23 @@ test('a burst of data frames repaints once per interval and still leaves a worki
   await closing;
 });
 
-test('oversized log lines render only a bounded prefix', async () => {
+test('an oversized log line is clipped for painting but stays whole in the DOM', async () => {
   const router = makeRouter({
     'serialLog/session/list': { ok: true, value: { sessions: sessionList(['s1']) } },
   });
   const booted = await prepare(boot({ router }));
-  emitData(booted, 's1', [{ text: 'x'.repeat(100000), hostTime: Date.now() }]);
+  const text = 'x'.repeat(100000);
+  emitData(booted, 's1', [{ text, hostTime: Date.now() }]);
 
   const { tree } = renderPanel(booted);
   const row = byClass(tree, 'dsl-log-row')[0];
   assert.ok(row);
   assert.equal(row.props.title, undefined, 'log rows do not add a hover tooltip');
-  assert.ok(textOf(row).length < 10000, `rendered ${textOf(row).length} chars`);
+  // The clip is CSS (one visual row), not a data cut: a drag selection or Ctrl+A
+  // copies the node text, so the DOM has to carry every character.
+  assert.equal(textOf(row).length, text.length, `rendered ${textOf(row).length} chars`);
+  assert.ok(hasClass(byClass(row, 'dsl-log-msg')[0], 'dsl-log-clip'), 'the cell is visually clipped');
+  assert.equal(booted.logModel.copyText('s1'), text, 'copying still yields the whole line');
 });
 
 test('each pane action bar owns its RX/rows/search/filter/pause/clear/save/AI actions', async () => {

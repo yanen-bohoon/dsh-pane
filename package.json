@@ -9,7 +9,8 @@
   },
   "type": "module",
   "scripts": {
-    "test": "node --test --test-isolation=none \"test/*.test.mjs\""
+    "test": "node --test --test-isolation=none \"test/*.test.mjs\"",
+    "bench:log-render": "node scripts/bench-log-render.mjs"
   },
   "exports": {
     ".": "./index.js",

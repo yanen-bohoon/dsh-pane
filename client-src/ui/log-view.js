@@ -11,8 +11,100 @@ import { splitSearchText } from '../lib/text.js';
 import { CONNECTION_ERROR_INFO, DEFAULT_CONNECTION_ERROR } from '../lib/error-copy.js';
 import { formatHostTime, hostTimeDate, normalizeSource, parseAnsiSegments } from '../lib/model-helpers.js';
 
-/** Longer lines are truncated for rendering; the buffer keeps the full text. */
-const MAX_RENDER_LINE_CHARS = 4096;
+/**
+ * A line longer than this is painted with the CSS clip (one row, ellipsis)
+ * instead of wrapping over several rows.
+ *
+ * The DOM still carries every character: a drag selection or Ctrl+A copies what
+ * the nodes hold, so this has to stay a visual clip. Cutting the string here
+ * truncated the clipboard too (review B1). 320 is about a row and a half on a
+ * 1fr log column (≈200 chars at 12px mono) — enough to tell two long lines
+ * apart; the field `T: AAAA…` lines were 1000+ characters.
+ */
+const CLIP_LINE_CHARS = 320;
+
+/**
+ * Rows painted per repaint.
+ *
+ * The model keeps MAX_LOG_LINES (2000) lines, and a repaint used to paint all of
+ * them: the field flood (900 lines/s of 1000-char lines) measured 70–85 ms
+ * average and 166–246 ms worst per repaint on the DSH renderer's shared thread,
+ * which is why the chat UI stalled too (reproducible numbers: the self-test
+ * record, §2.1). Painting the newest 200 holds a repaint at 1.4–1.6 ms; older
+ * rows are deferred, never dropped.
+ *
+ * 200 is ~7 pane-heights, so a reader can still scroll back through what is on
+ * screen; anything older is a click away.
+ */
+const MAX_RENDER_LINES = 200;
+
+/**
+ * The slice of `visibleLines` one repaint paints, and what it hides above and
+ * below.
+ *
+ * Follow mode paints the newest rows. Once the human scrolls away from the
+ * bottom the window is anchored to the row they were reading: new lines only
+ * grow `hiddenBelow`, so the text under their eyes never moves (review B2).
+ */
+function lineRenderWindow(session) {
+  const visible = Array.isArray(session.visibleLines) ? session.visibleLines : [];
+  if (session.renderAllLines === true || visible.length <= MAX_RENDER_LINES) {
+    return { lines: visible, hiddenAbove: 0, hiddenBelow: 0 };
+  }
+  let start = visible.length - MAX_RENDER_LINES;
+  if (session.logFollow === false && Number.isInteger(session.logAnchorId)) {
+    const anchor = visible.findIndex(line => line.id === session.logAnchorId);
+    if (anchor >= 0) start = Math.min(anchor, visible.length - MAX_RENDER_LINES);
+  }
+  return {
+    lines: visible.slice(start, start + MAX_RENDER_LINES),
+    hiddenAbove: start,
+    hiddenBelow: visible.length - start - MAX_RENDER_LINES,
+  };
+}
+
+/**
+ * The fold rows. They are the only way to reach the rows this repaint defers,
+ * so the one above sticks to the top of the viewport: with the paint following
+ * the tail it would otherwise sit several screens above the reader (review S5).
+ */
+function renderFoldedAbove(t, logModel, session, hiddenAbove) {
+  return h('button', {
+    type: 'button',
+    className: 'dsl-log-row dsl-log-folded dsl-log-folded-top',
+    'data-dsl-folded-lines': hiddenAbove,
+    'data-dsl-action': 'expand-lines',
+    onClick: () => logModel.setRenderAllLines(true, session.id),
+  }, t('logFoldedEarlier', { hidden: hiddenAbove }));
+}
+
+function renderExpandedRow(t, logModel, session) {
+  const shown = Array.isArray(session.visibleLines) ? session.visibleLines.length : 0;
+  return h('button', {
+    type: 'button',
+    className: 'dsl-log-row dsl-log-folded dsl-log-folded-top',
+    'data-dsl-action': 'fold-lines',
+    onClick: () => logModel.setRenderAllLines(false, session.id),
+  }, t('logFoldedAll', { shown }));
+}
+
+function renderFoldedBelow(t, logModel, session, hiddenBelow, logRefs) {
+  return h('button', {
+    type: 'button',
+    className: 'dsl-log-row dsl-log-folded',
+    'data-dsl-follow-lines': hiddenBelow,
+    'data-dsl-action': 'follow-tail',
+    onClick: () => {
+      logModel.setLogFollow(true, session.id);
+      // The paint is about to move to the tail, so the scrollbar has to follow
+      // it; the panel's auto-scroll effect obeys this flag on the next paint.
+      const element = logRefs instanceof Map ? logRefs.get(session.id) : null;
+      if (element !== null && element !== undefined && element.dataset !== undefined) {
+        element.dataset.dslFollow = 'true';
+      }
+    },
+  }, t('logFoldedBelow', { hidden: hiddenBelow }));
+}
 
 function leafText(node) {
   if (node === null || node === undefined || node === false || node === true) return '';
@@ -227,7 +319,7 @@ function renderPresenceEventLine(t, session, line, index, display = {}) {
     'data-dsl-source': 'device',
     'data-dsl-event': info.event,
     title: line.text,
-    style: { gridTemplateColumns: display.columns },
+    style: display.rowStyle,
     onClick: () => {},
   }, ...cells);
 }
@@ -331,6 +423,11 @@ function renderHighlightedText(text, search, keyPrefix = 'h') {
 export function renderAnsiText(text, search, keyPrefix = 'ansi') {
   const segments = parseAnsiSegments(text);
   if (segments.length === 0) return [text];
+  // The common case (plain output, one uncoloured run) needs no wrapper
+  // element: one span of props per row is what a 200-row repaint cannot afford.
+  if (segments.length === 1 && segments[0].color === null) {
+    return renderHighlightedText(segments[0].text, search, `${keyPrefix}-0`);
+  }
   return segments.map((segment, index) => {
     const content = renderHighlightedText(segment.text, search, `${keyPrefix}-${index}`);
     if (segment.color === null) return h('span', { key: `${keyPrefix}-${index}` }, content);
@@ -350,11 +447,16 @@ export function formatHexBytes(text) {
   return bytes.length > limit ? `${out} …` : out;
 }
 
-function renderLogLine(t, logModel, session, line, index) {
+/**
+ * The column layout is a session-level fact, not a row-level one. It used to be
+ * rebuilt per row (with a `getSettings()` call and a fresh style object each
+ * time), which is 200 redundant rebuilds per repaint of a 200-row viewport.
+ */
+function logDisplayState(logModel) {
   const display = typeof logModel.getSettings === 'function' ? logModel.getSettings() : {};
   const showTime = display.showTimestamps === true;
-  // Direction is carried by colour (RX green, TX by source), so the
-  // RX/TX text column is gone.
+  // Direction is carried by colour (RX green, TX by source), so the RX/TX text
+  // column is gone.
   const showDirection = false;
   const showLevel = display.showLevel === true;
   const columns = [
@@ -363,12 +465,20 @@ function renderLogLine(t, logModel, session, line, index) {
     showLevel ? '42px' : null,
     'minmax(0, 1fr)',
   ].filter(Boolean).join(' ');
+  return { showTime, showDirection, showLevel, rowStyle: { gridTemplateColumns: columns } };
+}
+
+function renderLogLine(t, logModel, session, line, index, display) {
   if (isPresenceEventLine(line)) {
-    return renderPresenceEventLine(t, session, line, index, { showTime, showDirection, showLevel, columns });
+    return renderPresenceEventLine(t, session, line, index, display);
   }
+  const { showTime, showDirection, showLevel } = display;
   const rawText = typeof line.text === 'string' ? line.text : String(line.text ?? '');
-  const overlong = line.truncated === true || rawText.length > MAX_RENDER_LINE_CHARS;
-  const displayText = overlong ? rawText.slice(0, MAX_RENDER_LINE_CHARS) : rawText;
+  // Every character stays in the DOM; long lines are clipped by CSS only, so a
+  // drag selection or Ctrl+A still copies the whole line (review B1). Hex view
+  // is for reading raw bytes, so it keeps wrapping instead of clipping (S2).
+  const clip = (line.truncated === true || rawText.length > CLIP_LINE_CHARS) && session.hexView !== true;
+  const displayText = rawText;
   const parsed = session.rawMode ? null : parseEspLogLine(displayText);
   const isTx = line.direction === 'tx' || line.kind === 'tx';
   const source = normalizeSource(line.source) || (isTx ? 'human' : null);
@@ -377,11 +487,11 @@ function renderLogLine(t, logModel, session, line, index) {
     ? parsed.level
     : (source === 'agent' || source === 'flash' ? 'V' : (source === 'human' ? 'W' : ''));
   const selected = session.selectedLineIds.includes(line.id);
-  const classes = ['dsl-log-row'];
-  if (selected) classes.push('dsl-selected');
-  if (source === 'agent') classes.push('dsl-source-agent');
-  if (source === 'flash') classes.push('dsl-source-flash');
-  if (source === 'human') classes.push('dsl-source-human', 'dsl-log-line-human');
+  let classes = 'dsl-log-row';
+  if (selected) classes += ' dsl-selected';
+  if (source === 'agent') classes += ' dsl-source-agent';
+  if (source === 'flash') classes += ' dsl-source-flash';
+  if (source === 'human') classes += ' dsl-source-human dsl-log-line-human';
   const pieces = [];
   if (source === 'flash') pieces.push(h('span', { className: 'dsl-tag dsl-tag-flash', key: 'source' }, t('flashSource')));
   if (session.hexView === true) {
@@ -394,20 +504,19 @@ function renderLogLine(t, logModel, session, line, index) {
   } else {
     pieces.push(...renderAnsiText(displayText, session.search, session.rawMode ? 'raw' : 'text'));
   }
-  if (overlong) pieces.push(h('span', { className: 'dsl-muted', key: 'truncated' }, ' …'));
   const lineKey = Number.isInteger(line.id) ? line.id : index;
   const cells = [];
   if (showTime) cells.push(h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))));
   if (showDirection) cells.push(h('span', { className: `dsl-log-dir dsl-${direction}` }, direction.toUpperCase()));
   if (showLevel) cells.push(h('span', { className: `dsl-log-level${level ? ` dsl-lv-${level.toLowerCase()}` : ''}` }, level || '\u00b7'));
-  cells.push(h('span', { className: 'dsl-log-msg' }, pieces));
+  cells.push(h('span', { className: clip ? 'dsl-log-msg dsl-log-clip' : 'dsl-log-msg' }, pieces));
   return h('div', {
-    className: classes.join(' '),
+    className: classes,
     key: lineKey,
     'data-dsl-line': lineKey,
     'data-dsl-direction': direction,
     'data-dsl-source': source ?? 'device',
-    style: { gridTemplateColumns: columns },
+    style: display.rowStyle,
     onClick: () => {
       const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function'
         ? window.getSelection()
@@ -420,6 +529,8 @@ function renderLogLine(t, logModel, session, line, index) {
 
 export function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs }) {
   const lineCount = session.visibleLines.length;
+  const painted = lineRenderWindow(session);
+  const display = logDisplayState(logModel);
   const handleMouseUp = () => {
     const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function'
       ? window.getSelection()
@@ -461,12 +572,23 @@ export function renderLogViewport({ t, logModel, session, emptyNode, children, l
       const element = event !== null && typeof event === 'object' ? event.currentTarget : null;
       if (element === null || typeof element !== 'object') return;
       const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
-      element.dataset.dslFollow = distance <= 24 ? 'true' : 'false';
+      const following = distance <= 24;
+      element.dataset.dslFollow = following ? 'true' : 'false';
+      // Leaving the bottom freezes the painted window on the row being read;
+      // new lines then only grow the "below" count until the reader returns.
+      logModel.setLogFollow(following, session.id, following ? null : painted.lines[0]?.id ?? null);
     },
   },
     lineCount === 0
       ? emptyNode
-      : session.visibleLines.map((line, index) => renderLogLine(t, logModel, session, line, index)),
+      : [
+        session.renderAllLines === true && lineCount > MAX_RENDER_LINES
+          ? renderExpandedRow(t, logModel, session)
+          : null,
+        painted.hiddenAbove > 0 ? renderFoldedAbove(t, logModel, session, painted.hiddenAbove) : null,
+        ...painted.lines.map((line, index) => renderLogLine(t, logModel, session, line, index, display)),
+        painted.hiddenBelow > 0 ? renderFoldedBelow(t, logModel, session, painted.hiddenBelow, logRefs) : null,
+      ],
     children,
   );
 }

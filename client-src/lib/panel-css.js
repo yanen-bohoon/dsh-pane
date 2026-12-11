@@ -960,6 +960,37 @@ export const PANEL_CSS = `.dsl-panel {
   cursor: default;
 }
 .dsl-log-row:hover { background: var(--dsl-hover); }
+.dsl-log-row.dsl-log-folded {
+  display: block;
+  width: 100%;
+  padding: 4px 10px;
+  border: 0;
+  border-bottom: var(--dsl-hairline) solid var(--dsl-line);
+  background: var(--dsl-surface-muted);
+  color: var(--dsl-muted);
+  font: 12px/1.5 var(--dsl-font-mono);
+  text-align: left;
+  cursor: pointer;
+  /* A hint, not log content: a Ctrl+A over the pane must not copy it. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+.dsl-log-row.dsl-log-folded:hover { background: var(--dsl-hover); color: var(--dsl-primary); }
+.dsl-log-row.dsl-log-folded:focus-visible {
+  outline: 2px solid var(--dsl-primary);
+  outline-offset: -2px;
+}
+/* The fold entry floats at the top of the scrollport: in follow mode the painted
+   window is ~7 screens tall, so a row at the very top would never be seen. */
+.dsl-log-row.dsl-log-folded-top { position: sticky; top: 0; z-index: 2; }
+/* Long lines stay whole in the DOM (selection and Ctrl+A copy them) and are
+   clipped to one row here; text-overflow draws the ellipsis. */
+.dsl-log-msg.dsl-log-clip {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .dsl-log-row.dsl-selected {
   background: color-mix(in srgb, var(--dsl-primary) 8%, var(--dsl-surface));
 }

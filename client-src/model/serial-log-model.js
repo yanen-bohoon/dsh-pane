@@ -857,6 +857,14 @@ export class SerialLogModel {
       paused: false,
       autoScroll: true,
       hexView: false,
+      // Painting every buffered line on every repaint is what starves the DSH
+      // renderer; the log view paints a window unless the human asks for the
+      // whole buffer. See MAX_RENDER_LINES in ui/log-view.js.
+      renderAllLines: false,
+      // True while the paint follows the newest line; false once the human
+      // scrolls up, when `logAnchorId` holds the row they were reading.
+      logFollow: true,
+      logAnchorId: null,
       droppedLines: 0,
       bytesPerSecond: 0,
       linesPerSecond: 0,
@@ -3267,6 +3275,12 @@ toggleSession = (cardId) => {
     record.pendingLineCount = 0;
     record.selected.clear();
     record.copyStatus = '';
+    // A cleared pane starts fresh: leaving these behind would paint every new
+    // line unbounded (expanded) or keep a window anchored to a line that no
+    // longer exists, with no hint in the UI that either happened.
+    record.renderAllLines = false;
+    record.logFollow = true;
+    record.logAnchorId = null;
     this.#publish();
   };
 
@@ -3328,6 +3342,40 @@ toggleSession = (cardId) => {
     const record = this.#target(sessionId);
     if (record === null) return '';
     return visibleLines(record).map(line => plainText(line.text)).join('\n');
+  };
+
+  /**
+   * Paint the whole buffer instead of the painted window. Only the rendering
+   * layer reads this; every line stays in the model either way, which is why
+   * copy, save and search never need it.
+   */
+  setRenderAllLines = (value, sessionId) => {
+    if (this.#disposed) return;
+    const record = this.#target(sessionId);
+    if (record === null) return;
+    const renderAllLines = value === true;
+    if (renderAllLines === record.renderAllLines) return;
+    record.renderAllLines = renderAllLines;
+    this.#publish();
+  };
+
+  /**
+   * Whether the painted window follows the newest line.
+   *
+   * The log view reports the reader's scroll position here. Leaving the bottom
+   * pins the window to `anchorId` (the first row it was painting), so arriving
+   * lines cannot drag the text they are reading upward (review B2).
+   */
+  setLogFollow = (follow, sessionId, anchorId = null) => {
+    if (this.#disposed) return;
+    const record = this.#target(sessionId);
+    if (record === null) return;
+    const next = follow === true;
+    const anchor = next ? null : (Number.isInteger(anchorId) ? anchorId : record.logAnchorId);
+    if (next === record.logFollow && anchor === record.logAnchorId) return;
+    record.logFollow = next;
+    record.logAnchorId = anchor;
+    this.#publish();
   };
 
   setRawMode = (value, sessionId) => {

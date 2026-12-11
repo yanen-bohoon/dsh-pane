@@ -97,6 +97,14 @@ export function formatHostTime(value, fallback) {
 
 export function parseAnsiSegments(text) {
       const source = typeof text === 'string' ? text : String(text ?? '');
+      // Rendering a flooded log parses one line per painted row, and almost
+      // every line is plain: no ESC, no backspace, no other control. The
+      // char-by-char loop below costs ~4 µs per 320-char row (measured), so the
+      // plain case skips it instead of rebuilding the same one-segment result.
+      // \t and \n are literal in the slow path too, so only the rest may skip.
+      if (!/[\x00-\x08\x0b-\x1f]/.test(source)) {
+        return source === '' ? [] : [{ text: source, color: null }];
+      }
       const segments = [];
       let color = null;
       let plain = '';

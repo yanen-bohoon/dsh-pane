@@ -68,6 +68,17 @@ export const DATA_NOTIFY_INTERVAL_MS = 100;
  */
 export const STREAM_SILENT_TIMEOUT_MS = 3000;
 
+/**
+ * 点了「断开」后最多等宿主多久，超过就自动解冻恢复刷新。
+ *
+ * 依据：宿主侧串口 transport 的关闭上限是 `closeTimeoutMs = 1800 ms`
+ * （`host/serial-transport.js`，SSH 侧 1000 ms），它一定会在超时后回
+ * `session/close-timeout`。所以客户端的下限是「1800 + 一次 RPC 往返 + 主线程
+ * 抖动」；5 s 留出约 3.2 s 余量，足够覆盖主线程被长重绘/GC 占满的一次卡顿，
+ * 又短到用户不会以为界面死了（3 s 的「数据流已中断」提示此时已被冻结豁免）。
+ */
+export const FREEZE_TIMEOUT_MS = 5000;
+
 export const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
 export const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
 

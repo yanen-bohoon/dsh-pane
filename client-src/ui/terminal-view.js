@@ -417,6 +417,9 @@ export function renderTerminalPane({
     className: 'dsl-btn dsl-small',
     'data-dsl-action': 'reload-stream',
     'data-dsl-session-id': session.id,
+    // 冻结期间重载会把新快照整段换进面板，等于解冻刷新；按钮直接禁用，
+    // 而不是看起来能点、点下去什么也没发生。
+    disabled: session.streamFrozen === true,
     onClick: () => logModel.reloadStream(session.id),
   }, t('streamGapAction'));
   const streamSilentSeconds = Math.floor((session.streamSilentMs ?? 0) / 1000);
@@ -477,6 +480,81 @@ export function renderTerminalPane({
         h('b', null, t('streamLostTitle', { count: streamLostLines })),
         h('span', { className: 'dsl-presence-sub' }, t('streamLostBody')),
       ),
+    )
+    : null;
+  // 冻结与「恢复结果」是附加提示，不是替换：宿主不回话时冻结可能无限期，此时
+  // 歧义/离线/重连这些需要用户处置的状态必须仍然可见（评审 F1）。
+  const frozenSkippedFrames = Math.max(0, Math.round(Number(session.frozenSkippedFrames) || 0));
+  const frozenNode = session.streamFrozen === true
+    ? h('div', {
+      className: 'dsl-presence dsl-presence-frozen',
+      role: 'status',
+      'aria-live': 'polite',
+      'data-dsl-stream-frozen': session.id,
+      'data-dsl-session-id': session.id,
+    },
+      h('span', { className: 'dsl-dot dsl-dot-amber' }),
+      h('div', { className: 'dsl-presence-main' },
+        h('b', null, t('disconnectingFrozen')),
+        h('span', { className: 'dsl-presence-sub' }, t('disconnectFrozenBody')),
+        // 帧数是「到达但没显示」的事实，不是「丢了」：数字限定在这个口径内。
+        frozenSkippedFrames > 0
+          ? h('span', {
+            className: 'dsl-presence-sub dsl-presence-skipped',
+            'data-dsl-frozen-skipped': frozenSkippedFrames,
+          }, t('disconnectFrozenSkipped', { count: frozenSkippedFrames }))
+          : null,
+      ),
+    )
+    : null;
+  // 关闭失败后如实说恢复结果：重开流失败时不许继续写「已恢复刷新」（评审 F2）；
+  // 宿主根本没回话时（客户端兜底超时）是第三种结局，同样不许含糊。
+  const closeFailureNode = session.closeFailure !== null && session.closeFailure !== undefined
+    ? (() => {
+      const recovery = session.closeFailure.recovery;
+      const title = recovery === 'recovery-failed'
+        ? 'disconnectResumeFailedTitle'
+        : (recovery === 'timeout' ? 'disconnectTimeoutTitle' : 'disconnectFailedTitle');
+      const body = recovery === 'recovery-failed'
+        ? 'disconnectResumeFailedBody'
+        : (recovery === 'timeout' ? 'disconnectTimeoutBody' : 'disconnectFailedBody');
+      const state = recovery === 'recovery-failed'
+        ? 'recovery-failed'
+        : (recovery === 'timeout' ? 'timeout' : 'resumed');
+      const code = typeof session.closeFailure.code === 'string' ? session.closeFailure.code : '';
+      const message = typeof session.closeFailure.message === 'string' ? session.closeFailure.message : '';
+      return h('div', {
+        className: 'dsl-presence dsl-presence-close-failed',
+        role: 'alert',
+        'data-dsl-close-failed': state,
+        'data-dsl-session-id': session.id,
+      },
+        h('span', { className: 'dsl-dot dsl-dot-amber' }),
+        h('div', { className: 'dsl-presence-main' },
+          h('b', null, t(title)),
+          h('span', { className: 'dsl-presence-sub' }, t(body)),
+          code === '' && message === ''
+            ? null
+            : h('code', null, `${code}${message === '' ? '' : ` · ${message}`}`),
+        ),
+      );
+    })()
+    : null;
+  // 冻结窗口对账决断不了时只说「可能有」，绝不编一个「已丢弃 N 行」出来。
+  const frozenUnshownNode = session.frozenReconcile === 'unknown'
+    ? h('div', {
+      className: 'dsl-presence dsl-presence-frozen-unshown',
+      role: 'status',
+      'aria-live': 'polite',
+      'data-dsl-frozen-unshown': session.id,
+      'data-dsl-session-id': session.id,
+    },
+      h('span', { className: 'dsl-dot dsl-dot-gray' }),
+      h('div', { className: 'dsl-presence-main' },
+        h('b', null, t('frozenWindowUnknownTitle')),
+        h('span', { className: 'dsl-presence-sub' }, t('frozenWindowUnknownBody')),
+      ),
+      streamRecoveryButton(),
     )
     : null;
   const presenceNode = (() => {
@@ -679,6 +757,9 @@ export function renderTerminalPane({
     onPointerDown,
   },
     presenceNode,
+    closeFailureNode,
+    frozenNode,
+    frozenUnshownNode,
     errorNode,
     streamSilentNode,
     streamGapNode,

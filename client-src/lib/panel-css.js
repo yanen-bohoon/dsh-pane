@@ -1209,6 +1209,22 @@ export const PANEL_CSS = `.dsl-panel {
   background: color-mix(in srgb, var(--dsl-warn) 6%, var(--dsl-surface));
 }
 .dsl-presence-stream-lost b { color: var(--dsl-muted); font-variant-numeric: tabular-nums; }
+.dsl-presence-frozen {
+  border-bottom-color: color-mix(in srgb, var(--dsl-line) 90%, var(--dsl-muted));
+  background: color-mix(in srgb, var(--dsl-muted) 8%, var(--dsl-surface));
+}
+.dsl-presence-frozen b { color: var(--dsl-muted); }
+.dsl-presence-close-failed {
+  border-bottom-color: color-mix(in srgb, var(--dsl-danger) 35%, var(--dsl-line));
+  background: var(--dsl-danger-soft);
+}
+.dsl-presence-close-failed b { color: var(--dsl-danger); }
+.dsl-presence-skipped { font-variant-numeric: tabular-nums; }
+.dsl-presence-frozen-unshown {
+  border-bottom-color: color-mix(in srgb, var(--dsl-line) 80%, var(--dsl-muted));
+  background: color-mix(in srgb, var(--dsl-muted) 5%, var(--dsl-surface));
+}
+.dsl-presence-frozen-unshown b { color: var(--dsl-muted); }
 .dsl-term-composer.dsl-offline .dsl-tc-input,
 .dsl-term-input-line.dsl-offline .dsl-term-entry { opacity: .7; }
 .dsl-term-composer.dsl-offline .dsl-tc-input:disabled { cursor: not-allowed; }

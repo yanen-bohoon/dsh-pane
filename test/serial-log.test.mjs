@@ -388,10 +388,13 @@ test('close failures keep logs and the session while retry closes and reopens th
   assert.equal(result.ok, false);
   let snapshot = logModel.getSnapshot();
   assert.equal(snapshot.sessions.length, 1);
-  assert.equal(snapshot.sessions[0].state, 'error');
+  // 关闭失败 = 会话还在：状态回到 connected（按钮「断开」即重试关闭），
+  // 失败原因与诊断文案落在 closeFailure 提示上，而不是「连接错误」横幅。
+  assert.equal(snapshot.sessions[0].state, 'connected');
+  assert.equal(snapshot.sessions[0].closeFailure.code, 'session/close-failed');
   assert.equal(snapshot.sessions[0].lines.length, 1);
   assert.match(flattenText(panel(booted)), /port held by another process/);
-  assert.equal(byClass(panel(booted), 'dsl-pane-error').length, 1);
+  assert.equal(byClass(panel(booted), 'dsl-presence-close-failed').length, 1);
 
   const retried = await logModel.retrySession('s1');
   assert.equal(retried.ok, true);

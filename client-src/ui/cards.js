@@ -63,7 +63,7 @@ function renderSshSessionCard(t, logModel, card, canDrag = true) {
   const connectLabel = connecting
     ? t('sshConnecting')
     : (disconnecting
-      ? t('disconnecting')
+      ? t(card.streamFrozen === true ? 'disconnectingFrozen' : 'disconnecting')
       : (online ? t('disconnect') : t('sshConnect')));
   const connectAction = online ? 'ssh-disconnect' : 'ssh-connect';
   const fallbackLabel = card.label || (card.user !== '' || card.host !== ''
@@ -590,7 +590,7 @@ export function renderSessionCard(t, snapshot, portSnapshot, logModel, card, can
   let connectClass = 'dsl-btn';
   if (sessionCard) {
     if (connecting) connectLabel = t('connecting');
-    else if (disconnecting) connectLabel = t('disconnecting');
+    else if (disconnecting) connectLabel = t(card.streamFrozen === true ? 'disconnectingFrozen' : 'disconnecting');
     else if (card.state === 'disconnected' || card.state === 'error') connectLabel = t('connect');
     else connectLabel = t('disconnect');
     if (card.state === 'disconnected' || card.state === 'error') {

@@ -84,6 +84,15 @@ export function buildSessionView(record, { portFor, offlineDurationMs }) {
     state: record.state,
     status: record.state,
     statusMessage: record.statusMessage,
+    // 点了「断开」即冻结：界面据此把「不再滚动」本身显示成信号；被跳过多少帧
+    // 是事实（不是丢了多少行），用于提示里那句「已跳过 N 帧」。
+    streamFrozen: record.streamFrozen === true,
+    frozenSkippedFrames: record.frozenFrames ?? 0,
+    // 恢复后拿快照对账的结论：只有 'unknown' 会让界面说「可能有未显示的数据」，
+    // 而且那句话不带数字；丢行数字只来自 Host 自己的账（droppedLines）。
+    frozenReconcile: record.frozenReconcile ?? null,
+    // 关闭失败但会话还活着：为真时界面显示恢复结果（已恢复刷新 / 刷新未恢复）。
+    closeFailure: record.closeFailure ?? null,
     error: record.error,
     external: record.external,
     socketOpen: record.socket !== null,

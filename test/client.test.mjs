@@ -1646,8 +1646,10 @@ test('closing an SSH tab closes the SSH session and a failed close keeps the tab
   assert.equal(closeCalls[0].payload.sessionId, 'ssh-1');
   assert.deepEqual([...snapshot.sessions].map(session => session.id), ['s1', 's2', 'ssh-1']);
   assert.deepEqual([...snapshot.tabs], ['s1', 's2', 'ssh-1']);
-  assert.equal(sessionById(snapshot, 'ssh-1').state, 'error');
-  assert.equal(sessionById(snapshot, 'ssh-1').error.code, 'session/close-failed');
+  // 关闭失败 = 会话仍活着：状态回到 connected，主按钮是「断开」（重试关闭），
+  // 失败原因留在 closeFailure 上；再点一次 tab 的关闭按钮会真的把它关掉。
+  assert.equal(sessionById(snapshot, 'ssh-1').state, 'connected');
+  assert.equal(sessionById(snapshot, 'ssh-1').closeFailure.code, 'session/close-failed');
 
   closeButton(renderPanel(booted).tree).props.onClick({ stopPropagation() {} });
   await new Promise(resolve => setTimeout(resolve, 10));
@@ -1753,16 +1755,18 @@ test('a failed tab close keeps the tab and session and surfaces localized close 
   assert.deepEqual([...snapshot.sessions].map(item => item.id), ['s1', 's2']);
   assert.deepEqual([...snapshot.tabs], ['s1', 's2']);
   assert.equal(snapshot.activeSessionId, 's1');
-  assert.equal(snapshot.sessions[0].state, 'error');
-  assert.equal(snapshot.sessions[0].error.code, 'session/close-failed');
+  // 关闭失败不把会话打成「连接错误」：它还连着，主按钮是「断开」（重试关闭）。
+  assert.equal(snapshot.sessions[0].state, 'connected');
+  assert.equal(snapshot.sessions[0].error, null);
+  assert.equal(snapshot.sessions[0].closeFailure.code, 'session/close-failed');
   assert.ok(findAll(tree, node => node.type === 'button'
     && node.props?.['data-dsl-action'] === 'close-tab'
     && node.props?.['data-dsl-session-id'] === 's1').length >= 1, 'the failed tab stays put');
 
   tree = renderPanel(booted).tree;
-  const paneError = singleton(byClass(tree, 'dsl-pane-error'), () => true, 'close error banner');
-  const errorText = flattenText(paneError);
-  assert.match(errorText, /无法关闭会话/);
+  const closeNotice = singleton(byClass(tree, 'dsl-presence-close-failed'), () => true, 'close failure notice');
+  const errorText = flattenText(closeNotice);
+  assert.match(errorText, /断开失败/);
   assert.match(errorText, /port is still busy/);
   assert.equal(byClass(tree, 'dsl-term-tab').length, 2);
 

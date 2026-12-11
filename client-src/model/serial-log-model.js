@@ -8,7 +8,7 @@ import { EMPTY_SERIAL_SNAPSHOT } from '../lib/snapshots.js';
 import { EMPTY_GUARD } from '../lib/snapshots.js';
 import {
   COPY_TTL_MS, DATA_NOTIFY_INTERVAL_MS, DEFAULT_PRESENCE_POLICY, DEFAULT_RECONNECT_DELAYS_MS, DRAFT_CARD_PREFIX,
-  LAYOUTS, LINE_ENDINGS,
+  FREEZE_TIMEOUT_MS, LAYOUTS, LINE_ENDINGS,
   NEW_SESSION_CARD_ID, RESTORED_BANNER_TTL_MS, SEND_MODES, SSH_AUTH_MODES, SSH_DEFAULT_PORT, SSH_DRAFT_CARD_ID,
   SSH_DRAFT_STORAGE_KEY, SSH_LOGIN_DRAFT, SSH_PORT_MAX, SSH_PORT_MIN, SSH_TERMINAL_DEFAULT_COLS,
   SSH_TERMINAL_DEFAULT_ROWS, SSH_TERMINAL_STREAM_PATH, STREAM_SILENT_TIMEOUT_MS,
@@ -84,6 +84,13 @@ function normalizeGuardSnapshot(value) {
     rules: Object.freeze(rules),
   });
 }
+
+/**
+ * 冻结期间仍然丢弃的帧类型：它们要么追加日志行、要么改速率/计数，都会引起
+ * 重绘。`state` / `error` / `snapshot` 不在其中——断开结果必须收得到，失败回退
+ * 也要靠新快照重新定基。
+ */
+const FROZEN_FRAME_TYPES = new Set(['data', 'event', 'stats', 'dropped']);
 
 export class SerialLogModel {
   #portModel;
@@ -481,20 +488,30 @@ export class SerialLogModel {
    *
    * 缺口不在这里清：只有新快照到达（`#trackStreamAccounting` 的快照分支）才算
    * 重新定基。开流失败时提示必须原地保留，否则一次失败的重载会把唯一证据抹掉。
+   *
+   * 冻结期间不许手动重载：重载会把新快照整段换进面板，等于解冻刷新，与
+   * 「正在断开…（已停止刷新）」自相矛盾。失败回退走的是先解冻再重载的路径。
    */
   reloadStream = (sessionId) => {
     if (this.#disposed) return false;
     const record = this.#sessions.get(typeof sessionId === 'string' ? sessionId : '') ?? null;
     if (record === null) return false;
-    // 只清基线，强制下一次帧按新连接重新定基；累计缺口等快照说话。
+    if (record.streamFrozen === true) return false;
+    // 先开新流、拿到 socket 才关旧流：开不起来时旧流还在出数据，不会出现
+    // 「旧流被掐死、新流没起来、界面却写着已恢复刷新」的面板。
+    const attached = this.#attachSocket(record, record.socket);
+    if (attached === null) {
+      // 旧连接还在：它的计数基线必须原样留着，否则下一帧会被当成新连接，
+      // 冻结窗口里被跳过的行就没人报了。
+      this.#publish();
+      return false;
+    }
+    // 新连接从新基线开始；累计缺口等它的快照说话（快照分支重新定基）。
     record.streamSeq = null;
     record.streamLines = null;
     record.streamDroppedFrames = null;
-    this.#closeSocket(record);
-    this.#openSocket(record);
     this.#publish();
-    // 开流失败时 `#openSocket` 会留下 socket = null 并把状态置为 error。
-    return record.socket !== null;
+    return true;
   };
 
   #startSessionPolling() {
@@ -522,6 +539,8 @@ export class SerialLogModel {
       if (this.#disposed || this.#listeners.size === 0) return;
       let dirty = false;
       for (const record of this.#sessions.values()) {
+        // 冻结期间不再刷新：静默计时的任何变化都只会换来一次没有意义的 repaint。
+        if (record.streamFrozen === true) continue;
         if (isPresenceState(record.state) || record.state === 'reconnecting') dirty = true;
         // B1：连接期间 Host 每秒一帧 stats 心跳，所以「多久没收到帧」是干净判据。
         // 秒数每秒递增，静默期间每秒刷新一次这条提示，不是每帧。
@@ -915,6 +934,28 @@ export class SerialLogModel {
       // 还有不带行的 state 帧”，那意味着状态/错误原因可能不同步。
       streamDroppedFrames: null,
       streamStateStale: false,
+      // 点「断开」那一刻就冻结（见 closeSession）：冻结期间 data/event/stats/
+      // dropped 只计数、不落盘也不重绘；state/error/snapshot 照收。
+      streamFrozen: false,
+      // 冻结窗口里被拒收的帧数与行数：帧数是界面上的事实（「已跳过 N 帧」），
+      // 行数只用于恢复时和快照对账，不上界面、也不折成缺口。
+      frozenFrames: 0,
+      frozenLines: 0,
+      // 点下去那一刻面板已有的行数与 Host 已报的环形缓冲丢失数：恢复后拿快照
+      // 对账用，用来判断「快照是否补回了冻结窗口」而不是凭空报一个缺口。
+      frozenLinesAtFreeze: 0,
+      frozenDroppedBefore: 0,
+      // 冻结窗口的对账结论：pending（等快照）/ recovered（快照补齐）/ missing
+      // （Host 自己报了永久丢失，数字以它为准）/ unknown（决断不了，只给无数字提示）。
+      frozenReconcile: null,
+      // 关闭失败后保留失败原因：会话其实还活着，界面据此显示恢复结果。
+      closeFailure: null,
+      // 冻结超时的兜底定时器：宿主卡死/链路断了就永远不回话，界面不能陪它一起
+      // 冻着。每次点「断开」重置同一个定时器，不叠加。
+      freezeTimer: null,
+      // 关闭结局：只有关闭 RPC 的结果才写（'closed' / 'failed'）。冻结兜底超时
+      // 用它分辨「真收尾了」与「只是日志流自己掉了」。
+      closeOutcome: null,
       // 最后一次收到任何帧的时间：没有帧就没有证据，B1 的静默判据靠它。
       streamLastFrameAt: null,
       streamSilentMs: 0,
@@ -1012,6 +1053,14 @@ export class SerialLogModel {
 
   #openSocket(record) {
     if (this.#disposed || record === null || record.socket !== null) return;
+    this.#attachSocket(record, null);
+  }
+
+  /**
+   * 装一条新流；`previous` 是它要顶替的旧流。新流建好之前不动旧的：开流失败时
+   * 旧流仍在出数据，面板不会出现「一条流都没有」的静默状态。
+   */
+  #attachSocket(record, previous) {
     let socket;
     try {
       socket = this.#openWebSocket('/serialLog/stream?sessionId=' + encodeURIComponent(record.id)
@@ -1022,14 +1071,14 @@ export class SerialLogModel {
         message: errorMessage(error),
       }, 'serialLog/stream-open-failed');
       record.state = 'error';
-      return;
+      return null;
     }
     if (!socket
       || typeof socket.addEventListener !== 'function'
       || typeof socket.close !== 'function') {
       record.error = normalizeError({ code: 'serialLog/stream-invalid' }, 'serialLog/stream-invalid');
       record.state = 'error';
-      return;
+      return null;
     }
     record.socket = socket;
     // 静默计时从“开流”起算：一条从来没送来过任何帧的流同样要被判为中断，
@@ -1057,6 +1106,10 @@ export class SerialLogModel {
       if (this.#disposed || record.socket !== socket) return;
       record.socket = null;
       try { socket.close(); } catch { /* the carrier may already be closed */ }
+      // 恢复后换上的新流又倒了：提示必须跟着改口，不能留着「已恢复刷新」。
+      if (record.closeFailure !== null && record.closeFailure.recovery === 'resumed') {
+        record.closeFailure = Object.freeze({ ...record.closeFailure, recovery: 'recovery-failed' });
+      }
       // An intermittent device's stream can fail while it is expected to be
       // asleep; that is not a connection failure, so keep the offline state.
       if (!isPresenceState(record.state)) {
@@ -1075,6 +1128,11 @@ export class SerialLogModel {
       }
       this.#publish();
     });
+    // 新流已经挂好，旧流才关：它的监听器用 socket 身份守卫，之后的帧一律忽略。
+    if (previous !== null && previous !== undefined && previous !== socket) {
+      try { previous.close(); } catch { /* the carrier may already be closed */ }
+    }
+    return socket;
   }
 
   #handleFrame(record, socket, data) {
@@ -1090,6 +1148,24 @@ export class SerialLogModel {
       }
     }
     if (frame === null || typeof frame !== 'object' || typeof frame.type !== 'string') return;
+
+    // 冻结（点了「断开」、宿主还没回话）期间只停“进站数据”：这些帧既不追加
+    // 日志也不触发重绘，只记账。冻结不等于丢数据——宿主侧仍然归档，需要时重拉
+    // 快照；`state` 帧必须继续处理，否则收不到「已断开」，失败也无从回退。
+    if (record.streamFrozen === true && FROZEN_FRAME_TYPES.has(frame.type)) {
+      record.frozenFrames += 1;
+      if (frame.type === 'data') {
+        record.frozenLines += Array.isArray(frame.lines) ? frame.lines.length : 0;
+      } else if (frame.type === 'event') {
+        // 防御性分支：当前 Host 不发 `event` 帧（事件走 data 追加行），这里按
+        // 一行下限记，将来真有生产者也不会漏账。
+        record.frozenLines += 1;
+      }
+      // 链路仍然活着（不该冻结之后又冒出一条「中断 N 秒」），但不发布：
+      // 冻结期间任何一次通知都是一次重绘。
+      record.streamLastFrameAt = this.#now();
+      return;
+    }
 
     // 任何一帧都是链路还活着的证据；有帧到达，静默提示立即收掉。
     record.streamLastFrameAt = this.#now();
@@ -1141,6 +1217,12 @@ export class SerialLogModel {
       const dropped = Number(frame.droppedLines);
       if (Number.isFinite(dropped)) record.droppedLines = Math.max(0, Math.round(dropped));
       this.#trackStreamAccounting(record, frame, 0);
+      // 冻结窗口有没有丢，靠这一帧对账（不折回、不猜数字）；结论只决定界面
+      // 说什么，「已丢弃 N 行」这类数字永远只来自 Host 自己的账。
+      if (record.frozenReconcile === 'pending' || record.frozenReconcile === 'unknown') {
+        const reconciled = this.#reconcileFrozenWindow(record, frame);
+        if (reconciled !== null) record.frozenReconcile = reconciled;
+      }
       record.error = null;
       this.#publish();
       return;
@@ -1229,6 +1311,13 @@ export class SerialLogModel {
         if (state === 'disconnected') {
           record.pendingLineCount = 0;
           record.error = null;
+          // `disconnected` 是真正的结局：等宿主回话的兜底定时器到此为止；已经
+          // 喊过的「断开未响应」也要撤掉——同一块面板不许同时说「未响应」和
+          // 「已断开」（评审 Q2 的 5001 ms 边界）。
+          this.#clearFreezeTimeout(record);
+          if (record.closeFailure !== null && record.closeFailure.recovery === 'timeout') {
+            record.closeFailure = null;
+          }
         }
         this.#publish();
       }
@@ -1324,6 +1413,33 @@ export class SerialLogModel {
       // 持续丢帧只更新这一条提示的计数，不按帧追加日志行。
       record.streamGapLines += lostLines;
     }
+  }
+
+  /**
+   * 冻结窗口对账：重拉回来的快照到底补没补回冻结期间到达的行。
+   *
+   * 冻结只是不再刷新，数据仍在 Host 的环形缓冲里，所以「重拉快照」大概率把
+   * 这段补回来了——那就不能报缺口；反过来，快照本身也缺时，丢行的数字只认
+   * Host 自己的账（环形缓冲的累计 `droppedLines`），客户端不再加一份估算。
+   * 三条路径：补齐 → recovered（不提示）；Host 报了永久丢失 → missing（界面
+   * 用 Host 的「N 行不可恢复」卡）；决断不了 → unknown（只说「可能有」，无数字）。
+   */
+  #reconcileFrozenWindow(record, frame) {
+    const windowLines = record.frozenLines;
+    if (windowLines <= 0) return null;
+    const snapshotLines = Array.isArray(frame.lines) ? frame.lines.length : 0;
+    const knownLines = record.frozenLinesAtFreeze + windowLines;
+    const reportedDropped = Number(frame.droppedLines);
+    const dropDelta = Number.isFinite(reportedDropped)
+      ? Math.round(reportedDropped) - record.frozenDroppedBefore
+      : null;
+    // Host 自己报了环形缓冲的永久丢失：数字以它的账为准，这里不下结论也不加数字。
+    if (dropDelta !== null && dropDelta > 0) return 'missing';
+    if (snapshotLines >= knownLines) return 'recovered';
+    // 面板快照有行数预算：只要容得下整个冻结窗口，窗口（缓冲里最新的一段）就被
+    // 补回了；被裁掉的是点击之前就在面板窗口之外的老行。
+    if (snapshotLines >= windowLines) return 'recovered';
+    return 'unknown';
   }
 
   #adoptLines(record, lines, selected = null) {
@@ -2012,11 +2128,16 @@ export class SerialLogModel {
         error: { code: 'session/not-found', message: 'No active session' },
       });
     }
-    if (this.#closing.has(record.id)) return this.#closing.get(record.id);
+    // 关闭请求还在飞：再点一次只是「重新从此刻开始等宿主」，绝不重发请求，
+    // 也不叠加第二个定时器（宿主可能还在处理那一次关闭）。
+    if (this.#closing.has(record.id)) {
+      this.#freezeForClose(record);
+      this.#publish();
+      return this.#closing.get(record.id);
+    }
     const controller = new AbortController();
     this.#closeControllers.set(record.id, controller);
-    record.state = 'disconnecting';
-    record.error = null;
+    this.#freezeForClose(record);
     this.#publish();
     const promise = (async () => {
       try {
@@ -2026,23 +2147,31 @@ export class SerialLogModel {
         const notFound = result && result.ok === false
           && result.error && result.error.code === 'session/not-found';
         if (result !== null && typeof result === 'object' && result.ok === true) {
+          record.closeOutcome = 'closed';
           this.#removeSession(record);
           return result;
         }
         if (notFound) {
+          record.closeOutcome = 'closed';
           this.#removeSession(record);
           return { ok: true, value: { closed: true } };
         }
+        record.closeOutcome = 'failed';
         record.state = 'error';
         record.error = errorFromResult(result, 'serialLog/session-close-failed');
+        const failure = record.error;
+        this.#resumeAfterCloseFailure(record);
         this.#publish();
-        return result ?? { ok: false, error: record.error };
+        return result ?? { ok: false, error: failure };
       } catch (error) {
         if (this.#disposed || controller.signal.aborted) return null;
+        record.closeOutcome = 'failed';
         record.state = 'error';
         record.error = errorFromThrow(error);
+        const failure = record.error;
+        this.#resumeAfterCloseFailure(record);
         this.#publish();
-        return { ok: false, error: record.error };
+        return { ok: false, error: failure };
       } finally {
         if (this.#closeControllers.get(record.id) === controller) this.#closeControllers.delete(record.id);
         if (this.#closing.get(record.id) === promise) this.#closing.delete(record.id);
@@ -2051,6 +2180,101 @@ export class SerialLogModel {
     this.#closing.set(record.id, promise);
     return promise;
   };
+
+  /**
+   * 点「断开」时的冻结：这一整块不 await、不排任务，所以点击之后到达的 data
+   * 帧在同一个 tick 里就被挡掉。冻结期间照发关闭请求、照收 state 帧；同时起
+   * 一个客户端兜底超时——宿主卡死或链路断了就永远不回话，界面不能陪它冻着。
+   */
+  #freezeForClose(record) {
+    record.state = 'disconnecting';
+    record.streamFrozen = true;
+    record.frozenFrames = 0;
+    record.frozenLines = 0;
+    // 对账基线：点击这一刻面板已有多少行、Host 已经报过多少永久丢失。恢复后
+    // 只有拿新快照和这两个数比，才能判断窗口里的行是不是被补回来了。
+    record.frozenLinesAtFreeze = record.lines.length;
+    record.frozenDroppedBefore = Number.isFinite(record.droppedLines) ? record.droppedLines : 0;
+    record.frozenReconcile = null;
+    record.closeFailure = null;
+    // 关闭结局只由「RPC 结果」或「disconnected 状态帧」写；每次冻结重新归零，
+    // 好让兜底超时能分辨「真的收尾了」还是「只是日志流自己掉了」。
+    record.closeOutcome = null;
+    record.streamSilentMs = 0;
+    record.error = null;
+    this.#armFreezeTimeout(record);
+  }
+
+  /** 起/重置冻结兜底定时器：同一个会话永远只有一个，重复点击是重置不是叠加。 */
+  #armFreezeTimeout(record) {
+    this.#clearFreezeTimeout(record);
+    if (typeof setTimeout !== 'function') return;
+    record.freezeTimer = setTimeout(() => {
+      record.freezeTimer = null;
+      this.#thawAfterFreezeTimeout(record);
+    }, FREEZE_TIMEOUT_MS);
+    record.freezeTimer?.unref?.();
+  }
+
+  #clearFreezeTimeout(record) {
+    if (record.freezeTimer !== null && typeof clearTimeout === 'function') {
+      clearTimeout(record.freezeTimer);
+    }
+    record.freezeTimer = null;
+  }
+
+  /**
+   * 宿主在 `FREEZE_TIMEOUT_MS` 内没有回话：自动解冻、恢复接收，并明说「断开未
+   * 响应，已恢复刷新」。**不重发关闭请求**——宿主可能还在处理那一次，重发只会
+   * 把它再叠一遍。这里也不假装核对过：老连接上的漏行由 Host 自己的 `streamLines`
+   * 差额在下一帧报出来，客户端不编数字。
+   */
+  #thawAfterFreezeTimeout(record) {
+    if (record.streamFrozen !== true) return;
+    // 只认「真正的结局」：关闭 RPC 已有结果（`closeOutcome`），或宿主回了
+    // `disconnected` 状态帧。**不许把 `state==='error'` 当结局**——日志流自己
+    // 出错（断链、握手失败）也会把 state 写成 error，而那时宿主根本没回话，
+    // 正是这个兜底超时要救的情况；拿它当结局就等于把「界面锁死」从这道门放回来。
+    if (record.closeOutcome !== null || record.state === 'disconnected') return;
+    record.streamFrozen = false;
+    record.closeFailure = Object.freeze({ recovery: 'timeout' });
+    record.frozenReconcile = null;
+    if (record.socket !== null) {
+      record.state = 'connected';
+      record.error = null;
+    } else {
+      // 流已经没了：状态留在 error，但**错误原因不许清**，否则面板会变成
+      // 「状态是 error 却说不出为什么」。
+      record.state = 'error';
+    }
+    this.#publish();
+  }
+
+  /**
+   * 关闭失败 = 会话其实还活着（例如 `session/close-timeout`：驱动仍握着句柄）。
+   *
+   * 冻结必须当场收起来，否则界面永远停在「正在断开」、数据再也不进来；状态回到
+   * `connected`，主按钮就是「断开」（= 重试关闭），不会把用户引去「连接」。然后
+   * 重拉一次快照；能不能补回冻结窗口由快照对账决定，客户端不凭空加缺口。
+   * 重开流失败时如实说「刷新未恢复」：旧的流还在就留着它，绝不谎报已恢复。
+   */
+  #resumeAfterCloseFailure(record) {
+    const failure = record.error;
+    // 关闭请求已经有结论了：兜底超时不再需要，清掉，别留一个会在 5 s 后
+    // 把一个健康面板改成「断开未响应」的定时器。
+    this.#clearFreezeTimeout(record);
+    record.streamFrozen = false;
+    // 先解冻再重载：重载本身会拒绝在冻结中执行（见 reloadStream）。
+    const resumed = this.reloadStream(record.id);
+    record.frozenReconcile = record.frozenLines > 0 ? (resumed ? 'pending' : 'unknown') : null;
+    record.closeFailure = Object.freeze({
+      ...(failure !== null && typeof failure === 'object' ? failure : {}),
+      recovery: resumed ? 'resumed' : 'recovery-failed',
+    });
+    // 旧流还在就意味着会话仍在出数据：状态与错误面板都不该再声称连接故障。
+    record.state = record.socket !== null ? 'connected' : 'error';
+    if (record.socket !== null) record.error = null;
+  }
 
   disconnect = (sessionId) => {
     if (this.#disposed) return Promise.resolve();
@@ -2170,6 +2394,8 @@ export class SerialLogModel {
       clearTimeout(record.restoredTimer);
       record.restoredTimer = null;
     }
+    // 会话已经收尾（成功断开或被 Host 摘掉）：兜底超时不许再叫醒一个死记录。
+    this.#clearFreezeTimeout(record);
     this.#sessions.delete(record.id);
     this.#closedTabIds.delete(record.id);
     const tabIndex = this.#tabs.indexOf(record.id);
@@ -2471,6 +2697,7 @@ export class SerialLogModel {
         path: record.name || record.label,
         kind: 'ssh',
         state: record.state,
+        streamFrozen: record.streamFrozen === true,
         external: record.external,
         origin: record.origin ?? 'unknown',
         dshSessionId: record.dshSessionId ?? '',
@@ -2503,6 +2730,7 @@ export class SerialLogModel {
       restoredAt: record.restoredAt ?? null,
       restoredFromPath: record.restoredFromPath ?? '',
       state: record.state,
+      streamFrozen: record.streamFrozen === true,
       external: record.external,
       origin: record.origin ?? 'unknown',
       dshSessionId: record.dshSessionId ?? '',
@@ -3397,6 +3625,11 @@ toggleSession = (cardId) => {
     // 清空是用户对“已经发生的丢失”的确认：丢行提示复位，但流基线保留——
     // 否则清空后的下一帧会被当成新基线，把之后的缺口吞掉。
     record.streamGapLines = 0;
+    // 冻结窗口的对账账本一并复位：否则迟到的快照会拿旧账重新报「可能有未显示
+    // 的数据」，用户刚清完的面板又冒出一条无法核对的历史提示。
+    record.frozenLines = 0;
+    record.frozenLinesAtFreeze = 0;
+    record.frozenReconcile = null;
     this.#publish();
   };
 
@@ -4125,6 +4358,7 @@ toggleSession = (cardId) => {
         clearTimeout(record.copyTimer);
         record.copyTimer = null;
       }
+      this.#clearFreezeTimeout(record);
     }
     this.#sessions.clear();
     this.#drafts.clear();
@@ -4208,6 +4442,10 @@ toggleSession = (cardId) => {
         streamGapLines: activeView?.streamGapLines ?? 0,
         streamSilentMs: activeView?.streamSilentMs ?? 0,
         streamStateStale: activeView?.streamStateStale === true,
+        streamFrozen: activeView?.streamFrozen === true,
+        frozenSkippedFrames: activeView?.frozenSkippedFrames ?? 0,
+        frozenReconcile: activeView?.frozenReconcile ?? null,
+        closeFailure: activeView?.closeFailure ?? null,
         bytesPerSecond: activeView.bytesPerSecond,
         linesPerSecond: activeView.linesPerSecond,
         rawMode: activeView.rawMode,

@@ -274,6 +274,22 @@ node scripts/sync-esp-log.mjs
 node scripts/serial-cli.mjs status --dsh-session <session-id>
 ```
 
+### 洪水期间「断开」花了多少时间：口径与复跑
+
+先说最容易误读的一句：**合帧（33 ms 一帧）修的是帧率，不是点击延迟**。同一输入下 WebSocket 帧数从 **3,416–3,433 帧/秒降到 23 帧/秒**（`scripts/bench-serial-frame-rate.mjs`）；而用户在面板里点「断开」的等待，是渲染预算那张卡（`5245894`）降下来的——单次重绘从 ~80 ms 降到 ~1.4 ms。
+
+- **Host 侧 `service.close()`**：量的是「关闭动作本身」多久（脚本先退订再关闭，客户端不参与）。修复前 **0.59–0.74 ms**、修复后 **0.54–0.98 ms**，两批区间重叠、**没有可分辨差别**；它说不了任何关于「点一下要等多久」的事。
+- **用户点「断开」**：代价是「点击排队（等一次在飞的重绘）+ 点击回调里同步重建快照并立即重绘」。渲染预算合入前是**排队 p95 46 ms（最坏 105 ms）+ 同步 60–88 ms**；`5245894` 之后是**排队 p95 17.2–18.6 ms + 同步 1.9–3.1 ms**。
+
+复跑上面两行（不需要真机：假 socket + 真实 `client.js` + 真实面板树）：
+
+```powershell
+node scripts/bench-serial-frame-rate.mjs 6 0.65          # 帧率 + Host 侧 closeMs
+node scripts/bench-serial-click-latency.mjs 4 900 1000   # 点击排队 + closeSession 同步段
+```
+
+逐次实测、复现步骤与限制（不含浏览器 layout/paint、未接真机）写在**本机笔记** `docs/SERIAL-FLOOD-DISCONNECT-METRICS.md` 里。注意 `docs/*` 被 `.gitignore` 忽略，那份笔记**不进版本库**，只留在写它的机器上——能随仓库走、供后人查阅的是本节。
+
 ## 兼容性与已知限制
 
 - 主要面向 Windows 10/11 x64；非 Windows 有基本分支处理但未做验收。

@@ -253,6 +253,115 @@ test('SerialSession: a burst larger than the frame cap flushes early and stays o
   await session.close();
 });
 
+test('SerialSession: the 33 ms tick sends the coalesced frame without a test flush', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({
+    id: 'flood-tick',
+    // A stats frame would flush the queue too, so keep it out of the window.
+    statsIntervalMs: 5000,
+    path: 'COM22',
+    baudRate: 921600,
+    transport,
+  });
+  await session.open();
+
+  const frames = [];
+  session.subscribe((frame) => frames.push(frame));
+
+  transport.emitData(Buffer.from('tick-0\r\ntick-1\r\n'));
+  assert.equal(frames.filter((frame) => frame.type === 'data').length, 0, 'the lines wait for the tick');
+
+  // Only the tick may release them: a test flush passing on behalf of the timer
+  // is exactly the hole this case closes.
+  const queuedAt = Date.now();
+  await waitFor(() => frames.some((frame) => frame.type === 'data'));
+  const waitedMs = Date.now() - queuedAt;
+  assert.ok(waitedMs >= 25, `the frame must wait for the 33 ms tick, waited ${waitedMs} ms`);
+
+  const data = frames.filter((frame) => frame.type === 'data');
+  assert.equal(data.length, 1);
+  assert.deepEqual(data[0].lines.map((line) => line.text), ['tick-0', 'tick-1']);
+
+  await session.close();
+});
+
+test('SerialSession: a late subscriber sees queued lines once, from its snapshot only', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({ id: 'order-late', path: 'COM40', baudRate: 115200, transport });
+  await session.open();
+
+  const early = [];
+  const stopEarly = session.subscribe((frame) => early.push(frame));
+  // One line arrives but is still inside the coalescing window.
+  transport.emitData(Buffer.from('queued-line\r\n'));
+  assert.equal(early.filter((frame) => frame.type === 'data').length, 0, 'the line is still queued');
+
+  const late = [];
+  const stopLate = session.subscribe((frame) => late.push(frame));
+  // Whatever a late subscriber sees after its snapshot must be new lines only.
+  session.flushPendingData();
+
+  const lateTexts = late.flatMap((frame) => (Array.isArray(frame.lines)
+    ? frame.lines.map((line) => line.text)
+    : []));
+  assert.equal(late[0].type, 'snapshot');
+  assert.deepEqual(lateTexts, ['queued-line'], 'the snapshot is the only place the late subscriber sees the line');
+  // The queued lines went to the subscribers that existed before the new one,
+  // so the new one is never handed a replay of its own snapshot.
+  assert.equal(early.filter((frame) => frame.type === 'data').length, 1);
+
+  stopEarly();
+  stopLate();
+  await session.close();
+});
+
+test('SerialSession: TX, stats and state frames never overtake queued receive lines', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({
+    id: 'order-frames',
+    path: 'COM41',
+    baudRate: 115200,
+    statsIntervalMs: 10,
+    transport,
+  });
+  await session.open();
+
+  const frames = [];
+  const stop = session.subscribe((frame) => frames.push(frame));
+
+  // TX: the write happens while a received line is still queued, so the TX
+  // frame must wait for the line it followed in the device stream.
+  transport.emitData(Buffer.from('rx-before-tx\r\n'));
+  await session.write('TX\r\n');
+  const dataTexts = frames
+    .filter((frame) => frame.type === 'data')
+    .flatMap((frame) => frame.lines.map((line) => line.text));
+  assert.deepEqual(dataTexts, ['rx-before-tx', 'TX'], 'a TX line may not be shown above the RX line it follows');
+
+  // Stats: the tick is a frame too, and the panel reads it as "what just
+  // happened", so it must come after the lines it counts.
+  const fromStats = frames.length;
+  transport.emitData(Buffer.from('rx-before-stats\r\n'));
+  await waitFor(() => frames.slice(fromStats).some((frame) => frame.type === 'stats')
+    && frames.slice(fromStats).some((frame) => frame.type === 'data'));
+  const afterStats = frames.slice(fromStats);
+  const statsAt = afterStats.findIndex((frame) => frame.type === 'stats');
+  const rxStatsAt = afterStats.findIndex((frame) => frame.type === 'data'
+    && frame.lines.some((line) => line.text === 'rx-before-stats'));
+  assert.ok(rxStatsAt >= 0 && rxStatsAt < statsAt, 'the stats frame must not overtake the lines it reports');
+
+  // State: an error ends the session synchronously, so a queued line would be
+  // lost behind the state frame unless it is flushed first.
+  const fromState = frames.length;
+  transport.emitData(Buffer.from('rx-before-error\r\n'));
+  transport.emitError(new Error('boom'));
+  assert.deepEqual(frames.slice(fromState).map((frame) => frame.type), ['data', 'state'],
+    'the last received lines must reach the viewer before the state frame');
+
+  stop();
+  await session.close();
+});
+
 test('SerialSession: write sends one Buffer and records TX lines in a normal data frame', async () => {
   const transport = new FakeTransport();
   const session = new SerialSession({ id: 'tx-1', path: 'COM30', baudRate: 115200, transport });

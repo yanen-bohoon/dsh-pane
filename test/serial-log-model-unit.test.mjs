@@ -354,6 +354,124 @@ test('SerialLogModel: a deleted device does not come back on the next load', asy
   second.dispose();
 });
 
+// ──── Receive-line throttle ───────────────────────────────────────────────────────
+
+// A stand-in for the per-session stream socket: the model opens streams through
+// `openWebSocket`, and these cases drive frames through it.
+function createStreamSocket() {
+  const listeners = new Map();
+  return {
+    addEventListener(type, listener) {
+      listeners.set(type, [...(listeners.get(type) ?? []), listener]);
+    },
+    removeEventListener(type, listener) {
+      listeners.set(type, (listeners.get(type) ?? []).filter(item => item !== listener));
+    },
+    send() {},
+    close() {},
+    message(frame) {
+      for (const listener of [...(listeners.get('message') ?? [])]) {
+        listener({ data: JSON.stringify(frame) });
+      }
+    },
+  };
+}
+
+function attachConnectedSession(model, socket) {
+  assert.equal(model.attachSession({
+    id: 's1',
+    transport: 'serial',
+    path: 'COM18',
+    baudRate: 115200,
+    state: 'connected',
+    projectKey: 'io-workbench-default',
+  }), true);
+  socket.message({
+    type: 'snapshot',
+    session: { id: 's1', path: 'COM18', baudRate: 115200 },
+    lines: [],
+    droppedLines: 0,
+  });
+}
+
+test('SerialLogModel: a burst repaints once when the 100 ms window ends, and not before', async () => {
+  const socket = createStreamSocket();
+  const model = createModel({ projectKey: 'io-workbench-default', openWebSocket: () => socket });
+  attachConnectedSession(model, socket);
+
+  let notifies = 0;
+  model.subscribe(() => { notifies += 1; });
+  notifies = 0;
+
+  // The first receiving frame lands immediately and opens the window.
+  socket.message({ type: 'data', lines: [{ text: 'window-0', hostTime: 0 }] });
+  assert.equal(notifies, 1, 'the first frame repaints immediately');
+  for (let index = 1; index < 20; index += 1) {
+    socket.message({ type: 'data', lines: [{ text: `window-${index}`, hostTime: index }] });
+  }
+  assert.equal(notifies, 1, 'the rest of the burst waits behind the window');
+  assert.equal(model.getSnapshot().sessions[0].lines.length, 20, 'the snapshot is fresh while the repaint is deferred');
+
+  // Nothing else asks the pane to repaint, so the window ending is the only way
+  // the tail of this burst can reach the screen.
+  await new Promise((resolve) => { setTimeout(resolve, 150); });
+  assert.equal(notifies, 2, 'the window ends with exactly one repaint');
+
+  // One deferred repaint per window, not a repeating ticker.
+  await new Promise((resolve) => { setTimeout(resolve, 150); });
+  assert.equal(notifies, 2, 'and no second repaint follows it');
+
+  model.dispose();
+});
+
+test('SerialLogModel: dispose clears the pending repaint timer instead of letting it fire', async () => {
+  // The timer is private, and the `#disposed` guard would swallow its callback
+  // anyway, so clearTimeout is the only place the release shows up: dispose has
+  // to release the timer it armed instead of leaving a released panel scheduled
+  // to wake up.
+  const realSetTimeout = globalThis.setTimeout;
+  const realClearTimeout = globalThis.clearTimeout;
+  const live = new Set();
+  globalThis.setTimeout = (...args) => {
+    const handle = realSetTimeout(...args);
+    live.add(handle);
+    return handle;
+  };
+  globalThis.clearTimeout = (handle) => {
+    live.delete(handle);
+    return realClearTimeout(handle);
+  };
+
+  try {
+    const socket = createStreamSocket();
+    const model = createModel({ projectKey: 'io-workbench-default', openWebSocket: () => socket });
+    attachConnectedSession(model, socket);
+
+    let notifies = 0;
+    model.subscribe(() => { notifies += 1; });
+    notifies = 0;
+
+    // Open the window, then defer one repaint behind it.
+    socket.message({ type: 'data', lines: [{ text: 'queued-0', hostTime: 0 }] });
+    live.clear();
+    socket.message({ type: 'data', lines: [{ text: 'queued-1', hostTime: 1 }] });
+    const pending = [...live];
+    assert.equal(pending.length, 1, 'the deferred repaint is one pending timer');
+    assert.equal(notifies, 1, 'only the immediate repaint happened so far');
+
+    model.dispose();
+    assert.equal(live.has(pending[0]), false, 'dispose must clear the pending repaint timer');
+
+    // The disposed guard swallows the callback too, but the timer itself has to
+    // be gone: otherwise a released panel is still scheduled to wake up.
+    await new Promise((resolve) => { setTimeout(resolve, 150); });
+    assert.equal(notifies, 1, 'nothing repaints after the panel is gone');
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+    globalThis.clearTimeout = realClearTimeout;
+  }
+});
+
 test('SerialLogModel: history is scoped to the caller project, never to "all"', async () => {
   const historyStore = seedHistory([
     { key: 'serial:a', transport: 'serial', path: 'COM7', projectKey: 'proj-a', archivedAt: 1, lines: [LINE] },

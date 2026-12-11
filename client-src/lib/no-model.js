@@ -57,6 +57,7 @@ export const NO_LOG_MODEL = Object.freeze({
   attachSession: () => false,
   getCurrentSession: () => Promise.resolve(null),
   pollCurrentSession: () => Promise.resolve(null),
+  reloadStream: () => false,
   getAiSummary: () => [
     'dsh-pane AI Summary',
     'session: none',
@@ -112,6 +113,7 @@ export const NO_WORKBENCH_MODEL = Object.freeze({
   refreshPorts: () => Promise.resolve(),
   refreshSessions: () => Promise.resolve(null),
   pollCurrentSession: () => Promise.resolve(null),
+  reloadStream: () => false,
   connect: () => Promise.resolve(),
   connectCard: () => Promise.resolve(null),
   openDraft: () => Promise.resolve(null),

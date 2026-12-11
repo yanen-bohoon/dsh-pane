@@ -1194,6 +1194,21 @@ export const PANEL_CSS = `.dsl-panel {
 }
 .dsl-presence-restored b { color: var(--dsl-success-ink); }
 .dsl-presence .dsl-btn { width: auto; flex: none; align-self: center; }
+.dsl-presence-stream-gap {
+  border-bottom-color: color-mix(in srgb, var(--dsl-warn) 35%, var(--dsl-line));
+  background: var(--dsl-warn-soft);
+}
+.dsl-presence-stream-gap b { color: var(--dsl-warn); font-variant-numeric: tabular-nums; }
+.dsl-presence-stream-silent {
+  border-bottom-color: color-mix(in srgb, var(--dsl-danger) 35%, var(--dsl-line));
+  background: var(--dsl-danger-soft);
+}
+.dsl-presence-stream-silent b { color: var(--dsl-danger); font-variant-numeric: tabular-nums; }
+.dsl-presence-stream-lost {
+  border-bottom-color: color-mix(in srgb, var(--dsl-warn) 25%, var(--dsl-line));
+  background: color-mix(in srgb, var(--dsl-warn) 6%, var(--dsl-surface));
+}
+.dsl-presence-stream-lost b { color: var(--dsl-muted); font-variant-numeric: tabular-nums; }
 .dsl-term-composer.dsl-offline .dsl-tc-input,
 .dsl-term-input-line.dsl-offline .dsl-term-entry { opacity: .7; }
 .dsl-term-composer.dsl-offline .dsl-tc-input:disabled { cursor: not-allowed; }

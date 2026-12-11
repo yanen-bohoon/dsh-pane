@@ -11,7 +11,7 @@ import {
   LAYOUTS, LINE_ENDINGS,
   NEW_SESSION_CARD_ID, RESTORED_BANNER_TTL_MS, SEND_MODES, SSH_AUTH_MODES, SSH_DEFAULT_PORT, SSH_DRAFT_CARD_ID,
   SSH_DRAFT_STORAGE_KEY, SSH_LOGIN_DRAFT, SSH_PORT_MAX, SSH_PORT_MIN, SSH_TERMINAL_DEFAULT_COLS,
-  SSH_TERMINAL_DEFAULT_ROWS, SSH_TERMINAL_STREAM_PATH,
+  SSH_TERMINAL_DEFAULT_ROWS, SSH_TERMINAL_STREAM_PATH, STREAM_SILENT_TIMEOUT_MS,
 } from '../lib/model-constants.js';
 import {
   capLines, filterLogLines, formatHostTime, hostTimeDate, isAsciiText, normalizeLine,
@@ -472,6 +472,31 @@ export class SerialLogModel {
 
   pollCurrentSession = () => this.refreshSessions();
 
+  /**
+   * Resubscribe this session's log stream.
+   *
+   * A new WebSocket is answered with a fresh snapshot of the bounded ring
+   * buffer and a restarted `streamSeq` baseline, so the dropped range is
+   * rebuilt from what the Host still holds. This is the notice's action.
+   *
+   * 缺口不在这里清：只有新快照到达（`#trackStreamAccounting` 的快照分支）才算
+   * 重新定基。开流失败时提示必须原地保留，否则一次失败的重载会把唯一证据抹掉。
+   */
+  reloadStream = (sessionId) => {
+    if (this.#disposed) return false;
+    const record = this.#sessions.get(typeof sessionId === 'string' ? sessionId : '') ?? null;
+    if (record === null) return false;
+    // 只清基线，强制下一次帧按新连接重新定基；累计缺口等快照说话。
+    record.streamSeq = null;
+    record.streamLines = null;
+    record.streamDroppedFrames = null;
+    this.#closeSocket(record);
+    this.#openSocket(record);
+    this.#publish();
+    // 开流失败时 `#openSocket` 会留下 socket = null 并把状态置为 error。
+    return record.socket !== null;
+  };
+
   #startSessionPolling() {
     if (this.#disposed || typeof setInterval !== 'function') return;
     if (this.#listSessions === null && this.#getCurrentSession === null) return;
@@ -495,16 +520,31 @@ export class SerialLogModel {
     if (this.#presenceTimer !== null) return;
     this.#presenceTimer = setInterval(() => {
       if (this.#disposed || this.#listeners.size === 0) return;
-      let offline = false;
+      let dirty = false;
       for (const record of this.#sessions.values()) {
-        if (isPresenceState(record.state) || record.state === 'reconnecting') {
-          offline = true;
-          break;
+        if (isPresenceState(record.state) || record.state === 'reconnecting') dirty = true;
+        // B1：连接期间 Host 每秒一帧 stats 心跳，所以「多久没收到帧」是干净判据。
+        // 秒数每秒递增，静默期间每秒刷新一次这条提示，不是每帧。
+        const silentMs = this.#streamSilentMs(record);
+        if (silentMs !== record.streamSilentMs) {
+          record.streamSilentMs = silentMs;
+          dirty = true;
         }
       }
-      if (offline) this.#publish();
+      if (dirty) this.#publish();
     }, 1000);
     this.#presenceTimer.unref?.();
+  }
+
+  /** 距最后一次收到帧多久；只有 `connected` 且开流中才算静默。 */
+  #streamSilentMs(record) {
+    // SSH 的 transcript 流没有每秒 stats 心跳，空闲是正常输出节奏；
+    // 静默判据只对串口会话成立（它的心跳是每秒一帧）。
+    if (record.transport === 'ssh') return 0;
+    if (record.state !== 'connected' || record.socket === null) return 0;
+    if (!Number.isFinite(record.streamLastFrameAt)) return 0;
+    const elapsed = this.#now() - record.streamLastFrameAt;
+    return elapsed >= STREAM_SILENT_TIMEOUT_MS ? elapsed : 0;
   }
 
   #stopPresenceTicker() {
@@ -866,6 +906,18 @@ export class SerialLogModel {
       logFollow: true,
       logAnchorId: null,
       droppedLines: 0,
+      // 流连续性基线（见 #trackStreamAccounting）：当前 WebSocket 的累计计数，
+      // 以及这条连接因 Host 背压丢掉的行数。换连接时由快照重新定基。
+      streamSeq: null,
+      streamLines: null,
+      streamGapLines: 0,
+      // 上一次送达帧里的 Host 丢弃帧数：用来识别“被丢的不只是计数的 data/stats，
+      // 还有不带行的 state 帧”，那意味着状态/错误原因可能不同步。
+      streamDroppedFrames: null,
+      streamStateStale: false,
+      // 最后一次收到任何帧的时间：没有帧就没有证据，B1 的静默判据靠它。
+      streamLastFrameAt: null,
+      streamSilentMs: 0,
       bytesPerSecond: 0,
       linesPerSecond: 0,
       rawMode: this.#settings.defaultRawMode === true,
@@ -980,8 +1032,16 @@ export class SerialLogModel {
       return;
     }
     record.socket = socket;
+    // 静默计时从“开流”起算：一条从来没送来过任何帧的流同样要被判为中断，
+    // 否则最坏的情况（订阅后一帧都没有）反而不会提示。
+    record.streamLastFrameAt = this.#now();
+    record.streamSilentMs = 0;
     socket.addEventListener('open', () => {
       if (this.#disposed || record.socket !== socket) return;
+      // 握手可能比开流慢很多：静默计时从「真正连上」重新起算，否则慢握手会
+      // 一上来就被判成 3 s 没帧。
+      record.streamLastFrameAt = this.#now();
+      record.streamSilentMs = 0;
       if (record.state === 'connecting' || record.state === 'idle' || record.state === 'disconnected') {
         record.state = 'connected';
       }
@@ -1031,6 +1091,10 @@ export class SerialLogModel {
     }
     if (frame === null || typeof frame !== 'object' || typeof frame.type !== 'string') return;
 
+    // 任何一帧都是链路还活着的证据；有帧到达，静默提示立即收掉。
+    record.streamLastFrameAt = this.#now();
+    if (record.streamSilentMs !== 0) record.streamSilentMs = 0;
+
     if (frame.type === 'snapshot') {
       const info = normalizeSessionInfo(frame.session);
       const previousState = record.state;
@@ -1076,12 +1140,16 @@ export class SerialLogModel {
       record.pendingLineCount = record.paused ? record.lines.length : 0;
       const dropped = Number(frame.droppedLines);
       if (Number.isFinite(dropped)) record.droppedLines = Math.max(0, Math.round(dropped));
+      this.#trackStreamAccounting(record, frame, 0);
       record.error = null;
       this.#publish();
       return;
     }
 
     if (frame.type === 'data') {
+      // 行数按 Host 报的原样记：normalizeLines 可能会筛掉不合法的行，
+      // 用它算缺口会和 Host 的账对不上。
+      this.#trackStreamAccounting(record, frame, Array.isArray(frame.lines) ? frame.lines.length : 0);
       const incoming = this.#adoptLines(record, normalizeLines(capLines(Array.isArray(frame.lines) ? frame.lines : EMPTY_LINES)));
       if (incoming.length === 0) return;
       record.lines = Object.freeze(capLines([...record.lines, ...incoming]));
@@ -1111,6 +1179,7 @@ export class SerialLogModel {
       if (Number.isFinite(bytesPerSecond)) record.bytesPerSecond = Math.max(0, bytesPerSecond);
       if (Number.isFinite(linesPerSecond)) record.linesPerSecond = Math.max(0, linesPerSecond);
       if (Number.isFinite(droppedLines)) record.droppedLines = Math.max(0, Math.round(droppedLines));
+      this.#trackStreamAccounting(record, frame, 0);
       this.#publish();
       return;
     }
@@ -1118,6 +1187,9 @@ export class SerialLogModel {
     if (frame.type === 'state') {
       const state = normalizeSessionState(frame.state);
       if (state !== null) {
+        // 一帧完整的 state 把状态、message、code 一起带来，之前被丢的 state
+        // 帧就不再算“可能不同步”。
+        record.streamStateStale = false;
         const previousState = record.state;
         const previousPath = record.path;
         record.state = state;
@@ -1210,6 +1282,47 @@ export class SerialLogModel {
         record.state = 'error';
       }
       this.#publish();
+    }
+  }
+
+  /**
+   * 把一帧的流记账并进记录。
+   *
+   * Host 对连接上“提供过”的每个 data/snapshot/stats 帧编号，被丢掉的也编号，
+   * 所以两帧就够了：本帧的累计 `streamLines` 减去上一帧的，再减去本帧自己带的
+   * 行数，就是中间没送达的行数——不需要一条“我丢了 N 行”的消息帧（那条消息
+   * 自己也会被丢）。快照是重新定基：客户端会整段换成 Host 的环形缓冲，且每换一
+   * 条 WebSocket 计数归零，所以它清掉缺口而不是跨连接比较。
+   */
+  #trackStreamAccounting(record, frame, frameLines) {
+    const seq = Number(frame.streamSeq);
+    const totalLines = Number(frame.streamLines);
+    // 旧 Host 不带计数：基线留空，提示不会出现（也就不会误报）。
+    if (!Number.isInteger(seq) || seq <= 0 || !Number.isFinite(totalLines) || totalLines < 0) return;
+    const rebase = frame.type === 'snapshot' || record.streamSeq === null || seq <= record.streamSeq;
+    const lostFrames = rebase ? 0 : seq - record.streamSeq - 1;
+    const lostLines = rebase ? 0 : totalLines - record.streamLines - frameLines;
+    // 两个 Host 计数一起看：占序号的帧（data/stats）缺口由 lostFrames 解释，
+    // 而被丢的 state/event 帧不占序号。丢帧总数的增量大于序号缺口，就说明
+    // 有不带行的帧没到，状态与错误原因可能不同步（评审 S2）。
+    const droppedFrames = Number(frame.streamDroppedFrames);
+    if (!rebase && Number.isFinite(droppedFrames) && record.streamDroppedFrames !== null
+      && droppedFrames - record.streamDroppedFrames > lostFrames) {
+      record.streamStateStale = true;
+    }
+    if (Number.isFinite(droppedFrames)) record.streamDroppedFrames = droppedFrames;
+    record.streamSeq = seq;
+    record.streamLines = totalLines;
+    if (frame.type === 'snapshot') {
+      // 重连 / 重订阅：快照本身就是新的权威基线，旧的缺口到此为止。
+      record.streamGapLines = 0;
+      record.streamStateStale = false;
+      return;
+    }
+    if (rebase) return;
+    if (lostLines > 0) {
+      // 持续丢帧只更新这一条提示的计数，不按帧追加日志行。
+      record.streamGapLines += lostLines;
     }
   }
 
@@ -3281,6 +3394,9 @@ toggleSession = (cardId) => {
     record.renderAllLines = false;
     record.logFollow = true;
     record.logAnchorId = null;
+    // 清空是用户对“已经发生的丢失”的确认：丢行提示复位，但流基线保留——
+    // 否则清空后的下一帧会被当成新基线，把之后的缺口吞掉。
+    record.streamGapLines = 0;
     this.#publish();
   };
 
@@ -4089,6 +4205,9 @@ toggleSession = (cardId) => {
         autoScroll: activeView.autoScroll,
       hexView: activeView.hexView === true,
         droppedLines: activeView.droppedLines,
+        streamGapLines: activeView?.streamGapLines ?? 0,
+        streamSilentMs: activeView?.streamSilentMs ?? 0,
+        streamStateStale: activeView?.streamStateStale === true,
         bytesPerSecond: activeView.bytesPerSecond,
         linesPerSecond: activeView.linesPerSecond,
         rawMode: activeView.rawMode,

@@ -101,6 +101,12 @@ export function buildSessionView(record, { portFor, offlineDurationMs }) {
     logFollow: record.logFollow !== false,
     logAnchorId: Number.isInteger(record.logAnchorId) ? record.logAnchorId : null,
     droppedLines: record.droppedLines,
+    // 这条连接因 Host 背压丢掉的行数（见 serial-log-model 的流记账）。
+    streamGapLines: record.streamGapLines ?? 0,
+    // 是否已经「一段时间没有任何帧」：丢行与断流是两种语义，界面要分开显示。
+    streamSilentMs: record.streamSilentMs ?? 0,
+    // 被丢的帧里含不带行的 state/event：状态与错误原因可能不同步。
+    streamStateStale: record.streamStateStale === true,
     bytesPerSecond: record.bytesPerSecond,
     linesPerSecond: record.linesPerSecond,
     rawMode: record.rawMode,

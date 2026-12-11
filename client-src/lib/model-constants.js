@@ -58,6 +58,16 @@ export const MAX_LOG_LINES = 2000;
 // interval keeps the click handler that disconnects the session reachable.
 export const DATA_NOTIFY_INTERVAL_MS = 100;
 
+/**
+ * 多久没收到任何帧就判定「数据流中断」。
+ *
+ * Host 在连接期间每秒发一帧 `stats` 心跳（串口空闲也发），所以「没有任何帧」
+ * 本身就是一个干净判据；3 s 等于连丢 3 个心跳，比一次长重绘（<1 s）宽得多，
+ * 又足够让半开链路/零读取的消费者在用户察觉「日志不动」之前就被点名。
+ * 判据在 1 s ticker 上检查，所以提示最早出现在 3–4 s。
+ */
+export const STREAM_SILENT_TIMEOUT_MS = 3000;
+
 export const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
 export const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
 

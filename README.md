@@ -200,6 +200,67 @@ host remember [--path exe] [--yes] [--ask always] 记住路径；静默自动启
 
 `waiting-device` 期间会话 id、缓冲、订阅者、过滤器都保留；设备回来时路径迁移（例如 `COM18 → COM21`），工作流事件写入共享缓冲。多个匹配设备报 `ambiguous`，不猜。
 
+## 背压丢帧与断流提示
+
+Host 在 `bufferedAmount > 8 MiB` 时为保护自己而丢弃**除快照外**的所有帧（`host/stream.js`）。合帧之后一帧最多 2000 行 / 256 KB，所以一次丢弃最多 2000 行，而界面原先完全不知道。这里的难点不是「发个提示」，而是**提示本身也会被丢**：消费者停摆时，任何单独发出去的「我丢了 N 行」都会被同一个闸门丢掉。所以计数不放在单独一帧里，而是搭在每一帧上。
+
+### 新增字段（只新增，不改既有字段语义）
+
+`data`、`snapshot`、`stats` 三种帧各新增 4 个字段，都是**本连接**的累计值，由 `host/stream.js` 的发送闸门维护：
+
+| 字段 | 语义 |
+|---|---|
+| `streamSeq` | 本连接被「提供」过的第几帧（`data`/`snapshot`/`stats` 各占一个号，**被丢弃的也占号**）。每次 WebSocket 升级重新从 1 开始 |
+| `streamLines` | 本连接累计提供的日志行数。只累加 `data` 帧的行（快照里的行是重发，不计入） |
+| `streamDroppedFrames` | 本连接被闸门丢掉的帧数。含 `state`/`event`/`dropped` 这类不占序号的帧 |
+| `streamDroppedLines` | 本连接被丢掉的帧里的日志行数。只含 `data` 帧的行，所以它和用 `streamSeq`/`streamLines` 算出来的缺口严格相等 |
+
+既有字段（`data.lines`、`snapshot.lines`/`droppedLines`、`stats.*`、`state.*`）语义一个都没动；`stats.droppedLines` 仍然是环形缓冲丢的行，`streamDroppedLines` 是流层丢的行，两件事不混。正常速率下帧数与改前相同——计数只是字段，不发额外的帧。
+
+可复核口径（评审 S6）：「65 个 `data` 帧只发 67 次」指的是 `node scripts/bench-stream-backpressure.mjs` 的 `normalRate` 段：150 行/秒、7 行/帧、跑 3 s，65 个 `data` 帧进 → `sent: 67` = 1 个订阅快照 + 65 个 `data` + 1 个 `stats` 心跳；同段还打印 `notices`/`silentNotices`（都应为 0）与 `bufferedMiB`（0.058）。换成改前的 `host/stream.js` 跑同一输入，帧数与帧型序列相同（评审 R1 已逐字复核，唯一差异是 4 个新字段）。
+
+### 客户端怎么「一定」发现：两个判据，互不依赖
+
+**(a) 有帧 → 用累计计数算缺口。** 客户端把相邻两帧相减（`client-src/model/serial-log-model.js` 的 `#trackStreamAccounting`）：
+
+```
+丢弃行数 = 本帧.streamLines - 上一帧.streamLines - 本帧.lines.length
+```
+
+只要有任何一帧送达，缺口就能算出来；恢复后送达的**第一帧**就带最新计数（`stats` 心跳每秒一帧，串口空闲也有）。这条判据**不存在「提示帧自己被丢」的失败模式**。
+
+**(b) 没帧 → 用「多久没收到帧」判据（评审 B1）。** 只有 (a) 是不够的：消费者永久零读取、或链路半开（缓冲永远排不空）时，`data`/`stats` 全被同一个闸门丢掉，客户端一帧都收不到——任何「由帧带出来的账」都不会到达，界面会停在「速率 1.2 MB/s、日志不动、零提示」的假活着状态。所以客户端另外维护 `streamLastFrameAt`（开流时起算、收到任何一帧就刷新），复用已有的 1 s ticker 检查：
+
+- 判据：`state === 'connected'` 且距最后一帧 ≥ **3 s**（`STREAM_SILENT_TIMEOUT_MS`）→ 显示「数据流已中断 N 秒」。
+- 为什么是 3 s：Host 连接期间每秒一帧 `stats`，串口空闲也发；3 s 等于连丢 3 个心跳，比一次长重绘（渲染预算是 200 行量级、最坏百毫秒）宽得多，又能赶在用户以为「日志只是没输出」之前点名。判据跑在 1 s ticker 上，所以提示最初出现在 3–4 s（实测 3.06 s）。
+- 任何一帧到达（`data`/`stats`/`snapshot`/`state`）就立刻收掉这条提示；`state` 不是 `connected`（等待设备、重连中、已断开）时不计静默，避免把「预期离线」误报成卡死。
+- 实测：150 行/秒 + 每秒心跳连续 3.6 s，`streamSilentMs` 始终 0、提示 0 条（`test/stream-gap-client.test.mjs` 有回归用例）。
+
+### 三条提示：语义不同，可以同时出现
+
+| 提示 | 判据 | 含义 | 动作 |
+|---|---|---|---|
+| 数据流已中断 N 秒（`data-dsl-stream-silent`） | (b) 超时判据 | 一帧都收不到：日志、状态、速率全停在最后一帧，等待不会自愈 | 重新加载会话 |
+| 数据不连续：已丢弃 N 行（`data-dsl-stream-gap`） | (a) 计数缺口 | 还在收帧，但中间少了 N 行 | 重新加载会话 |
+| Host 缓冲已溢出：N 行不可恢复（`data-dsl-stream-lost`） | 既有 `droppedLines > 0` | 环形缓冲已把这些行挤掉，重载也补不回 | 无（信息提示） |
+
+- 三条各自常驻、互不覆盖：静默→恢复的瞬间会同时看到「已中断 N 秒」和「已丢弃 M 行」，后者消失时机由各自的证据决定。
+- 丢行提示里还会附一行 `data-dsl-stream-stale`：「期间有状态帧被丢弃，状态与错误原因可能不同步」；判据是 Host 的 `streamDroppedFrames` 增量大于 `streamSeq` 缺口（等于有「不占序号」的 `state`/`event` 帧被丢），一帧完整 `state` 到达即解除。
+- 提示用 `role="status"` + `aria-live="polite"`：计数最多每秒更新一次，不用 `alert`，免得读屏器逐帧播报。
+
+### 重连 / 重订阅 / 清空的语义
+
+- 计数是**本连接累计**：每次 WebSocket 升级从 `streamSeq = 1`、`streamLines = 0` 开始，第一帧是快照。客户端把快照当重新定基（整段换成 Host 环形缓冲的内容），所以**重连不会被报成断流**；也**不会漏报**——停摆期间丢的行只要还在缓冲里，重订阅的快照会把它们带回来。
+- **重载的顺序（评审 S3）**：`reloadStream` 只清基线（`streamSeq`/`streamLines`/`streamDroppedFrames`），**不清缺口**；缺口由「新快照到达」来清。开流失败（Host 不可达 / 握手失败）时返回 `false`，提示与计数原地保留——否则一次失败的重载会把唯一证据抹掉。
+- **永久丢失去哪看（评审 S1）**：环形缓冲溢出后，被挤掉的行重载也补不回，所以 `droppedLines`（既有字段、Host 累计）现在有独立提示；重载后它**继续显示**，不会因为换了个快照就看起来补齐了。
+- **清空日志（评审 S4）**：清空是对「已经发生的丢失」做一个了结——丢行提示与 `streamGapLines` 复位，但流基线保留（否则清空后的下一帧会被当成新基线，把之后的缺口吞掉）。「不可恢复」提示不受清空影响：那些行确实已经不在 Host 缓冲里。
+
+### 阈值与两条取舍
+
+- **阈值 8 MiB 默认不动**。它对应的是「消费者长时间停摆」而不是慢一拍：0.65 MB/s 要约 13 s 才触顶、2.7 MB/s 约 3.1 s、消费者 0.4 MB/s 时约 33 s；8 MiB ≈ 32 个满帧（2000 行 / 256 KB），按 33 ms 合帧也只够约 1 s 的满帧量，实测的小帧（242 行 × 80 字符）从触顶到恢复约 2 s——已是最小可用缓冲，再调小会把一次长重绘误判成停摆，调大只是让 Host 多占内存。**要改由 owner 定**，这里只给数据。
+- **丢 `state` 帧不重放，但不再假装无事**：2 s 的 `serialLog/session/list` 轮询只兜底 `state` 本身，不兜底被丢帧里的 `message`/`code`（串口的 list 条目不携带 error）。所以客户端用 `streamDroppedFrames` 增量识别「有非计数帧被丢」，并在丢行提示里明写「状态与错误原因可能不同步」；一帧完整 `state` 到达即解除。这样不扩 RPC 契约，也不用猜状态。`event`/`dropped` 帧同样不占 `streamSeq`，丢它们不会误报缺口。
+
+
 ## 安装
 
 **前置条件**
@@ -266,6 +327,9 @@ node scripts/build-client.mjs
 
 # 改了 host/esp-log.js 后同步两半并校验
 node scripts/sync-esp-log.mjs
+
+# 背压/断流实测：停摆 → 触顶丢帧 → 恢复（真 host/stream.js + 真 client.js，消费者是模拟的）
+node scripts/bench-stream-backpressure.mjs
 ```
 
 调试正在运行的插件（地址与 token 在 `%LOCALAPPDATA%\dsh-serial-log\cli-<pid>-*.json`；老宿主仍在 `%TEMP%\dsh-serial-log-cli.json`）：
@@ -302,6 +366,6 @@ node scripts/bench-serial-click-latency.mjs 4 900 1000   # 点击排队 + closeS
 
 ## 状态
 
-**v0.4.0** · 自动化测试 **666/666 通过**。
+**v0.4.0** · 自动化测试 **791 条**（`npm test` 全量）。
 
 串口工作台与 SSH 共享终端路径均已实现：插件外壳、端口发现、多并发串口会话、原生 USB 重连、错误诊断、有界缓冲与控制、ESP-IDF 解析与过滤、设置持久化、键盘与无障碍、只读 `serial_log`、`serial_session` 人机同权、`serial_flash` 无人审批烧录、串口 TX（文本 / HEX + 内联 CLI）、间歇设备、项目级隔离、人机共享的 SSH 终端，以及 Agent 命令黑名单（A / B / C + 自定义）。

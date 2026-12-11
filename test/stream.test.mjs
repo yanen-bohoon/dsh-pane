@@ -144,9 +144,17 @@ test('stream: registers the exact upgrade path and bridges session frames to the
   assert.equal(JSON.parse(wss.lastSocket.sent[0]).type, 'snapshot');
 
   h.subscriptions[0].listener({ type: 'data', lines: [{ text: 'hello', hostTime: 1 }] });
-  assert.equal(
-    wss.lastSocket.sent[1],
-    JSON.stringify({ type: 'data', lines: [{ text: 'hello', hostTime: 1 }] }),
+  // Existing fields keep their exact meaning; the stream accounting is additive.
+  assert.deepEqual(
+    JSON.parse(wss.lastSocket.sent[1]),
+    {
+      type: 'data',
+      lines: [{ text: 'hello', hostTime: 1 }],
+      streamSeq: 2,
+      streamLines: 1,
+      streamDroppedFrames: 0,
+      streamDroppedLines: 0,
+    },
   );
 
   wss.lastSocket.emit('close');

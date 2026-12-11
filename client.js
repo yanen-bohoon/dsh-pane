@@ -301,6 +301,14 @@ window.__ModuleLoader__.load({
       statsBytes: '字节/秒：{value}',
       statsLines: '行/秒：{value}',
       droppedLines: '已丢弃 {count} 行',
+      streamGapTitle: '数据不连续：已丢弃 {count} 行',
+      streamGapBody: 'Host 在这条连接上因消费过慢丢弃了日志帧；重载会话会用新快照补齐缓冲区里仍然保留的行。',
+      streamGapAction: '重新加载会话',
+      streamSilentTitle: '数据流已中断 {seconds} 秒（收不到 Host 任何帧）',
+      streamSilentBody: '日志、状态与速率都停在最后一帧上，等待不会自己恢复；连接或消费端可能已卡死。',
+      streamLostTitle: 'Host 缓冲已溢出：{count} 行不可恢复',
+      streamLostBody: '这些行已被 Host 的环形缓冲挤出，重新加载会话也补不回；客户端已经收到的行不受影响。',
+      streamStateStaleHint: '期间有状态帧被丢弃，状态与错误原因可能不同步。',
       timeUnavailable: '--:--:--.---',
       disconnectToSwitch: '请先断开连接再切换端口。',
       sessionsHeading: '会话',
@@ -724,6 +732,14 @@ window.__ModuleLoader__.load({
       statsBytes: 'Bytes/s: {value}',
       statsLines: 'Lines/s: {value}',
       droppedLines: 'Dropped {count} lines',
+      streamGapTitle: 'Data gap: {count} lines dropped',
+      streamGapBody: 'The Host dropped stream frames while this pane could not keep up; reloading the session rebuilds the pane from a fresh snapshot of the retained buffer.',
+      streamGapAction: 'Reload session',
+      streamSilentTitle: 'Stream silent for {seconds}s (no frames from the Host)',
+      streamSilentBody: 'Log, state and rate are frozen at the last frame; waiting cannot recover this. The link or the consumer may be stuck.',
+      streamLostTitle: 'Host buffer overflowed: {count} lines are unrecoverable',
+      streamLostBody: 'Those lines were evicted from the Host ring buffer, so reloading cannot bring them back; lines this pane already received are unaffected.',
+      streamStateStaleHint: 'State frames were dropped, so state and error details may be out of sync.',
       timeUnavailable: '--:--:--.---',
       disconnectToSwitch: 'Disconnect before switching ports.',
       sessionsHeading: 'Sessions',
@@ -1087,6 +1103,16 @@ window.__ModuleLoader__.load({
     // interval keeps the click handler that disconnects the session reachable.
     const DATA_NOTIFY_INTERVAL_MS = 100;
 
+    /**
+     * 多久没收到任何帧就判定「数据流中断」。
+     *
+     * Host 在连接期间每秒发一帧 `stats` 心跳（串口空闲也发），所以「没有任何帧」
+     * 本身就是一个干净判据；3 s 等于连丢 3 个心跳，比一次长重绘（<1 s）宽得多，
+     * 又足够让半开链路/零读取的消费者在用户察觉「日志不动」之前就被点名。
+     * 判据在 1 s ticker 上检查，所以提示最早出现在 3–4 s。
+     */
+    const STREAM_SILENT_TIMEOUT_MS = 3000;
+
     const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
     const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
 
@@ -1279,6 +1305,9 @@ window.__ModuleLoader__.load({
           paused: false,
           autoScroll: true,
           droppedLines: 0,
+          streamGapLines: 0,
+          streamSilentMs: 0,
+          streamStateStale: false,
           bytesPerSecond: 0,
           linesPerSecond: 0,
           rawMode: false,
@@ -1388,6 +1417,7 @@ window.__ModuleLoader__.load({
       attachSession: () => false,
       getCurrentSession: () => Promise.resolve(null),
       pollCurrentSession: () => Promise.resolve(null),
+      reloadStream: () => false,
       getAiSummary: () => [
         'dsh-pane AI Summary',
         'session: none',
@@ -1443,6 +1473,7 @@ window.__ModuleLoader__.load({
       refreshPorts: () => Promise.resolve(),
       refreshSessions: () => Promise.resolve(null),
       pollCurrentSession: () => Promise.resolve(null),
+      reloadStream: () => false,
       connect: () => Promise.resolve(),
       connectCard: () => Promise.resolve(null),
       openDraft: () => Promise.resolve(null),
@@ -3598,6 +3629,12 @@ window.__ModuleLoader__.load({
         logFollow: record.logFollow !== false,
         logAnchorId: Number.isInteger(record.logAnchorId) ? record.logAnchorId : null,
         droppedLines: record.droppedLines,
+        // 这条连接因 Host 背压丢掉的行数（见 serial-log-model 的流记账）。
+        streamGapLines: record.streamGapLines ?? 0,
+        // 是否已经「一段时间没有任何帧」：丢行与断流是两种语义，界面要分开显示。
+        streamSilentMs: record.streamSilentMs ?? 0,
+        // 被丢的帧里含不带行的 state/event：状态与错误原因可能不同步。
+        streamStateStale: record.streamStateStale === true,
         bytesPerSecond: record.bytesPerSecond,
         linesPerSecond: record.linesPerSecond,
         rawMode: record.rawMode,
@@ -4075,6 +4112,31 @@ window.__ModuleLoader__.load({
 
       pollCurrentSession = () => this.refreshSessions();
 
+      /**
+       * Resubscribe this session's log stream.
+       *
+       * A new WebSocket is answered with a fresh snapshot of the bounded ring
+       * buffer and a restarted `streamSeq` baseline, so the dropped range is
+       * rebuilt from what the Host still holds. This is the notice's action.
+       *
+       * 缺口不在这里清：只有新快照到达（`#trackStreamAccounting` 的快照分支）才算
+       * 重新定基。开流失败时提示必须原地保留，否则一次失败的重载会把唯一证据抹掉。
+       */
+      reloadStream = (sessionId) => {
+        if (this.#disposed) return false;
+        const record = this.#sessions.get(typeof sessionId === 'string' ? sessionId : '') ?? null;
+        if (record === null) return false;
+        // 只清基线，强制下一次帧按新连接重新定基；累计缺口等快照说话。
+        record.streamSeq = null;
+        record.streamLines = null;
+        record.streamDroppedFrames = null;
+        this.#closeSocket(record);
+        this.#openSocket(record);
+        this.#publish();
+        // 开流失败时 `#openSocket` 会留下 socket = null 并把状态置为 error。
+        return record.socket !== null;
+      };
+
       #startSessionPolling() {
         if (this.#disposed || typeof setInterval !== 'function') return;
         if (this.#listSessions === null && this.#getCurrentSession === null) return;
@@ -4098,16 +4160,31 @@ window.__ModuleLoader__.load({
         if (this.#presenceTimer !== null) return;
         this.#presenceTimer = setInterval(() => {
           if (this.#disposed || this.#listeners.size === 0) return;
-          let offline = false;
+          let dirty = false;
           for (const record of this.#sessions.values()) {
-            if (isPresenceState(record.state) || record.state === 'reconnecting') {
-              offline = true;
-              break;
+            if (isPresenceState(record.state) || record.state === 'reconnecting') dirty = true;
+            // B1：连接期间 Host 每秒一帧 stats 心跳，所以「多久没收到帧」是干净判据。
+            // 秒数每秒递增，静默期间每秒刷新一次这条提示，不是每帧。
+            const silentMs = this.#streamSilentMs(record);
+            if (silentMs !== record.streamSilentMs) {
+              record.streamSilentMs = silentMs;
+              dirty = true;
             }
           }
-          if (offline) this.#publish();
+          if (dirty) this.#publish();
         }, 1000);
         this.#presenceTimer.unref?.();
+      }
+
+      /** 距最后一次收到帧多久；只有 `connected` 且开流中才算静默。 */
+      #streamSilentMs(record) {
+        // SSH 的 transcript 流没有每秒 stats 心跳，空闲是正常输出节奏；
+        // 静默判据只对串口会话成立（它的心跳是每秒一帧）。
+        if (record.transport === 'ssh') return 0;
+        if (record.state !== 'connected' || record.socket === null) return 0;
+        if (!Number.isFinite(record.streamLastFrameAt)) return 0;
+        const elapsed = this.#now() - record.streamLastFrameAt;
+        return elapsed >= STREAM_SILENT_TIMEOUT_MS ? elapsed : 0;
       }
 
       #stopPresenceTicker() {
@@ -4469,6 +4546,18 @@ window.__ModuleLoader__.load({
           logFollow: true,
           logAnchorId: null,
           droppedLines: 0,
+          // 流连续性基线（见 #trackStreamAccounting）：当前 WebSocket 的累计计数，
+          // 以及这条连接因 Host 背压丢掉的行数。换连接时由快照重新定基。
+          streamSeq: null,
+          streamLines: null,
+          streamGapLines: 0,
+          // 上一次送达帧里的 Host 丢弃帧数：用来识别“被丢的不只是计数的 data/stats，
+          // 还有不带行的 state 帧”，那意味着状态/错误原因可能不同步。
+          streamDroppedFrames: null,
+          streamStateStale: false,
+          // 最后一次收到任何帧的时间：没有帧就没有证据，B1 的静默判据靠它。
+          streamLastFrameAt: null,
+          streamSilentMs: 0,
           bytesPerSecond: 0,
           linesPerSecond: 0,
           rawMode: this.#settings.defaultRawMode === true,
@@ -4583,8 +4672,16 @@ window.__ModuleLoader__.load({
           return;
         }
         record.socket = socket;
+        // 静默计时从“开流”起算：一条从来没送来过任何帧的流同样要被判为中断，
+        // 否则最坏的情况（订阅后一帧都没有）反而不会提示。
+        record.streamLastFrameAt = this.#now();
+        record.streamSilentMs = 0;
         socket.addEventListener('open', () => {
           if (this.#disposed || record.socket !== socket) return;
+          // 握手可能比开流慢很多：静默计时从「真正连上」重新起算，否则慢握手会
+          // 一上来就被判成 3 s 没帧。
+          record.streamLastFrameAt = this.#now();
+          record.streamSilentMs = 0;
           if (record.state === 'connecting' || record.state === 'idle' || record.state === 'disconnected') {
             record.state = 'connected';
           }
@@ -4634,6 +4731,10 @@ window.__ModuleLoader__.load({
         }
         if (frame === null || typeof frame !== 'object' || typeof frame.type !== 'string') return;
 
+        // 任何一帧都是链路还活着的证据；有帧到达，静默提示立即收掉。
+        record.streamLastFrameAt = this.#now();
+        if (record.streamSilentMs !== 0) record.streamSilentMs = 0;
+
         if (frame.type === 'snapshot') {
           const info = normalizeSessionInfo(frame.session);
           const previousState = record.state;
@@ -4679,12 +4780,16 @@ window.__ModuleLoader__.load({
           record.pendingLineCount = record.paused ? record.lines.length : 0;
           const dropped = Number(frame.droppedLines);
           if (Number.isFinite(dropped)) record.droppedLines = Math.max(0, Math.round(dropped));
+          this.#trackStreamAccounting(record, frame, 0);
           record.error = null;
           this.#publish();
           return;
         }
 
         if (frame.type === 'data') {
+          // 行数按 Host 报的原样记：normalizeLines 可能会筛掉不合法的行，
+          // 用它算缺口会和 Host 的账对不上。
+          this.#trackStreamAccounting(record, frame, Array.isArray(frame.lines) ? frame.lines.length : 0);
           const incoming = this.#adoptLines(record, normalizeLines(capLines(Array.isArray(frame.lines) ? frame.lines : EMPTY_LINES)));
           if (incoming.length === 0) return;
           record.lines = Object.freeze(capLines([...record.lines, ...incoming]));
@@ -4714,6 +4819,7 @@ window.__ModuleLoader__.load({
           if (Number.isFinite(bytesPerSecond)) record.bytesPerSecond = Math.max(0, bytesPerSecond);
           if (Number.isFinite(linesPerSecond)) record.linesPerSecond = Math.max(0, linesPerSecond);
           if (Number.isFinite(droppedLines)) record.droppedLines = Math.max(0, Math.round(droppedLines));
+          this.#trackStreamAccounting(record, frame, 0);
           this.#publish();
           return;
         }
@@ -4721,6 +4827,9 @@ window.__ModuleLoader__.load({
         if (frame.type === 'state') {
           const state = normalizeSessionState(frame.state);
           if (state !== null) {
+            // 一帧完整的 state 把状态、message、code 一起带来，之前被丢的 state
+            // 帧就不再算“可能不同步”。
+            record.streamStateStale = false;
             const previousState = record.state;
             const previousPath = record.path;
             record.state = state;
@@ -4813,6 +4922,47 @@ window.__ModuleLoader__.load({
             record.state = 'error';
           }
           this.#publish();
+        }
+      }
+
+      /**
+       * 把一帧的流记账并进记录。
+       *
+       * Host 对连接上“提供过”的每个 data/snapshot/stats 帧编号，被丢掉的也编号，
+       * 所以两帧就够了：本帧的累计 `streamLines` 减去上一帧的，再减去本帧自己带的
+       * 行数，就是中间没送达的行数——不需要一条“我丢了 N 行”的消息帧（那条消息
+       * 自己也会被丢）。快照是重新定基：客户端会整段换成 Host 的环形缓冲，且每换一
+       * 条 WebSocket 计数归零，所以它清掉缺口而不是跨连接比较。
+       */
+      #trackStreamAccounting(record, frame, frameLines) {
+        const seq = Number(frame.streamSeq);
+        const totalLines = Number(frame.streamLines);
+        // 旧 Host 不带计数：基线留空，提示不会出现（也就不会误报）。
+        if (!Number.isInteger(seq) || seq <= 0 || !Number.isFinite(totalLines) || totalLines < 0) return;
+        const rebase = frame.type === 'snapshot' || record.streamSeq === null || seq <= record.streamSeq;
+        const lostFrames = rebase ? 0 : seq - record.streamSeq - 1;
+        const lostLines = rebase ? 0 : totalLines - record.streamLines - frameLines;
+        // 两个 Host 计数一起看：占序号的帧（data/stats）缺口由 lostFrames 解释，
+        // 而被丢的 state/event 帧不占序号。丢帧总数的增量大于序号缺口，就说明
+        // 有不带行的帧没到，状态与错误原因可能不同步（评审 S2）。
+        const droppedFrames = Number(frame.streamDroppedFrames);
+        if (!rebase && Number.isFinite(droppedFrames) && record.streamDroppedFrames !== null
+          && droppedFrames - record.streamDroppedFrames > lostFrames) {
+          record.streamStateStale = true;
+        }
+        if (Number.isFinite(droppedFrames)) record.streamDroppedFrames = droppedFrames;
+        record.streamSeq = seq;
+        record.streamLines = totalLines;
+        if (frame.type === 'snapshot') {
+          // 重连 / 重订阅：快照本身就是新的权威基线，旧的缺口到此为止。
+          record.streamGapLines = 0;
+          record.streamStateStale = false;
+          return;
+        }
+        if (rebase) return;
+        if (lostLines > 0) {
+          // 持续丢帧只更新这一条提示的计数，不按帧追加日志行。
+          record.streamGapLines += lostLines;
         }
       }
 
@@ -6884,6 +7034,9 @@ window.__ModuleLoader__.load({
         record.renderAllLines = false;
         record.logFollow = true;
         record.logAnchorId = null;
+        // 清空是用户对“已经发生的丢失”的确认：丢行提示复位，但流基线保留——
+        // 否则清空后的下一帧会被当成新基线，把之后的缺口吞掉。
+        record.streamGapLines = 0;
         this.#publish();
       };
 
@@ -7692,6 +7845,9 @@ window.__ModuleLoader__.load({
             autoScroll: activeView.autoScroll,
           hexView: activeView.hexView === true,
             droppedLines: activeView.droppedLines,
+            streamGapLines: activeView?.streamGapLines ?? 0,
+            streamSilentMs: activeView?.streamSilentMs ?? 0,
+            streamStateStale: activeView?.streamStateStale === true,
             bytesPerSecond: activeView.bytesPerSecond,
             linesPerSecond: activeView.linesPerSecond,
             rawMode: activeView.rawMode,
@@ -9061,6 +9217,21 @@ window.__ModuleLoader__.load({
     }
     .dsl-presence-restored b { color: var(--dsl-success-ink); }
     .dsl-presence .dsl-btn { width: auto; flex: none; align-self: center; }
+    .dsl-presence-stream-gap {
+      border-bottom-color: color-mix(in srgb, var(--dsl-warn) 35%, var(--dsl-line));
+      background: var(--dsl-warn-soft);
+    }
+    .dsl-presence-stream-gap b { color: var(--dsl-warn); font-variant-numeric: tabular-nums; }
+    .dsl-presence-stream-silent {
+      border-bottom-color: color-mix(in srgb, var(--dsl-danger) 35%, var(--dsl-line));
+      background: var(--dsl-danger-soft);
+    }
+    .dsl-presence-stream-silent b { color: var(--dsl-danger); font-variant-numeric: tabular-nums; }
+    .dsl-presence-stream-lost {
+      border-bottom-color: color-mix(in srgb, var(--dsl-warn) 25%, var(--dsl-line));
+      background: color-mix(in srgb, var(--dsl-warn) 6%, var(--dsl-surface));
+    }
+    .dsl-presence-stream-lost b { color: var(--dsl-muted); font-variant-numeric: tabular-nums; }
     .dsl-term-composer.dsl-offline .dsl-tc-input,
     .dsl-term-input-line.dsl-offline .dsl-term-entry { opacity: .7; }
     .dsl-term-composer.dsl-offline .dsl-tc-input:disabled { cursor: not-allowed; }
@@ -12728,6 +12899,76 @@ window.__ModuleLoader__.load({
         }, t('retry')),
       );
       const presenceBits = presenceStatusBits(t, session);
+      // 三条流提示语义不同，各自常驻、可以同时出现（评审 B1/S1/S2）：
+      //   断流（一帧都收不到）、丢行（收到帧但中间少了行）、永久丢失（Host 缓冲溢出）。
+      // 都不做成会自己消失的 toast，也不按帧往日志里追加行。
+      const streamRecoveryButton = () => h('button', {
+        type: 'button',
+        className: 'dsl-btn dsl-small',
+        'data-dsl-action': 'reload-stream',
+        'data-dsl-session-id': session.id,
+        onClick: () => logModel.reloadStream(session.id),
+      }, t('streamGapAction'));
+      const streamSilentSeconds = Math.floor((session.streamSilentMs ?? 0) / 1000);
+      const streamSilentNode = streamSilentSeconds > 0
+        ? h('div', {
+          className: 'dsl-presence dsl-presence-stream-silent',
+          role: 'status',
+          'aria-live': 'polite',
+          'data-dsl-stream-silent': session.id,
+          'data-dsl-stream-silent-seconds': streamSilentSeconds,
+          'data-dsl-session-id': session.id,
+        },
+          h('span', { className: 'dsl-dot dsl-dot-red' }),
+          h('div', { className: 'dsl-presence-main' },
+            h('b', null, t('streamSilentTitle', { seconds: streamSilentSeconds })),
+            h('span', { className: 'dsl-presence-sub' }, t('streamSilentBody')),
+          ),
+          streamRecoveryButton(),
+        )
+        : null;
+      const streamGapNode = session.streamGapLines > 0
+        ? h('div', {
+          className: 'dsl-presence dsl-presence-stream-gap',
+          role: 'status',
+          'aria-live': 'polite',
+          'data-dsl-stream-gap': session.id,
+          'data-dsl-stream-gap-lines': session.streamGapLines,
+          'data-dsl-session-id': session.id,
+        },
+          h('span', { className: 'dsl-dot dsl-dot-amber' }),
+          h('div', { className: 'dsl-presence-main' },
+            h('b', null, t('streamGapTitle', { count: session.streamGapLines })),
+            h('span', { className: 'dsl-presence-sub' }, t('streamGapBody')),
+            session.streamStateStale === true
+              ? h('span', {
+                className: 'dsl-presence-sub dsl-presence-stream-stale',
+                'data-dsl-stream-stale': 'true',
+              }, t('streamStateStaleHint'))
+              : null,
+          ),
+          streamRecoveryButton(),
+        )
+        : null;
+      // `droppedLines` 是 Host 环形缓冲的累计溢出（既有字段）：这些行重载也补不回，
+      // 所以它单独成一条，重载后仍然在原地可见（评审 S1）。
+      const streamLostLines = Math.max(0, Math.round(Number(session.droppedLines) || 0));
+      const streamLostNode = streamLostLines > 0
+        ? h('div', {
+          className: 'dsl-presence dsl-presence-stream-lost',
+          role: 'status',
+          'aria-live': 'polite',
+          'data-dsl-stream-lost': session.id,
+          'data-dsl-stream-lost-lines': streamLostLines,
+          'data-dsl-session-id': session.id,
+        },
+          h('span', { className: 'dsl-dot dsl-dot-amber' }),
+          h('div', { className: 'dsl-presence-main' },
+            h('b', null, t('streamLostTitle', { count: streamLostLines })),
+            h('span', { className: 'dsl-presence-sub' }, t('streamLostBody')),
+          ),
+        )
+        : null;
       const presenceNode = (() => {
         if (isSsh) return null;
         if (session.state === 'waiting-device') {
@@ -12929,6 +13170,9 @@ window.__ModuleLoader__.load({
       },
         presenceNode,
         errorNode,
+        streamSilentNode,
+        streamGapNode,
+        streamLostNode,
         h('div', {
           className: 'dsl-pane-actions',
           'data-dsl-pane-actions': session.id,

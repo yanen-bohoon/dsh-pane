@@ -409,6 +409,76 @@ export function renderTerminalPane({
     }, t('retry')),
   );
   const presenceBits = presenceStatusBits(t, session);
+  // 三条流提示语义不同，各自常驻、可以同时出现（评审 B1/S1/S2）：
+  //   断流（一帧都收不到）、丢行（收到帧但中间少了行）、永久丢失（Host 缓冲溢出）。
+  // 都不做成会自己消失的 toast，也不按帧往日志里追加行。
+  const streamRecoveryButton = () => h('button', {
+    type: 'button',
+    className: 'dsl-btn dsl-small',
+    'data-dsl-action': 'reload-stream',
+    'data-dsl-session-id': session.id,
+    onClick: () => logModel.reloadStream(session.id),
+  }, t('streamGapAction'));
+  const streamSilentSeconds = Math.floor((session.streamSilentMs ?? 0) / 1000);
+  const streamSilentNode = streamSilentSeconds > 0
+    ? h('div', {
+      className: 'dsl-presence dsl-presence-stream-silent',
+      role: 'status',
+      'aria-live': 'polite',
+      'data-dsl-stream-silent': session.id,
+      'data-dsl-stream-silent-seconds': streamSilentSeconds,
+      'data-dsl-session-id': session.id,
+    },
+      h('span', { className: 'dsl-dot dsl-dot-red' }),
+      h('div', { className: 'dsl-presence-main' },
+        h('b', null, t('streamSilentTitle', { seconds: streamSilentSeconds })),
+        h('span', { className: 'dsl-presence-sub' }, t('streamSilentBody')),
+      ),
+      streamRecoveryButton(),
+    )
+    : null;
+  const streamGapNode = session.streamGapLines > 0
+    ? h('div', {
+      className: 'dsl-presence dsl-presence-stream-gap',
+      role: 'status',
+      'aria-live': 'polite',
+      'data-dsl-stream-gap': session.id,
+      'data-dsl-stream-gap-lines': session.streamGapLines,
+      'data-dsl-session-id': session.id,
+    },
+      h('span', { className: 'dsl-dot dsl-dot-amber' }),
+      h('div', { className: 'dsl-presence-main' },
+        h('b', null, t('streamGapTitle', { count: session.streamGapLines })),
+        h('span', { className: 'dsl-presence-sub' }, t('streamGapBody')),
+        session.streamStateStale === true
+          ? h('span', {
+            className: 'dsl-presence-sub dsl-presence-stream-stale',
+            'data-dsl-stream-stale': 'true',
+          }, t('streamStateStaleHint'))
+          : null,
+      ),
+      streamRecoveryButton(),
+    )
+    : null;
+  // `droppedLines` 是 Host 环形缓冲的累计溢出（既有字段）：这些行重载也补不回，
+  // 所以它单独成一条，重载后仍然在原地可见（评审 S1）。
+  const streamLostLines = Math.max(0, Math.round(Number(session.droppedLines) || 0));
+  const streamLostNode = streamLostLines > 0
+    ? h('div', {
+      className: 'dsl-presence dsl-presence-stream-lost',
+      role: 'status',
+      'aria-live': 'polite',
+      'data-dsl-stream-lost': session.id,
+      'data-dsl-stream-lost-lines': streamLostLines,
+      'data-dsl-session-id': session.id,
+    },
+      h('span', { className: 'dsl-dot dsl-dot-amber' }),
+      h('div', { className: 'dsl-presence-main' },
+        h('b', null, t('streamLostTitle', { count: streamLostLines })),
+        h('span', { className: 'dsl-presence-sub' }, t('streamLostBody')),
+      ),
+    )
+    : null;
   const presenceNode = (() => {
     if (isSsh) return null;
     if (session.state === 'waiting-device') {
@@ -610,6 +680,9 @@ export function renderTerminalPane({
   },
     presenceNode,
     errorNode,
+    streamSilentNode,
+    streamGapNode,
+    streamLostNode,
     h('div', {
       className: 'dsl-pane-actions',
       'data-dsl-pane-actions': session.id,

@@ -5,6 +5,35 @@ export const SERIAL_LOG_STREAM_PATH = '/serialLog/stream';
 // bounded ring buffer; snapshots themselves are always attempted.
 const MAX_WS_BUFFERED_BYTES = 8 * 1024 * 1024;
 
+/**
+ * The frames that carry the per-connection stream accounting.
+ *
+ * A stalled consumer drops the very frame that would announce the drop, so the
+ * gap must not live in a message of its own: every counted frame carries the
+ * cumulative `streamSeq`/`streamLines` of the connection, and the client
+ * subtracts two of them to get the missing lines. `state`/`event`/`error`/
+ * `dropped` frames stay out of `streamSeq`/`streamLines` — they carry no log
+ * lines, and numbering them would let a dropped one look like lost data. They
+ * are still counted in `streamDroppedFrames`, so the drop tally stays honest.
+ *
+ * `stats` is counted as well: the session emits it once a second even while
+ * the port is idle, which is what guarantees that a connection that recovers
+ * from a stall receives the accounting within one stats interval.
+ */
+const COUNTED_FRAME_TYPES = Object.freeze(['data', 'snapshot', 'stats']);
+
+function isCountedFrame(frame) {
+  return frame !== null && typeof frame === 'object'
+    && typeof frame.type === 'string'
+    && COUNTED_FRAME_TYPES.includes(frame.type);
+}
+
+/** Log lines one frame carries. Only `data` frames add to the accounting. */
+function frameLineCount(frame) {
+  if (frame.type !== 'data' || !Array.isArray(frame.lines)) return 0;
+  return frame.lines.length;
+}
+
 function rejectUpgrade(socket, status) {
   const reason = status === 401 ? 'Unauthorized' : status === 403 ? 'Forbidden' : 'Forbidden';
   try {
@@ -125,15 +154,45 @@ export function registerSerialLogStream({ webServer, connection, service, WebSoc
           return;
         }
 
+        // Per-connection stream accounting. `streamSeq`/`streamLines` count what
+        // this socket was *offered* (sent plus dropped), so any frame that does
+        // arrive reveals how much went missing right before it. The counters
+        // restart with every upgrade: a new WebSocket arrives with a fresh
+        // snapshot, which is a baseline, not a continuation.
+        let streamSeq = 0;
+        let streamLines = 0;
+        let streamDroppedFrames = 0;
+        let streamDroppedLines = 0;
+        const accountingOf = () => ({
+          streamSeq,
+          streamLines,
+          streamDroppedFrames,
+          streamDroppedLines,
+        });
+
         try {
           unsubscribe = service.subscribe(sessionId, (frame) => {
             try {
+              const counted = isCountedFrame(frame);
+              if (counted) {
+                streamSeq += 1;
+                // A snapshot re-baselines the client's line list from the ring
+                // buffer, so its lines are re-deliveries, not new lines.
+                streamLines += frameLineCount(frame);
+              }
               if (frame?.type !== 'snapshot'
                 && typeof ws.bufferedAmount === 'number'
                 && ws.bufferedAmount > MAX_WS_BUFFERED_BYTES) {
+                // 消费者停摆：丢掉这一帧，但先把它带的行数记进账，
+                // 恢复后送达的任意一帧都会把缺口一并带给客户端。
+                streamDroppedFrames += 1;
+                streamDroppedLines += frameLineCount(frame);
                 return;
               }
-              ws.send(JSON.stringify(frame));
+              // Counters ride the existing frames; no extra frame and no extra
+              // send frequency. The drop counters are the values *before* this
+              // frame, which is what the client subtracts.
+              ws.send(JSON.stringify(counted ? { ...frame, ...accountingOf() } : frame));
             } catch {
               // A closed socket ends through its close/error handler.
             }

@@ -943,6 +943,16 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-log-row,
 .dsl-log-msg { user-select: text; -webkit-user-select: text; }
 .dsl-log-hex { font-family: var(--dsl-font-mono); color: var(--dsl-accent-ink); word-break: break-all; }
+/* hex 视图不能折行（折行会撑坏固定行高），但一行也装不下 2KB 的字节：改成行内横向
+   滚动——字节按原样躺着，拖横向滚动条就能读全，DOM 里也一直是全部字节（review N6）。 */
+.dsl-log-virtual .dsl-log-hex {
+  display: block;
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: pre;
+  word-break: normal;
+  scrollbar-width: thin;
+}
 .dsl-log-empty {
   padding: 28px 16px;
   text-align: center;
@@ -960,29 +970,56 @@ export const PANEL_CSS = `.dsl-panel {
   cursor: default;
 }
 .dsl-log-row:hover { background: var(--dsl-hover); }
-.dsl-log-row.dsl-log-folded {
+/* 视口渲染把每一行钉成固定高度：滚动条位置 ÷ 行高 才是首行下标，行高一旦随内容
+   变化，这个换算就失效。行内放不下的部分被行裁掉，但 DOM 里仍是全文，复制由
+   lib/log-copy 从模型拼出来（拖选 / Ctrl+A 拿到的就是全文）。 */
+.dsl-log-virtual { --dsl-log-row-h: 27px; }
+.dsl-log-virtual > .dsl-log-row {
+  box-sizing: border-box;
+  height: var(--dsl-log-row-h);
+  overflow: hidden;
+}
+/* 上下垫块：不画行，只把「整条缓冲有多长」交给滚动条。 */
+.dsl-log-virtual > .dsl-log-spacer { flex: none; pointer-events: none; }
+/* 日志区：上面一条「上方还有 N 行」，下面一条「下方还有 M 行 · 跳到底部」。
+   两条都在滚动容器**外面**——浮在行上会压住 27px 的行文字，还会吞掉那一行的点击
+   （review N5）；放在外面也不参与滚动几何，垫块 + 行 = 整条缓冲高度依然精确。 */
+.dsl-log-frame {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.dsl-log-frame > .dsl-log { flex: 1 1 auto; min-height: 0; }
+.dsl-log-hint {
   display: block;
-  width: 100%;
-  padding: 4px 10px;
+  flex: none;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 10px;
   border: 0;
   border-bottom: var(--dsl-hairline) solid var(--dsl-line);
   background: var(--dsl-surface-muted);
   color: var(--dsl-muted);
-  font: 12px/1.5 var(--dsl-font-mono);
+  font: 12px/19px var(--dsl-font-mono);
   text-align: left;
-  cursor: pointer;
-  /* A hint, not log content: a Ctrl+A over the pane must not copy it. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   user-select: none;
   -webkit-user-select: none;
 }
-.dsl-log-row.dsl-log-folded:hover { background: var(--dsl-hover); color: var(--dsl-primary); }
-.dsl-log-row.dsl-log-folded:focus-visible {
+.dsl-log-hint-bottom {
+  cursor: pointer;
+  border-top: var(--dsl-hairline) solid var(--dsl-line);
+  border-bottom: 0;
+}
+.dsl-log-hint-bottom:hover { background: var(--dsl-hover); color: var(--dsl-primary); }
+.dsl-log-hint:focus-visible {
   outline: 2px solid var(--dsl-primary);
   outline-offset: -2px;
 }
-/* The fold entry floats at the top of the scrollport: in follow mode the painted
-   window is ~7 screens tall, so a row at the very top would never be seen. */
-.dsl-log-row.dsl-log-folded-top { position: sticky; top: 0; z-index: 2; }
 /* Long lines stay whole in the DOM (selection and Ctrl+A copy them) and are
    clipped to one row here; text-overflow draws the ellipsis. */
 .dsl-log-msg.dsl-log-clip {

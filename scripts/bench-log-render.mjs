@@ -21,16 +21,18 @@
  *
  * Fixed mode (a normal-rate comparison point: same buffer, both builds):
  *   node scripts/bench-log-render.mjs 0 0 80 150     # 150 lines of 80 chars
+ *
+ * 注：旧的 `render-all` 模式随「展开全部」一起删掉了（视口方案下没有这个动作）。
+ * 2 万行的视口数字在 `test/log-render-budget.test.mjs` 里量：script 不许 import
+ * client-src（architecture 守卫），而缓冲上限 2000 让 2 万行进不了真实模型。
  */
 import { performance } from 'node:perf_hooks';
-import { boot, prepare, makeRouter, sessionList, byClass } from '../test/client-harness.mjs';
+import { boot, makeRouter, prepare, sessionList, byClass } from '../test/client-harness.mjs';
 
 const SECONDS = Number(process.argv[2] ?? 5);
 const LINES_PER_SECOND = Number(process.argv[3] ?? 900);
 const CHARS_PER_LINE = Number(process.argv[4] ?? 1000);
 const FIXED_LINES = Number(process.argv[5] ?? 150);
-/** `render-all` as the last argument times the expanded view (no window). */
-const RENDER_ALL = process.argv.slice(2).includes('render-all');
 
 /** Host coalesces receive lines into one frame per 33 ms (serial-session). */
 const FRAME_MS = 33;
@@ -38,6 +40,16 @@ const FRAME_MS = 33;
 const FRAME_BUDGET_MS = 16;
 const FIXED_MODE = !(LINES_PER_SECOND > 0);
 const FIXED_RENDERS = 20;
+
+const round = value => Number(value.toFixed(3));
+const sorted = values => [...values].sort((a, b) => a - b);
+const percentile = (values, p) => {
+  const list = sorted(values);
+  if (list.length === 0) return 0;
+  const index = Math.min(list.length - 1, Math.max(0, Math.ceil((p / 100) * list.length) - 1));
+  return list[index];
+};
+const sum = values => values.reduce((total, value) => total + value, 0);
 
 const router = makeRouter({
   'serialLog/session/list': { ok: true, value: { sessions: sessionList(['s1']) } },
@@ -82,10 +94,6 @@ if (FIXED_MODE) {
   modelTimes.push(performance.now() - adoptStart);
   linesSent = FIXED_LINES;
   charsSent = FIXED_LINES * CHARS_PER_LINE;
-  // The expanded view is what the reader gets after clicking "expand": every
-  // buffered line, no window. Timed here because it is the one view whose cost
-  // grows with the buffer instead of staying at the window.
-  if (RENDER_ALL) booted.logModel.setRenderAllLines(true, 's1');
   renderPanelTree(); // warm-up paint, not measured
   for (let index = 0; index < FIXED_RENDERS; index += 1) {
     renderTimes.push(0);
@@ -95,9 +103,6 @@ if (FIXED_MODE) {
   }
 } else {
   const linesPerFrame = Math.max(1, Math.round(LINES_PER_SECOND * FRAME_MS / 1000));
-  // Expanded view during the flood: what the reader gets after clicking
-  // "expand" while the port is still pouring. It grows with the buffer.
-  if (RENDER_ALL) booted.logModel.setRenderAllLines(true, 's1');
   await new Promise((resolve) => {
     const pump = setInterval(() => {
       // Feed by wall clock, not by tick count: Node's timers drift, and a slow
@@ -138,22 +143,11 @@ const renders = renderTimes.slice(startRenders);
 const snapshot = booted.logModel.getSnapshot();
 const session = snapshot.sessions.find(item => item.id === 's1');
 
-const sorted = values => [...values].sort((a, b) => a - b);
-const percentile = (values, p) => {
-  const list = sorted(values);
-  if (list.length === 0) return 0;
-  const index = Math.min(list.length - 1, Math.max(0, Math.ceil((p / 100) * list.length) - 1));
-  return list[index];
-};
-const round = value => Number(value.toFixed(3));
-const sum = values => values.reduce((total, value) => total + value, 0);
-
 const worstFrame = Math.max(0, ...frameTotals);
 const worstRender = Math.max(0, ...renders);
 
 console.log(JSON.stringify({
   mode: FIXED_MODE ? 'fixed' : 'flood',
-  renderAll: RENDER_ALL,
   seconds: round(elapsedSeconds),
   linesPerSecond: FIXED_MODE ? 0 : LINES_PER_SECOND,
   charsPerLine: CHARS_PER_LINE,

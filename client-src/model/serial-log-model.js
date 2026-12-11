@@ -6,6 +6,7 @@ import { errorMessage, defaultSshDraftStorage } from '../lib/settings-helpers.js
 import { DEFAULT_BAUD_RATE, EMPTY_LINES, HISTORY_LINES_PER_SESSION, SETTINGS_DEFAULTS, SETTINGS_KEYS } from '../lib/settings-constants.js';
 import { EMPTY_SERIAL_SNAPSHOT } from '../lib/snapshots.js';
 import { EMPTY_GUARD } from '../lib/snapshots.js';
+import { LOG_ROW_HEIGHT, trimmedScrollTop } from '../lib/log-viewport.js';
 import {
   COPY_TTL_MS, DATA_NOTIFY_INTERVAL_MS, DEFAULT_PRESENCE_POLICY, DEFAULT_RECONNECT_DELAYS_MS, DRAFT_CARD_PREFIX,
   FREEZE_TIMEOUT_MS, LAYOUTS, LINE_ENDINGS,
@@ -916,14 +917,19 @@ export class SerialLogModel {
       paused: false,
       autoScroll: true,
       hexView: false,
-      // Painting every buffered line on every repaint is what starves the DSH
-      // renderer; the log view paints a window unless the human asks for the
-      // whole buffer. See MAX_RENDER_LINES in ui/log-view.js.
-      renderAllLines: false,
+      // 视口渲染只画看得见的行，所以界面必须把「滚到哪、视口多高、行高多少」报
+      // 回来：行高固定，`logScrollTop ÷ 行高` 就是屏幕首行下标。0 表示还没量过。
+      logScrollTop: 0,
+      logViewportHeight: 0,
+      // 行高由界面按真实 DOM 复核，CSS 被覆盖（主题/用户样式）时几何跟着实测值走。
+      logRowHeight: LOG_ROW_HEIGHT,
+      // 环形缓冲满时最老的 k 行被裁掉：视口按 scrollTop 定位，前面少了 k 行就要
+      // 把滚动位置一起往回挪，读者才不会觉得内容自己在动。token 只在真裁掉行时
+      // 递增，面板靠它决定要不要把修正后的位置写回 DOM。
+      logTrimToken: 0,
       // True while the paint follows the newest line; false once the human
-      // scrolls up, when `logAnchorId` holds the row they were reading.
+      // scrolls up. 几何本身只看 scrollTop，这个标志只决定「要不要贴住尾部」。
       logFollow: true,
-      logAnchorId: null,
       droppedLines: 0,
       // 流连续性基线（见 #trackStreamAccounting）：当前 WebSocket 的累计计数，
       // 以及这条连接因 Host 背压丢掉的行数。换连接时由快照重新定基。
@@ -1214,6 +1220,14 @@ export class SerialLogModel {
       }
       record.lines = this.#adoptLines(record, normalizeLines(capLines(Array.isArray(frame.lines) ? frame.lines : EMPTY_LINES)), record.selected);
       record.pendingLineCount = record.paused ? record.lines.length : 0;
+      // 快照整条替换了缓冲：旧的滚动位置可能落在线尾之外，夹回来。（不夹的话渲染
+      // 窗口会被夹到尾部、DOM 的滚动条又被浏览器夹回底部，读者被静默弹到底部。）
+      record.logScrollTop = Math.min(
+        record.logScrollTop,
+        Math.max(0, record.lines.length * record.logRowHeight - record.logViewportHeight),
+      );
+      // 选中集合跟着新缓冲对账：整条替换是唯一需要全表核对的地方。
+      this.#pruneSelection(record);
       const dropped = Number(frame.droppedLines);
       if (Number.isFinite(dropped)) record.droppedLines = Math.max(0, Math.round(dropped));
       this.#trackStreamAccounting(record, frame, 0);
@@ -1234,7 +1248,7 @@ export class SerialLogModel {
       this.#trackStreamAccounting(record, frame, Array.isArray(frame.lines) ? frame.lines.length : 0);
       const incoming = this.#adoptLines(record, normalizeLines(capLines(Array.isArray(frame.lines) ? frame.lines : EMPTY_LINES)));
       if (incoming.length === 0) return;
-      record.lines = Object.freeze(capLines([...record.lines, ...incoming]));
+      this.#appendLines(record, incoming);
       if (record.paused) record.pendingLineCount += incoming.length;
       if (record.state === 'connecting' || record.state === 'idle') record.state = 'connected';
       record.error = null;
@@ -1336,7 +1350,7 @@ export class SerialLogModel {
         toPath: textValue(frame.toPath) || textValue(frame.path),
       });
       if (line !== null) {
-        record.lines = Object.freeze(capLines([...record.lines, ...this.#adoptLines(record, [line])]));
+        this.#appendLines(record, this.#adoptLines(record, [line]));
         if (record.paused) record.pendingLineCount += 1;
         this.#publish();
       }
@@ -3616,12 +3630,10 @@ toggleSession = (cardId) => {
     record.pendingLineCount = 0;
     record.selected.clear();
     record.copyStatus = '';
-    // A cleared pane starts fresh: leaving these behind would paint every new
-    // line unbounded (expanded) or keep a window anchored to a line that no
-    // longer exists, with no hint in the UI that either happened.
-    record.renderAllLines = false;
+    // A cleared pane starts fresh: leaving this behind would keep a viewport
+    // scrolled into a buffer that no longer exists, with no hint in the UI.
+    record.logScrollTop = 0;
     record.logFollow = true;
-    record.logAnchorId = null;
     // 清空是用户对“已经发生的丢失”的确认：丢行提示复位，但流基线保留——
     // 否则清空后的下一帧会被当成新基线，把之后的缺口吞掉。
     record.streamGapLines = 0;
@@ -3694,38 +3706,89 @@ toggleSession = (cardId) => {
   };
 
   /**
-   * Paint the whole buffer instead of the painted window. Only the rendering
-   * layer reads this; every line stays in the model either way, which is why
-   * copy, save and search never need it.
+   * 界面上报视口几何：滚到哪、视口多高、行高多少、还在不在跟随尾部。
+   *
+   * 视口渲染只画看得见的行（见 ui/log-view.js 与 lib/log-viewport.js），代价是
+   * 「画哪几行」必须由真实的滚动位置决定；行高固定，`scrollTop ÷ 行高` 就是屏幕
+   * 首行。`following` 只决定新行到达时面板要不要贴住尾部，不决定画哪一段——关掉
+   * 「自动滚动」后浏览器不再贴尾，窗口必须跟着 scrollTop 走，否则整屏空白。
    */
-  setRenderAllLines = (value, sessionId) => {
+  setLogViewport = (sessionId, view = {}) => {
     if (this.#disposed) return;
     const record = this.#target(sessionId);
-    if (record === null) return;
-    const renderAllLines = value === true;
-    if (renderAllLines === record.renderAllLines) return;
-    record.renderAllLines = renderAllLines;
-    this.#publish();
+    if (record === null || view === null || typeof view !== 'object') return;
+    const scrollTop = Number.isFinite(view.scrollTop)
+      ? Math.max(0, Math.round(view.scrollTop))
+      : record.logScrollTop;
+    const height = Number.isFinite(view.height)
+      ? Math.max(0, Math.round(view.height))
+      : record.logViewportHeight;
+    // 行高按真实 DOM 复核：只要和当前值有实质差异就采信（存在 0.01px 的死区，
+    // 免得浮点噪声把几何搓来搓去）。27.4px 这种分数行高必须被采纳——取整会让
+    // 「scrollTop ÷ 行高」系统性偏移（500000px 处差 270 行）。
+    const measured = Number.isFinite(view.rowHeight) && view.rowHeight > 0 ? view.rowHeight : null;
+    const rowHeight = measured !== null && Math.abs(measured - record.logRowHeight) > 0.01
+      ? Math.round(measured * 100) / 100
+      : record.logRowHeight;
+    const following = view.following === undefined ? record.logFollow : view.following === true;
+    if (scrollTop === record.logScrollTop
+      && height === record.logViewportHeight
+      && rowHeight === record.logRowHeight
+      && following === record.logFollow) return;
+    record.logScrollTop = scrollTop;
+    record.logViewportHeight = height;
+    record.logRowHeight = rowHeight;
+    record.logFollow = following;
+    // 滚动每秒几十次，所以只替换这一条会话的视图（#publishSessionView），不重建
+    // 整份快照：2 万行时整份重建要好几毫秒，滚动手感直接归零。
+    this.#publishSessionView(record);
   };
 
   /**
-   * Whether the painted window follows the newest line.
+   * 追加行并处理环形缓冲的裁剪。
    *
-   * The log view reports the reader's scroll position here. Leaving the bottom
-   * pins the window to `anchorId` (the first row it was painting), so arriving
-   * lines cannot drag the text they are reading upward (review B2).
+   * 先整段拼接、再按上限切。看着像多一次拷贝，其实更快：frozen 数组的 slice 在 V8
+   * 里走慢路径（2 万行 1.3ms），而 spread 一份冻结数组只要 0.09ms——「先切再拼」
+   * 恰好踩在慢路径上（实测 1.5ms vs 0.14ms）。
+   *
+   * 裁剪发生时还要：把已经被删掉的选中行去掉、把滚动位置往回挪 k 行（否则读者那
+   * 一屏每帧上窜 k 行）、递增 token 让面板把修正后的位置写回 DOM。
    */
-  setLogFollow = (follow, sessionId, anchorId = null) => {
-    if (this.#disposed) return;
-    const record = this.#target(sessionId);
-    if (record === null) return;
-    const next = follow === true;
-    const anchor = next ? null : (Number.isInteger(anchorId) ? anchorId : record.logAnchorId);
-    if (next === record.logFollow && anchor === record.logAnchorId) return;
-    record.logFollow = next;
-    record.logAnchorId = anchor;
-    this.#publish();
-  };
+  #appendLines(record, incoming) {
+    if (!Array.isArray(incoming) || incoming.length === 0) return;
+    const previous = record.lines;
+    const merged = [...previous, ...incoming];
+    record.lines = Object.freeze(capLines(merged));
+    const trimmed = merged.length - record.lines.length;
+    if (trimmed <= 0) return;
+    const removedFromOld = Math.min(previous.length, trimmed);
+    for (let index = 0; index < removedFromOld; index += 1) record.selected.delete(previous[index].id);
+    this.#noteTrimmedFront(record, trimmed);
+  }
+
+  /**
+   * 环形缓冲从最老的开始丢（见 capLines）：非跟随时把滚动位置一起往回挪。
+   *
+   * 视口是按 `scrollTop ÷ 行高` 定位的：前面少掉 k 行而滚动位置不动，正在读的那
+   * 一屏就会每帧上窜 k 行。旧实现靠「锚点行始终是画出来的第一行」天然免疫，视口
+   * 方案必须显式补这一刀，否则洪水下锚定等于没锚。
+   */
+  #noteTrimmedFront(record, dropped) {
+    if (!(dropped > 0)) return;
+    if (record.logFollow === false) {
+      record.logScrollTop = trimmedScrollTop(record.logScrollTop, dropped, record.logRowHeight);
+    }
+    record.logTrimToken += 1;
+  }
+
+  /** 选中集合与缓冲对账（只在整条替换时用：追加路径按裁剪逐条删）。 */
+  #pruneSelection(record) {
+    if (record.selected.size === 0) return;
+    const existing = new Set(record.lines.map(line => line.id));
+    for (const id of record.selected) {
+      if (!existing.has(id)) record.selected.delete(id);
+    }
+  }
 
   setRawMode = (value, sessionId) => {
     if (this.#disposed) return;
@@ -4385,10 +4448,7 @@ toggleSession = (cardId) => {
     const sessions = [];
     const views = new Map();
     for (const record of this.#sessions.values()) {
-      const view = buildSessionView(record, {
-      portFor: (value) => this.#portFor(value),
-      offlineDurationMs: (value) => this.#offlineDurationMs(value),
-    });
+      const view = this.#sessionView(record);
       sessions.push(view);
       views.set(record.id, view);
     }
@@ -4543,6 +4603,27 @@ toggleSession = (cardId) => {
         // A bad subscriber must not break the next frame.
       }
     }
+  }
+
+  /** 一条会话的视图投影（整份快照与单条刷新共用）。 */
+  #sessionView(record) {
+    return buildSessionView(record, {
+      portFor: (value) => this.#portFor(value),
+      offlineDurationMs: (value) => this.#offlineDurationMs(value),
+    });
+  }
+
+  /**
+   * 只替换一条会话的视图（滚动几何）。
+   *
+   * 滚动事件每秒几十次，如果每次都重建整份快照，2 万行时一次就是好几毫秒，滚动
+   * 手感直接归零。几何只影响这一条视图，其余字段原样复用。
+   */
+  #publishSessionView(record) {
+    if (this.#disposed) return;
+    const view = this.#sessionView(record);
+    const sessions = this.#snapshot.sessions.map(item => (item.id === record.id ? view : item));
+    this.#publishLight({ sessions });
   }
 
   /**

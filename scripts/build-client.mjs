@@ -36,6 +36,14 @@ export const CLIENT_REGIONS = Object.freeze([
     file: 'client-src/lib/text.js',
   }),
   Object.freeze({
+    id: 'lib/log-viewport',
+    file: 'client-src/lib/log-viewport.js',
+  }),
+  Object.freeze({
+    id: 'lib/log-copy',
+    file: 'client-src/lib/log-copy.js',
+  }),
+  Object.freeze({
     id: 'ui/glyphs',
     file: 'client-src/ui/glyphs.js',
   }),

@@ -8,7 +8,7 @@ import { NO_MODEL, NO_WORKBENCH_MODEL } from '../lib/no-model.js';
 import { PANEL_CSS } from '../lib/panel-css.js';
 import { beginReorderDrag, deviceTitleForSerial, renderAppbar, renderSessionCard, truncateTabName } from './cards.js';
 import { CloseGlyph, PlusGlyph, TerminalGlyph } from './glyphs.js';
-import { connectionErrorInfo, copyLogText, dotClassForState, downloadLogText, eventTargetIsTerminal, kindLabel, shortcutTargetIsEditable } from './log-view.js';
+import { connectionErrorInfo, copyLogText, dotClassForState, downloadLogText, eventTargetIsTerminal, kindLabel, observeLogResize, shortcutTargetIsEditable, syncLogScrollWriteBacks } from './log-view.js';
 import { renderArchiveSheet, renderFilterSheet, renderHistoryBrowser, renderSettingsSheet } from './sheets.js';
 import { renderTerminalPane, syncPaneActionRows } from './terminal-view.js';
 import { activeSearchInput } from './ui-state.js';
@@ -459,19 +459,57 @@ function SerialLogPanel(props) {
   if (!(logRefs.current instanceof Map)) logRefs.current = new Map();
   if (!(cliRefs.current instanceof Map)) cliRefs.current = new Map();
   if (!(composerRefs.current instanceof Map)) composerRefs.current = new Map();
-  useEffectSafe(() => {
+  // 贴住尾部：只有「跟随」成立时才把滚动条放到底。判据与渲染共用快照里的
+  // `logFollowing`——渲染按它决定画尾部，这里按它贴尾，两处读同一个派生值，不会
+  // 出现「按跟随画、却没人贴尾」的整屏空白（review B1）。
+  // 用 layout effect：写 scrollTop 必须发生在 paint 之前，否则那一帧先按旧位置画。
+  useLayoutEffectSafe(() => {
     for (const session of logSnapshot.sessions) {
-      if (!session.autoScroll || session.paused) continue;
+      if (!session.logFollowing) continue;
       const element = logRefs.current.get(session.id);
-      if (element) {
-        // Scrolling up means the human is reading history; keep the view
-        // where it is until they return to the bottom.
-        if (element.dataset && element.dataset.dslFollow === 'false') continue;
-        element.scrollTop = element.scrollHeight;
-      }
+      if (element !== null && element !== undefined) element.scrollTop = element.scrollHeight;
     }
     return undefined;
   }, [logSnapshot.sessions, logSnapshot.panes, logSnapshot.activeSessionId]);
+  // 环形缓冲满时最老的行被裁掉：模型已经把滚动位置往回挪了 k 行，这里负责把它写回
+  // DOM——浏览器不会因为内容变短就动滚动条，不写回来读者那一屏就会每帧上窜。token
+  // 只在真裁掉行时变，平时一次都不写，不和用户自己的滚动抢。
+  const trimTokens = useRefSafe(null);
+  if (!(trimTokens.current instanceof Map)) trimTokens.current = new Map();
+  useLayoutEffectSafe(() => {
+    // 接线只有这一句：决策与写入都在 syncLogScrollWriteBacks 里（可单测）。
+    syncLogScrollWriteBacks(logSnapshot.sessions, logRefs.current, trimTokens.current);
+    return undefined;
+  }, [logSnapshot.sessions, logSnapshot.panes, logSnapshot.activeSessionId]);
+  // 视口高度只能靠观察器：拖分栏、拖窗口、收起侧栏都不产生 scroll 事件，只从
+  // onScroll 取 clientHeight 的话，变高时底部一截没有节点（空白，review N3）。
+  // 只建一个观察器；observe 幂等，pane 变化时把新挂载的日志区补进来。
+  const logResizeObserver = useRefSafe(null);
+  useEffectSafe(() => {
+    const observer = observeLogResize(element => {
+      const id = element !== null && element !== undefined && element.dataset !== undefined
+        ? element.dataset.dslLogSession
+        : null;
+      if (typeof id !== 'string' || id === '') return;
+      const height = Math.round(element.clientHeight);
+      if (!(height > 0)) return;
+      logModel.setLogViewport(id, { scrollTop: Math.round(element.scrollTop), height });
+    });
+    logResizeObserver.current = observer;
+    if (observer !== null) {
+      for (const element of logRefs.current.values()) observer.observe(element);
+    }
+    return () => {
+      if (observer !== null) observer.disconnect();
+      logResizeObserver.current = null;
+    };
+  }, []);
+  useEffectSafe(() => {
+    const observer = logResizeObserver.current;
+    if (observer === null || observer === undefined) return undefined;
+    for (const element of logRefs.current.values()) observer.observe(element);
+    return undefined;
+  }, [logSnapshot.panes, logSnapshot.layout]);
   useEffectSafe(() => {
     const id = logSnapshot.activeSessionId;
     if (id === null) return undefined;

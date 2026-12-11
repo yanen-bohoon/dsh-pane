@@ -29,6 +29,10 @@ export const KIND_LABEL_KEY = {
 
 export const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ current: null });
 export const useEffectSafe = typeof React.useEffect === 'function' ? React.useEffect : () => {};
+// 写 DOM 的副作用（scrollTop）必须在 paint 之前生效：放进 useEffect 会先画一帧错位。
+export const useLayoutEffectSafe = typeof React.useLayoutEffect === 'function'
+  ? React.useLayoutEffect
+  : useEffectSafe;
 export const useStateSafe = typeof React.useState === 'function'
   ? React.useState
   : (initial) => [typeof initial === 'function' ? initial() : initial, () => {}];

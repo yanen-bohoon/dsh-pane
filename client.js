@@ -539,9 +539,10 @@ window.__ModuleLoader__.load({
       emptyTerminalHint: '也可以使用「SSH 登录」连接远程主机。',
       refreshSessions: '刷新会话',
       copyVisible: '复制日志',
-      logFoldedEarlier: '… 前 {hidden} 行已折叠 · 点击展开',
+      // 视口渲染下行没有被折叠，只是滚出了屏幕：提示要说「上面还有多少」，
+      // 不能说「点击展开」——没有展开这个动作了。
+      logFoldedEarlier: '… 上方还有 {hidden} 行',
       logFoldedBelow: '… 下方还有 {hidden} 行 · 跳到底部',
-      logFoldedAll: '… 已显示全部 {shown} 行 · 点击折叠',
       exportMenu: '导出',
       aiSummary: 'AI 摘要',
       saveSession: '保存 {path}',
@@ -981,9 +982,8 @@ window.__ModuleLoader__.load({
       emptyTerminalHint: 'You can also connect a remote host with "SSH login".',
       refreshSessions: 'Refresh sessions',
       copyVisible: 'Copy log',
-      logFoldedEarlier: '… {hidden} earlier lines folded · click to expand',
+      logFoldedEarlier: '… {hidden} lines above',
       logFoldedBelow: '… {hidden} more lines below · jump to bottom',
-      logFoldedAll: '… showing all {shown} lines · click to fold',
       exportMenu: 'Export',
       aiSummary: 'AI summary',
       saveSession: 'Save {path}',
@@ -1059,6 +1059,10 @@ window.__ModuleLoader__.load({
 
     const useRefSafe = typeof React.useRef === 'function' ? React.useRef : () => ({ current: null });
     const useEffectSafe = typeof React.useEffect === 'function' ? React.useEffect : () => {};
+    // 写 DOM 的副作用（scrollTop）必须在 paint 之前生效：放进 useEffect 会先画一帧错位。
+    const useLayoutEffectSafe = typeof React.useLayoutEffect === 'function'
+      ? React.useLayoutEffect
+      : useEffectSafe;
     const useStateSafe = typeof React.useState === 'function'
       ? React.useState
       : (initial) => [typeof initial === 'function' ? initial() : initial, () => {}];
@@ -1429,8 +1433,7 @@ window.__ModuleLoader__.load({
       setShowLevel: () => {},
       toggleShowLevel: () => {},
       exportText: () => '',
-      setRenderAllLines: () => {},
-      setLogFollow: () => {},
+      setLogViewport: () => {},
       setRawMode: () => {},
       setParsedMode: () => {},
       setLevels: () => {},
@@ -1575,8 +1578,7 @@ window.__ModuleLoader__.load({
       toggleShowLevel: () => {},
       exportText: () => '',
       exportVisibleText: () => '',
-      setRenderAllLines: () => {},
-      setLogFollow: () => {},
+      setLogViewport: () => {},
       setRawMode: () => {},
       setParsedMode: () => {},
       setLevels: () => {},
@@ -2055,6 +2057,319 @@ window.__ModuleLoader__.load({
       }
       if (start < source.length) parts.push({ text: source.slice(start), hit: false });
       return parts;
+    }
+    // @client-src:end
+
+
+    // @client-src:lib/log-viewport
+    // 视口渲染的纯计算：给行数、滚动几何与行高，算出「该画哪几行、上下各垫多高」。
+    //
+    // 这段只做算术，不碰 DOM：调用方负责占位块、提示条、滚动监听与写回。把它单独放
+    // 一处，是因为「画多少行」必须能脱离面板被测——缓冲 2 万行时成本还应该是一屏，
+    // 这条承诺只能靠在纯函数上量。
+
+    /**
+     * 一行的固定高度（px）。
+     *
+     * 视口渲染靠「scrollTop ÷ 行高 = 首行下标」把滚动条对到行上，所以行高必须是
+     * 常数，CSS 里用同一个变量把 `.dsl-log-virtual > .dsl-log-row` 钉成这个高度。
+     * 27 = 12px × 1.65 行高 + 上下 3px 内边距 + 1px 分隔线。
+     */
+    const LOG_ROW_HEIGHT = 27;
+
+    /**
+     * 可视区上下各多画几行。
+     *
+     * 滚动事件比浏览器的合成帧慢半拍：只画正好一屏，快速滚动时会露出还没画的新行
+     * （一帧空白）。8 行约 216px，够盖住一次合成跳变，又不把成本拉回「按整块重建」
+     * 的量级。
+     */
+    const LOG_OVERSCAN_ROWS = 8;
+
+    /**
+     * 还没量过视口高度时按多少行画。
+     *
+     * 首帧（面板刚挂载、ResizeObserver 还没回调）没有 clientHeight 可用，只能先按
+     * 一个偏大的屏幕估；估小了会先露一帧空白，估大了只多画几行。
+     */
+    const LOG_FALLBACK_VIEWPORT_ROWS = 32;
+
+    const EMPTY_VIEWPORT = Object.freeze({
+      start: 0,
+      end: 0,
+      visibleStart: 0,
+      visibleEnd: 0,
+      padTop: 0,
+      padBottom: 0,
+      hiddenAbove: 0,
+      hiddenBelow: 0,
+    });
+
+    /**
+     * 一帧该画的行区间与占位高度。
+     *
+     * 窗口永远由**真实滚动位置**决定：`scrollTop` 变了，画的行就跟着变。这一点是硬
+     * 约束——「自动滚动」关掉后浏览器不再贴住尾部，如果仍按「跟随」画尾部，视口就会
+     * 落在没有节点的垫块上，整屏空白。
+     *
+     * `following` 只描述「新行到达时视图会不会被钉到底部」：面板在同一个 commit 里
+     * 把 `scrollTop` 设成 `scrollHeight`，所以跟随状态下的窗口就是尾部窗口——它与
+     * 「按钉住后的 scrollTop 算」是同一个结果，不是第二套定位。
+     *
+     * 返回的 `start`/`end` 含 overscan，`visibleStart`/`visibleEnd` 不含——提示条的
+     * 计数要用后者，否则会多报 overscan 那几行。
+     */
+    function computeLogViewport(options = {}) {
+      const rawCount = Number(options.lineCount);
+      const lineCount = Number.isFinite(rawCount) && rawCount > 0 ? Math.floor(rawCount) : 0;
+      if (lineCount === 0) return EMPTY_VIEWPORT;
+      // 行高保留小数：CSS 可能是 27.4px（主题/缩放/字体），DOM 行就按这个值排；
+      // 取整会让「scrollTop ÷ 行高」系统性偏移（27.4 → 27 时 500000px 处差 270 行）。
+      const rowHeight = Number.isFinite(options.rowHeight) && options.rowHeight > 0
+        ? options.rowHeight
+        : LOG_ROW_HEIGHT;
+      const overscan = Number.isInteger(options.overscan) && options.overscan >= 0
+        ? options.overscan
+        : LOG_OVERSCAN_ROWS;
+      const height = Number.isFinite(options.viewportHeight) && options.viewportHeight > 0
+        ? options.viewportHeight
+        : 0;
+      const visibleRows = height > 0
+        ? Math.max(1, Math.ceil(height / rowHeight))
+        : LOG_FALLBACK_VIEWPORT_ROWS;
+
+      if (options.following === true) {
+        const visibleEnd = lineCount;
+        const visibleStart = Math.max(0, lineCount - visibleRows);
+        const start = Math.max(0, visibleStart - overscan);
+        return {
+          start,
+          end: lineCount,
+          visibleStart,
+          visibleEnd,
+          padTop: start * rowHeight,
+          padBottom: 0,
+          hiddenAbove: visibleStart,
+          hiddenBelow: 0,
+        };
+      }
+
+      const scrollTop = Number.isFinite(options.scrollTop) && options.scrollTop > 0
+        ? options.scrollTop
+        : 0;
+      const viewportHeight = height > 0 ? height : visibleRows * rowHeight;
+      const visibleStart = Math.min(lineCount - 1, Math.floor(scrollTop / rowHeight));
+      const visibleEnd = Math.min(
+        lineCount,
+        Math.max(visibleStart + 1, Math.ceil((scrollTop + viewportHeight) / rowHeight)),
+      );
+      const start = Math.max(0, visibleStart - overscan);
+      const end = Math.min(lineCount, visibleEnd + overscan);
+      return {
+        start,
+        end,
+        visibleStart,
+        visibleEnd,
+        padTop: start * rowHeight,
+        padBottom: (lineCount - end) * rowHeight,
+        hiddenAbove: visibleStart,
+        hiddenBelow: lineCount - visibleEnd,
+      };
+    }
+
+    /**
+     * 环形缓冲从前方裁掉 k 行后，滚动位置该落在哪。
+     *
+     * 视口是按 `scrollTop ÷ 行高` 定位的：前面少掉 k 行而滚动位置不动，读者正在看的
+     * 那一屏就会每帧上窜 k 行（900 行/s 时肉眼可见地飞）。旧实现靠「锚点行始终是画
+     * 出来的第一行」天然免疫，视口方案必须显式把位置一起往回挪。
+     */
+    function trimmedScrollTop(scrollTop, dropped, rowHeight = LOG_ROW_HEIGHT) {
+      const rows = Number.isFinite(dropped) && dropped > 0 ? Math.floor(dropped) : 0;
+      if (rows === 0) return Math.max(0, Number(scrollTop) || 0);
+      const step = Number.isFinite(rowHeight) && rowHeight > 0 ? rowHeight : LOG_ROW_HEIGHT;
+      return Math.max(0, (Number(scrollTop) || 0) - rows * step);
+    }
+    // @client-src:end
+
+
+    // @client-src:lib/log-copy
+    // 把浏览器的选区翻译成「模型行区间」，再按模型里的完整行文本拼出剪贴板内容。
+    //
+    // 视口只把看得见的几十行放进 DOM，浏览器默认复制（拖选 / Ctrl+A）只能拿到那些
+    // 行——用户以为拿全了，实际静默丢掉 95% 以上。这里把选区的两端映射回模型的行号
+    // （首尾两行再按字符偏移切分），复制从此不依赖「画出来的行」，也不再是静默的。
+    //
+    // 偏移只在「DOM 单元格文本 == 模型文本」时照抄。parsed 模式下单元格被重排过
+    // （模型 `I (1234) TAG: hello world`、单元格 `(1234) TAG:  hello world`），hex 模式
+    // 是字节展开——这两种情况下 DOM 偏移不能直接套到模型文本上：只有「与模型同尾的
+    // 消息段」能线性对齐，其余端点一律按行边界处理（宁可多给，不静默丢字）。
+
+
+    /** 取不到字符偏移时的行边界标记。 */
+    const LINE_END = Number.POSITIVE_INFINITY;
+    const LINE_START = 0;
+
+    function rowIndexOf(row) {
+      if (row === null || row === undefined || typeof row.getAttribute !== 'function') return null;
+      const raw = row.getAttribute('data-dsl-index');
+      if (raw === null || raw === '') return null;
+      const value = Number(raw);
+      return Number.isInteger(value) && value >= 0 ? value : null;
+    }
+
+    /** 端点所在的日志行（`data-dsl-line` 的外层 div）。 */
+    function rowOf(node) {
+      if (node === null || typeof node !== 'object') return null;
+      const element = typeof node.closest === 'function' ? node : node.parentElement;
+      if (element === null || element === undefined || typeof element.closest !== 'function') return null;
+      try {
+        return element.closest('[data-dsl-line]');
+      } catch {
+        return null;
+      }
+    }
+
+    /**
+     * 端点 → `{ domOffset, cellText }`（消息单元格内的偏移与它的可见文本）。
+     *
+     * 量不到就返回 null：没有 Range、没有消息单元格、或者这一行是 hex 视图（DOM 里是
+     * 字节展开，与模型字符没有一一对应，只能整行处理）。
+     */
+    function measureInRow(row, node, offset) {
+      if (typeof document === 'undefined' || typeof document.createRange !== 'function') return null;
+      const cell = typeof row.querySelector === 'function' ? row.querySelector('[data-dsl-msg]') : null;
+      if (cell === null) return null;
+      if (typeof cell.getAttribute === 'function' && cell.getAttribute('data-dsl-hex') === 'true') return null;
+      try {
+        const range = document.createRange();
+        range.setStart(cell, 0);
+        range.setEnd(node, offset);
+        const domOffset = range.toString().length;
+        const cellText = typeof cell.textContent === 'string' ? cell.textContent : '';
+        return { domOffset, cellText };
+      } catch {
+        return null;
+      }
+    }
+
+    /**
+     * DOM 偏移 → 模型偏移（同一个字符数口径）。
+     *
+     * 文本相同就照抄；被重排过就找「与模型同尾」的消息段——`cellText.slice(cut)` 是
+     * `modelText` 的后缀时，`cut` 之后的部分线性映射到模型尾部，`cut` 之前是
+     * deviceTime / tag 前缀（模型里另有位置），端点落在那里就无法确定，返回 null 让
+     * 调用方按行边界处理。
+     */
+    function modelOffset(cellText, modelText, domOffset) {
+      if (cellText === modelText) return domOffset;
+      if (cellText === '' || modelText === '') return null;
+      for (let cut = 0; cut < cellText.length; cut += 1) {
+        const rest = cellText.slice(cut);
+        if (rest === '' || !modelText.endsWith(rest)) continue;
+        if (domOffset < cut) return null;
+        const start = modelText.length - rest.length;
+        return Math.min(modelText.length, start + (domOffset - cut));
+      }
+      return null;
+    }
+
+    function lineText(line) {
+      if (line === null || line === undefined) return '';
+      return plainText(typeof line.text === 'string' ? line.text : String(line.text ?? ''));
+    }
+
+    /**
+     * 端点 → `{ offset, exact }`（模型行内偏移，以及这个偏移是否真的从 DOM 量出来）。
+     *
+     * 量不出来（行外、hex、重排单元格的前缀段）时按行首/行尾处理：多给不丢。
+     */
+    function endpointOffset(row, node, offset, lines, edge) {
+      const fallback = edge === 'start' ? LINE_START : LINE_END;
+      if (row === null) return { offset: fallback, exact: false };
+      const index = rowIndexOf(row);
+      if (index === null || lines[index] === undefined) return { offset: fallback, exact: false };
+      const measured = measureInRow(row, node, offset);
+      if (measured === null) return { offset: fallback, exact: false };
+      const mapped = modelOffset(measured.cellText, lineText(lines[index]), measured.domOffset);
+      return mapped === null ? { offset: fallback, exact: false } : { offset: mapped, exact: true };
+    }
+
+    /**
+     * 选区 → `{ startIndex, startOffset, endIndex, endOffset }`（缓冲里的绝对行号）。
+     *
+     * 端点落在行外（`Ctrl+A` 的容器端点、拖到垫块上）就夹到缓冲两端；偏移量取不到
+     * 就夹到行首/行尾。同一行内偏移前后颠倒（反向选择、重排过的单元格）取两端包住
+     * 的区间。
+     *
+     * 选区整段在日志之外（比如聊天区里的选择）返回 null，交回浏览器默认行为。
+     */
+    function copyRangeFromSelection(selection, container, lines) {
+      if (selection === null || typeof selection !== 'object') return null;
+      if (!(selection.rangeCount > 0) || typeof selection.getRangeAt !== 'function') return null;
+      if (selection.isCollapsed === true) return null;
+      if (!Array.isArray(lines) || lines.length === 0) return null;
+      const range = selection.getRangeAt(0);
+      if (range === null || typeof range !== 'object' || range.collapsed === true) return null;
+      const startRow = rowOf(range.startContainer);
+      const endRow = rowOf(range.endContainer);
+      const coversContainer = typeof selection.containsNode === 'function'
+        && container !== null && container !== undefined
+        && selection.containsNode(container, true);
+      if (startRow === null && endRow === null && !coversContainer) return null;
+      const startIndex = startRow === null ? 0 : rowIndexOf(startRow);
+      const endIndex = endRow === null ? lines.length - 1 : rowIndexOf(endRow);
+      if (startIndex === null || endIndex === null) return null;
+      if (startIndex > endIndex || endIndex >= lines.length) return null;
+      let startOffset = endpointOffset(startRow, range.startContainer, range.startOffset, lines, 'start');
+      let endOffset = endpointOffset(endRow, range.endContainer, range.endOffset, lines, 'end');
+      // 同一行、两端都真量到同一个位置：这是空选区，不接管（绝不拿空串冲掉剪贴板）。
+      if (startIndex === endIndex && startOffset.exact && endOffset.exact
+        && startOffset.offset === endOffset.offset) return null;
+      if (startIndex === endIndex && startOffset.offset > endOffset.offset) {
+        // 反向选择 / 重排后的单元格：偏移可能前后颠倒，取包住两端的那段。
+        const low = Math.min(startOffset.offset, endOffset.offset);
+        endOffset = { offset: Math.max(startOffset.offset, endOffset.offset), exact: false };
+        startOffset = { offset: low, exact: false };
+      }
+      return {
+        startIndex,
+        startOffset: startOffset.offset,
+        endIndex,
+        endOffset: endOffset.offset,
+        whole: startRow === null && endRow === null,
+      };
+    }
+
+    /**
+     * 行区间 → 剪贴板文本（模型全文，首尾按偏移切）。行号越界或结果为空返回 null：
+     * 交回浏览器默认行为，也绝不用空串覆盖用户原有剪贴板。
+     */
+    function buildLogCopyText(lines, range) {
+      if (!Array.isArray(lines) || range === null || typeof range !== 'object') return null;
+      const { startIndex, endIndex } = range;
+      if (!Number.isInteger(startIndex) || !Number.isInteger(endIndex)) return null;
+      if (startIndex < 0 || endIndex < startIndex || endIndex >= lines.length) return null;
+      const endOffset = Number.isFinite(range.endOffset) ? range.endOffset : LINE_END;
+      const startOffset = Number.isFinite(range.startOffset) ? range.startOffset : 0;
+      let text;
+      if (startIndex === endIndex) {
+        text = lineText(lines[startIndex]).slice(startOffset, endOffset);
+      } else {
+        const parts = [lineText(lines[startIndex]).slice(startOffset)];
+        for (let index = startIndex + 1; index < endIndex; index += 1) parts.push(lineText(lines[index]));
+        parts.push(lineText(lines[endIndex]).slice(0, endOffset));
+        text = parts.join('\n');
+      }
+      return text === '' ? null : text;
+    }
+
+    /** 选区 → 完整文本（一次搞定；拿不到范围或结果为空时返回 null）。 */
+    function logSelectionText(selection, container, lines) {
+      if (!Array.isArray(lines) || lines.length === 0) return null;
+      const range = copyRangeFromSelection(selection, container, lines);
+      if (range === null) return null;
+      return buildLogCopyText(lines, range);
     }
     // @client-src:end
 
@@ -3573,17 +3888,52 @@ window.__ModuleLoader__.load({
     // the offline clock — arrive as injected functions.
 
 
+    /**
+     * 过滤条件是否生效。
+     *
+     * 绝大多数时候没有任何过滤：可见行就是缓冲本身。那条路径必须零成本——每帧重算
+     * 一遍 2 万行的过滤（≈5ms）正是「视口只画 40 行、每帧却还是 6.7ms」的另一半原因
+     * （review B3）。
+     */
+    function filtersActive(record) {
+      return (record.levelFilter !== null && record.levelFilter !== undefined && record.levelFilter.size > 0)
+        || record.tagFilter !== ''
+        || record.includeFilter !== ''
+        || record.excludeFilter !== '';
+    }
+
+    function filterSignature(record) {
+      return [
+        record.tagMode,
+        record.tagFilter,
+        record.includeFilter,
+        record.excludeFilter,
+        [...record.levelFilter].join(','),
+      ].join('\u0000');
+    }
+
     function visibleLines(record) {
       const visibleRaw = record.paused
         ? record.lines.slice(0, Math.max(0, record.lines.length - record.pendingLineCount))
         : record.lines;
-      return Object.freeze(filterLogLines(visibleRaw, {
+      // 无过滤：缓冲自己就是可见集合，直接返回（不拷贝、不重建、不 freeze）。
+      if (!filtersActive(record)) return visibleRaw;
+      // 有过滤：结果按「缓冲引用 + 过滤签名」缓存。滚动/状态变化走缓存，只有新行到达
+      // 或过滤条件变化才重算一次。
+      const key = filterSignature(record);
+      const cache = record.visibleCache;
+      if (cache !== undefined && cache !== null && cache.source === visibleRaw && cache.key === key) {
+        return cache.value;
+      }
+      const value = Object.freeze(filterLogLines(visibleRaw, {
         levelFilter: [...record.levelFilter],
         tagFilter: record.tagFilter,
         tagMode: record.tagMode,
         includeFilter: record.includeFilter,
         excludeFilter: record.excludeFilter,
       }));
+      record.visibleCache = { source: visibleRaw, key, value };
+      return value;
     }
 
     function lineId(record, target) {
@@ -3609,13 +3959,9 @@ window.__ModuleLoader__.load({
     function buildSessionView(record, { portFor, offlineDurationMs }) {
       const isSsh = record.transport === 'ssh';
       const visible = visibleLines(record);
-      const existingIds = new Set(record.lines.map(line => line.id));
-      for (const id of record.selected) {
-        if (!existingIds.has(id)) record.selected.delete(id);
-      }
-      const selectedLineIds = Object.freeze(record.lines
-        .filter(line => record.selected.has(line.id))
-        .map(line => line.id));
+      // 选中集合由模型维护有效性（追加时按裁剪逐条删、整条替换时对账），所以这里
+      // 只做一次拷贝与排序，不再每帧扫一遍整条缓冲去筛 id（review B3）。
+      const selectedLineIds = Object.freeze([...record.selected].sort((left, right) => left - right));
       return Object.freeze({
         id: record.id,
         transport: isSsh ? 'ssh' : 'serial',
@@ -3671,9 +4017,18 @@ window.__ModuleLoader__.load({
         paused: record.paused,
         autoScroll: record.autoScroll,
         hexView: record.hexView === true,
-        renderAllLines: record.renderAllLines === true,
+        // 视口几何：渲染只画这一段，所以面板每次滚动都要把它报上来。
+        logScrollTop: Number.isFinite(record.logScrollTop) ? record.logScrollTop : 0,
+        logViewportHeight: Number.isFinite(record.logViewportHeight) ? record.logViewportHeight : 0,
+        logRowHeight: Number.isFinite(record.logRowHeight) && record.logRowHeight > 0
+          ? record.logRowHeight
+          : LOG_ROW_HEIGHT,
+        // 只在缓冲真的裁掉了最老的行时变；面板据此把修正后的滚动位置写回 DOM。
+        logTrimToken: Number.isFinite(record.logTrimToken) ? record.logTrimToken : 0,
         logFollow: record.logFollow !== false,
-        logAnchorId: Number.isInteger(record.logAnchorId) ? record.logAnchorId : null,
+        // 「贴不贴住尾部」的唯一判据：面板按它同步滚动条，渲染按它决定画尾部还是按
+        // scrollTop 画。两处读同一个派生值，不会出现「按跟随画、却没人贴尾」的空白。
+        logFollowing: record.autoScroll !== false && record.logFollow !== false && record.paused !== true,
         droppedLines: record.droppedLines,
         // 这条连接因 Host 背压丢掉的行数（见 serial-log-model 的流记账）。
         streamGapLines: record.streamGapLines ?? 0,
@@ -4602,14 +4957,19 @@ window.__ModuleLoader__.load({
           paused: false,
           autoScroll: true,
           hexView: false,
-          // Painting every buffered line on every repaint is what starves the DSH
-          // renderer; the log view paints a window unless the human asks for the
-          // whole buffer. See MAX_RENDER_LINES in ui/log-view.js.
-          renderAllLines: false,
+          // 视口渲染只画看得见的行，所以界面必须把「滚到哪、视口多高、行高多少」报
+          // 回来：行高固定，`logScrollTop ÷ 行高` 就是屏幕首行下标。0 表示还没量过。
+          logScrollTop: 0,
+          logViewportHeight: 0,
+          // 行高由界面按真实 DOM 复核，CSS 被覆盖（主题/用户样式）时几何跟着实测值走。
+          logRowHeight: LOG_ROW_HEIGHT,
+          // 环形缓冲满时最老的 k 行被裁掉：视口按 scrollTop 定位，前面少了 k 行就要
+          // 把滚动位置一起往回挪，读者才不会觉得内容自己在动。token 只在真裁掉行时
+          // 递增，面板靠它决定要不要把修正后的位置写回 DOM。
+          logTrimToken: 0,
           // True while the paint follows the newest line; false once the human
-          // scrolls up, when `logAnchorId` holds the row they were reading.
+          // scrolls up. 几何本身只看 scrollTop，这个标志只决定「要不要贴住尾部」。
           logFollow: true,
-          logAnchorId: null,
           droppedLines: 0,
           // 流连续性基线（见 #trackStreamAccounting）：当前 WebSocket 的累计计数，
           // 以及这条连接因 Host 背压丢掉的行数。换连接时由快照重新定基。
@@ -4900,6 +5260,14 @@ window.__ModuleLoader__.load({
           }
           record.lines = this.#adoptLines(record, normalizeLines(capLines(Array.isArray(frame.lines) ? frame.lines : EMPTY_LINES)), record.selected);
           record.pendingLineCount = record.paused ? record.lines.length : 0;
+          // 快照整条替换了缓冲：旧的滚动位置可能落在线尾之外，夹回来。（不夹的话渲染
+          // 窗口会被夹到尾部、DOM 的滚动条又被浏览器夹回底部，读者被静默弹到底部。）
+          record.logScrollTop = Math.min(
+            record.logScrollTop,
+            Math.max(0, record.lines.length * record.logRowHeight - record.logViewportHeight),
+          );
+          // 选中集合跟着新缓冲对账：整条替换是唯一需要全表核对的地方。
+          this.#pruneSelection(record);
           const dropped = Number(frame.droppedLines);
           if (Number.isFinite(dropped)) record.droppedLines = Math.max(0, Math.round(dropped));
           this.#trackStreamAccounting(record, frame, 0);
@@ -4920,7 +5288,7 @@ window.__ModuleLoader__.load({
           this.#trackStreamAccounting(record, frame, Array.isArray(frame.lines) ? frame.lines.length : 0);
           const incoming = this.#adoptLines(record, normalizeLines(capLines(Array.isArray(frame.lines) ? frame.lines : EMPTY_LINES)));
           if (incoming.length === 0) return;
-          record.lines = Object.freeze(capLines([...record.lines, ...incoming]));
+          this.#appendLines(record, incoming);
           if (record.paused) record.pendingLineCount += incoming.length;
           if (record.state === 'connecting' || record.state === 'idle') record.state = 'connected';
           record.error = null;
@@ -5022,7 +5390,7 @@ window.__ModuleLoader__.load({
             toPath: textValue(frame.toPath) || textValue(frame.path),
           });
           if (line !== null) {
-            record.lines = Object.freeze(capLines([...record.lines, ...this.#adoptLines(record, [line])]));
+            this.#appendLines(record, this.#adoptLines(record, [line]));
             if (record.paused) record.pendingLineCount += 1;
             this.#publish();
           }
@@ -7302,12 +7670,10 @@ window.__ModuleLoader__.load({
         record.pendingLineCount = 0;
         record.selected.clear();
         record.copyStatus = '';
-        // A cleared pane starts fresh: leaving these behind would paint every new
-        // line unbounded (expanded) or keep a window anchored to a line that no
-        // longer exists, with no hint in the UI that either happened.
-        record.renderAllLines = false;
+        // A cleared pane starts fresh: leaving this behind would keep a viewport
+        // scrolled into a buffer that no longer exists, with no hint in the UI.
+        record.logScrollTop = 0;
         record.logFollow = true;
-        record.logAnchorId = null;
         // 清空是用户对“已经发生的丢失”的确认：丢行提示复位，但流基线保留——
         // 否则清空后的下一帧会被当成新基线，把之后的缺口吞掉。
         record.streamGapLines = 0;
@@ -7380,38 +7746,89 @@ window.__ModuleLoader__.load({
       };
 
       /**
-       * Paint the whole buffer instead of the painted window. Only the rendering
-       * layer reads this; every line stays in the model either way, which is why
-       * copy, save and search never need it.
+       * 界面上报视口几何：滚到哪、视口多高、行高多少、还在不在跟随尾部。
+       *
+       * 视口渲染只画看得见的行（见 ui/log-view.js 与 lib/log-viewport.js），代价是
+       * 「画哪几行」必须由真实的滚动位置决定；行高固定，`scrollTop ÷ 行高` 就是屏幕
+       * 首行。`following` 只决定新行到达时面板要不要贴住尾部，不决定画哪一段——关掉
+       * 「自动滚动」后浏览器不再贴尾，窗口必须跟着 scrollTop 走，否则整屏空白。
        */
-      setRenderAllLines = (value, sessionId) => {
+      setLogViewport = (sessionId, view = {}) => {
         if (this.#disposed) return;
         const record = this.#target(sessionId);
-        if (record === null) return;
-        const renderAllLines = value === true;
-        if (renderAllLines === record.renderAllLines) return;
-        record.renderAllLines = renderAllLines;
-        this.#publish();
+        if (record === null || view === null || typeof view !== 'object') return;
+        const scrollTop = Number.isFinite(view.scrollTop)
+          ? Math.max(0, Math.round(view.scrollTop))
+          : record.logScrollTop;
+        const height = Number.isFinite(view.height)
+          ? Math.max(0, Math.round(view.height))
+          : record.logViewportHeight;
+        // 行高按真实 DOM 复核：只要和当前值有实质差异就采信（存在 0.01px 的死区，
+        // 免得浮点噪声把几何搓来搓去）。27.4px 这种分数行高必须被采纳——取整会让
+        // 「scrollTop ÷ 行高」系统性偏移（500000px 处差 270 行）。
+        const measured = Number.isFinite(view.rowHeight) && view.rowHeight > 0 ? view.rowHeight : null;
+        const rowHeight = measured !== null && Math.abs(measured - record.logRowHeight) > 0.01
+          ? Math.round(measured * 100) / 100
+          : record.logRowHeight;
+        const following = view.following === undefined ? record.logFollow : view.following === true;
+        if (scrollTop === record.logScrollTop
+          && height === record.logViewportHeight
+          && rowHeight === record.logRowHeight
+          && following === record.logFollow) return;
+        record.logScrollTop = scrollTop;
+        record.logViewportHeight = height;
+        record.logRowHeight = rowHeight;
+        record.logFollow = following;
+        // 滚动每秒几十次，所以只替换这一条会话的视图（#publishSessionView），不重建
+        // 整份快照：2 万行时整份重建要好几毫秒，滚动手感直接归零。
+        this.#publishSessionView(record);
       };
 
       /**
-       * Whether the painted window follows the newest line.
+       * 追加行并处理环形缓冲的裁剪。
        *
-       * The log view reports the reader's scroll position here. Leaving the bottom
-       * pins the window to `anchorId` (the first row it was painting), so arriving
-       * lines cannot drag the text they are reading upward (review B2).
+       * 先整段拼接、再按上限切。看着像多一次拷贝，其实更快：frozen 数组的 slice 在 V8
+       * 里走慢路径（2 万行 1.3ms），而 spread 一份冻结数组只要 0.09ms——「先切再拼」
+       * 恰好踩在慢路径上（实测 1.5ms vs 0.14ms）。
+       *
+       * 裁剪发生时还要：把已经被删掉的选中行去掉、把滚动位置往回挪 k 行（否则读者那
+       * 一屏每帧上窜 k 行）、递增 token 让面板把修正后的位置写回 DOM。
        */
-      setLogFollow = (follow, sessionId, anchorId = null) => {
-        if (this.#disposed) return;
-        const record = this.#target(sessionId);
-        if (record === null) return;
-        const next = follow === true;
-        const anchor = next ? null : (Number.isInteger(anchorId) ? anchorId : record.logAnchorId);
-        if (next === record.logFollow && anchor === record.logAnchorId) return;
-        record.logFollow = next;
-        record.logAnchorId = anchor;
-        this.#publish();
-      };
+      #appendLines(record, incoming) {
+        if (!Array.isArray(incoming) || incoming.length === 0) return;
+        const previous = record.lines;
+        const merged = [...previous, ...incoming];
+        record.lines = Object.freeze(capLines(merged));
+        const trimmed = merged.length - record.lines.length;
+        if (trimmed <= 0) return;
+        const removedFromOld = Math.min(previous.length, trimmed);
+        for (let index = 0; index < removedFromOld; index += 1) record.selected.delete(previous[index].id);
+        this.#noteTrimmedFront(record, trimmed);
+      }
+
+      /**
+       * 环形缓冲从最老的开始丢（见 capLines）：非跟随时把滚动位置一起往回挪。
+       *
+       * 视口是按 `scrollTop ÷ 行高` 定位的：前面少掉 k 行而滚动位置不动，正在读的那
+       * 一屏就会每帧上窜 k 行。旧实现靠「锚点行始终是画出来的第一行」天然免疫，视口
+       * 方案必须显式补这一刀，否则洪水下锚定等于没锚。
+       */
+      #noteTrimmedFront(record, dropped) {
+        if (!(dropped > 0)) return;
+        if (record.logFollow === false) {
+          record.logScrollTop = trimmedScrollTop(record.logScrollTop, dropped, record.logRowHeight);
+        }
+        record.logTrimToken += 1;
+      }
+
+      /** 选中集合与缓冲对账（只在整条替换时用：追加路径按裁剪逐条删）。 */
+      #pruneSelection(record) {
+        if (record.selected.size === 0) return;
+        const existing = new Set(record.lines.map(line => line.id));
+        for (const id of record.selected) {
+          if (!existing.has(id)) record.selected.delete(id);
+        }
+      }
 
       setRawMode = (value, sessionId) => {
         if (this.#disposed) return;
@@ -8071,10 +8488,7 @@ window.__ModuleLoader__.load({
         const sessions = [];
         const views = new Map();
         for (const record of this.#sessions.values()) {
-          const view = buildSessionView(record, {
-          portFor: (value) => this.#portFor(value),
-          offlineDurationMs: (value) => this.#offlineDurationMs(value),
-        });
+          const view = this.#sessionView(record);
           sessions.push(view);
           views.set(record.id, view);
         }
@@ -8229,6 +8643,27 @@ window.__ModuleLoader__.load({
             // A bad subscriber must not break the next frame.
           }
         }
+      }
+
+      /** 一条会话的视图投影（整份快照与单条刷新共用）。 */
+      #sessionView(record) {
+        return buildSessionView(record, {
+          portFor: (value) => this.#portFor(value),
+          offlineDurationMs: (value) => this.#offlineDurationMs(value),
+        });
+      }
+
+      /**
+       * 只替换一条会话的视图（滚动几何）。
+       *
+       * 滚动事件每秒几十次，如果每次都重建整份快照，2 万行时一次就是好几毫秒，滚动
+       * 手感直接归零。几何只影响这一条视图，其余字段原样复用。
+       */
+      #publishSessionView(record) {
+        if (this.#disposed) return;
+        const view = this.#sessionView(record);
+        const sessions = this.#snapshot.sessions.map(item => (item.id === record.id ? view : item));
+        this.#publishLight({ sessions });
       }
 
       /**
@@ -9250,6 +9685,16 @@ window.__ModuleLoader__.load({
     .dsl-log-row,
     .dsl-log-msg { user-select: text; -webkit-user-select: text; }
     .dsl-log-hex { font-family: var(--dsl-font-mono); color: var(--dsl-accent-ink); word-break: break-all; }
+    /* hex 视图不能折行（折行会撑坏固定行高），但一行也装不下 2KB 的字节：改成行内横向
+       滚动——字节按原样躺着，拖横向滚动条就能读全，DOM 里也一直是全部字节（review N6）。 */
+    .dsl-log-virtual .dsl-log-hex {
+      display: block;
+      overflow-x: auto;
+      overflow-y: hidden;
+      white-space: pre;
+      word-break: normal;
+      scrollbar-width: thin;
+    }
     .dsl-log-empty {
       padding: 28px 16px;
       text-align: center;
@@ -9267,29 +9712,56 @@ window.__ModuleLoader__.load({
       cursor: default;
     }
     .dsl-log-row:hover { background: var(--dsl-hover); }
-    .dsl-log-row.dsl-log-folded {
+    /* 视口渲染把每一行钉成固定高度：滚动条位置 ÷ 行高 才是首行下标，行高一旦随内容
+       变化，这个换算就失效。行内放不下的部分被行裁掉，但 DOM 里仍是全文，复制由
+       lib/log-copy 从模型拼出来（拖选 / Ctrl+A 拿到的就是全文）。 */
+    .dsl-log-virtual { --dsl-log-row-h: 27px; }
+    .dsl-log-virtual > .dsl-log-row {
+      box-sizing: border-box;
+      height: var(--dsl-log-row-h);
+      overflow: hidden;
+    }
+    /* 上下垫块：不画行，只把「整条缓冲有多长」交给滚动条。 */
+    .dsl-log-virtual > .dsl-log-spacer { flex: none; pointer-events: none; }
+    /* 日志区：上面一条「上方还有 N 行」，下面一条「下方还有 M 行 · 跳到底部」。
+       两条都在滚动容器**外面**——浮在行上会压住 27px 的行文字，还会吞掉那一行的点击
+       （review N5）；放在外面也不参与滚动几何，垫块 + 行 = 整条缓冲高度依然精确。 */
+    .dsl-log-frame {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-height: 0;
+      min-width: 0;
+    }
+    .dsl-log-frame > .dsl-log { flex: 1 1 auto; min-height: 0; }
+    .dsl-log-hint {
       display: block;
-      width: 100%;
-      padding: 4px 10px;
+      flex: none;
+      box-sizing: border-box;
+      height: 20px;
+      padding: 0 10px;
       border: 0;
       border-bottom: var(--dsl-hairline) solid var(--dsl-line);
       background: var(--dsl-surface-muted);
       color: var(--dsl-muted);
-      font: 12px/1.5 var(--dsl-font-mono);
+      font: 12px/19px var(--dsl-font-mono);
       text-align: left;
-      cursor: pointer;
-      /* A hint, not log content: a Ctrl+A over the pane must not copy it. */
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
       user-select: none;
       -webkit-user-select: none;
     }
-    .dsl-log-row.dsl-log-folded:hover { background: var(--dsl-hover); color: var(--dsl-primary); }
-    .dsl-log-row.dsl-log-folded:focus-visible {
+    .dsl-log-hint-bottom {
+      cursor: pointer;
+      border-top: var(--dsl-hairline) solid var(--dsl-line);
+      border-bottom: 0;
+    }
+    .dsl-log-hint-bottom:hover { background: var(--dsl-hover); color: var(--dsl-primary); }
+    .dsl-log-hint:focus-visible {
       outline: 2px solid var(--dsl-primary);
       outline-offset: -2px;
     }
-    /* The fold entry floats at the top of the scrollport: in follow mode the painted
-       window is ~7 screens tall, so a row at the very top would never be seen. */
-    .dsl-log-row.dsl-log-folded-top { position: sticky; top: 0; z-index: 2; }
     /* Long lines stay whole in the DOM (selection and Ctrl+A copy them) and are
        clipped to one row here; text-overflow draws the ellipsis. */
     .dsl-log-msg.dsl-log-clip {
@@ -10235,99 +10707,138 @@ window.__ModuleLoader__.load({
     // on its own.
 
     /**
-     * A line longer than this is painted with the CSS clip (one row, ellipsis)
-     * instead of wrapping over several rows.
+     * 上面还有多少行。
      *
-     * The DOM still carries every character: a drag selection or Ctrl+A copies what
-     * the nodes hold, so this has to stay a visual clip. Cutting the string here
-     * truncated the clipboard too (review B1). 320 is about a row and a half on a
-     * 1fr log column (≈200 chars at 12px mono) — enough to tell two long lines
-     * apart; the field `T: AAAA…` lines were 1000+ characters.
+     * 视口渲染里行没有「折叠」，只是画不到；这条提示仍然要留（review S5）：用户需要
+     * 知道屏幕外还有多少。它现在是滚动容器**外面**的一条窄条，不是浮在行上的药丸——
+     * 浮动药丸会压住 27px 行上的文字、还吞掉那一行的点击（review N5）。
      */
-    const CLIP_LINE_CHARS = 320;
-
-    /**
-     * Rows painted per repaint.
-     *
-     * The model keeps MAX_LOG_LINES (2000) lines, and a repaint used to paint all of
-     * them: the field flood (900 lines/s of 1000-char lines) measured 70–85 ms
-     * average and 166–246 ms worst per repaint on the DSH renderer's shared thread,
-     * which is why the chat UI stalled too (reproducible numbers: the self-test
-     * record, §2.1). Painting the newest 200 holds a repaint at 1.4–1.6 ms; older
-     * rows are deferred, never dropped.
-     *
-     * 200 is ~7 pane-heights, so a reader can still scroll back through what is on
-     * screen; anything older is a click away.
-     */
-    const MAX_RENDER_LINES = 200;
-
-    /**
-     * The slice of `visibleLines` one repaint paints, and what it hides above and
-     * below.
-     *
-     * Follow mode paints the newest rows. Once the human scrolls away from the
-     * bottom the window is anchored to the row they were reading: new lines only
-     * grow `hiddenBelow`, so the text under their eyes never moves (review B2).
-     */
-    function lineRenderWindow(session) {
-      const visible = Array.isArray(session.visibleLines) ? session.visibleLines : [];
-      if (session.renderAllLines === true || visible.length <= MAX_RENDER_LINES) {
-        return { lines: visible, hiddenAbove: 0, hiddenBelow: 0 };
-      }
-      let start = visible.length - MAX_RENDER_LINES;
-      if (session.logFollow === false && Number.isInteger(session.logAnchorId)) {
-        const anchor = visible.findIndex(line => line.id === session.logAnchorId);
-        if (anchor >= 0) start = Math.min(anchor, visible.length - MAX_RENDER_LINES);
-      }
-      return {
-        lines: visible.slice(start, start + MAX_RENDER_LINES),
-        hiddenAbove: start,
-        hiddenBelow: visible.length - start - MAX_RENDER_LINES,
-      };
-    }
-
-    /**
-     * The fold rows. They are the only way to reach the rows this repaint defers,
-     * so the one above sticks to the top of the viewport: with the paint following
-     * the tail it would otherwise sit several screens above the reader (review S5).
-     */
-    function renderFoldedAbove(t, logModel, session, hiddenAbove) {
-      return h('button', {
-        type: 'button',
-        className: 'dsl-log-row dsl-log-folded dsl-log-folded-top',
+    function renderHiddenAbove(t, hiddenAbove) {
+      return h('div', {
+        className: 'dsl-log-hint dsl-log-hint-top',
+        key: 'hint-above',
         'data-dsl-folded-lines': hiddenAbove,
-        'data-dsl-action': 'expand-lines',
-        onClick: () => logModel.setRenderAllLines(true, session.id),
       }, t('logFoldedEarlier', { hidden: hiddenAbove }));
     }
 
-    function renderExpandedRow(t, logModel, session) {
-      const shown = Array.isArray(session.visibleLines) ? session.visibleLines.length : 0;
+    /**
+     * 底部提示与「跳到底部」：读者上滚后，新行只会增加这个数字。
+     *
+     * 同样在滚动容器外面（不遮行）；它是个真按钮，高度非零，键盘焦点看得见。
+     */
+    function renderHiddenBelow(t, logModel, session, hiddenBelow, logRefs) {
       return h('button', {
         type: 'button',
-        className: 'dsl-log-row dsl-log-folded dsl-log-folded-top',
-        'data-dsl-action': 'fold-lines',
-        onClick: () => logModel.setRenderAllLines(false, session.id),
-      }, t('logFoldedAll', { shown }));
-    }
-
-    function renderFoldedBelow(t, logModel, session, hiddenBelow, logRefs) {
-      return h('button', {
-        type: 'button',
-        className: 'dsl-log-row dsl-log-folded',
+        className: 'dsl-log-hint dsl-log-hint-bottom',
+        key: 'hint-below',
         'data-dsl-follow-lines': hiddenBelow,
         'data-dsl-action': 'follow-tail',
         onClick: () => {
-          logModel.setLogFollow(true, session.id);
-          // The paint is about to move to the tail, so the scrollbar has to follow
-          // it; the panel's auto-scroll effect obeys this flag on the next paint.
           const element = logRefs instanceof Map ? logRefs.get(session.id) : null;
-          if (element !== null && element !== undefined && element.dataset !== undefined) {
-            element.dataset.dslFollow = 'true';
+          if (element !== null && element !== undefined && typeof element.scrollTop === 'number') {
+            // 先放到尾，再把新位置报回去：等浏览器下一次 scroll 事件的话，中间那一帧
+            // 仍按旧位置画（关掉自动滚动时尤其明显）。
+            element.scrollTop = element.scrollHeight;
+            logModel.setLogViewport(session.id, {
+              scrollTop: element.scrollTop,
+              height: element.clientHeight,
+              following: true,
+            });
+            return;
           }
+          logModel.setLogViewport(session.id, { following: true });
         },
       }, t('logFoldedBelow', { hidden: hiddenBelow }));
     }
+
+    /**
+     * 占位的上下垫块：用它把「整条缓冲有多长」交给滚动条，而不用真把行画出来。
+     */
+    function renderSpacer(height, key) {
+      return h('div', {
+        className: 'dsl-log-spacer',
+        key,
+        'aria-hidden': 'true',
+        style: { height: `${height}px` },
+      });
+    }
+
+    /**
+     * 量一次真实行高。
+     *
+     * 行高是几何的地基（`scrollTop ÷ 行高 = 首行`）：主题覆盖或用户样式一旦改大
+     * `.dsl-log-row` 的高度，常量和 CSS 就不一致，滚动位置会按行累积错位。这里量到
+     * 偏差就报给模型，让几何跟着实测值走，而不是相信常量。
+     */
+    function measureRowHeight(element) {
+      if (element === null || element === undefined || typeof element.querySelector !== 'function') return null;
+      let row = null;
+      try {
+        row = element.querySelector('.dsl-log-row[data-dsl-line]');
+      } catch {
+        return null;
+      }
+      if (row === null || typeof row.getBoundingClientRect !== 'function') return null;
+      const height = row.getBoundingClientRect().height;
+      return Number.isFinite(height) && height > 0 ? height : null;
+    }
+
+    /**
+     * 给日志区挂尺寸观察器；没有 ResizeObserver 的宿主返回 null。
+     *
+     * 拖分栏、拖窗口、收起侧栏都不产生 scroll 事件——视口高度只能靠它更新，不更新的
+     * 后果是变高之后底部一截没有节点（空白），变矮则多画几行。
+     */
+    function observeLogResize(onResize) {
+      if (typeof ResizeObserver !== 'function') return null;
+      const observer = new ResizeObserver((entries) => {
+        for (const entry of entries) onResize(entry.target);
+      });
+      return observer;
+    }
+
+    /**
+     * 把「缓冲裁行后修正过的滚动位置」写回 DOM；返回是否写了。
+     *
+     * 浏览器不会因为内容变短就动滚动条，模型算好的新位置必须显式写回；但只在真裁掉
+     * 行时写（trim token 变了），平时一次都不碰，免得和用户自己的滚动抢。
+     */
+    function applyLogScrollWriteBack(element, previousToken, view) {
+      if (view === null || view === undefined || typeof view !== 'object') return false;
+      const token = Number.isFinite(view.logTrimToken) ? view.logTrimToken : 0;
+      const previous = Number.isFinite(previousToken) ? previousToken : 0;
+      if (token === previous) return false;
+      // 跟随时窗口由「贴尾」决定，滚动条本来就要到底，不需要裁行补偿。
+      if (view.logFollow !== false) return false;
+      const target = Number.isFinite(view.logScrollTop) ? Math.max(0, view.logScrollTop) : null;
+      if (target === null) return false;
+      if (element === null || element === undefined || typeof element.scrollTop !== 'number') return false;
+      element.scrollTop = target;
+      return true;
+    }
+
+    /**
+     * 把裁行补偿写回 DOM——面板 layout effect 的整个接线就是这一句。
+     *
+     * 抽出来是为了可测：harness 不跑 effect，接线本身没法在渲染里验证。这里给出一个
+     * 普通函数入口（session 列表 + 元素表 + token 表），用例直接喂假对象。
+     *
+     * 返回实际写过的 session id。元素还没挂载（后台 pane）时不记账，等它挂上来再补。
+     */
+    function syncLogScrollWriteBacks(sessions, logRefs, trimTokens) {
+      const written = [];
+      if (!Array.isArray(sessions) || !(logRefs instanceof Map) || !(trimTokens instanceof Map)) return written;
+      for (const session of sessions) {
+        const previous = trimTokens.get(session.id);
+        if (previous === session.logTrimToken) continue;
+        const element = logRefs.get(session.id);
+        if (element === null || element === undefined) continue;
+        trimTokens.set(session.id, session.logTrimToken);
+        if (applyLogScrollWriteBack(element, previous, session)) written.push(session.id);
+      }
+      return written;
+    }
+
 
     function leafText(node) {
       if (node === null || node === undefined || node === false || node === true) return '';
@@ -10533,11 +11044,12 @@ window.__ModuleLoader__.load({
       if (display.showTime === true) cells.push(h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))));
       if (display.showDirection === true) cells.push(h('span', { className: 'dsl-log-dir dsl-sys' }, 'SYS'));
       if (display.showLevel === true) cells.push(h('span', { className: 'dsl-log-level' }, '\u00b7'));
-      cells.push(h('span', { className: 'dsl-log-msg' }, pieces));
+      cells.push(h('span', { className: 'dsl-log-msg', 'data-dsl-msg': 'true' }, pieces));
       return h('div', {
         className: 'dsl-log-row dsl-log-event',
         key: lineKey,
         'data-dsl-line': lineKey,
+        'data-dsl-index': index,
         'data-dsl-direction': 'sys',
         'data-dsl-source': 'device',
         'data-dsl-event': info.event,
@@ -10697,10 +11209,12 @@ window.__ModuleLoader__.load({
       }
       const { showTime, showDirection, showLevel } = display;
       const rawText = typeof line.text === 'string' ? line.text : String(line.text ?? '');
-      // Every character stays in the DOM; long lines are clipped by CSS only, so a
-      // drag selection or Ctrl+A still copies the whole line (review B1). Hex view
-      // is for reading raw bytes, so it keeps wrapping instead of clipping (S2).
-      const clip = (line.truncated === true || rawText.length > CLIP_LINE_CHARS) && session.hexView !== true;
+      // Every character stays in the DOM, so the clipboard path can rebuild any range
+      // from the model (see lib/log-copy). 视口把每一行钉成固定高度（27px），所以
+      // 不折行：视口里的行一律 nowrap + 省略号——「截断」必须看得见（review N7），
+      // 以前只有 >320 字符的行才加省略号，窄屏短行是静默截断。
+      // hex 视图走另一条路：字节按行内横向滚动读完，行高仍是一行。
+      const clip = session.hexView !== true;
       const displayText = rawText;
       const parsed = session.rawMode ? null : parseEspLogLine(displayText);
       const isTx = line.direction === 'tx' || line.kind === 'tx';
@@ -10732,11 +11246,21 @@ window.__ModuleLoader__.load({
       if (showTime) cells.push(h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))));
       if (showDirection) cells.push(h('span', { className: `dsl-log-dir dsl-${direction}` }, direction.toUpperCase()));
       if (showLevel) cells.push(h('span', { className: `dsl-log-level${level ? ` dsl-lv-${level.toLowerCase()}` : ''}` }, level || '\u00b7'));
-      cells.push(h('span', { className: clip ? 'dsl-log-msg dsl-log-clip' : 'dsl-log-msg' }, pieces));
+      cells.push(h('span', {
+        className: clip ? 'dsl-log-msg dsl-log-clip' : 'dsl-log-msg',
+        // 复制映射要用「消息单元格」内的字符偏移来切模型文本（DOM 行还有时间/级别
+        // 两列，模型文本没有），所以给它一个稳定的锚点。
+        'data-dsl-msg': 'true',
+        // hex 视图里单元格是字节展开（`41 42 …`），与模型字符没有一一对应：标出来，
+        // 让复制按整行处理，别拿字节偏移去切模型文本。
+        'data-dsl-hex': session.hexView === true ? 'true' : undefined,
+      }, pieces));
       return h('div', {
         className: classes,
         key: lineKey,
         'data-dsl-line': lineKey,
+        // 选区端点 → 缓冲里的绝对行号：行 id 是模型的，行号才是行区间的一端。
+        'data-dsl-index': index,
         'data-dsl-direction': direction,
         'data-dsl-source': source ?? 'device',
         style: display.rowStyle,
@@ -10751,17 +11275,58 @@ window.__ModuleLoader__.load({
     }
 
     function renderLogViewport({ t, logModel, session, emptyNode, children, logRefs }) {
-      const lineCount = session.visibleLines.length;
-      const painted = lineRenderWindow(session);
+      const visible = Array.isArray(session.visibleLines) ? session.visibleLines : [];
+      const lineCount = visible.length;
       const display = logDisplayState(logModel);
-      const handleMouseUp = () => {
+      // 窗口只有一个真相：真实滚动位置。`logFollowing` 只表示「新行到达时面板会不会
+      // 把滚动条钉到底部」——面板与这里读的是同一个派生值，不会出现「按跟随画、却
+      // 没人贴尾」的整屏空白（review B1）。
+      const following = session.logFollowing === undefined
+        ? session.logFollow !== false && session.autoScroll !== false
+        : session.logFollowing === true;
+      // 每帧只画「可视区 + overscan」，上下用占位块撑出整条缓冲的高度：重绘成本
+      // 因此是屏幕能看见几行，而不是缓冲里有多少行（XCOM/PuTTY 的做法）。
+      const viewport = computeLogViewport({
+        lineCount,
+        viewportHeight: session.logViewportHeight,
+        scrollTop: session.logScrollTop,
+        rowHeight: session.logRowHeight,
+        following,
+      });
+      const painted = visible.slice(viewport.start, viewport.end);
+      const selectionText = (container) => {
         const selection = typeof window !== 'undefined' && typeof window.getSelection === 'function'
           ? window.getSelection()
           : null;
-        const text = selection !== null && typeof selection.toString === 'function' ? selection.toString() : '';
-        if (text.trim() === '') return;
+        return logSelectionText(selection, container, visible);
+      };
+      const handleMouseUp = (event) => {
+        // 拖选结束时自动复制：以前写 `selection.toString()`（只有画出来的几十行），
+        // 现在同一套映射回模型全文，和 onCopy 一条路径。
+        const container = event !== null && typeof event === 'object' ? event.currentTarget : null;
+        const text = selectionText(container);
+        if (text === null || text.trim() === '') return;
         const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null;
         if (clipboard === null || typeof clipboard.writeText !== 'function') return;
+        void clipboard.writeText(text)
+          .then(() => logModel.setCopyStatus('copied', session.id))
+          .catch(() => logModel.setCopyStatus('failed', session.id));
+      };
+      const handleCopy = (event) => {
+        const container = event !== null && typeof event === 'object' ? event.currentTarget : null;
+        const text = selectionText(container);
+        // 空文本绝不接管：宁可不处理，也不许用空串把用户原有剪贴板冲掉。
+        if (text === null || text === '') return;
+        if (event !== null && typeof event === 'object'
+          && event.clipboardData !== null && event.clipboardData !== undefined
+          && typeof event.clipboardData.setData === 'function') {
+          event.preventDefault();
+          event.clipboardData.setData('text/plain', text);
+          return;
+        }
+        const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : null;
+        if (clipboard === null || clipboard === undefined || typeof clipboard.writeText !== 'function') return;
+        if (typeof event.preventDefault === 'function') event.preventDefault();
         void clipboard.writeText(text)
           .then(() => logModel.setCopyStatus('copied', session.id))
           .catch(() => logModel.setCopyStatus('failed', session.id));
@@ -10783,36 +11348,49 @@ window.__ModuleLoader__.load({
         if (element) logRefs.set(session.id, element);
         else logRefs.delete(session.id);
       };
-      return h('div', {
-        className: 'dsl-log',
-        role: 'log',
-        'aria-label': `${session.path} ${t('logHeading')}`,
-        'data-dsl-log-session': session.id,
-        ref: attachLog,
-        onMouseUp: handleMouseUp,
-        onContextMenu: handleContextMenu,
-        onScroll: event => {
-          const element = event !== null && typeof event === 'object' ? event.currentTarget : null;
-          if (element === null || typeof element !== 'object') return;
-          const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
-          const following = distance <= 24;
-          element.dataset.dslFollow = following ? 'true' : 'false';
-          // Leaving the bottom freezes the painted window on the row being read;
-          // new lines then only grow the "below" count until the reader returns.
-          logModel.setLogFollow(following, session.id, following ? null : painted.lines[0]?.id ?? null);
+      return h('div', { className: 'dsl-log-frame' },
+        lineCount === 0 ? null : (viewport.hiddenAbove > 0 ? renderHiddenAbove(t, viewport.hiddenAbove) : null),
+        h('div', {
+          // `dsl-log-virtual` 是固定行高的开关：CSS 只在这个类下把行钉成 27px，
+          // 历史记录浏览器（`dsl-history-log`）照旧按内容换行。
+          className: 'dsl-log dsl-log-virtual',
+          role: 'log',
+          'aria-label': `${session.path} ${t('logHeading')}`,
+          'data-dsl-log-session': session.id,
+          ref: attachLog,
+          onMouseUp: handleMouseUp,
+          onCopy: handleCopy,
+          onContextMenu: handleContextMenu,
+          onScroll: event => {
+            const element = event !== null && typeof event === 'object' ? event.currentTarget : null;
+            if (element === null || typeof element !== 'object') return;
+            const top = Number.isFinite(element.scrollTop) ? Math.max(0, Math.round(element.scrollTop)) : 0;
+            const height = Number.isFinite(element.clientHeight) ? Math.max(0, Math.round(element.clientHeight)) : 0;
+            const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+            const followingNow = !(distance > 24);
+            if (element.dataset !== undefined) element.dataset.dslFollow = followingNow ? 'true' : 'false';
+            // 视口渲染要知道「现在滚到第几行」才画得动：行高是常数，滚顶 ÷ 行高就是
+            // 屏幕首行（行高按真实 DOM 复核，CSS 被改大也不会错行）。
+            logModel.setLogViewport(session.id, {
+              scrollTop: top,
+              height,
+              rowHeight: measureRowHeight(element),
+              following: followingNow,
+            });
+          },
         },
-      },
-        lineCount === 0
-          ? emptyNode
-          : [
-            session.renderAllLines === true && lineCount > MAX_RENDER_LINES
-              ? renderExpandedRow(t, logModel, session)
-              : null,
-            painted.hiddenAbove > 0 ? renderFoldedAbove(t, logModel, session, painted.hiddenAbove) : null,
-            ...painted.lines.map((line, index) => renderLogLine(t, logModel, session, line, index, display)),
-            painted.hiddenBelow > 0 ? renderFoldedBelow(t, logModel, session, painted.hiddenBelow, logRefs) : null,
-          ],
-        children,
+          lineCount === 0
+            ? emptyNode
+            : [
+              viewport.padTop > 0 ? renderSpacer(viewport.padTop, 'pad-top') : null,
+              // 行号用绝对下标：滚动时窗口平移，占位的 key 不能跟着平移，否则整块
+              // 行都会被当成新节点重建（增量追加就白做了）。
+              ...painted.map((line, index) => renderLogLine(t, logModel, session, line, viewport.start + index, display)),
+              viewport.padBottom > 0 ? renderSpacer(viewport.padBottom, 'pad-bottom') : null,
+            ],
+          children,
+        ),
+        lineCount === 0 ? null : (viewport.hiddenBelow > 0 ? renderHiddenBelow(t, logModel, session, viewport.hiddenBelow, logRefs) : null),
       );
     }
 
@@ -15740,19 +16318,57 @@ window.__ModuleLoader__.load({
       if (!(logRefs.current instanceof Map)) logRefs.current = new Map();
       if (!(cliRefs.current instanceof Map)) cliRefs.current = new Map();
       if (!(composerRefs.current instanceof Map)) composerRefs.current = new Map();
-      useEffectSafe(() => {
+      // 贴住尾部：只有「跟随」成立时才把滚动条放到底。判据与渲染共用快照里的
+      // `logFollowing`——渲染按它决定画尾部，这里按它贴尾，两处读同一个派生值，不会
+      // 出现「按跟随画、却没人贴尾」的整屏空白（review B1）。
+      // 用 layout effect：写 scrollTop 必须发生在 paint 之前，否则那一帧先按旧位置画。
+      useLayoutEffectSafe(() => {
         for (const session of logSnapshot.sessions) {
-          if (!session.autoScroll || session.paused) continue;
+          if (!session.logFollowing) continue;
           const element = logRefs.current.get(session.id);
-          if (element) {
-            // Scrolling up means the human is reading history; keep the view
-            // where it is until they return to the bottom.
-            if (element.dataset && element.dataset.dslFollow === 'false') continue;
-            element.scrollTop = element.scrollHeight;
-          }
+          if (element !== null && element !== undefined) element.scrollTop = element.scrollHeight;
         }
         return undefined;
       }, [logSnapshot.sessions, logSnapshot.panes, logSnapshot.activeSessionId]);
+      // 环形缓冲满时最老的行被裁掉：模型已经把滚动位置往回挪了 k 行，这里负责把它写回
+      // DOM——浏览器不会因为内容变短就动滚动条，不写回来读者那一屏就会每帧上窜。token
+      // 只在真裁掉行时变，平时一次都不写，不和用户自己的滚动抢。
+      const trimTokens = useRefSafe(null);
+      if (!(trimTokens.current instanceof Map)) trimTokens.current = new Map();
+      useLayoutEffectSafe(() => {
+        // 接线只有这一句：决策与写入都在 syncLogScrollWriteBacks 里（可单测）。
+        syncLogScrollWriteBacks(logSnapshot.sessions, logRefs.current, trimTokens.current);
+        return undefined;
+      }, [logSnapshot.sessions, logSnapshot.panes, logSnapshot.activeSessionId]);
+      // 视口高度只能靠观察器：拖分栏、拖窗口、收起侧栏都不产生 scroll 事件，只从
+      // onScroll 取 clientHeight 的话，变高时底部一截没有节点（空白，review N3）。
+      // 只建一个观察器；observe 幂等，pane 变化时把新挂载的日志区补进来。
+      const logResizeObserver = useRefSafe(null);
+      useEffectSafe(() => {
+        const observer = observeLogResize(element => {
+          const id = element !== null && element !== undefined && element.dataset !== undefined
+            ? element.dataset.dslLogSession
+            : null;
+          if (typeof id !== 'string' || id === '') return;
+          const height = Math.round(element.clientHeight);
+          if (!(height > 0)) return;
+          logModel.setLogViewport(id, { scrollTop: Math.round(element.scrollTop), height });
+        });
+        logResizeObserver.current = observer;
+        if (observer !== null) {
+          for (const element of logRefs.current.values()) observer.observe(element);
+        }
+        return () => {
+          if (observer !== null) observer.disconnect();
+          logResizeObserver.current = null;
+        };
+      }, []);
+      useEffectSafe(() => {
+        const observer = logResizeObserver.current;
+        if (observer === null || observer === undefined) return undefined;
+        for (const element of logRefs.current.values()) observer.observe(element);
+        return undefined;
+      }, [logSnapshot.panes, logSnapshot.layout]);
       useEffectSafe(() => {
         const id = logSnapshot.activeSessionId;
         if (id === null) return undefined;

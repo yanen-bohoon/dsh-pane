@@ -399,9 +399,10 @@ export const zh = {
   emptyTerminalHint: '也可以使用「SSH 登录」连接远程主机。',
   refreshSessions: '刷新会话',
   copyVisible: '复制日志',
-  logFoldedEarlier: '… 前 {hidden} 行已折叠 · 点击展开',
+  // 视口渲染下行没有被折叠，只是滚出了屏幕：提示要说「上面还有多少」，
+  // 不能说「点击展开」——没有展开这个动作了。
+  logFoldedEarlier: '… 上方还有 {hidden} 行',
   logFoldedBelow: '… 下方还有 {hidden} 行 · 跳到底部',
-  logFoldedAll: '… 已显示全部 {shown} 行 · 点击折叠',
   exportMenu: '导出',
   aiSummary: 'AI 摘要',
   saveSession: '保存 {path}',
@@ -841,9 +842,8 @@ export const en = {
   emptyTerminalHint: 'You can also connect a remote host with "SSH login".',
   refreshSessions: 'Refresh sessions',
   copyVisible: 'Copy log',
-  logFoldedEarlier: '… {hidden} earlier lines folded · click to expand',
+  logFoldedEarlier: '… {hidden} lines above',
   logFoldedBelow: '… {hidden} more lines below · jump to bottom',
-  logFoldedAll: '… showing all {shown} lines · click to fold',
   exportMenu: 'Export',
   aiSummary: 'AI summary',
   saveSession: 'Save {path}',

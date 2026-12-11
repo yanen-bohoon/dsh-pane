@@ -54,6 +54,10 @@ export const RESTORED_BANNER_TTL_MS = 8000;
 
 export const MAX_LOG_LINES = 2000;
 
+// A flooded port must not repaint the pane on every frame: one publish per
+// interval keeps the click handler that disconnects the session reachable.
+export const DATA_NOTIFY_INTERVAL_MS = 100;
+
 export const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
 export const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
 

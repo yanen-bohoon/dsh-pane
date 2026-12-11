@@ -15,6 +15,11 @@ const TRANSIENT_OPEN_CODES = ['port/not-found', 'port/open-failed', 'device/offl
 const DEVICE_REAPPEAR_EVENT_KIND = 'presence';
 const DEVICE_OFFLINE_EVENT = '设备离线，等待重新出现';
 const DEFAULT_STATS_INTERVAL_MS = 1000;
+// 33 ms keeps typing latency imperceptible while capping a flood at ~30 frames
+// per second instead of one frame per USB packet.
+const DEFAULT_DATA_FLUSH_INTERVAL_MS = 33;
+const MAX_PENDING_DATA_LINES = 2000;
+const MAX_PENDING_DATA_BYTES = 256 * 1024;
 const DEFAULT_PANEL_SNAPSHOT_MAX_LINES = 2000;
 const DEFAULT_PANEL_SNAPSHOT_MAX_BYTES = 4 * 1024 * 1024;
 const DEFAULT_DATA_BITS = 8;
@@ -166,6 +171,15 @@ export class SerialSession {
   #totalLines = 0;
   #statsTimer = null;
   #statsIntervalMs = DEFAULT_STATS_INTERVAL_MS;
+  // Receive lines are coalesced before they reach a subscriber. A USB CDC
+  // device reports one `data` event per 64-byte packet, so emitting one frame
+  // per read turns a burst into tens of thousands of WebSocket messages per
+  // second and stalls every viewer. The timer bounds the frame rate; the line
+  // and byte caps bound one frame's size.
+  #pendingData = [];
+  #pendingDataBytes = 0;
+  #pendingDataDropped = 0;
+  #dataFlushTimer = null;
   #statsLastAt = 0;
   #statsLastBytes = 0;
   #statsLastLines = 0;
@@ -443,6 +457,9 @@ export class SerialSession {
 
   subscribe(listener) {
     if (typeof listener !== 'function') throw new TypeError('subscribe requires a function');
+    // Flush first: the snapshot below already contains the unflushed lines, so
+    // replaying them as a `data` frame would duplicate them in the new viewer.
+    this.#flushDataFrame();
     this.#listeners.add(listener);
     listener(this.#snapshotFrame({
       maxLines: DEFAULT_PANEL_SNAPSHOT_MAX_LINES,
@@ -451,6 +468,17 @@ export class SerialSession {
     return () => {
       this.#listeners.delete(listener);
     };
+  }
+
+  /**
+   * Emit the coalesced receive frame now instead of waiting for the tick.
+   *
+   * Tests use it to keep their assertions synchronous; production code calls
+   * it through `#setState`/`#emitStats`, which must not overtake unflushed
+   * lines.
+   */
+  flushPendingData() {
+    this.#flushDataFrame();
   }
 
   /**
@@ -879,7 +907,7 @@ export class SerialSession {
   #handleData(chunk) {
     this.#markSeen();
     const lines = this.#assembler.push(chunk, Date.now());
-    if (lines.length > 0) this.#appendLines(lines);
+    if (lines.length > 0) this.#appendLines(lines, { coalesce: true });
   }
 
   #handleError(error) {
@@ -1295,7 +1323,7 @@ export class SerialSession {
 
   #flush() {
     const lines = this.#assembler.flush(Date.now());
-    if (lines.length > 0) this.#appendLines(lines);
+    if (lines.length > 0) this.#appendLines(lines, { coalesce: true });
   }
 
   #flushFlashOutput() {
@@ -1317,7 +1345,7 @@ export class SerialSession {
     })));
   }
 
-  #appendLines(lines) {
+  #appendLines(lines, { coalesce = false } = {}) {
     let bytes = 0;
     for (const line of lines) {
       bytes += Buffer.byteLength(line.text, 'utf8');
@@ -1326,7 +1354,63 @@ export class SerialSession {
     this.#totalBytes += bytes;
 
     const dropped = this.#buffer.append(lines);
+    if (coalesce) {
+      this.#queueDataFrame(lines, dropped);
+      return;
+    }
+    // Transmit and flash lines skip the batch, so anything received earlier
+    // must reach viewers first; otherwise a TX line lands above the RX lines it
+    // followed in the device stream.
+    this.#flushDataFrame();
     this.#emit({ type: 'data', lines });
+    if (dropped > 0) {
+      this.#emit({
+        type: 'dropped',
+        count: dropped,
+        total: this.#buffer.getStats().droppedLines,
+      });
+    }
+  }
+
+  /**
+   * Hold received lines until the next flush tick. The ring buffer already has
+   * them, so a snapshot is never stale; only the incremental `data` frames are
+   * batched. A large burst flushes at once instead of waiting, so latency and
+   * frame size stay bounded in both directions.
+   */
+  #queueDataFrame(lines, dropped) {
+    for (const line of lines) {
+      this.#pendingData.push(line);
+      this.#pendingDataBytes += Buffer.byteLength(line.text, 'utf8');
+    }
+    this.#pendingDataDropped += dropped;
+
+    if (this.#pendingData.length >= MAX_PENDING_DATA_LINES
+      || this.#pendingDataBytes >= MAX_PENDING_DATA_BYTES) {
+      this.#flushDataFrame();
+      return;
+    }
+    if (this.#dataFlushTimer !== null) return;
+    this.#dataFlushTimer = setTimeout(() => {
+      this.#dataFlushTimer = null;
+      this.#flushDataFrame();
+    }, DEFAULT_DATA_FLUSH_INTERVAL_MS);
+    this.#dataFlushTimer.unref?.();
+  }
+
+  #flushDataFrame() {
+    if (this.#dataFlushTimer !== null) {
+      clearTimeout(this.#dataFlushTimer);
+      this.#dataFlushTimer = null;
+    }
+    const lines = this.#pendingData;
+    const dropped = this.#pendingDataDropped;
+    if (lines.length === 0 && dropped === 0) return;
+    this.#pendingData = [];
+    this.#pendingDataBytes = 0;
+    this.#pendingDataDropped = 0;
+
+    if (lines.length > 0) this.#emit({ type: 'data', lines });
     if (dropped > 0) {
       this.#emit({
         type: 'dropped',
@@ -1371,6 +1455,8 @@ export class SerialSession {
   }
 
   #emitStats() {
+    // Keep frames ordered: a viewer must not see "1 line/s" before the lines.
+    this.#flushDataFrame();
     const now = Date.now();
     const elapsed = Math.max(0, now - this.#statsLastAt) / 1000;
     const bytesPerSecond = elapsed > 0
@@ -1399,6 +1485,9 @@ export class SerialSession {
       this.#settleOnlineWaiters();
       return;
     }
+    // A viewer must see the last received lines before the state frame that
+    // ends the session, otherwise the pane looks empty right after a burst.
+    this.#flushDataFrame();
     this.#state = state;
     const frame = { type: 'state', state };
     if (message !== undefined) frame.message = message;

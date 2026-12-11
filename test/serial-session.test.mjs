@@ -175,6 +175,9 @@ test('SerialSession: data frames carry assembled lines and subscriber snapshots 
   const unsubscribe = session.subscribe((frame) => frames.push(frame));
   transport.emitData(Buffer.from('hello\r\nwor'));
   transport.emitData(Buffer.from('ld\n'));
+  // Receive lines are coalesced into one frame per flush tick; the test asks
+  // for that frame instead of waiting for the timer.
+  session.flushPendingData();
   unsubscribe();
 
   assert.deepEqual(frames, [
@@ -186,20 +189,68 @@ test('SerialSession: data frames carry assembled lines and subscriber snapshots 
     },
     {
       type: 'data',
-      lines: [{ text: 'hello', hostTime: frames[1].lines[0].hostTime }],
-    },
-    {
-      type: 'data',
-      lines: [{ text: 'world', hostTime: frames[2].lines[0].hostTime }],
+      lines: [
+        { text: 'hello', hostTime: frames[1].lines[0].hostTime },
+        { text: 'world', hostTime: frames[1].lines[1].hostTime },
+      ],
     },
   ]);
   assert.equal(typeof frames[1].lines[0].hostTime, 'number');
-  assert.equal(typeof frames[2].lines[0].hostTime, 'number');
+  assert.equal(typeof frames[1].lines[1].hostTime, 'number');
 
   const snapshot = [];
   const stop = session.subscribe((frame) => snapshot.push(frame));
   stop();
   assert.deepEqual(snapshot[0].lines.map((line) => line.text), ['hello', 'world']);
+});
+
+test('SerialSession: a packet burst becomes one data frame instead of one per packet', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({ id: 'flood-1', path: 'COM20', baudRate: 921600, transport });
+  await session.open();
+
+  const frames = [];
+  session.subscribe((frame) => frames.push(frame));
+
+  // A USB CDC device reports one read per 64-byte packet; 500 packets in one
+  // tick used to be 500 WebSocket messages.
+  for (let i = 0; i < 500; i += 1) transport.emitData(Buffer.from(`pkt-${i}\r\n`));
+  assert.equal(frames.filter((frame) => frame.type === 'data').length, 0, 'nothing is emitted before the tick');
+
+  session.flushPendingData();
+  const dataFrames = frames.filter((frame) => frame.type === 'data');
+  assert.equal(dataFrames.length, 1);
+  assert.equal(dataFrames[0].lines.length, 500);
+  assert.equal(dataFrames[0].lines[0].text, 'pkt-0');
+  assert.equal(dataFrames[0].lines.at(-1).text, 'pkt-499');
+
+  await session.close();
+});
+
+test('SerialSession: a burst larger than the frame cap flushes early and stays ordered', async () => {
+  const transport = new FakeTransport();
+  const session = new SerialSession({ id: 'flood-2', path: 'COM21', baudRate: 921600, transport });
+  await session.open();
+
+  const frames = [];
+  session.subscribe((frame) => frames.push(frame));
+
+  for (let i = 0; i < 5000; i += 1) transport.emitData(Buffer.from(`line-${i}\r\n`));
+  // The 2000-line cap flushes without waiting for the tick.
+  const early = frames.filter((frame) => frame.type === 'data');
+  assert.equal(early.length, 2);
+  assert.equal(early[0].lines.length, 2000);
+
+  session.flushPendingData();
+  const lines = frames
+    .filter((frame) => frame.type === 'data')
+    .flatMap((frame) => frame.lines)
+    .map((line) => line.text);
+  assert.equal(lines.length, 5000);
+  assert.equal(lines[0], 'line-0');
+  assert.equal(lines.at(-1), 'line-4999');
+
+  await session.close();
 });
 
 test('SerialSession: write sends one Buffer and records TX lines in a normal data frame', async () => {
@@ -932,6 +983,7 @@ test('SerialSession: bounded buffer emits dropped frames and snapshots include d
   const frames = [];
   session.subscribe((frame) => frames.push(frame));
   transport.emitData(Buffer.from('one\r\ntwo\r\nthree\r\n'));
+  session.flushPendingData();
 
   const dataFrame = frames.find((frame) => frame.type === 'data');
   assert.deepEqual(dataFrame.lines.map((entry) => entry.text), ['one', 'two', 'three']);
@@ -994,6 +1046,7 @@ test('SerialSession: a binary stream without newlines is split into bounded fram
   session.subscribe((frame) => frames.push(frame));
   const chunk = Buffer.alloc(64, 0x5a);
   for (let i = 0; i < 4000; i += 1) transport.emitData(chunk);
+  session.flushPendingData();
 
   const lines = frames
     .filter((frame) => frame.type === 'data')

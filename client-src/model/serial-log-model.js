@@ -7,7 +7,8 @@ import { DEFAULT_BAUD_RATE, EMPTY_LINES, HISTORY_LINES_PER_SESSION, SETTINGS_DEF
 import { EMPTY_SERIAL_SNAPSHOT } from '../lib/snapshots.js';
 import { EMPTY_GUARD } from '../lib/snapshots.js';
 import {
-  COPY_TTL_MS, DEFAULT_PRESENCE_POLICY, DEFAULT_RECONNECT_DELAYS_MS, DRAFT_CARD_PREFIX, LAYOUTS, LINE_ENDINGS,
+  COPY_TTL_MS, DATA_NOTIFY_INTERVAL_MS, DEFAULT_PRESENCE_POLICY, DEFAULT_RECONNECT_DELAYS_MS, DRAFT_CARD_PREFIX,
+  LAYOUTS, LINE_ENDINGS,
   NEW_SESSION_CARD_ID, RESTORED_BANNER_TTL_MS, SEND_MODES, SSH_AUTH_MODES, SSH_DEFAULT_PORT, SSH_DRAFT_CARD_ID,
   SSH_DRAFT_STORAGE_KEY, SSH_LOGIN_DRAFT, SSH_PORT_MAX, SSH_PORT_MIN, SSH_TERMINAL_DEFAULT_COLS,
   SSH_TERMINAL_DEFAULT_ROWS, SSH_TERMINAL_STREAM_PATH,
@@ -156,6 +157,8 @@ export class SerialLogModel {
   #pollTimer = null;
   #presenceTimer = null;
   #now;
+  #notifyTimer = null;
+  #lastNotifyAt = 0;
 
   constructor(options = {}) {
     const portModel = options.portModel;
@@ -1077,7 +1080,7 @@ export class SerialLogModel {
       if (record.paused) record.pendingLineCount += incoming.length;
       if (record.state === 'connecting' || record.state === 'idle') record.state = 'connected';
       record.error = null;
-      this.#publish();
+      this.#publish({ throttle: true });
       return;
     }
 
@@ -1087,7 +1090,9 @@ export class SerialLogModel {
       record.droppedLines = Number.isFinite(total)
         ? Math.max(0, Math.round(total))
         : record.droppedLines + (Number.isFinite(count) ? Math.max(0, Math.round(count)) : 0);
-      this.#publish();
+      // A full buffer drops lines on every receiving frame, so this counter
+      // rides along with the throttled repaint instead of forcing its own.
+      this.#publish({ throttle: true });
       return;
     }
 
@@ -4151,10 +4156,52 @@ toggleSession = (cardId) => {
     })).catch(() => {});
   }
 
-  #publish() {
+  /**
+   * Rebuild the snapshot and notify subscribers.
+   *
+   * `throttle` is for receive lines: the snapshot is still rebuilt
+   * synchronously, so `getSnapshot()` is never stale, but a viewer is only
+   * asked to repaint at most once per `DATA_NOTIFY_INTERVAL_MS`. Without this a
+   * flooded port repaints the pane on every frame, which starves the click
+   * handler that would disconnect it.
+   */
+  #publish({ throttle = false } = {}) {
     if (this.#disposed) return;
     this.#syncActiveSsh();
     this.#snapshot = Object.freeze(this.#buildSnapshot());
+    if (!throttle) {
+      this.#clearNotifyTimer();
+      this.#notify();
+      return;
+    }
+    const now = Date.now();
+    if (now - this.#lastNotifyAt >= DATA_NOTIFY_INTERVAL_MS) {
+      this.#lastNotifyAt = now;
+      this.#clearNotifyTimer();
+      this.#notify();
+      return;
+    }
+    this.#scheduleNotify();
+  }
+
+  #scheduleNotify() {
+    if (this.#notifyTimer !== null) return;
+    this.#notifyTimer = setTimeout(() => {
+      this.#notifyTimer = null;
+      if (this.#disposed) return;
+      this.#lastNotifyAt = Date.now();
+      this.#notify();
+    }, DATA_NOTIFY_INTERVAL_MS);
+    this.#notifyTimer.unref?.();
+  }
+
+  #clearNotifyTimer() {
+    if (this.#notifyTimer === null) return;
+    clearTimeout(this.#notifyTimer);
+    this.#notifyTimer = null;
+  }
+
+  #notify() {
     for (const listener of [...this.#listeners]) {
       try {
         listener();

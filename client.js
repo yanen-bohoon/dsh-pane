@@ -1077,6 +1077,10 @@ window.__ModuleLoader__.load({
 
     const MAX_LOG_LINES = 2000;
 
+    // A flooded port must not repaint the pane on every frame: one publish per
+    // interval keeps the click handler that disconnects the session reachable.
+    const DATA_NOTIFY_INTERVAL_MS = 100;
+
     const SSH_TERMINAL_RECONNECT_DELAY_MS = 800;
     const SSH_TERMINAL_RECONNECT_MAX_ATTEMPTS = 3;
 
@@ -3735,6 +3739,8 @@ window.__ModuleLoader__.load({
       #pollTimer = null;
       #presenceTimer = null;
       #now;
+      #notifyTimer = null;
+      #lastNotifyAt = 0;
 
       constructor(options = {}) {
         const portModel = options.portModel;
@@ -4656,7 +4662,7 @@ window.__ModuleLoader__.load({
           if (record.paused) record.pendingLineCount += incoming.length;
           if (record.state === 'connecting' || record.state === 'idle') record.state = 'connected';
           record.error = null;
-          this.#publish();
+          this.#publish({ throttle: true });
           return;
         }
 
@@ -4666,7 +4672,9 @@ window.__ModuleLoader__.load({
           record.droppedLines = Number.isFinite(total)
             ? Math.max(0, Math.round(total))
             : record.droppedLines + (Number.isFinite(count) ? Math.max(0, Math.round(count)) : 0);
-          this.#publish();
+          // A full buffer drops lines on every receiving frame, so this counter
+          // rides along with the throttled repaint instead of forcing its own.
+          this.#publish({ throttle: true });
           return;
         }
 
@@ -7730,10 +7738,52 @@ window.__ModuleLoader__.load({
         })).catch(() => {});
       }
 
-      #publish() {
+      /**
+       * Rebuild the snapshot and notify subscribers.
+       *
+       * `throttle` is for receive lines: the snapshot is still rebuilt
+       * synchronously, so `getSnapshot()` is never stale, but a viewer is only
+       * asked to repaint at most once per `DATA_NOTIFY_INTERVAL_MS`. Without this a
+       * flooded port repaints the pane on every frame, which starves the click
+       * handler that would disconnect it.
+       */
+      #publish({ throttle = false } = {}) {
         if (this.#disposed) return;
         this.#syncActiveSsh();
         this.#snapshot = Object.freeze(this.#buildSnapshot());
+        if (!throttle) {
+          this.#clearNotifyTimer();
+          this.#notify();
+          return;
+        }
+        const now = Date.now();
+        if (now - this.#lastNotifyAt >= DATA_NOTIFY_INTERVAL_MS) {
+          this.#lastNotifyAt = now;
+          this.#clearNotifyTimer();
+          this.#notify();
+          return;
+        }
+        this.#scheduleNotify();
+      }
+
+      #scheduleNotify() {
+        if (this.#notifyTimer !== null) return;
+        this.#notifyTimer = setTimeout(() => {
+          this.#notifyTimer = null;
+          if (this.#disposed) return;
+          this.#lastNotifyAt = Date.now();
+          this.#notify();
+        }, DATA_NOTIFY_INTERVAL_MS);
+        this.#notifyTimer.unref?.();
+      }
+
+      #clearNotifyTimer() {
+        if (this.#notifyTimer === null) return;
+        clearTimeout(this.#notifyTimer);
+        this.#notifyTimer = null;
+      }
+
+      #notify() {
         for (const listener of [...this.#listeners]) {
           try {
             listener();

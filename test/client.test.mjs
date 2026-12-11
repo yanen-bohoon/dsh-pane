@@ -693,6 +693,45 @@ test('snapshot frames cap retained lines so a full Host buffer cannot freeze the
   assert.equal(session.lines.at(-1).text, 'line-4999');
 });
 
+test('a burst of data frames repaints once per interval and still leaves a working disconnect', async () => {
+  const router = makeRouter({
+    'serialLog/session/list': { ok: true, value: { sessions: sessionList(['s1']) } },
+  });
+  const booted = await prepare(boot({ router }));
+  const socket = booted.sockets.find(item => item.path.includes('sessionId=s1'));
+  socket.message({
+    type: 'snapshot',
+    session: { id: 's1', path: 'COM18', baudRate: 115200 },
+    lines: [],
+    droppedLines: 0,
+  });
+
+  let notifies = 0;
+  booted.logModel.subscribe(() => { notifies += 1; });
+  notifies = 0;
+
+  // A flooded port used to repaint once per frame; 200 frames in one tick must
+  // not become 200 renders.
+  for (let index = 0; index < 200; index += 1) {
+    socket.message({ type: 'data', lines: [{ text: `burst-${index}`, hostTime: index }] });
+    // An overflowing Host buffer reports drops beside every receiving frame.
+    socket.message({ type: 'dropped', count: 1, total: index + 1 });
+  }
+  assert.equal(notifies, 1, 'only the leading publish is immediate');
+
+  // The snapshot is rebuilt synchronously, so a reader never sees stale lines.
+  const session = sessionById(booted.logModel.getSnapshot(), 's1');
+  assert.equal(session.lines.length, 200);
+  assert.equal(session.lines.at(-1).text, 'burst-199');
+  assert.equal(session.droppedLines, 200);
+
+  // The click that disconnects the port must still reach the Host.
+  const closing = booted.logModel.closeSession('s1');
+  await Promise.resolve();
+  assert.equal(booted.calls.some(call => call.endpoint === 'serialLog/session/close'), true);
+  await closing;
+});
+
 test('oversized log lines render only a bounded prefix', async () => {
   const router = makeRouter({
     'serialLog/session/list': { ok: true, value: { sessions: sessionList(['s1']) } },

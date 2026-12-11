@@ -3938,6 +3938,7 @@ toggleSession = (cardId) => {
   dispose = () => {
     if (this.#disposed) return;
     this.#disposed = true;
+    this.#clearNotifyTimer();
     this.#sshProfileModel.dispose();
     this.#stopSessionPolling();
     this.#stopPresenceTicker();

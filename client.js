@@ -7520,6 +7520,7 @@ window.__ModuleLoader__.load({
       dispose = () => {
         if (this.#disposed) return;
         this.#disposed = true;
+        this.#clearNotifyTimer();
         this.#sshProfileModel.dispose();
         this.#stopSessionPolling();
         this.#stopPresenceTicker();

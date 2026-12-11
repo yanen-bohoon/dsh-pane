@@ -775,7 +775,7 @@ class HangingCloseSerialPort extends FakeSerialPort {
   }
 }
 
-test('SerialPortTransport: close resolves via destroy fallback when close hangs', async () => {
+test('SerialPortTransport: close reports the timeout instead of faking a release when close hangs', async () => {
   HangingCloseSerialPort.instances.length = 0;
   const transport = new SerialPortTransport({
     path: 'COM10',
@@ -787,12 +787,76 @@ test('SerialPortTransport: close resolves via destroy fallback when close hangs'
   await transport.open();
   const port = HangingCloseSerialPort.instances[0];
   const started = Date.now();
-  await transport.close();
+  await assert.rejects(transport.close(), (error) => error.code === 'session/close-timeout');
 
   assert.equal(port.closeCalled, true);
-  assert.equal(port.destroyed, true);
+  assert.equal(port.destroyed, false, 'destroy only tears down the JS object, it must not count as a release');
   assert.ok(Date.now() - started < 500, 'close must be bounded by the fallback timer');
-  assert.equal(transport.isOpen, false);
+  assert.equal(transport.isOpen, true, 'the OS still holds the handle, so the port is not closed');
+});
+
+class TimeoutOnceTransport extends FakeTransport {
+  closeAttempts = 0;
+
+  async close() {
+    this.closeAttempts += 1;
+    if (this.closeAttempts === 1) {
+      throw Object.assign(new Error('Serial port close timed out; the operating system still holds the handle'), {
+        code: 'session/close-timeout',
+      });
+    }
+    this.closed = true;
+    this.closeListener?.();
+  }
+}
+
+test('SerialSession: reopening after a close timeout fails instead of reporting connected', async () => {
+  HangingCloseSerialPort.instances.length = 0;
+  const transport = new SerialPortTransport({
+    path: 'COM10',
+    baudRate: 115200,
+    SerialPortClass: HangingCloseSerialPort,
+    closeTimeoutMs: 25,
+  });
+  const session = new SerialSession({ id: 'held-reopen', path: 'COM10', baudRate: 115200, transport });
+  const states = [];
+  session.subscribe((frame) => {
+    if (frame.type === 'state') states.push(frame.state);
+  });
+
+  await session.open();
+  assert.equal(states.at(-1), 'connected');
+  await assert.rejects(session.close(), (error) => error.code === 'session/close-timeout');
+  assert.equal(transport.isOpen, true, 'the OS still holds the handle');
+
+  // The panel used to show `connected` here while no port had been opened.
+  await assert.rejects(session.open(), (error) => error.code === 'port/open-failed');
+  assert.equal(states.at(-1), 'error', 'a held handle must not be reported as connected');
+  assert.equal(HangingCloseSerialPort.instances.length, 1, 'no new port was opened');
+});
+
+test('SerialSession: a close timeout is reported as an error and the transport stays retryable', async () => {
+  const transport = new TimeoutOnceTransport();
+  const session = new SerialSession({
+    id: 'close-timeout',
+    path: 'COM21',
+    baudRate: 115200,
+    transport,
+  });
+  const states = [];
+  session.subscribe((frame) => {
+    if (frame.type === 'state') states.push(frame.state);
+  });
+
+  await session.open();
+  await assert.rejects(session.close(), (error) => error.code === 'session/close-timeout');
+  assert.equal(states.at(-1), 'error', 'a held handle must not be reported as disconnected');
+
+  // The documented recovery path: the same session/close endpoint, once the
+  // driver let go, and the session kept the transport instead of dropping it.
+  await session.close();
+  assert.equal(transport.closeAttempts, 2);
+  assert.equal(states.at(-1), 'disconnected');
 });
 
 class ReconnectTransport {

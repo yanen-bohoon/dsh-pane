@@ -37,6 +37,29 @@ export function errorMessage(error) {
 }
 
 /**
+ * User-facing copy for the codes whose raw host message tells the panel the
+ * wrong story.
+ *
+ * The panel renders an unknown code under its generic connection-error title
+ * and then appends `code · message` (`client-src/lib/error-copy.js`), so for a
+ * code it does not know yet the message is the only place the user can read
+ * what happened and what to do. `session/close-timeout` is exactly that case:
+ * the driver still holds the COM handle, so "无法打开会话" plus an English
+ * stack-wording is worse than useless. Codes, fields and the RPC shape are
+ * unchanged; this is presentation text only.
+ */
+const OPERATION_ERROR_COPY = Object.freeze({
+  'session/close-timeout': '串口关闭超时：驱动仍握有串口句柄，这次断开没有真正完成。请稍后再试一次；仍然失败请重新插拔设备或重启宿主。',
+});
+
+/** The message to show for a service error: curated copy first, raw text second. */
+export function operationErrorMessage(error) {
+  const code = error !== null && typeof error === 'object' && typeof error.code === 'string' ? error.code : null;
+  const copy = code === null ? undefined : OPERATION_ERROR_COPY[code];
+  return typeof copy === 'string' ? copy : errorMessage(error);
+}
+
+/**
  * A failed operation result.
  *
  * `options.details` is the service error's own detail payload and stays inside

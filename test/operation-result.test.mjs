@@ -4,6 +4,7 @@ import {
   SERVICE_ERROR_PREFIXES,
   errorMessage,
   executionSessionMeta,
+  operationErrorMessage,
   failure,
   serviceErrorCode,
   sessionInfo,
@@ -13,6 +14,21 @@ import {
 } from '../host/operation-result.js';
 import { createSshTerminalTool } from '../host/ssh-tool.js';
 import { createSerialSessionTool } from '../host/session-tool.js';
+
+test('operationErrorMessage: the close timeout carries user-facing copy, other codes stay raw', () => {
+  const timeout = Object.assign(new Error('Serial port close timed out; the operating system still holds the handle'), {
+    code: 'session/close-timeout',
+  });
+  assert.match(operationErrorMessage(timeout), /驱动仍握有串口句柄/);
+  assert.match(operationErrorMessage(timeout), /重新插拔设备/);
+
+  // Everything else keeps the Host's own wording: only codes the panel cannot
+  // explain get curated copy, and this is not a place to hide real messages.
+  const offline = Object.assign(new Error('设备的 USB 连接断开'), { code: 'device/offline' });
+  assert.equal(operationErrorMessage(offline), '设备的 USB 连接断开');
+  assert.equal(operationErrorMessage(new Error('Opening COM3: Access denied')), 'Opening COM3: Access denied');
+  assert.equal(operationErrorMessage('boom'), 'boom');
+});
 
 test('serviceErrorCode: every Host-owned prefix survives', () => {
   for (const prefix of SERVICE_ERROR_PREFIXES) {

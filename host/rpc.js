@@ -1,6 +1,6 @@
 import { normalizeSshOptions } from './ssh-options.js';
 import { entryVisible, resolveProjectKey, resolveScope, scopeAllows } from './project-scope.js';
-import { errorMessage, failure, serviceErrorCode, sessionInfo } from './operation-result.js';
+import { errorMessage, failure, operationErrorMessage, serviceErrorCode, sessionInfo } from './operation-result.js';
 
 const LIST_FAILED = 'port/list-failed';
 const OPEN_FAILED = 'session/open-failed';
@@ -953,7 +953,9 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
           }
           return { ok: true, value: { closed: true } };
         } catch (error) {
-          return failure(serviceErrorCode(error, CLOSE_FAILED), errorMessage(error));
+          // The code is unchanged; the message is what the panel shows for a
+          // close it has no copy for, so it must say what to do next.
+          return failure(serviceErrorCode(error, CLOSE_FAILED), operationErrorMessage(error));
         }
       }
 

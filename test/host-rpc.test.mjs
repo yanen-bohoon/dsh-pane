@@ -363,6 +363,33 @@ test('session/close closes the matching session and reports missing sessions', a
   assert.equal(invalid.error.code, 'session/validation-failed');
 });
 
+test('session/close keeps session/close-timeout and gives the panel actionable copy', async () => {
+  // The panel has no copy for this code, so it falls back to its generic
+  // connection-error title and appends `code · message`; the message is the
+  // only place a user can read what actually happened and what to do next.
+  const handler = createSerialLogRpcHandler({
+    catalog: { list: async () => PORTS },
+    service: {
+      async open() {
+        throw new Error('not used');
+      },
+      async close() {
+        throw Object.assign(
+          new Error('Serial port close timed out; the operating system still holds the handle'),
+          { code: 'session/close-timeout' },
+        );
+      },
+    },
+  });
+
+  const result = await handler('session/close', { sessionId: 'session-1' }, undefined, {});
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'session/close-timeout');
+  assert.match(result.error.message, /驱动仍握有串口句柄/);
+  assert.match(result.error.message, /重新插拔设备/);
+  assert.doesNotMatch(result.error.message, /Serial port close timed out/);
+});
+
 test('session/list returns every open session and reports an empty list without a service', async () => {
   const sessions = [
     { id: 's1', path: 'COM3', baudRate: 115200, kind: 'bridge', state: 'connected' },

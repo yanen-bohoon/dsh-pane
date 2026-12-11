@@ -2,10 +2,14 @@ import { SerialPort as NativeSerialPort } from 'serialport';
 import { fork, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createSerialOpenOptions } from './serial-open-options.js';
+import { purgeNativeSerialInput } from './serial-native-close.js';
 
 const DEFAULT_WORKER_PATH = fileURLToPath(new URL('./serial-worker.js', import.meta.url));
 const DEFAULT_CLOSE_TIMEOUT_MS = 1000;
 const DEFAULT_WRITE_TIMEOUT_MS = 5000;
+// Caps the pre-close receive purge: a wedged driver must not turn the purge
+// itself into the thing that delays the disconnect.
+const PURGE_TIMEOUT_MS = 300;
 
 function toTransportError(error, fallbackCode = 'session/transport-failed') {
   let value;
@@ -111,19 +115,50 @@ function invokeCallbackMethod(target, method, args) {
 }
 
 function closeTimeoutError(cause) {
-  const error = new Error('Serial port close timed out');
+  // The message is what the user sees when the OS never gave the handle back;
+  // it must not read like a successful disconnect.
+  const error = new Error('Serial port close timed out; the operating system still holds the handle');
   error.name = 'SerialPortCloseTimeoutError';
   error.code = 'session/close-timeout';
   if (cause !== undefined) error.cause = cause;
   return error;
 }
 
+/** Resolve with a bounded wait, falling back when the promise does not settle. */
+function raceTimeout(promise, timeoutMs, fallback) {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(fallback);
+    }, timeoutMs);
+    timer.unref?.();
+    const done = (value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(value);
+    };
+    promise.then(done, () => done(fallback));
+  });
+}
+
 /**
  * Real serialport transport. Opening explicitly disables DTR and RTS so an
  * ESP32 attached to the port is not reset and is not pulled into download mode.
+ *
+ * Closing means "let go now": the received-but-undelivered backlog is discarded
+ * before the close, and the port reference is only dropped once the operating
+ * system really released the handle.
  */
 export class SerialPortTransport extends SerialTransport {
   #port = null;
+  // One close at a time. Kept after a timeout, because the handle is still ours
+  // and a second close must not be reported as a release.
+  #closeRun = null;
+  #closeError = null;
+  #handleHeld = false;
   #dataListeners = new Set();
   #errorListeners = new Set();
   #closeListeners = new Set();
@@ -144,6 +179,7 @@ export class SerialPortTransport extends SerialTransport {
     serialPort: InjectedSerialPortLowercase,
     SerialPortFactory,
     portFactory,
+    nativePurge = purgeNativeSerialInput,
     closeTimeoutMs = 1800,
   } = {}) {
     super();
@@ -152,6 +188,9 @@ export class SerialPortTransport extends SerialTransport {
     }
     if (!Number.isFinite(closeTimeoutMs) || closeTimeoutMs <= 0) {
       throw new TypeError('SerialPortTransport closeTimeoutMs must be a positive number');
+    }
+    if (typeof nativePurge !== 'function') {
+      throw new TypeError('SerialPortTransport nativePurge must be a function');
     }
     this.path = path;
     this.baudRate = baudRate;
@@ -163,15 +202,31 @@ export class SerialPortTransport extends SerialTransport {
     this.dtr = dtr === true;
     this.SerialPortClass = InjectedSerialPort ?? InjectedSerialPortLowercase ?? SerialPortClass;
     this.portFactory = SerialPortFactory ?? portFactory ?? null;
+    this.nativePurge = nativePurge;
     this.closeTimeoutMs = closeTimeoutMs;
   }
 
   get isOpen() {
-    return this.#port !== null && this.#port.isOpen === true;
+    if (this.#port === null) return false;
+    // A close that timed out keeps the OS handle, so reporting "closed" here is
+    // exactly the lie that leaves the port locked behind a finished session.
+    return this.#handleHeld || this.#port.isOpen === true;
   }
 
   async open() {
-    if (this.#port !== null) return;
+    if (this.#port !== null) {
+      if (!this.#handleHeld) return;
+      // A timed-out close keeps the port object (and the OS handle) on purpose.
+      // Returning quietly would let a caller "reopen" a session into a state it
+      // reports as connected while no port was opened at all, so say it plainly.
+      // The wording avoids "driver/busy/access denied" on purpose: the session
+      // maps those words to other open-error codes that would blame the wrong
+      // cause (host/serial-session.js OPEN_ERROR_PATTERNS).
+      const error = new Error('串口还没有从上一次关闭中释放出来，暂时不能重新打开：请稍后再试一次；仍然失败请重新插拔设备或重启宿主。');
+      error.name = 'SerialPortClosePendingError';
+      error.code = 'session/close-timeout';
+      throw error;
+    }
 
     const options = createSerialOpenOptions({
       path: this.path,
@@ -214,7 +269,7 @@ export class SerialPortTransport extends SerialTransport {
       this.#detachPortListeners(port);
       this.#port = null;
       try {
-        if (typeof port.close === 'function') await this.#closePort(port);
+        if (typeof port.close === 'function') await this.#closePort(port, this.#nativeFdOf(port));
       } catch {
         // The original open error is the useful one.
       }
@@ -226,27 +281,63 @@ export class SerialPortTransport extends SerialTransport {
     const port = this.#port;
     if (port === null) return;
 
-    this.#port = null;
+    if (this.#closeRun !== null) {
+      // A close that timed out left the handle with the OS. Re-sending close is
+      // pointless (serialport already cleared its fd) and reporting success
+      // would be false, so the retry gets the same honest timeout. Once the
+      // driver lets go, the port reference is dropped and this call succeeds.
+      if (this.#closeError !== null) throw this.#closeError;
+      await this.#closeRun;
+      return;
+    }
+
+    // The binding clears its own fd the moment close starts, so the native
+    // handle has to be captured first or a timed-out close has nothing to retry.
+    const nativeFd = this.#nativeFdOf(port);
+    this.#closeRun = this.#closePort(port, nativeFd);
     try {
-      await this.#closePort(port);
+      await this.#closeRun;
+    } catch (error) {
+      this.#closeError = error;
+      this.#handleHeld = true;
+      throw error;
     } finally {
       this.#detachPortListeners(port);
     }
+    this.#port = null;
+    this.#handleHeld = false;
+    this.#closeRun = null;
+    this.#closeError = null;
   }
 
   /**
-   * Close a port with a bounded fallback. serialport's callback is the normal
-   * completion signal, but some USB CDC drivers (notably ESP32 native USB)
-   * can leave it and the close event pending forever. Waiting for either
-   * signal plus a timeout prevents plugin teardown from hanging.
+   * Close a port with a bounded fallback.
+   *
+   * serialport's callback is the normal completion signal, but a USB CDC driver
+   * that still holds received bytes (notably ESP32 native USB) can leave it and
+   * the close event pending forever. Waiting for either signal plus a timeout
+   * keeps plugin teardown from hanging.
    */
-  #closePort(port) {
+  async #closePort(port, nativeFd) {
+    await this.#discardReceive(port, nativeFd);
     return new Promise((resolve, reject) => {
       let settled = false;
       let timer = null;
       let removeCloseListener = () => {};
 
+      // Only a completed close proves the OS gave the handle back. A late
+      // callback after a timeout counts too: the driver did eventually let go,
+      // so the port must stop looking occupied.
+      const onHandleReleased = () => {
+        if (this.#port !== port) return;
+        this.#port = null;
+        this.#handleHeld = false;
+        this.#closeRun = null;
+        this.#closeError = null;
+      };
+
       const finish = (error) => {
+        if (!error) onHandleReleased();
         if (settled) return;
         settled = true;
         if (timer !== null) clearTimeout(timer);
@@ -272,20 +363,13 @@ export class SerialPortTransport extends SerialTransport {
 
       timer = setTimeout(() => {
         if (settled) return;
-        try {
-          if (typeof port.destroy !== 'function') {
-            finish(closeTimeoutError());
-            return;
-          }
-          const result = port.destroy();
-          if (result !== null && result !== undefined && typeof result.then === 'function') {
-            result.then(() => finish(), (error) => finish(closeTimeoutError(error)));
-          } else {
-            finish();
-          }
-        } catch (error) {
-          finish(closeTimeoutError(error));
-        }
+        // Destroying the port only tears down the JavaScript object: the COM
+        // handle stayed open (reopening the same port returned "Access denied"),
+        // so resolving here claimed a release that never happened. Give the
+        // driver one last chance to drop its pending reads, then report the
+        // timeout as what it is.
+        this.#abortPendingIo(port, nativeFd);
+        finish(closeTimeoutError());
       }, this.closeTimeoutMs);
 
       try {
@@ -299,6 +383,70 @@ export class SerialPortTransport extends SerialTransport {
         finish(error);
       }
     });
+  }
+
+  /**
+   * Throw away the bytes the driver has received but not handed over yet.
+   *
+   * Disconnecting means "let go now", not "keep showing what already arrived":
+   * the tail is deliberately lost, and losing it is what lets CloseHandle stop
+   * waiting for the driver to drain its queue. serialport's `flush()` is the
+   * only discard primitive the binding exposes (PurgeComm with
+   * PURGE_RXCLEAR|PURGE_TXABORT|PURGE_TXCLEAR on Windows, see
+   * @serialport/bindings-cpp/src/serialport_win.cpp). `drain()` waits for the
+   * transmit side instead, which is the opposite of what is needed here.
+   */
+  async #discardReceive(port, nativeFd) {
+    // One budget for the whole discard phase (still shorter than the close
+    // timeout). Two separate windows would let a wedged driver stretch the worst
+    // case to purge x2 + close, which is why the bound is shared.
+    const deadline = Date.now() + Math.min(this.closeTimeoutMs, PURGE_TIMEOUT_MS);
+    if (typeof port.flush === 'function') {
+      const flushed = await raceTimeout(
+        invokeCallbackMethod(port, 'flush', []).then(() => true, () => false),
+        Math.max(0, deadline - Date.now()),
+        false,
+      );
+      if (flushed) return true;
+    }
+    // No binding-level discard, or it failed: fall back to PurgeComm directly.
+    // The close still has to run when neither works, it just reverts to waiting
+    // for the driver.
+    return raceTimeout(this.#invokeNativePurge(port, nativeFd, false), Math.max(0, deadline - Date.now()), false);
+  }
+
+  #invokeNativePurge(port, nativeFd, abort) {
+    try {
+      const result = this.nativePurge({ port, fd: nativeFd, abort });
+      if (result !== null && result !== undefined && typeof result.then === 'function') {
+        return result.then((value) => value === true, () => false);
+      }
+      return Promise.resolve(result === true);
+    } catch {
+      return Promise.resolve(false);
+    }
+  }
+
+  /**
+   * Last attempt on a timed-out close: drop buffered RX again and cancel the
+   * pending reads. CloseHandle is already in flight there, and calling it twice
+   * on the same handle is undefined behaviour, so this stops at
+   * CancelIoEx/PurgeComm(PURGE_RXABORT).
+   */
+  #abortPendingIo(port, nativeFd) {
+    try {
+      const result = this.nativePurge({ port, fd: nativeFd, abort: true });
+      if (result !== null && result !== undefined && typeof result.then === 'function') {
+        result.catch(() => {});
+      }
+    } catch {
+      // A driver that ignores this keeps the handle; the close reports that.
+    }
+  }
+
+  #nativeFdOf(port) {
+    const fd = port?.port?.fd;
+    return typeof fd === 'number' && fd > 0 ? fd : null;
   }
 
   onData(listener) {

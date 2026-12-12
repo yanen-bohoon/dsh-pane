@@ -1,6 +1,8 @@
 import {
+  errorDetails,
   executionSessionMeta,
   failure,
+  operationErrorMessage,
   serviceErrorCode,
   sessionInfo,
   sessionState,
@@ -244,7 +246,9 @@ async function waitOnline({ service, values, exec }) {
         });
         created = true;
       } catch (error) {
-        return failure(serviceErrorCode(error, 'session/open-failed'), error instanceof Error ? error.message : String(error));
+        return failure(serviceErrorCode(error, 'session/open-failed'), operationErrorMessage(error), {
+          details: errorDetails(error),
+        });
       }
     }
   }
@@ -391,7 +395,9 @@ export function createSerialSessionTool({ service } = {}) {
         if (closed === false) return failure('session/not-found', `No active session ${String(id)}`);
         return { ok: true, action: 'close', session: null, sessionId: id, closed: true };
       } catch (error) {
-        return failure(serviceErrorCode(error, 'session/close-failed'), error instanceof Error ? error.message : String(error));
+        return failure(serviceErrorCode(error, 'session/close-failed'), operationErrorMessage(error), {
+          details: errorDetails(error),
+        });
       }
     },
   };

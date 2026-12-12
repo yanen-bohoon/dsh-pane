@@ -272,7 +272,8 @@ test('失败回退·路径一（快照补齐）: 不报缺口，冻结窗口的�
   assert.equal(byClass(pane, 'dsl-presence-stream-gap').length, 0);
   const notice = byClass(pane, 'dsl-presence-close-failed');
   assert.equal(notice.length, 1);
-  assert.match(flattenText(notice[0]), /断开失败，已恢复刷新/);
+  assert.match(flattenText(notice[0]), /串口关闭超时/);
+  assert.match(flattenText(notice[0]), /驱动仍握有串口句柄/);
   assert.equal(notice[0].props['data-dsl-close-failed'], 'resumed');
 
   // 接收真的恢复了：新流上的 data 帧照常追加，并重新参与重绘。
@@ -613,8 +614,10 @@ test('文案进 i18n: 中英都覆盖冻结、恢复结果与「可能有」提�
   await failed.logModel.closeSession('s1');
   const zhFailed = flattenText(paneOf(renderPanel(failed, 'zh').tree));
   const enFailed = flattenText(paneOf(renderPanel(failed, 'en').tree));
-  assert.match(zhFailed, /断开失败，已恢复刷新/);
-  assert.match(enFailed, /Disconnect failed; refresh resumed/);
+  assert.match(zhFailed, /串口关闭超时/);
+  assert.match(zhFailed, /驱动仍握有串口句柄/);
+  assert.match(enFailed, /Serial port close timed out/);
+  assert.doesNotMatch(enFailed, /[\u3400-\u9fff]/, '英文面板里不许出现中文 message');
   t.diagnostic('冻结、恢复结果与「可能有」提示均来自 i18n 字典（zh/en）');
 });
 

@@ -10,7 +10,9 @@ import { isDshDarkTheme } from '../lib/theme.js';
 import { SshTerminalModel } from '../model/ssh-terminal-model.js';
 import { SshTerminalViewport } from '../model/ssh-terminal-viewport.js';
 import { ClearGlyph, CopyGlyph, FilterGlyph, PauseGlyph, PlayGlyph, RefreshGlyph, SearchGlyph } from './glyphs.js';
-import { SSH_TERMINAL_CSS, connectionErrorInfo, copyLogText, copyStatusLabel, formatCount, formatRate, presenceStatusBits, renderLogViewport, sendErrorLabel } from './log-view.js';
+import { CONNECTION_ERROR_INFO } from '../lib/error-copy.js';
+import { SSH_TERMINAL_CSS, connectionErrorInfo, copyLogText,
+   copyStatusLabel, formatCount, formatRate, presenceStatusBits, renderLogViewport, sendErrorLabel } from './log-view.js';
 import { SshTerminalControls } from './terminal-input.js';
 import { createSshTerminalOptions, defaultLoadXterm, readSshTerminalTheme } from './terminal-runtime.js';
 import { activeSearchInput } from './ui-state.js';
@@ -507,11 +509,17 @@ export function renderTerminalPane({
       ),
     )
     : null;
-  // 关闭失败后如实说恢复结果：重开流失败时不许继续写「已恢复刷新」（评审 F2）；
-  // 宿主根本没回话时（客户端兜底超时）是第三种结局，同样不许含糊。
+  // 断开失败按**原因的 code** 说事：同样是「没断成」，驱动还握着句柄（重试即可）与
+  // 读端子进程没退出（要重启宿主）是两句话。code 不是新协议——它本来就在这次 close 的
+  // 错误对象里，模型存进 closeFailure，这里只是终于用它选文案；文案表里没有的 code
+  // （例如客户端兜底超时、旧 Host）才退回「恢复结果」那句。
+  // message 不再贴在这个节点上：它可能是 Host 的中文（zh 正文），英文界面里不许露出来。
   const closeFailureNode = session.closeFailure !== null && session.closeFailure !== undefined
     ? (() => {
       const recovery = session.closeFailure.recovery;
+      const code = typeof session.closeFailure.code === 'string' ? session.closeFailure.code : '';
+      const known = code !== '' && Object.prototype.hasOwnProperty.call(CONNECTION_ERROR_INFO, code);
+      const copy = known ? connectionErrorInfo(t, code) : null;
       const title = recovery === 'recovery-failed'
         ? 'disconnectResumeFailedTitle'
         : (recovery === 'timeout' ? 'disconnectTimeoutTitle' : 'disconnectFailedTitle');
@@ -521,21 +529,31 @@ export function renderTerminalPane({
       const state = recovery === 'recovery-failed'
         ? 'recovery-failed'
         : (recovery === 'timeout' ? 'timeout' : 'resumed');
-      const code = typeof session.closeFailure.code === 'string' ? session.closeFailure.code : '';
-      const message = typeof session.closeFailure.message === 'string' ? session.closeFailure.message : '';
+      // 已知 code 用 code 的标题/正文；重开流失败仍要说出来，否则「刷新没恢复」被吃掉。
+      const note = copy !== null && recovery === 'recovery-failed'
+        ? h('span', { className: 'dsl-presence-sub' }, t('disconnectResumeFailedTitle'))
+        : null;
       return h('div', {
         className: 'dsl-presence dsl-presence-close-failed',
         role: 'alert',
         'data-dsl-close-failed': state,
+        'data-dsl-close-failure-code': code === '' ? undefined : code,
+        'data-dsl-close-failure-copy': copy === null ? 'fallback' : 'code',
         'data-dsl-session-id': session.id,
       },
         h('span', { className: 'dsl-dot dsl-dot-amber' }),
         h('div', { className: 'dsl-presence-main' },
-          h('b', null, t(title)),
-          h('span', { className: 'dsl-presence-sub' }, t(body)),
-          code === '' && message === ''
-            ? null
-            : h('code', null, `${code}${message === '' ? '' : ` · ${message}`}`),
+          h('b', null, copy === null ? t(title) : copy.title),
+          h('span', { className: 'dsl-presence-sub' }, copy === null ? t(body) : copy.body),
+          note,
+          code === '' ? null : h('code', null, code),
+          h('button', {
+            type: 'button',
+            className: 'dsl-btn dsl-small',
+            'data-dsl-action': 'retry-close',
+            'data-dsl-session-id': session.id,
+            onClick: () => { void logModel.closeSession(session.id); },
+          }, t('retry')),
         ),
       );
     })()

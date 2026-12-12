@@ -14,6 +14,11 @@ export const CONNECTION_ERROR_INFO = Object.freeze({
   'serialLog/session-open-failed': { title: 'errorOpenFailedTitle', body: 'errorOpenFailedBody', action: 'retry' },
   'session/close-failed': { title: 'errorCloseFailedTitle', body: 'errorCloseFailedBody', action: 'retry' },
   'serialLog/session-close-failed': { title: 'errorCloseFailedTitle', body: 'errorCloseFailedBody', action: 'retry' },
+  // 关闭超时不是「打不开」。两种持有者（驱动 / 读端子进程）各有一个 code：
+  // 这张表只按 code 取文案，没有 cause 通道，共用一个 code 就等于让子进程
+  // 去讲驱动的话。文案与 host/operation-result.js 的 OPERATION_ERROR_COPY 同句。
+  'session/close-timeout': { title: 'errorCloseTimeoutTitle', body: 'errorCloseTimeoutBody', action: 'retry' },
+  'session/worker-close-timeout': { title: 'errorWorkerCloseTimeoutTitle', body: 'errorWorkerCloseTimeoutBody', action: 'retry' },
   'serialLog/stream-error': { title: 'errorStreamTitle', body: 'errorStreamBody', action: 'retry' },
   'session/closed': { title: 'errorSessionClosedTitle', body: 'errorSessionClosedBody', action: 'retry' },
   'stream/overflow': { title: 'errorOverflowTitle', body: 'errorOverflowBody', action: 'retry' },

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { ChildProcessSerialTransport } from '../host/serial-transport.js';
+import { operationErrorMessage } from '../host/operation-result.js';
 import { createSerialOpenOptions } from '../host/serial-open-options.js';
 
 class FakeChild extends EventEmitter {
@@ -356,7 +357,7 @@ test('ChildProcessSerialTransport: close waits for child exit and uses forceKill
   assert.equal(forced.length, 1);
 });
 
-test('ChildProcessSerialTransport: closed message alone is not enough and a stuck worker raises session/close-timeout', async () => {
+test('ChildProcessSerialTransport: a stuck worker has its own code and never wears the driver copy', async () => {
   const { forkImpl, children } = createForked((child, message) => {
     if (message.type === 'open') queueMicrotask(() => child.emit('message', { type: 'open' }));
     if (message.type === 'close') queueMicrotask(() => child.emit('message', { type: 'closed' }));
@@ -375,8 +376,15 @@ test('ChildProcessSerialTransport: closed message alone is not enough and a stuc
   });
 
   await transport.open();
+  const driverCopy = operationErrorMessage({ code: 'session/close-timeout' });
+  const workerCopy = operationErrorMessage({ code: 'session/worker-close-timeout' });
+  assert.notEqual(workerCopy, driverCopy, '两种持有者不许共用一句文案');
+  assert.match(workerCopy, /子进程/);
+  assert.doesNotMatch(workerCopy, /驱动/);
   await assert.rejects(transport.close(), (error) => {
-    assert.equal(error.code, 'session/close-timeout');
+    assert.equal(error.code, 'session/worker-close-timeout');
+    assert.deepEqual(error.details, { cause: 'SerialWorkerUnreleased' });
+    assert.equal(operationErrorMessage(error), workerCopy);
     return true;
   });
   assert.equal(forced.length, 1);

@@ -40,17 +40,36 @@ export function errorMessage(error) {
  * User-facing copy for the codes whose raw host message tells the panel the
  * wrong story.
  *
- * The panel renders an unknown code under its generic connection-error title
- * and then appends `code · message` (`client-src/lib/error-copy.js`), so for a
- * code it does not know yet the message is the only place the user can read
- * what happened and what to do. `session/close-timeout` is exactly that case:
- * the driver still holds the COM handle, so "无法打开会话" plus an English
- * stack-wording is worse than useless. Codes, fields and the RPC shape are
- * unchanged; this is presentation text only.
+ * The panel titles a code it knows (`client-src/lib/error-copy.js`) and then
+ * appends `code · message`, which is where the panel, the CLI JSON and every
+ * agent tool read the same sentence. For `session/close-timeout` that message
+ * is this curated line, not host English: the driver still holds the COM
+ * handle, so "无法打开会话" plus an English stack-wording tells the user the
+ * wrong story. Codes, fields and the RPC shape are unchanged; presentation only.
  */
 const OPERATION_ERROR_COPY = Object.freeze({
   'session/close-timeout': '串口关闭超时：驱动仍握有串口句柄，这次断开没有真正完成。请稍后再试一次；仍然失败请重新插拔设备或重启宿主。',
+  'session/worker-close-timeout': '串口关闭超时：负责读写串口的子进程没有退出，串口句柄还没交还，这次断开没有真正完成。请稍后再试一次；仍然失败请重启宿主。',
 });
+
+/**
+ * The machine-readable reason a failure was given, when the thrower knows one.
+ *
+ * `details` was already carried by `SerialSessionError` and then dropped by
+ * every surface that rebuilt the failure as `(code, message)`, so a log line
+ * said only `session/close-timeout` and could not tell a COM handle the driver
+ * never released from a port that never opened. Callers that pass no details
+ * come out exactly as before (`undefined`, and `failure` omits the key).
+ *
+ * @param {unknown} error
+ * @returns {{ cause: string } | undefined}
+ */
+export function errorDetails(error) {
+  if (error === null || typeof error !== 'object') return undefined;
+  const own = error.details !== null && typeof error.details === 'object' ? error.details : null;
+  const cause = own?.cause ?? (error.cause instanceof Error ? error.cause.name : error.cause);
+  return typeof cause === 'string' && cause !== '' ? { cause } : undefined;
+}
 
 /** The message to show for a service error: curated copy first, raw text second. */
 export function operationErrorMessage(error) {

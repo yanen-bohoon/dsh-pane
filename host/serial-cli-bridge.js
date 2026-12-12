@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { failure, sessionInfo } from './operation-result.js';
+import { errorDetails, failure, operationErrorMessage, sessionInfo } from './operation-result.js';
 import { writeFileAtomically } from './ssh-storage.js';
 
 /**
@@ -478,10 +478,12 @@ export function createSerialCliBridge({
       }
       return failure('cli/invalid-action', `unknown action ${JSON.stringify(action)}`);
     } catch (error) {
+      // CLI 的唯一出口就是这份 JSON：给它中文可读文案 + code + cause，
+      // CLI 不必懂 code 也能把「句柄没交还」和「端口打不开」讲成两件事。
       return failure(
         typeof error?.code === 'string' ? error.code : 'cli/failed',
-        error instanceof Error ? error.message : String(error),
-        { details: error?.details },
+        operationErrorMessage(error),
+        { details: errorDetails(error) },
       );
     }
   }

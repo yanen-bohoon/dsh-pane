@@ -75,6 +75,17 @@ export class SerialSessionError extends Error {
   }
 }
 
+function causeOf(error) {
+  const explicit = error !== null && typeof error === 'object'
+    && error.details !== null && typeof error.details === 'object'
+    ? error.details.cause
+    : undefined;
+  if (typeof explicit === 'string' && explicit !== '') return explicit;
+  // 名字就是 Error 的话，它对「为什么」一个字也没说，宁可不写。
+  const name = error instanceof Error ? error.name : undefined;
+  return name === 'Error' ? undefined : name;
+}
+
 function errorMessage(error) {
   if (error instanceof Error) return error.message;
   if (error !== null && typeof error === 'object' && typeof error.message === 'string') return error.message;
@@ -86,9 +97,7 @@ function normalizeError(error, fallbackCode) {
   const code = error !== null && typeof error === 'object' && typeof error.code === 'string' && error.code.startsWith('session/')
     ? error.code
     : fallbackCode;
-  return new SerialSessionError(code, message, {
-    cause: error instanceof Error ? error.name : undefined,
-  });
+  return new SerialSessionError(code, message, { cause: causeOf(error) });
 }
 
 function mapOpenErrorCode(error, message) {
@@ -105,9 +114,7 @@ function mapOpenErrorCode(error, message) {
 
 function normalizeOpenError(error) {
   const message = errorMessage(error);
-  return new SerialSessionError(mapOpenErrorCode(error, message), message, {
-    cause: error instanceof Error ? error.name : undefined,
-  });
+  return new SerialSessionError(mapOpenErrorCode(error, message), message, { cause: causeOf(error) });
 }
 
 function normalizeWriteData(data) {
@@ -892,7 +899,8 @@ export class SerialSession {
     } catch (error) {
       const normalized = normalizeError(error, CLOSE_FAILED);
       this.#closing = false;
-      this.#setState('error', normalized.message);
+      // 帧里必须带 code：同一条「断开失败」，驱动握句柄和读端进程没退出，处置不是一回事。
+      this.#setState('error', normalized.message, normalized.code);
       throw normalized;
     }
 

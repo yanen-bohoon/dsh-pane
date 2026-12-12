@@ -134,6 +134,8 @@ function closeTimeoutError(cause) {
   const error = new Error('Serial port close timed out; the operating system still holds the handle');
   error.name = 'SerialPortCloseTimeoutError';
   error.code = 'session/close-timeout';
+  // 机器与日志要分得清「句柄没交还」和「端口打不开」，所以原因随错误走。
+  error.details = { cause: 'SessionClosePending' };
   if (cause !== undefined) error.cause = cause;
   return error;
 }
@@ -229,6 +231,10 @@ export class SerialPortTransport extends SerialTransport {
   }
 
   async open() {
+    // 这个守卫只对**同一个** transport 实例有意义：上一次关闭超时把 port 对象
+    // 与 OS 句柄留在实例上，此时是「再 open 同一实例」。生产里服务每次 open 都走
+    // transportFactory 新建一个 transport（serial-service.js 默认 / index.js 注入），
+    // 新实例的 #port 是 null，这段永远进不来——它不覆盖生产路径，别拿它当生产的闸。
     if (this.#port !== null) {
       if (!this.#handleHeld) return;
       // A timed-out close keeps the port object (and the OS handle) on purpose.
@@ -240,6 +246,7 @@ export class SerialPortTransport extends SerialTransport {
       const error = new Error('串口还没有从上一次关闭中释放出来，暂时不能重新打开：请稍后再试一次；仍然失败请重新插拔设备或重启宿主。');
       error.name = 'SerialPortClosePendingError';
       error.code = 'session/close-timeout';
+      error.details = { cause: 'SessionClosePending' };
       throw error;
     }
 
@@ -282,6 +289,10 @@ export class SerialPortTransport extends SerialTransport {
       await invokeCallbackMethod(port, 'open', []);
       await invokeCallbackMethod(port, 'set', [{ dtr: this.dtr, rts: this.rts }]);
     } catch (error) {
+      // 打不开是端口/驱动的事，与「句柄没交还」是两件事。
+      if (error !== null && typeof error === 'object' && error.details === undefined) {
+        error.details = { cause: 'PortOpenFailed' };
+      }
       this.#detachPortListeners(port);
       this.#port = null;
       try {
@@ -747,10 +758,14 @@ export class ChildProcessSerialTransport extends SerialTransport {
 
     if (!exited) {
       this.#closing = false;
-      throw toTransportError(
+      // 父进程拿不回子进程，是「读端进程没退出」，不是「驱动还握着句柄」。
+      // 文案表只认 code，所以这里必须用自己的 code，不能借 session/close-timeout。
+      const error = toTransportError(
         new Error('Serial worker did not exit after close/force-kill; COM handle is still held'),
-        'session/close-timeout',
+        'session/worker-close-timeout',
       );
+      error.details = { cause: 'SerialWorkerUnreleased' };
+      throw error;
     }
 
     this.#child = null;

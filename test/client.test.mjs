@@ -1766,8 +1766,8 @@ test('a failed tab close keeps the tab and session and surfaces localized close 
   tree = renderPanel(booted).tree;
   const closeNotice = singleton(byClass(tree, 'dsl-presence-close-failed'), () => true, 'close failure notice');
   const errorText = flattenText(closeNotice);
-  assert.match(errorText, /断开失败/);
-  assert.match(errorText, /port is still busy/);
+  assert.match(errorText, /无法关闭会话/);
+  assert.match(errorText, /session\/close-failed/);
   assert.equal(byClass(tree, 'dsl-term-tab').length, 2);
 
   closeButton(renderPanel(booted).tree).props.onClick({ stopPropagation() {} });

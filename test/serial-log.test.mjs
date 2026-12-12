@@ -393,7 +393,8 @@ test('close failures keep logs and the session while retry closes and reopens th
   assert.equal(snapshot.sessions[0].state, 'connected');
   assert.equal(snapshot.sessions[0].closeFailure.code, 'session/close-failed');
   assert.equal(snapshot.sessions[0].lines.length, 1);
-  assert.match(flattenText(panel(booted)), /port held by another process/);
+  assert.match(flattenText(panel(booted)), /无法关闭会话/);
+  assert.doesNotMatch(flattenText(panel(booted)), /port held by another process/, 'message 不再贴到面板：它可能是 Host 的中文');
   assert.equal(byClass(panel(booted), 'dsl-presence-close-failed').length, 1);
 
   const retried = await logModel.retrySession('s1');

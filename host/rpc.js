@@ -1,6 +1,6 @@
 import { normalizeSshOptions } from './ssh-options.js';
 import { entryVisible, resolveProjectKey, resolveScope, scopeAllows } from './project-scope.js';
-import { errorMessage, failure, operationErrorMessage, serviceErrorCode, sessionInfo } from './operation-result.js';
+import { errorDetails, errorMessage, failure, operationErrorMessage, serviceErrorCode, sessionInfo } from './operation-result.js';
 import { DEFAULT_LOG_READ_MAX_BYTES, MAX_LOG_READ_BYTES, isSafeLogSegment, logSessionBaseName } from './log-archive.js';
 
 const LIST_FAILED = 'port/list-failed';
@@ -787,6 +787,8 @@ export function createSerialLogRpcHandler({
   resolveCallerScope = null,
   commandGuard = null,
   logArchive = null,
+  // 诊断面：同一件事在面板之外还要能落进日志，所以留一个可注入的出口（默认 console）。
+  logger = console,
 } = {}) {
   if (catalog !== undefined && (catalog === null || typeof catalog.list !== 'function')) {
     throw new TypeError('createSerialLogRpcHandler catalog must provide a list function');
@@ -887,6 +889,13 @@ export function createSerialLogRpcHandler({
       }
 
       case 'session/open': {
+        // 行为不变：details 只在抛错方给了 cause 时出现，日志也只多一行。
+        const openFailure = (error) => {
+          const details = errorDetails(error);
+          const code = serviceErrorCode(error, OPEN_FAILED);
+          logger?.warn?.(`[serial-log] session/open failed: code=${code} cause=${details?.cause ?? 'unknown'}`);
+          return failure(code, errorMessage(error), { details });
+        };
         const validation = validateOpenPayload(payload);
         if (!validation.ok) return failure(VALIDATION_FAILED, validation.message);
         if (service === undefined || typeof service.open !== 'function') {
@@ -896,7 +905,7 @@ export function createSerialLogRpcHandler({
           const session = await service.open(validation.value);
           return { ok: true, value: { session: sessionInfo(session) } };
         } catch (error) {
-          return failure(serviceErrorCode(error, OPEN_FAILED), errorMessage(error));
+          return openFailure(error);
         }
       }
 
@@ -1078,7 +1087,11 @@ export function createSerialLogRpcHandler({
         } catch (error) {
           // The code is unchanged; the message is what the panel shows for a
           // close it has no copy for, so it must say what to do next.
-          return failure(serviceErrorCode(error, CLOSE_FAILED), operationErrorMessage(error));
+          // 调用方拿不到 cause 就分不清「句柄没交还」与「端口打不开」；这里只加字段。
+          const code = serviceErrorCode(error, CLOSE_FAILED);
+          const details = errorDetails(error);
+          logger?.warn?.(`[serial-log] session/close failed: code=${code} cause=${details?.cause ?? 'unknown'}`);
+          return failure(code, operationErrorMessage(error), { details });
         }
       }
 

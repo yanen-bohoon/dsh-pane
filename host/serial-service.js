@@ -47,6 +47,8 @@ export class SerialLogService {
   #sessionEndListeners = new Set();
   #lineTaps = new Map();
   #presenceTimer = null;
+  // 落盘归档：行在装配出来的那一刻就进它的写队列，和界面订阅无关。
+  #logArchive = null;
 
   constructor({
     createSession,
@@ -133,6 +135,76 @@ export class SerialLogService {
     this.#commandGuard = guard !== null && typeof guard === 'object' && typeof guard.inspect === 'function'
       ? guard
       : null;
+  }
+
+  /**
+   * 挂上日志归档。归档模块管文件格式与保留期，服务只管「会话开/关时叫它」。
+   *
+   * @param {object | null} archive
+   */
+  setLogArchive(archive) {
+    if (archive !== null && archive !== undefined && (typeof archive !== 'object'
+      || typeof archive.openSession !== 'function'
+      || typeof archive.closeSession !== 'function')) {
+      throw new TypeError('logArchive must provide openSession() and closeSession()');
+    }
+    this.#logArchive = archive ?? null;
+  }
+
+  /** 落盘归档（未挂时是 null）；RPC 的 prune/read 直接用它。 */
+  get logArchive() {
+    return this.#logArchive;
+  }
+
+  /** 当前打开着写入器的会话 id：清理时绝不删。 */
+  listOpenSessionIds() {
+    return this.#registry.entries().map((entry) => entry.id);
+  }
+
+  /**
+   * 给一条会话挂写入器。
+   *
+   * **在 `session.open()` 之前挂**：端口一打开设备就会吐 boot log，那时候写队列
+   * 必须已经在（否则「最想留住的几十行」落在窗口外，而且还静默）。写入器只知道
+   * 打开前的端口参数，open 成功后再用它解析出的真实路径补一次 meta。
+   *
+   * 打不开日志文件同样是「落盘失败」，必须如实上报；但会话本身照常可用——这条
+   * 选择与理由写在 `SerialSession.notePersistFailure` 和自测记录里。
+   */
+  async #attachLogPersister(sessionId, session, { path, baudRate }) {
+    if (this.#logArchive === null || typeof session.setLinePersister !== 'function') return null;
+    const meta = this.#registry.get(sessionId)?.meta ?? {};
+    const persistToken = 'log-persist';
+    let writer;
+    try {
+      writer = await this.#logArchive.openSession({
+        sessionId,
+        projectKey: resolveProjectKey(meta.projectKey),
+        kind: 'serial',
+        path: typeof path === 'string' ? path : '',
+        baudRate,
+        createdAt: Number.isFinite(meta.createdAt) ? meta.createdAt : this.#now(),
+        // 队列满时按住串口读（复用既有源头回压），一行不丢；排空后放开。
+        onBackpressure: (stalled) => {
+          if (stalled === true) session.holdReading?.(persistToken);
+          else session.releaseReading?.(persistToken);
+        },
+        onFailure: (failure) => {
+          session.notePersistFailure?.(failure, failure?.lostLines ?? 0);
+        },
+      });
+    } catch (error) {
+      session.notePersistFailure?.({
+        code: 'logs/open-failed',
+        message: error instanceof Error ? error.message : String(error),
+      }, 0);
+      return null;
+    }
+    session.setLinePersister({
+      appendLines: (lines) => writer.appendLines(lines),
+      stats: () => writer.stats(),
+    });
+    return writer;
   }
 
   /** The project to record for a session, or undefined when it cannot be known. */
@@ -474,12 +546,24 @@ export class SerialLogService {
     });
 
     try {
+      // 先挂落盘，再开端口：打开瞬间的 boot log 也必须进文件。
+      const writer = await this.#attachLogPersister(sessionId, session, {
+        path: sessionOptions.path,
+        baudRate,
+      });
       await session.open();
       this.#attachLineTap(sessionId, session);
       this.#startPresenceWatch();
+      const info = typeof session.getInfo === 'function' ? session.getInfo() : {};
+      // intermittent 会话在 open 里才解析出真实端口；补一次 meta，不拖慢落盘。
+      if (writer !== null && typeof writer.updateMeta === 'function') {
+        await writer.updateMeta({ path: info.path ?? sessionOptions.path, baudRate: info.baudRate ?? baudRate });
+      }
       return session;
     } catch (error) {
       this.#registry.remove(sessionId);
+      // 打开失败：写入器要收尾，否则它会留在活动表里、永远挡着清理。
+      await this.#closeLogPersister(sessionId);
       throw error;
     }
   }
@@ -862,6 +946,9 @@ export class SerialLogService {
       }
     }
     await session.close();
+    // 关闭顺序是硬要求：先让会话把尾巴行刷进写队列（session.close 里的 #flush），
+    // 再排空队列 + fsync + 关文件，最后才记 closedAt。
+    await this.#closeLogPersister(sessionId);
     if (archive !== null && this.#sshArchiveStore !== null) {
       try {
         await this.#sshArchiveStore.record(archive);
@@ -1166,6 +1253,24 @@ export class SerialLogService {
       } catch {
         // Disposal should not reject plugin teardown.
       }
+      if (typeof sessionId === 'string') await this.#closeLogPersister(sessionId);
+    }
+    // 兜底：还有没被会话关掉的写入器（例如打开失败中途）一起退役。
+    this.#logArchive?.dispose?.();
+  }
+
+  /**
+   * 会话收尾时关写入器：等队列写完 → fsync → 关句柄 → 记 closedAt。
+   *
+   * 这里吞掉异常是刻意的：会话已经真的断了，把「写日志收尾失败」变成一个失败的
+   * 断开会让用户以为端口还占着。失败原因在写入器里已经按 `persist-failed` 上报过。
+   */
+  async #closeLogPersister(sessionId) {
+    if (this.#logArchive === null) return null;
+    try {
+      return await this.#logArchive.closeSession(sessionId);
+    } catch {
+      return null;
     }
   }
 }

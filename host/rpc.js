@@ -1,6 +1,7 @@
 import { normalizeSshOptions } from './ssh-options.js';
 import { entryVisible, resolveProjectKey, resolveScope, scopeAllows } from './project-scope.js';
 import { errorMessage, failure, operationErrorMessage, serviceErrorCode, sessionInfo } from './operation-result.js';
+import { DEFAULT_LOG_READ_MAX_BYTES, MAX_LOG_READ_BYTES, isSafeLogSegment, logSessionBaseName } from './log-archive.js';
 
 const LIST_FAILED = 'port/list-failed';
 const OPEN_FAILED = 'session/open-failed';
@@ -138,6 +139,26 @@ export const SERIAL_LOG_ROUTES = Object.freeze([
     path: '/api/serialLog/session/write',
     method: 'serialLog/session/write',
     endpoint: 'session/write',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/logs/prune',
+    method: 'serialLog/logs/prune',
+    endpoint: 'logs/prune',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/logs/read',
+    method: 'serialLog/logs/read',
+    endpoint: 'logs/read',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/logs/sessions',
+    method: 'serialLog/logs/sessions',
+    endpoint: 'logs/sessions',
+  }),
+  Object.freeze({
+    path: '/api/serialLog/logs/settings',
+    method: 'serialLog/logs/settings',
+    endpoint: 'logs/settings',
   }),
 ]);
 
@@ -666,16 +687,54 @@ function validateWritePayload(payload) {
 }
 
 /**
- * Create the Host-side RPC dispatcher for all Serial Log endpoints.
- * `ports/list` is read-only; session endpoints delegate to the multi-session
- * service.
- *
- * @param {{
- *   catalog?: { list: (options?: { signal?: AbortSignal, peer?: unknown }) => Promise<Array<object>> },
- *   service?: { open: Function, openSsh?: Function, close: Function, listSessions?: Function, write?: Function },
- * }} options
- * @returns {(endpoint: string, payload: unknown, signal: AbortSignal | undefined, peer: unknown) => Promise<object>}
+ * 日志会话目录名的形状由归档模块裁决（`isSafeLogSegment`）：RPC 这一层不复制
+ * 一遍规则，否则「哪边先改」迟早会分叉成一条越界路径。
  */
+function validateLogsPrunePayload(payload) {
+  if (payload !== undefined && payload !== null && (typeof payload !== 'object' || Array.isArray(payload))) {
+    return { ok: false, message: 'logs/prune payload must be an object' };
+  }
+  const days = payload?.days;
+  // 0 与负数是合法的「不自动删」，不是错误；超出十年只可能是笔误。
+  if (days !== undefined && (!Number.isInteger(days) || Math.abs(days) > 36500)) {
+    return { ok: false, message: 'logs/prune days must be an integer within ±36500 (0 or negative disables pruning)' };
+  }
+  if (payload?.dryRun !== undefined && typeof payload.dryRun !== 'boolean') {
+    return { ok: false, message: 'logs/prune dryRun must be a boolean' };
+  }
+  // 可选：本次调用临时覆盖「每项目容量上限」（0 = 本次不做容量淘汰，不改变 Host 配置）。
+  const maxBytes = payload?.maxBytes;
+  if (maxBytes !== undefined && (!Number.isInteger(maxBytes) || maxBytes < 0)) {
+    return { ok: false, message: 'logs/prune maxBytes must be a non-negative integer (0 disables capacity eviction)' };
+  }
+  return { ok: true, value: { days, dryRun: payload?.dryRun === true, maxBytes } };
+}
+
+function validateLogsReadPayload(payload) {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return { ok: false, message: 'logs/read payload must be an object' };
+  }
+  const sessionId = typeof payload.sessionId === 'string' ? payload.sessionId.trim() : '';
+  if (!isSafeLogSegment(sessionId)) {
+    return { ok: false, message: 'logs/read requires a non-empty sessionId without path separators' };
+  }
+  const offsetBytes = payload.offsetBytes === undefined ? 0 : payload.offsetBytes;
+  if (!Number.isInteger(offsetBytes) || offsetBytes < 0) {
+    return { ok: false, message: 'logs/read offsetBytes must be a non-negative integer' };
+  }
+  const maxBytes = payload.maxBytes === undefined ? DEFAULT_LOG_READ_MAX_BYTES : payload.maxBytes;
+  if (!Number.isInteger(maxBytes) || maxBytes <= 0 || maxBytes > MAX_LOG_READ_BYTES) {
+    return { ok: false, message: `logs/read maxBytes must be an integer between 1 and ${MAX_LOG_READ_BYTES}` };
+  }
+  // 可选：同名会话重启产生的 `~n` 目录要分别读，所以允许指定目录名。
+  // 它必须属于同一个 sessionId（`~n` 能被无歧义地剥掉），否则就是越权读别人的日志。
+  const directoryName = payload.directoryName === undefined ? null : payload.directoryName;
+  if (directoryName !== null && (typeof directoryName !== 'string' || !isSafeLogSegment(logSessionBaseName(directoryName) ?? ''))) {
+    return { ok: false, message: 'logs/read directoryName must be a session log directory name' };
+  }
+  return { ok: true, value: { sessionId, offsetBytes, maxBytes, directoryName } };
+}
+
 function validateGuardPatchPayload(payload) {
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
     return { ok: false, code: SSH_VALIDATION_FAILED, message: 'ssh/guard/set payload must be an object' };
@@ -709,7 +768,26 @@ function validateGuardPatchPayload(payload) {
   return { ok: true, value: patch };
 }
 
-export function createSerialLogRpcHandler({ catalog, service, sshProfileService = null, resolveCallerScope = null, commandGuard = null } = {}) {
+/**
+ * Create the Host-side RPC dispatcher for all Serial Log endpoints.
+ * `ports/list` is read-only; session endpoints delegate to the multi-session
+ * service.
+ *
+ * @param {{
+ *   catalog?: { list: (options?: { signal?: AbortSignal, peer?: unknown }) => Promise<Array<object>> },
+ *   service?: { open: Function, openSsh?: Function, close: Function, listSessions?: Function, write?: Function },
+ *   logArchive?: { prune: Function, read: Function, listSessions?: Function, settings?: object } | null,
+ * }} options
+ * @returns {(endpoint: string, payload: unknown, signal: AbortSignal | undefined, peer: unknown) => Promise<object>}
+ */
+export function createSerialLogRpcHandler({
+  catalog,
+  service,
+  sshProfileService = null,
+  resolveCallerScope = null,
+  commandGuard = null,
+  logArchive = null,
+} = {}) {
   if (catalog !== undefined && (catalog === null || typeof catalog.list !== 'function')) {
     throw new TypeError('createSerialLogRpcHandler catalog must provide a list function');
   }
@@ -723,8 +801,14 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
     throw new TypeError('createSerialLogRpcHandler requires a catalog or service');
   }
   const profileServiceOf = () => service?.sshProfileService ?? sshProfileService;
+  const logArchiveOf = () => service?.logArchive ?? logArchive;
 
   return async function handleSerialLogRpc(endpoint, payload, signal, peer) {
+    // 调用方自称的 projectKey 先留底：日志的 prune/read 是破坏性/敏感操作，
+    // 那两个端点只认 Host 从 DSH Session 推出来的值（评审 P1-6）。
+    const claimedProjectKey = payload !== null && typeof payload === 'object' && typeof payload.projectKey === 'string'
+      ? payload.projectKey.trim()
+      : '';
     // Scope is decided once, here, for every endpoint below. The caller names a
     // DSH Session; the Host turns that into a project key from its own session
     // store, so no endpoint has to trust a client-supplied key and no new
@@ -735,6 +819,45 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
       const derived = resolveCallerScope(payload.dshSessionId);
       if (typeof derived === 'string' && derived !== '') payload.projectKey = derived;
     }
+    /**
+     * 日志清理/分页读的项目作用域：**只认派生值**。
+     *
+     * 没有 `dshSessionId`（或推不出项目）就拒绝——不许回落到默认项目，否则一个漏传
+     * 参数的调用就能清掉 `io-workbench-default` 的全部历史；payload 里自带的 key
+     * 与派生值不一致也拒绝（伪造 key 不许生效）。
+     */
+    const strictLogScope = () => {
+      const dshSessionId = typeof payload?.dshSessionId === 'string' ? payload.dshSessionId.trim() : '';
+      if (dshSessionId === '' || typeof resolveCallerScope !== 'function') {
+        return {
+          error: failure(
+            'session/scope-required',
+            'logs/prune and logs/read require dshSessionId; a projectKey from the payload is not trusted',
+          ),
+        };
+      }
+      let derived;
+      try {
+        derived = resolveCallerScope(dshSessionId);
+      } catch {
+        derived = null;
+      }
+      if (typeof derived !== 'string' || derived.trim() === '') {
+        return {
+          error: failure('session/scope-required', `cannot resolve a project for DSH session ${dshSessionId}`),
+        };
+      }
+      if (claimedProjectKey !== '' && claimedProjectKey !== derived.trim()) {
+        return {
+          error: failure(
+            'session/validation-failed',
+            'projectKey in the payload does not match the project of the calling DSH session',
+            { details: { claimedProjectKey, derivedProjectKey: derived.trim() } },
+          ),
+        };
+      }
+      return { projectKey: derived.trim() };
+    };
     switch (endpoint) {
       case 'ports/list': {
         if (catalog === undefined) return failure(LIST_FAILED, 'No port catalog is available');
@@ -1026,6 +1149,99 @@ export function createSerialLogRpcHandler({ catalog, service, sshProfileService 
         } catch (error) {
           return failure(serviceErrorCode(error, WRITE_FAILED), errorMessage(error));
         }
+      }
+
+      case 'logs/prune': {
+        const scope = strictLogScope();
+        if (scope.error) return scope.error;
+        const validation = validateLogsPrunePayload(payload);
+        if (!validation.ok) return failure(VALIDATION_FAILED, validation.message);
+        const archive = logArchiveOf();
+        if (archive === null || typeof archive.prune !== 'function') {
+          return failure('session/log-archive-unavailable', 'Serial log archive is unavailable');
+        }
+        try {
+          const summary = await archive.prune({
+            projectKey: scope.projectKey,
+            ...validation.value.days === undefined ? {} : { days: validation.value.days },
+            ...validation.value.maxBytes === undefined ? {} : { maxBytes: validation.value.maxBytes },
+            dryRun: validation.value.dryRun,
+            // 活动会话由服务给：RPC 层不许猜「哪些还开着」。
+            activeSessionIds: typeof service?.listOpenSessionIds === 'function'
+              ? service.listOpenSessionIds()
+              : [],
+          });
+          return { ok: true, value: summary };
+        } catch (error) {
+          return failure(
+            serviceErrorCode(error, 'session/prune-failed'),
+            errorMessage(error),
+            { details: error?.details },
+          );
+        }
+      }
+
+      case 'logs/read': {
+        const scope = strictLogScope();
+        if (scope.error) return scope.error;
+        const validation = validateLogsReadPayload(payload);
+        if (!validation.ok) return failure(VALIDATION_FAILED, validation.message);
+        const archive = logArchiveOf();
+        if (archive === null || typeof archive.read !== 'function') {
+          return failure('session/log-archive-unavailable', 'Serial log archive is unavailable');
+        }
+        try {
+          return {
+            ok: true,
+            value: await archive.read({
+              projectKey: scope.projectKey,
+              sessionId: validation.value.sessionId,
+              offsetBytes: validation.value.offsetBytes,
+              maxBytes: validation.value.maxBytes,
+              ...validation.value.directoryName === null ? {} : { directoryName: validation.value.directoryName },
+            }),
+          };
+        } catch (error) {
+          return failure(
+            serviceErrorCode(error, 'session/log-read-failed'),
+            errorMessage(error),
+            { details: error?.details },
+          );
+        }
+      }
+
+      case 'logs/sessions': {
+        const scope = strictLogScope();
+        if (scope.error) return scope.error;
+        const archive = logArchiveOf();
+        if (archive === null || typeof archive.listSessions !== 'function') {
+          return failure('session/log-archive-unavailable', 'Serial log archive is unavailable');
+        }
+        try {
+          return { ok: true, value: { sessions: await archive.listSessions({ projectKey: scope.projectKey }) } };
+        } catch (error) {
+          return failure(
+            serviceErrorCode(error, 'session/log-read-failed'),
+            errorMessage(error),
+            { details: error?.details },
+          );
+        }
+      }
+
+      /**
+       * 生效设置的只读通道（item 27）。
+       *
+       * 界面不许自己猜默认值：保留天数这类设置必须显示 Host 真正在用的值。这里只
+       * 读归档实例的 `settings`，不接受任何写入；归档不可用时如实失败，而不是回
+       * 落到前端默认值。
+       */
+      case 'logs/settings': {
+        const archive = logArchiveOf();
+        const settings = archive !== null && typeof archive === 'object' ? archive.settings : undefined;
+        if (settings === null || typeof settings !== 'object') {
+          return failure('session/log-archive-unavailable', 'Serial log archive settings are unavailable');
+        }
+        return { ok: true, value: { settings: { ...settings } } };
       }
 
       case 'ssh/profiles/list': {

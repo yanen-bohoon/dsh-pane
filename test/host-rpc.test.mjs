@@ -919,6 +919,10 @@ test('the Host plugin registers every exact Fetch route and both upgrade streams
   assert.deepEqual(
     fetchRoutes.map((route) => route.path).sort(),
     [
+      '/api/serialLog/logs/prune',
+      '/api/serialLog/logs/read',
+      '/api/serialLog/logs/sessions',
+      '/api/serialLog/logs/settings',
       '/api/serialLog/ports/list',
       '/api/serialLog/session/close',
       '/api/serialLog/session/current',

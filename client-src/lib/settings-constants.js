@@ -28,6 +28,9 @@ export const SETTINGS_DEFAULTS = Object.freeze({
       sendMode: 'composer',
       lastPortStableId: null,
       lastBaudRate: null,
+      // 日志保留天数：与 Host 的 `logRetentionDays` 同名同义，0 = 不按天删。
+      // 这里只是「界面上填的值」，真正生效的天数以 Host 的 logs/settings 为准。
+      logRetentionDays: 3,
     });
 
 export const SETTINGS_KEYS = Object.freeze([
@@ -42,6 +45,7 @@ export const SETTINGS_KEYS = Object.freeze([
       'sendMode',
       'lastPortStableId',
       'lastBaudRate',
+      'logRetentionDays',
     ]);
 
 export const EMPTY_LINES = Object.freeze([]);

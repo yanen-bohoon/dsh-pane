@@ -67,6 +67,12 @@ export function settingsFieldErrorReason(key, value) {
           return value === null || (Number.isInteger(value) && value > 0)
             ? null
             : 'must be a positive integer or null';
+        case 'logRetentionDays':
+          // 0 是合法的「不按天删」，负数在 Host 侧同样表示不删，所以这里允许负数；
+          // 上限十年只是挡笔误，与 logs/prune 的校验一致。
+          return Number.isInteger(value) && Math.abs(value) <= 36500
+            ? null
+            : 'must be an integer within ±36500 (0 disables pruning)';
         default:
           return null;
       }

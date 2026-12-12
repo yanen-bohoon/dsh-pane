@@ -585,6 +585,51 @@ window.__ModuleLoader__.load({
       collapseRail: '收起左侧栏',
       expandRail: '展开左侧栏',
       noPortYet: '还没有选择串口。',
+      settingsLogRetentionDays: '日志保留天数',
+      settingsLogRetentionPlaceholder: '未设置',
+      settingsLogRetentionUnset: '未设置（跟随 Host 当前生效值：{days} 天）',
+      settingsLogRetentionUnsetUnknown: '未设置（跟随 Host 当前生效值；当前读不到）',
+      settingsLogRetentionInvalid: '设置值无效（跟随 Host 当前生效值：{days} 天）',
+      settingsLogRetentionInvalidUnknown: '设置值无效（跟随 Host 当前生效值；当前读不到）',
+      settingsLogRetentionUnreadable: '设置读不到（跟随 Host 当前生效值：{days} 天）',
+      settingsLogRetentionUnreadableUnknown: '设置读不到（跟随 Host 当前生效值；当前读不到）',
+      settingsLogRetentionEffective: 'Host 生效值：{days} 天（0 = 不按天删，仍受容量上限约束）',
+      settingsLogRetentionUnknown: '读不到 Host 的生效设置，暂不显示生效天数。',
+      settingsLogRetentionNextOpen: '改动保存后，下次打开历史面板生效。',
+      logStatusArchived: '有文件 · {size}',
+      logStatusNone: '无文件',
+      logStatusDeletedRetention: '保留期到期已删除 · 原 {size}',
+      logStatusDeletedCapacity: '容量超限被淘汰 · 原 {size}',
+      logStatusDeletedCrash: '崩溃残留已清理 · 原 {size}',
+      logStatusDeletedUnknown: '已删除（原因未知） · 原 {size}',
+      logStatusUnrecorded: '无记录',
+      logStatusUnavailable: '落盘状态读取失败：{message}',
+      logViewOpen: '查看完整日志',
+      logViewerHeading: '完整日志',
+      logViewerProgress: '{pages} 页 · {lines} 行',
+      logViewerLineRange: '行号区间',
+      logViewerSource: '来源',
+      logViewerSourceAll: '全部',
+      logViewerRetention: '保留 {days} 天',
+      logViewerRetentionUnknown: '保留天数未知',
+      logViewerBadLines: '跳过坏行 {count} 条',
+      logViewerFilterScope: '过滤只作用于已加载的 {lines} 行，更早的内容还没读进来；继续往下翻会自动按同一条件筛。',
+      logViewerCoverageLimited: '仅显示最近 {kept} 行（已丢弃更早的 {dropped} 行）；更早的内容请在文件里查看。',
+      logViewerMore: '加载下一页',
+      logViewerEof: '已到末尾',
+      pruneRunning: '正在清理过期日志…',
+      pruneDone: '已清理日志：{reasons}，释放 {size}。{daysNote}',
+      pruneReasonRetention: '保留期到期 {count} 个',
+      pruneReasonCapacity: '容量超限淘汰 {count} 个',
+      pruneReasonCrash: '崩溃残留清理 {count} 个',
+      pruneReasonNone: '没有需要删除的目录',
+      pruneReasonSeparator: ' · ',
+      pruneDaysApplied: '按 {days} 天保留。',
+      pruneDaysDisabled: '不按天删除（仍受容量上限约束）。',
+      pruneDaysUnset: '未设置保留天数（按 Host 当前生效值 {days} 天）。',
+      pruneDaysUnknown: '保留天数未知。',
+      pruneDaysMismatch: '你设置的是 {requested} 天，Host 实际按 {applied} 天执行。',
+      pruneFailed: '日志清理失败（{code}）：{message}',
     };
 
     const en = {
@@ -1026,6 +1071,51 @@ window.__ModuleLoader__.load({
       collapseRail: 'Collapse session list',
       expandRail: 'Expand session list',
       noPortYet: 'No serial port has been selected.',
+      settingsLogRetentionDays: 'Log retention (days)',
+      settingsLogRetentionPlaceholder: 'Not set',
+      settingsLogRetentionUnset: 'Not set (following the Host live value: {days} day(s))',
+      settingsLogRetentionUnsetUnknown: 'Not set (following the Host live value; currently unreadable)',
+      settingsLogRetentionInvalid: 'Invalid value (following the Host live value: {days} day(s))',
+      settingsLogRetentionInvalidUnknown: 'Invalid value (following the Host live value; currently unreadable)',
+      settingsLogRetentionUnreadable: 'Setting unreadable (following the Host live value: {days} day(s))',
+      settingsLogRetentionUnreadableUnknown: 'Setting unreadable (following the Host live value; currently unreadable)',
+      settingsLogRetentionEffective: 'Host is using {days} day(s) (0 = never delete by age; the size cap still applies)',
+      settingsLogRetentionUnknown: 'The Host did not report its effective settings, so the live value is hidden.',
+      settingsLogRetentionNextOpen: 'A saved change applies the next time the history panel opens.',
+      logStatusArchived: 'On disk · {size}',
+      logStatusNone: 'No file',
+      logStatusDeletedRetention: 'Deleted after retention · was {size}',
+      logStatusDeletedCapacity: 'Evicted by the size cap · was {size}',
+      logStatusDeletedCrash: 'Crashed session cleaned up · was {size}',
+      logStatusDeletedUnknown: 'Deleted (reason unknown) · was {size}',
+      logStatusUnrecorded: 'No record',
+      logStatusUnavailable: 'Could not read on-disk state: {message}',
+      logViewOpen: 'Open full log',
+      logViewerHeading: 'Full log',
+      logViewerProgress: '{pages} page(s) · {lines} line(s)',
+      logViewerLineRange: 'Line range',
+      logViewerSource: 'Source',
+      logViewerSourceAll: 'All',
+      logViewerRetention: 'Retained {days} day(s)',
+      logViewerRetentionUnknown: 'Retention unknown',
+      logViewerBadLines: '{count} bad line(s) skipped',
+      logViewerFilterScope: 'Filtering applies to the {lines} loaded line(s) only; earlier content has not been read yet and will be filtered the same way as you page down.',
+      logViewerCoverageLimited: 'Showing the most recent {kept} line(s) only ({dropped} older line(s) dropped); open the file for anything earlier.',
+      logViewerMore: 'Load next page',
+      logViewerEof: 'End of file',
+      pruneRunning: 'Cleaning up expired logs…',
+      pruneDone: 'Log cleanup: {reasons}, freeing {size}. {daysNote}',
+      pruneReasonRetention: '{count} past retention',
+      pruneReasonCapacity: '{count} evicted by the size cap',
+      pruneReasonCrash: '{count} crashed session(s) cleaned up',
+      pruneReasonNone: 'nothing to delete',
+      pruneReasonSeparator: ' · ',
+      pruneDaysApplied: 'Keeping {days} day(s).',
+      pruneDaysDisabled: 'Age-based deletion is off (the size cap still applies).',
+      pruneDaysUnset: 'Retention days not set (the Host is using its live value: {days} day(s)).',
+      pruneDaysUnknown: 'Retention days unknown.',
+      pruneDaysMismatch: 'You set {requested} day(s) but the Host applied {applied}.',
+      pruneFailed: 'Log cleanup failed ({code}): {message}',
     };
     // @client-src:end
     // @client-src:lib/ui-runtime
@@ -1219,6 +1309,9 @@ window.__ModuleLoader__.load({
           sendMode: 'composer',
           lastPortStableId: null,
           lastBaudRate: null,
+          // 日志保留天数：与 Host 的 `logRetentionDays` 同名同义，0 = 不按天删。
+          // 这里只是「界面上填的值」，真正生效的天数以 Host 的 logs/settings 为准。
+          logRetentionDays: 3,
         });
 
     const SETTINGS_KEYS = Object.freeze([
@@ -1233,6 +1326,7 @@ window.__ModuleLoader__.load({
           'sendMode',
           'lastPortStableId',
           'lastBaudRate',
+          'logRetentionDays',
         ]);
 
     const EMPTY_LINES = Object.freeze([]);
@@ -2443,6 +2537,12 @@ window.__ModuleLoader__.load({
               return value === null || (Number.isInteger(value) && value > 0)
                 ? null
                 : 'must be a positive integer or null';
+            case 'logRetentionDays':
+              // 0 是合法的「不按天删」，负数在 Host 侧同样表示不删，所以这里允许负数；
+              // 上限十年只是挡笔误，与 logs/prune 的校验一致。
+              return Number.isInteger(value) && Math.abs(value) <= 36500
+                ? null
+                : 'must be an integer within ±36500 (0 disables pruning)';
             default:
               return null;
           }
@@ -2461,10 +2561,22 @@ window.__ModuleLoader__.load({
     /** Pure persisted settings store; injectable storage keeps it testable. */
     // @client-src:model/serial-log-settings-store
 
+    /**
+     * 设置的来源，和「值」一样重要。
+     *
+     * `missing`（键不存在）与「键存在且值恰好等于默认值」是两件事：前者是用户没表态，
+     * 后者是用户明确选了那个值。保留天数就是靠这一条区分「跟随 Host」与「用户设 3 天」。
+     */
+    const SETTING_SOURCES = Object.freeze(['user', 'missing', 'invalid', 'unavailable']);
+
     class SerialLogSettingsStore {
           #storage;
           #settings = SETTINGS_DEFAULTS;
           #errors = EMPTY_LINES;
+          /** `{ [key]: 'user' | 'missing' | 'invalid' | 'unavailable' }`。 */
+          #sources = Object.freeze({});
+          /** 用户显式写过（且合法）的键：只有这些才落盘，缺失键才能一直保持「缺失」。 */
+          #explicit = new Set();
 
           constructor(storage = defaultSettingsStorage()) {
             this.#storage = storage ?? null;
@@ -2476,13 +2588,18 @@ window.__ModuleLoader__.load({
 
           getErrors = () => this.#errors;
 
+          /** 每个键的来源；保留天数用它区分「用户设了 3」与「用户没设」。 */
+          getSources = () => this.#sources;
+
+          hasExplicit = key => this.#explicit.has(key);
+
           get errors() {
             return this.#errors;
           }
 
           loadSettings = () => this.load();
 
-          #commit(settings, errors) {
+          #commit(settings, errors, sources = null, explicit = null) {
             const value = { ...settings };
             Object.defineProperty(value, 'errors', {
               value: Object.freeze([...errors]),
@@ -2491,7 +2608,16 @@ window.__ModuleLoader__.load({
             });
             this.#settings = Object.freeze(value);
             this.#errors = Object.freeze([...errors]);
+            if (sources !== null) this.#sources = Object.freeze({ ...sources });
+            if (explicit !== null) this.#explicit = new Set(explicit);
             return this.#settings;
+          }
+
+          /** 所有键先按 `missing` 起步；读不到 store 时整批 `unavailable`。 */
+          static #sourcesFor(state) {
+            const sources = {};
+            for (const key of SETTINGS_KEYS) sources[key] = state;
+            return sources;
           }
 
           load = () => {
@@ -2499,7 +2625,8 @@ window.__ModuleLoader__.load({
             const errors = [];
             const storage = this.#storage;
             if (storage === null || typeof storage.getItem !== 'function') {
-              return this.#commit(defaults, errors);
+              // 没有 storage：不是「用户设了默认值」，而是根本没有用户设置。
+              return this.#commit(defaults, errors, SerialLogSettingsStore.#sourcesFor('unavailable'), []);
             }
 
             let raw;
@@ -2507,10 +2634,11 @@ window.__ModuleLoader__.load({
               raw = storage.getItem(SETTINGS_STORAGE_KEY);
             } catch (error) {
               errors.push(settingsFieldError('storage', errorMessage(error)));
-              return this.#commit(defaults, errors);
+              return this.#commit(defaults, errors, SerialLogSettingsStore.#sourcesFor('unavailable'), []);
             }
             if (raw === null || raw === undefined || raw === '') {
-              return this.#commit(defaults, errors);
+              // 键不存在 / storage 被清空：明确是 missing，不是默认值。
+              return this.#commit(defaults, errors, SerialLogSettingsStore.#sourcesFor('missing'), []);
             }
 
             let parsed;
@@ -2518,25 +2646,32 @@ window.__ModuleLoader__.load({
               parsed = JSON.parse(raw);
             } catch (error) {
               errors.push(settingsFieldError('root', `stored JSON could not be parsed: ${errorMessage(error)}`));
-              return this.#commit(defaults, errors);
+              return this.#commit(defaults, errors, SerialLogSettingsStore.#sourcesFor('unavailable'), []);
             }
             if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
               errors.push(settingsFieldError('root', 'stored settings must be a JSON object'));
-              return this.#commit(defaults, errors);
+              return this.#commit(defaults, errors, SerialLogSettingsStore.#sourcesFor('unavailable'), []);
             }
 
             const next = { ...SETTINGS_DEFAULTS };
+            const sources = SerialLogSettingsStore.#sourcesFor('missing');
+            const explicit = [];
             for (const key of SETTINGS_KEYS) {
               if (!Object.prototype.hasOwnProperty.call(parsed, key)) continue;
               const value = parsed[key];
+              // 保留天数写 `null` 是界面「清空 = 未设置」的落盘形态，不是非法值。
+              if (key === 'logRetentionDays' && (value === null || value === '')) continue;
               const reason = settingsFieldErrorReason(key, value);
               if (reason !== null) {
+                sources[key] = 'invalid';
                 errors.push(settingsFieldError(key, reason, value));
                 continue;
               }
               next[key] = normalizeSettingsValue(key, value);
+              sources[key] = 'user';
+              explicit.push(key);
             }
-            return this.#commit(next, errors);
+            return this.#commit(next, errors, sources, explicit);
           };
 
           save = (patch) => {
@@ -2545,15 +2680,27 @@ window.__ModuleLoader__.load({
             }
             const next = { ...this.#settings };
             const errors = [];
+            const sources = { ...this.#sources };
+            const explicit = new Set(this.#explicit);
             for (const key of SETTINGS_KEYS) {
               if (!Object.prototype.hasOwnProperty.call(patch, key)) continue;
               const value = patch[key];
+              if (key === 'logRetentionDays' && (value === null || value === '')) {
+                // 清空保留天数 = 回到「未设置，跟随 Host」：从落盘对象里删掉这个键。
+                // 0 是「不按天删」这条真实语义，绝不能被空输入误触发（与旧行为一致）。
+                next[key] = SETTINGS_DEFAULTS[key];
+                sources[key] = 'missing';
+                explicit.delete(key);
+                continue;
+              }
               const reason = settingsFieldErrorReason(key, value);
               if (reason !== null) {
                 errors.push(settingsFieldError(key, reason, value));
                 continue;
               }
               next[key] = normalizeSettingsValue(key, value);
+              sources[key] = 'user';
+              explicit.add(key);
             }
             if (errors.length > 0) {
               return settingsFailure(
@@ -2566,14 +2713,19 @@ window.__ModuleLoader__.load({
             if (storage === null || typeof storage.setItem !== 'function') {
               return settingsFailure('serialLog/settings-storage-unavailable', 'localStorage is unavailable');
             }
+            // 只落「用户显式设过」的键：否则一次无关的保存会把默认值写成用户设置，
+            // 「未设置 → 跟随 Host」就永远回不去了。
+            const payload = {};
+            for (const key of SETTINGS_KEYS) {
+              if (explicit.has(key)) payload[key] = next[key];
+            }
             try {
-              storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+              storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(payload));
             } catch (error) {
               return settingsFailure('serialLog/settings-write-failed', errorMessage(error));
             }
-            this.#settings = Object.freeze(next);
-            this.#errors = EMPTY_LINES;
-            return { ok: true, value: this.#commit(next, []) };
+            this.#commit(next, [], sources, [...explicit]);
+            return { ok: true, value: this.#settings };
           };
 
           saveSettings = (patch) => this.save(patch);
@@ -2585,6 +2737,124 @@ window.__ModuleLoader__.load({
     SerialLogSettingsStore.DEFAULTS = SETTINGS_DEFAULTS;
     SerialLogSettingsStore.DEFAULT_SETTINGS = SETTINGS_DEFAULTS;
 
+    // @client-src:model/serial-log-deleted-ledger
+
+    /**
+     * 删除台账：`{ [directoryName]: { reason, bytes, sessionId, at } }`。
+     *
+     * 存在的唯一理由：文件被删之后，Host 只能说「这个目录没有了」，**说不出为什么**。
+     * 保留期到期、容量淘汰、崩溃残留清理在磁盘上留下的痕迹一模一样。而「无文件」
+     * （会话确实没产生内容）和「已删除」在界面上必须能区分——这条判据只有台账能给，
+     * 所以它必须落盘：刷新页面或新开窗口之后仍然能说清原因。
+     *
+     * 存 localStorage 而不是让 Host 记：Host 的 prune 返回里已经有 `deleted/evicted/
+     * crashed` 三个数，但它记不住「哪个目录因为哪个原因消失」，那是每个客户端视角的事。
+     * 台账只存事实（谁、为什么、多大、什么时候），不存任何日志内容。
+     */
+    const DELETED_LEDGER_STORAGE_KEY = 'dsh.serial-log.deleted-log-ledger.v1';
+
+    /** 台账最多留多少条：够覆盖一个项目的保留期窗口，再多的旧记录没人看。 */
+    const DELETED_LEDGER_LIMIT = 500;
+
+    class SerialLogDeletedLedger {
+      #storage;
+      #entries = {};
+
+      constructor(storage = defaultSettingsStorage()) {
+        this.#storage = storage ?? null;
+        this.load();
+      }
+
+      load = () => {
+        const storage = this.#storage;
+        if (storage === null || typeof storage.getItem !== 'function') {
+          this.#entries = {};
+          return this.#entries;
+        }
+        let raw;
+        try {
+          raw = storage.getItem(DELETED_LEDGER_STORAGE_KEY);
+        } catch {
+          this.#entries = {};
+          return this.#entries;
+        }
+        if (typeof raw !== 'string' || raw === '') {
+          this.#entries = {};
+          return this.#entries;
+        }
+        try {
+          const parsed = JSON.parse(raw);
+          this.#entries = parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+        } catch {
+          // 台账坏了不能影响面板：当成空台账，界面会如实显示「无记录」。
+          this.#entries = {};
+        }
+        return this.#entries;
+      };
+
+      /** 已记录的删除（只读副本）。 */
+      list = () => ({ ...this.#entries });
+
+      get = (directoryName) => (typeof directoryName === 'string' ? this.#entries[directoryName] ?? null : null);
+
+      /**
+       * 记一批删除。同名目录**后写覆盖前写**：同一个目录名被复用又删掉时，最近那次
+       * 的原因才是对的。
+       *
+       * `batch` 形如「目录名 → { reason, bytes, sessionId, at }」的普通对象。
+       */
+      record = (batch) => {
+        if (batch === null || typeof batch !== 'object') return this.#entries;
+        let changed = false;
+        for (const [name, entry] of Object.entries(batch)) {
+          if (typeof name !== 'string' || name === '' || entry === null || typeof entry !== 'object') continue;
+          this.#entries[name] = {
+            reason: typeof entry.reason === 'string' ? entry.reason : 'unknown',
+            bytes: Number.isFinite(entry.bytes) ? entry.bytes : 0,
+            sessionId: typeof entry.sessionId === 'string' ? entry.sessionId : '',
+            at: Number.isFinite(entry.at) ? entry.at : Date.now(),
+          };
+          changed = true;
+        }
+        if (changed) this.#pruneAndPersist();
+        return this.#entries;
+      };
+
+      remove = (directoryName) => {
+        if (typeof directoryName !== 'string' || this.#entries[directoryName] === undefined) return false;
+        delete this.#entries[directoryName];
+        this.#pruneAndPersist();
+        return true;
+      };
+
+      clear = () => {
+        this.#entries = {};
+        this.#persist();
+      };
+
+      #pruneAndPersist() {
+        const names = Object.keys(this.#entries);
+        if (names.length > DELETED_LEDGER_LIMIT) {
+          // 留最近的：`at` 越大越新。
+          names
+            .sort((left, right) => (this.#entries[right].at ?? 0) - (this.#entries[left].at ?? 0))
+            .slice(DELETED_LEDGER_LIMIT)
+            .forEach((name) => { delete this.#entries[name]; });
+        }
+        this.#persist();
+      }
+
+      #persist() {
+        const storage = this.#storage;
+        if (storage === null || typeof storage.setItem !== 'function') return;
+        try {
+          storage.setItem(DELETED_LEDGER_STORAGE_KEY, JSON.stringify(this.#entries));
+        } catch {
+          // 台账写不进去只是下次分不清原因，绝不能让面板崩掉。
+        }
+      }
+    }
+    // @client-src:end
     // @client-src:model/serial-log-history-store
 
     function normalizeHistoryEntry(value) {
@@ -3690,22 +3960,557 @@ window.__ModuleLoader__.load({
       return textValue(value) !== '';
     }
     // @client-src:end
-    // @client-src:model/history-browser-model
+    // @client-src:model/archive-viewer-model
     /**
-     * The history browser: which recorded session row is selected, and the
-     * archived transcript for it.
+     * 落盘日志的只读查看器（item 27）。
+     *
+     * 三个硬约束都落在这里，而不是散在界面里：
+     *
+     * 1. **不许整份读进内存**：一次只持有一页（`maxBytes` 由 Host 裁定上限），翻页
+     *    靠 `nextOffsetBytes` 推进。没有「先读全文再切片」的旁路——唯一的读取入口是
+     *    `fetchPage`，它一次只发一个分页请求。
+     * 2. **没有读生效设置的通道就不显示设置**：`settings` 只由 `serialLog/logs/settings`
+     *    填进来；读不到就是 `null`，界面如实说「读不到」，绝不拿前端默认值冒充。
+     * 3. **「删了多少」只用汇总**：prune 的 `deleted/freedBytes` 直接来自 Host 的
+     *    `logs/prune` 返回值；`queue-overflow` 告警里的 `lostLines` 是快照，不进这里。
+     *
+     * 过滤（行号区间 / 来源）在**客户端**做，只作用于已经拿到的页：Host 的分页只按
+     * 字节切，按行号或来源裁剪都得先知道每行是什么，那等于整份读一遍。代价写在这里：
+     * 过滤看得见的是「已加载的行」，翻页继续按同一条件筛。
+     */
+
+    /** 一次分页请求的默认字节数：与 Host 的默认页一致（256 KiB）。 */
+    const DEFAULT_VIEWER_PAGE_BYTES = 256 * 1024;
+
+    /** 最多在内存里保留多少行（超出丢最旧的）：4 万行 × 约 100 B 的文本 ≈ 4 MB 字符数据（不含每行对象开销）。 */
+    const MAX_VIEWER_LINES = 40000;
+
+    /**
+     * 驻留内容的字节上限（**按字符串内容估算**，不是精确 heap 占用），默认 16 MiB。
+     *
+     * 只按行数兜底挡不住「几行超大行」：一行 100 KB 时 4 万行 ≈ 3.8 GiB，足以把渲染
+     * 进程吃穿——这正是 item 27 复核量出来的风险。所以字节闸门必须独立存在。
+     *
+     * **口径**：JS 字符串在 V8 里按 UTF-16 计，每个码元 2 字节，所以估算按
+     * `2 × text.length`，不拿「字符数」冒充「字节数」。但**这个估算只覆盖字符串内容**，
+     * 不含每行对象的固定开销（头部/对齐，实测 93–163 B/行），所以**整体方向是低估、不是
+     * 偏安全**：中文长行约低估 1.5%，4 万行短行可低估 5–12 倍，最坏组合（4 万行 × 200
+     * 中文字）实测真实占用 22.24 MiB，比名义 16 MiB 高 6.24 MiB。**别把它当精确上界**：
+     * 真正兜住上界的是 `MAX_VIEWER_LINES` 这道硬闸门 + 每行开销有上界 ≈ 22–25 MiB
+     * （详见 README 与 `estimateViewerLineBytes`）。
+     */
+    const MAX_VIEWER_BYTES = 16 * 1024 * 1024;
+
+    /** 每码元字节数：V8 的字符串是 UTF-16。 */
+    const VIEWER_BYTES_PER_CHAR = 2;
+
+    /** 分页读的来源标签，与 `lines.ndjson` 的 `s` 字段一一对应。 */
+    const VIEWER_SOURCES = Object.freeze(['rx', 'tx', 'flash', 'sys']);
+
+    function textOf(value) {
+      return typeof value === 'string' ? value : '';
+    }
+
+    function integerOf(value, fallback) {
+      return Number.isInteger(value) ? value : fallback;
+    }
+
+    /** base64 字母表（按 6 位取索引）。 */
+    const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+    /**
+     * base64 → 字节。
+     *
+     * 不依赖 `atob`：Client 单文件是在宿主的作用域里跑的，不是每个宿主都给它 `atob`/
+     * `Buffer`（测试用的 vm 沙箱就没有）。自己按字母表解一次，30 行换来「哪里都能读」，
+     * 比在每个调用点兜底可靠。
+     */
+    function decodeBase64(base64) {
+      const source = typeof base64 === 'string' ? base64 : '';
+      if (source === '') return new Uint8Array(0);
+      const clean = source.replace(/[^A-Za-z0-9+/]/gu, '');
+      const bytes = new Uint8Array(Math.floor((clean.length * 3) / 4));
+      let bits = 0;
+      let value = 0;
+      let written = 0;
+      for (let index = 0; index < clean.length; index += 1) {
+        const digit = BASE64_ALPHABET.indexOf(clean[index]);
+        if (digit < 0) continue;
+        value = (value << 6) | digit;
+        bits += 6;
+        if (bits >= 8) {
+          bits -= 8;
+          bytes[written] = (value >> bits) & 0xff;
+          written += 1;
+        }
+      }
+      return written === bytes.length ? bytes : bytes.subarray(0, written);
+    }
+
+    /** base64 字符串 → 它编码的原始字节数（不建字节数组，只算长度）。 */
+    function base64ByteLength(base64) {
+      const source = typeof base64 === 'string' ? base64 : '';
+      if (source === '') return 0;
+      const padding = source.endsWith('==') ? 2 : (source.endsWith('=') ? 1 : 0);
+      return Math.floor((source.length * 3) / 4) - padding;
+    }
+
+    /** 字节 → 字符串：优先 `TextDecoder`（浏览器/Node 都有），没有就按 UTF-8 自己解。 */
+    function decodeUtf8(bytes) {
+      if (bytes.length === 0) return '';
+      if (typeof TextDecoder === 'function') return new TextDecoder('utf-8').decode(bytes);
+      let out = '';
+      for (let index = 0; index < bytes.length;) {
+        const first = bytes[index];
+        let codePoint;
+        let width;
+        if (first < 0x80) {
+          codePoint = first;
+          width = 1;
+        } else if (first >= 0xc2 && first < 0xe0) {
+          codePoint = first & 0x1f;
+          width = 2;
+        } else if (first >= 0xe0 && first < 0xf0) {
+          codePoint = first & 0x0f;
+          width = 3;
+        } else if (first >= 0xf0 && first < 0xf5) {
+          codePoint = first & 0x07;
+          width = 4;
+        } else {
+          out += '\uFFFD';
+          index += 1;
+          continue;
+        }
+        if (index + width > bytes.length) {
+          out += '\uFFFD';
+          break;
+        }
+        for (let offset = 1; offset < width; offset += 1) {
+          codePoint = (codePoint << 6) | (bytes[index + offset] & 0x3f);
+        }
+        out += String.fromCodePoint(codePoint);
+        index += width;
+      }
+      return out;
+    }
+
+    /**
+     * base64 → UTF-8 文本。
+     *
+     * 不能直接 `atob` 再当字符串用：那是按 Latin-1 解的，中文会碎。先转字节再按 UTF-8 解。
+     */
+    function decodePageBytes(base64) {
+      return decodeUtf8(decodeBase64(base64));
+    }
+
+    /**
+     * 一页字节 → 记录数组。坏行（JSON 非法 / 字段不全）跳过并计数：Host 已经剔过一遍，
+     * 这里再兜一次是因为「读到一半的文件」也可能在下一页尾部出现撕裂行。
+     *
+     * @param {string} base64
+     * @returns {{ records: Array<{ t: number | null, s: string, x: string }>, badLines: number }}
+     */
+    function parsePageRecords(base64) {
+      const text = decodePageBytes(base64);
+      const records = [];
+      let badLines = 0;
+      for (const line of text.split('\n')) {
+        if (line === '') continue;
+        let value;
+        try {
+          value = JSON.parse(line);
+        } catch {
+          badLines += 1;
+          continue;
+        }
+        if (value === null || typeof value !== 'object' || typeof value.x !== 'string') {
+          badLines += 1;
+          continue;
+        }
+        records.push({
+          t: Number.isFinite(value.t) ? value.t : null,
+          s: VIEWER_SOURCES.includes(value.s) ? value.s : 'sys',
+          x: value.x,
+        });
+      }
+      return { records, badLines };
+    }
+
+    /**
+     * 一行在内存里的估算字节数 = `2 × 文本字符数`（UTF-16，每码元 2 字节）。
+     *
+     * 这只是**字符串内容**的字节数：不含 V8 字符串头、行对象与 `index/hostTime/source`
+     * 字段的固定开销，这部分实测 93–163 B/行（ASCII 12 码元 92.8 B、中文 6 码元 132.8 B、
+     * 混合 15 码元 162.5 B）。因此误差方向**整体是低估，不是偏安全**：中文长行约低估 1.5%
+     * （CJK 没有 ASCII 那 2 倍余量来吸收固定开销），4 万行短行可低估 5–12 倍，最坏组合
+     * （4 万行 × 200 中文字）实测 22.24 MiB，比名义 16 MiB 高 6.24 MiB。**不要把它当成
+     * 精确上界**：真正兜住上界的是 `MAX_VIEWER_LINES` 这道硬闸门 + 每行固定开销有上界
+     * （≈ 22–25 MiB，详见 README）。逐字段精算是另一件事，本卡刻意不做：闸门要挡的是
+     * 「一行 100 KB」这种几十万倍的放大，误差写清、不假装精确即可。
+     */
+    function estimateViewerLineBytes(line) {
+      const text = typeof line?.text === 'string' ? line.text : '';
+      return text.length * VIEWER_BYTES_PER_CHAR;
+    }
+
+    /** 「第 a-b 行」区间：两端都省略就是全选；非法输入退回「全选」而不是报错。 */
+    function normalizeLineRange(from, to) {
+      const low = Number.isInteger(from) && from > 0 ? from : 1;
+      const high = Number.isInteger(to) && to >= low ? to : null;
+      return { from: low, to: high };
+    }
+
+    class ArchiveViewerModel {
+      #fetchPage;
+      #fetchSettings;
+      #onChange;
+      #disposed = false;
+      #open = false;
+      #loading = false;
+      #error = null;
+      /** 当前会话（`{ sessionId, directoryName, title }`），没打开时为 null。 */
+      #target = null;
+      #lines = [];
+      #residentBytes = 0;
+      /** 已经解析过的**好行**总数：行号按它递增，不能拿驻留行数当基数（丢旧行之后会重号）。 */
+      #linesSeen = 0;
+      #maxLines = MAX_VIEWER_LINES;
+      #maxBytes = MAX_VIEWER_BYTES;
+      #nextOffsetBytes = 0;
+      #eof = true;
+      #badLines = 0;
+      #pagesLoaded = 0;
+      #maxPageBytes = 0;
+      #pageBytes;
+      #droppedOldest = 0;
+      #sourceFilter = null;
+      #lineRange = Object.freeze({ from: 1, to: null });
+      #settings = null;
+      #settingsError = null;
+      #requestSeq = 0;
+
+      constructor({
+        fetchPage = null,
+        fetchSettings = null,
+        onChange = null,
+        pageBytes = DEFAULT_VIEWER_PAGE_BYTES,
+        maxResidentLines = MAX_VIEWER_LINES,
+        maxResidentBytes = MAX_VIEWER_BYTES,
+      } = {}) {
+        this.#fetchPage = typeof fetchPage === 'function' ? fetchPage : null;
+        this.#fetchSettings = typeof fetchSettings === 'function' ? fetchSettings : null;
+        this.#onChange = typeof onChange === 'function' ? onChange : () => {};
+        this.#pageBytes = Number.isInteger(pageBytes) && pageBytes > 0 ? pageBytes : DEFAULT_VIEWER_PAGE_BYTES;
+        // 两道上限都可配：默认值必须真实存在（行 40000 / 字节 16 MiB），测试与验收要能
+        // 用小上限把两条闸门分别逼出来，而不是等 4 万行/16 MiB。
+        this.#maxLines = Number.isInteger(maxResidentLines) && maxResidentLines > 0
+          ? maxResidentLines
+          : MAX_VIEWER_LINES;
+        this.#maxBytes = Number.isInteger(maxResidentBytes) && maxResidentBytes > 0
+          ? maxResidentBytes
+          : MAX_VIEWER_BYTES;
+      }
+
+      get isOpen() {
+        return this.#open;
+      }
+
+      /** 本查看器一次向 Host 要多少字节（固定，不随文件大小变化）。 */
+      get pageBytes() {
+        return this.#pageBytes;
+      }
+
+      getSettings() {
+        return this.#settings;
+      }
+
+      getSnapshot() {
+        const filterActive = this.#sourceFilter !== null
+          || this.#lineRange.from > 1
+          || this.#lineRange.to !== null;
+        return Object.freeze({
+          open: this.#open,
+          loading: this.#loading,
+          error: this.#error,
+          target: this.#target,
+          lines: Object.freeze(this.#lines.slice()),
+          eof: this.#eof,
+          nextOffsetBytes: this.#nextOffsetBytes,
+          badLines: this.#badLines,
+          pagesLoaded: this.#pagesLoaded,
+          maxPageBytes: this.#maxPageBytes,
+          droppedOldest: this.#droppedOldest,
+          sourceFilter: this.#sourceFilter,
+          lineRange: this.#lineRange,
+          settings: this.#settings,
+          settingsError: this.#settingsError,
+          // 三条「覆盖范围」事实，界面必须**显式**说出来，不许让人以为滤/看了整份文件：
+          // - `filterActive`：有过滤条件；
+          // - `filterScope: 'loaded'`：过滤只作用于**已加载的页**（Host 分页只按字节切，
+          //   按行号/来源裁剪得先知道每行是什么，那等于整份读一遍）；
+          // - `coverageLimited`：任何一道驻留闸门（行数 / 估算字节）撞了上限，最旧的已被丢，
+          //   实际只覆盖最后 `loadedLines` 行；两条闸门共用同一条界面提示，不许静默丢。
+          filterActive,
+          filterScope: 'loaded',
+          loadedLines: this.#lines.length,
+          residentLimit: this.#maxLines,
+          residentBytes: this.#residentBytes,
+          residentLimitBytes: this.#maxBytes,
+          coverageLimited: this.#droppedOldest > 0,
+        });
+      }
+
+      /** 打开一条会话的落盘文件并读第一页。已经打开同一个文件时不重复读。 */
+      async open(target) {
+        if (this.#disposed) return null;
+        const sessionId = textOf(target?.sessionId).trim();
+        if (sessionId === '') return null;
+        const directoryName = textOf(target?.directoryName).trim() || sessionId;
+        if (this.#open && this.#target !== null
+          && this.#target.sessionId === sessionId && this.#target.directoryName === directoryName) {
+          return this.getSnapshot();
+        }
+        this.#target = Object.freeze({
+          sessionId,
+          directoryName,
+          title: textOf(target?.title) || directoryName,
+        });
+        this.#open = true;
+        this.#lines = [];
+        this.#residentBytes = 0;
+        this.#linesSeen = 0;
+        this.#nextOffsetBytes = 0;
+        this.#eof = false;
+        this.#badLines = 0;
+        this.#pagesLoaded = 0;
+        this.#maxPageBytes = 0;
+        this.#droppedOldest = 0;
+        this.#error = null;
+        this.#requestSeq += 1;
+        this.#onChange();
+        await this.loadMore();
+        return this.getSnapshot();
+      }
+
+      close() {
+        if (this.#disposed || !this.#open) return;
+        this.#open = false;
+        this.#loading = false;
+        this.#target = null;
+        this.#lines = [];
+        this.#residentBytes = 0;
+        this.#linesSeen = 0;
+        this.#requestSeq += 1;
+        this.#onChange();
+      }
+
+      /**
+       * 再读一页。`eof` 之后不再发请求（滚动到底部会反复触发，不许无限打 Host）。
+       *
+       * 同一时刻只允许一个分页请求在飞：并发翻页会让两页的 `nextOffsetBytes` 互相
+       * 覆盖，最后加载的行数比实际少而没人发现。
+       */
+      async loadMore() {
+        if (this.#disposed || !this.#open || this.#target === null) return null;
+        if (this.#loading || this.#eof) return this.getSnapshot();
+        if (this.#fetchPage === null) {
+          this.#error = 'serialLog/logs/read is unavailable';
+          this.#eof = true;
+          this.#onChange();
+          return this.getSnapshot();
+        }
+        const seq = ++this.#requestSeq;
+        const offsetBytes = this.#nextOffsetBytes;
+        const directoryName = this.#target.directoryName;
+        this.#loading = true;
+        this.#error = null;
+        this.#onChange();
+        let result;
+        try {
+          result = await Promise.resolve(this.#fetchPage({
+            sessionId: this.#target.sessionId,
+            // 同名会话重启产生的 `~n` 目录是不同的一次记录：不带目录名就只能读到最新那份。
+            directoryName,
+            offsetBytes,
+            maxBytes: this.#pageBytes,
+          }));
+        } catch (error) {
+          result = { ok: false, error: { code: 'serialLog/log-read-failed', message: error instanceof Error ? error.message : String(error) } };
+        }
+        if (this.#disposed || seq !== this.#requestSeq || !this.#open) return null;
+        this.#loading = false;
+        if (result === null || typeof result !== 'object' || result.ok !== true) {
+          const error = result?.error ?? {};
+          this.#error = `${textOf(error.code) || 'serialLog/log-read-failed'}: ${textOf(error.message)}`.trim();
+          this.#eof = true;
+          this.#onChange();
+          return this.getSnapshot();
+        }
+        const value = result.value ?? {};
+        const page = parsePageRecords(value.bytes);
+        // 行号必须按「已经读过的好行总数」递增：用驻留行数当基数的话，丢旧行之后新行会
+        // 跟旧行重号（`2×length` 的字节闸门让丢旧行来得比 4 万行早得多，这个错会被放大）。
+        const baseIndex = this.#linesSeen;
+        const appended = page.records.map((record, index) => Object.freeze({
+          index: baseIndex + index + 1,
+          hostTime: record.t,
+          source: record.s,
+          text: record.x.endsWith('\n') ? record.x.slice(0, -1) : record.x,
+        }));
+        this.#linesSeen += appended.length;
+        this.#lines = this.#lines.concat(appended);
+        this.#residentBytes += appended.reduce((sum, line) => sum + estimateViewerLineBytes(line), 0);
+        this.#trimResident();
+        // 峰值按**原始字节**算，不按 base64 字符串长度：base64 会放大 4/3，拿它当
+        // 内存证据会虚报三分之一。
+        const pageSize = base64ByteLength(textOf(value.bytes));
+        if (pageSize > this.#maxPageBytes) this.#maxPageBytes = pageSize;
+        this.#badLines += Math.max(integerOf(value.badLines, 0), page.badLines);
+        this.#pagesLoaded += 1;
+        this.#nextOffsetBytes = integerOf(value.nextOffsetBytes, offsetBytes);
+        this.#eof = value.eof === true;
+        this.#onChange();
+        return this.getSnapshot();
+      }
+
+      /**
+       * 双闸门释放：行数与估算字节任一超限，就**从最旧的行开始**丢（确定性：只看驻留
+       * 顺序的头，不挑「最占内存的那行」）。先算要丢几条再一次性切片，避免逐条 shift 的
+       * O(n²)。
+       *
+       * 单行本身就让字节超限时，它也会被丢掉（行闸门只管行数，不保底留一行）：宁可如实
+       * 说「只覆盖最近 0 行」，也不让字节闸门被一行撑破。
+       */
+      #trimResident() {
+        const lines = this.#lines;
+        let dropCount = Math.max(0, lines.length - this.#maxLines);
+        let bytes = this.#residentBytes;
+        // 行闸门先给出保底丢弃数；字节闸门在同一个「从最旧」顺序上继续丢。
+        for (let index = 0; index < dropCount; index += 1) {
+          bytes -= estimateViewerLineBytes(lines[index]);
+        }
+        while (dropCount < lines.length && bytes > this.#maxBytes) {
+          bytes -= estimateViewerLineBytes(lines[dropCount]);
+          dropCount += 1;
+        }
+        if (dropCount === 0) return;
+        this.#lines = lines.slice(dropCount);
+        this.#residentBytes = bytes;
+        this.#droppedOldest += dropCount;
+      }
+
+      /** 来源过滤（`null` = 全部）。 */
+      setSourceFilter(source) {
+        if (this.#disposed) return;
+        const next = VIEWER_SOURCES.includes(source) ? source : null;
+        if (next === this.#sourceFilter) return;
+        this.#sourceFilter = next;
+        this.#onChange();
+      }
+
+      setLineRange(from, to) {
+        if (this.#disposed) return;
+        const next = normalizeLineRange(from, to);
+        if (next.from === this.#lineRange.from && next.to === this.#lineRange.to) return;
+        this.#lineRange = Object.freeze(next);
+        this.#onChange();
+      }
+
+      /**
+       * 可见行 = 已加载行 ∩ 来源过滤 ∩ 行号区间。行号是**文件里的行号**（加载顺序），
+       * 不随过滤重排：过滤之后仍然显示原来的行号，否则「按行号定位」就失去意义。
+       */
+      selectVisibleLines() {
+        const { from, to } = this.#lineRange;
+        const source = this.#sourceFilter;
+        return this.#lines.filter((line) => {
+          if (line.index < from) return false;
+          if (to !== null && line.index > to) return false;
+          if (source !== null && line.source !== source) return false;
+          return true;
+        });
+      }
+
+      /** 读一次生效设置（只读）。失败如实记 `settingsError`，不回落到前端默认值。 */
+      async refreshSettings() {
+        if (this.#disposed || this.#fetchSettings === null) return null;
+        let result;
+        try {
+          result = await Promise.resolve(this.#fetchSettings({}));
+        } catch (error) {
+          result = { ok: false, error: { code: 'serialLog/log-settings-failed', message: error instanceof Error ? error.message : String(error) } };
+        }
+        if (this.#disposed) return null;
+        const settings = result?.ok === true ? result.value?.settings : null;
+        if (settings === null || typeof settings !== 'object') {
+          const error = result?.error ?? {};
+          this.#settings = null;
+          this.#settingsError = `${textOf(error.code) || 'serialLog/log-settings-failed'}: ${textOf(error.message)}`.trim();
+          this.#onChange();
+          return null;
+        }
+        this.#settings = Object.freeze({ ...settings });
+        this.#settingsError = null;
+        this.#onChange();
+        return this.#settings;
+      }
+
+      dispose() {
+        this.#disposed = true;
+        this.#lines = [];
+      }
+    }
+    // @client-src:end
+    // @client-src:model/history-browser-model
+
+    /**
+     * 删除原因。三种是 Host 真能分辨的（`logs/prune` 的 `removed[].reason` 原样照抄），
+     * `unknown` 是「Host 没给这个目录的原因（旧版本 / 对不上）」——宁可写「无记录」，
+     * 也不许猜成「无文件」或按配额顺序编一个。
+     */
+    const DELETION_REASONS = Object.freeze(['retention', 'capacity', 'crash-residue', 'unknown']);
+
+    /** Host 的 reason → 台账 reason。旧台账里写过 `crash`，读回来时归一到新取值。 */
+    function normalizeDeletionReason(value) {
+      if (value === 'crash') return 'crash-residue';
+      return DELETION_REASONS.includes(value) ? value : 'unknown';
+    }
+
+    /**
+     * 会话目录名「sessionId」或「sessionId~n」的基名。
+     *
+     * 与 Host 的 `logSessionBaseName` 同一套规则（`~` 不在合法 id 字符集里，所以能无
+     * 歧义地剥掉），但不 import 它：Client 生成区不该读 Host 模块的实现细节，这条规则
+     * 只有两行，重复一次比跨层依赖便宜。
+     */
+    function baseSessionIdOf(directoryName) {
+      if (typeof directoryName !== 'string') return '';
+      const match = /^(.+?)~[0-9]{1,3}$/u.exec(directoryName);
+      return match === null ? directoryName : match[1];
+    }
+
+    /**
+     * The history browser: which recorded session row is selected, the archived
+     * transcript for it, and (item 27) what the Host has on disk for it.
      *
      * It is a value object with an `onChange` callback rather than a store of its
      * own: the workbench already owns one publish cycle, and giving this a second
      * subscription would double every render. The record list itself stays in
      * `SerialLogModel` — the card projection and the device list read it too — so
      * the browser asks for its entries through the injected `entries` callback.
+     *
+     * 落盘状态（`archiveIndex`）是**批量**取的：一次 `logs/sessions` 回答本项目
+     * 所有会话目录，而不是每行一次 RPC。一个 sessionId 可能对应多个目录（同名会话
+     * 重启会产生 `~2`…），所以索引按 `directoryName` 分桶，列表把每个目录单独列出。
      */
     class HistoryBrowserModel {
       #entries;
       #fetchArchive;
       #onChange;
       #onMissing;
+      #listLogSessions;
+      #pruneLogs;
+      #viewer;
       #disposed = false;
       #open = false;
       #selectedKey = null;
@@ -3715,12 +4520,67 @@ window.__ModuleLoader__.load({
       #archiveKey = null;
       /** Serial entries the person asked to read as bytes. Per entry, not global. */
       #hexKeys = new Set();
+      /** `{ [directoryName]: entry }`，来自 `logs/sessions`。 */
+      #archiveIndex = Object.freeze({});
+      #archiveIndexLoaded = false;
+      #archiveIndexError = null;
+      #archiveIndexLoading = false;
+      /** 在飞的那次 `logs/sessions`：并发调用共享它，而不是各自返回 null。 */
+      #archiveIndexPromise = null;
+      /** 界面自己记下的「这条会话曾经有过多大的文件」：文件被清掉之后只剩这条线索。 */
+      #knownBytes = new Map();
+      /** 目录名 → 真实 sessionId（`~n` 目录也能对回会话）。 */
+      #knownSessionIds = new Map();
+      /** 持久化的删除台账：`{ [directoryName]: { reason, bytes, at } }`，跨刷新仍在。 */
+      #deletedReasons = new Map();
+      #deletedLedger = null;
+      /** 用户设置里的保留天数（`() => number | null`）；null = 没有设置源。 */
+      #readRetentionDaysSource = null;
+      #now;
+      #prune = null;
+      #pruneRunning = false;
 
-      constructor({ entries = null, fetchArchive = null, onChange = null, onMissing = null } = {}) {
+      constructor({
+        entries = null,
+        fetchArchive = null,
+        onChange = null,
+        onMissing = null,
+        listLogSessions = null,
+        pruneLogs = null,
+        viewer = null,
+        readRetentionDays = null,
+        deletedLedger = null,
+        now = Date.now,
+      } = {}) {
         this.#entries = typeof entries === 'function' ? entries : () => [];
         this.#fetchArchive = typeof fetchArchive === 'function' ? fetchArchive : null;
         this.#onChange = typeof onChange === 'function' ? onChange : () => {};
         this.#onMissing = typeof onMissing === 'function' ? onMissing : null;
+        this.#listLogSessions = typeof listLogSessions === 'function' ? listLogSessions : null;
+        this.#pruneLogs = typeof pruneLogs === 'function' ? pruneLogs : null;
+        this.#readRetentionDaysSource = typeof readRetentionDays === 'function' ? readRetentionDays : null;
+        this.#now = typeof now === 'function' ? now : Date.now;
+        this.#viewer = viewer !== null && viewer !== undefined
+          ? viewer
+          : new ArchiveViewerModel({ onChange: () => this.#onChange() });
+        // 删除台账必须**落盘**：刷新之后 Host 只能说「没有」，分不清是无文件还是删掉了。
+        this.#deletedLedger = deletedLedger !== null && typeof deletedLedger === 'object' ? deletedLedger : null;
+        const stored = this.#deletedLedger !== null && typeof this.#deletedLedger.load === 'function'
+          ? this.#deletedLedger.load()
+          : null;
+        if (stored !== null && typeof stored === 'object') {
+          for (const [name, entry] of Object.entries(stored)) {
+            if (entry === null || typeof entry !== 'object') continue;
+            this.#deletedReasons.set(name, Object.freeze({
+              reason: normalizeDeletionReason(entry.reason),
+              bytes: Number.isFinite(entry.bytes) ? entry.bytes : 0,
+              sessionId: typeof entry.sessionId === 'string' && entry.sessionId !== ''
+                ? entry.sessionId
+                : baseSessionIdOf(name),
+              at: Number.isFinite(entry.at) ? entry.at : null,
+            }));
+          }
+        }
       }
 
       get isOpen() {
@@ -3729,6 +4589,105 @@ window.__ModuleLoader__.load({
 
       get selectedKey() {
         return this.#selectedKey;
+      }
+
+      get viewer() {
+        return this.#viewer;
+      }
+
+      /** 给 `SerialLogModel` 的构造用：界面打开时才读生效设置。 */
+      get settingsSource() {
+        return this.#viewer;
+      }
+
+      /**
+       * 每条会话目录 → 落盘状态。
+       *
+       * 四种状态，**不许互相顶替**：
+       * - `archived`：Host 报有文件；
+       * - `none`：Host 报目录在、但没有日志文件（会话确实没产生内容）；
+       * - `deleted`：Host 里已经没有这个目录，而删除台账里有它的记录——带 `reason`
+       *   （`retention` 保留期到期 / `capacity` 容量淘汰 / `crash` 崩溃残留清理）；
+       * - `unrecorded`：Host 里没有、台账里也没有。**如实说「无记录」**，不猜成
+       *   `none`（会让人以为会话没产生过内容）也不猜成 `deleted`（会编一个删除原因）。
+       *
+       * 台账是持久化的，所以刷新页面/新开窗口之后仍然能区分——这是这条判据唯一的
+       * 跨会话证据来源。
+       */
+      archiveStatusOf(directoryName, sessionId) {
+        const key = typeof directoryName === 'string' && directoryName !== ''
+          ? directoryName
+          : (typeof sessionId === 'string' ? sessionId : '');
+        const known = this.#archiveIndex[key];
+        if (known !== undefined && known !== null) {
+          if (known.fileKind !== null) {
+            return Object.freeze({
+              state: 'archived',
+              bytes: known.bytes,
+              fileKind: known.fileKind,
+              directoryName: key,
+              closedAt: known.closedAt ?? null,
+              reason: null,
+            });
+          }
+          return Object.freeze({
+            state: 'none', bytes: 0, fileKind: null, directoryName: key, closedAt: known.closedAt ?? null, reason: null,
+          });
+        }
+        const ledger = this.#deletedReasons.get(key);
+        if (ledger !== undefined && ledger !== null) {
+          return Object.freeze({
+            state: 'deleted',
+            bytes: Number.isFinite(ledger.bytes) ? ledger.bytes : 0,
+            fileKind: null,
+            directoryName: key,
+            closedAt: null,
+            reason: ledger.reason,
+            deletedAt: ledger.at,
+          });
+        }
+        return Object.freeze({
+          state: 'unrecorded', bytes: 0, fileKind: null, directoryName: key, closedAt: null, reason: null,
+        });
+      }
+
+      /**
+       * 一行 → 它在磁盘上的每一个目录（`~n` 各一行）。没有落盘记录的会话给一条
+       * 「无文件」的行，这样历史列表的口径统一：每行都能看到状态。
+       */
+      archiveRowsFor(entry) {
+        if (entry === null || entry === undefined || entry.transport === 'ssh') return Object.freeze([]);
+        const sessionId = typeof entry.lastSessionId === 'string' ? entry.lastSessionId.trim() : '';
+        if (sessionId === '') return Object.freeze([]);
+        const matches = Object.values(this.#archiveIndex)
+          .filter(item => item !== null && item !== undefined && item.sessionId === sessionId)
+          .sort((left, right) => (right.directoryIndex ?? 0) - (left.directoryIndex ?? 0));
+        if (matches.length === 0) {
+          // 目录已经不在 Host 里了：只有台账知道它叫什么、为什么被删。台账里同一
+          // sessionId 有记录时按记录逐条给行，否则给一条「无记录」。
+          const remembered = [...this.#deletedReasons.entries()]
+            .filter(([, value]) => value !== null && value !== undefined && value.sessionId === sessionId);
+          if (remembered.length > 0) {
+            return Object.freeze(remembered.map(([name]) => Object.freeze({
+              entryKey: entry.key,
+              sessionId,
+              directoryName: name,
+              status: this.archiveStatusOf(name, sessionId),
+            })));
+          }
+          return Object.freeze([Object.freeze({
+            entryKey: entry.key,
+            sessionId,
+            directoryName: sessionId,
+            status: this.archiveStatusOf(sessionId, sessionId),
+          })]);
+        }
+        return Object.freeze(matches.map(item => Object.freeze({
+          entryKey: entry.key,
+          sessionId,
+          directoryName: item.directoryName,
+          status: this.archiveStatusOf(item.directoryName, sessionId),
+        })));
       }
 
       getSnapshot() {
@@ -3743,6 +4702,15 @@ window.__ModuleLoader__.load({
             error: this.#error,
             archiveKey: this.#archiveKey,
             hexKeys: Object.freeze([...this.#hexKeys]),
+            logArchiveIndex: this.#archiveIndex,
+            logArchiveLoaded: this.#archiveIndexLoaded,
+            logArchiveLoading: this.#archiveIndexLoading,
+            logArchiveError: this.#archiveIndexError,
+            prune: this.#prune,
+            pruneRunning: this.#pruneRunning,
+            // 删除台账（持久化）：刷新/新窗口之后仍能说清「为什么没有这个文件」。
+            deletedReasons: Object.freeze(Object.fromEntries(this.#deletedReasons)),
+            deletedLedgerLoaded: this.#deletedReasons.size > 0,
           }),
         });
       }
@@ -3762,6 +4730,9 @@ window.__ModuleLoader__.load({
         this.#reset(selectedKey);
         this.#open = true;
         this.#onChange();
+        // 面板打开这一次：刷落盘状态 + 清一次保留期 + 读一次生效设置。
+        void this.refreshLogArchive();
+        void this.runPrune();
         const selected = entries.find(entry => entry.key === selectedKey) ?? null;
         if (selected !== null) void this.#load(selected);
       }
@@ -3769,6 +4740,7 @@ window.__ModuleLoader__.load({
       close() {
         if (this.#disposed) return;
         this.#open = false;
+        this.#viewer.close();
         this.#onChange();
       }
 
@@ -3776,6 +4748,7 @@ window.__ModuleLoader__.load({
       hide() {
         if (this.#disposed || !this.#open) return false;
         this.#open = false;
+        this.#viewer.close();
         this.#onChange();
         return true;
       }
@@ -3804,6 +4777,7 @@ window.__ModuleLoader__.load({
 
       dispose() {
         this.#disposed = true;
+        this.#viewer.dispose();
       }
 
       #reset(selectedKey) {
@@ -3812,12 +4786,13 @@ window.__ModuleLoader__.load({
         this.#loading = false;
         this.#error = null;
         this.#archiveKey = null;
+        this.#viewer.close();
       }
 
       /**
        * Hex is a per-entry reading mode: two records can be read differently, so the
        * flag lives on the key rather than on the browser. Turning it on selects the
-       * row, otherwise the switch would flip with nothing visible happening.
+       * row, otherwise the switch would flip with nothing happening.
        */
       toggleHex(key) {
         if (this.#disposed || typeof key !== 'string' || key === '') return;
@@ -3834,6 +4809,242 @@ window.__ModuleLoader__.load({
 
       isHex(key) {
         return this.#hexKeys.has(key);
+      }
+
+      // ──── 落盘日志（item 27）────────────────────────────────────────────────────
+
+      /** 一次 `logs/sessions`：本项目所有会话目录及其文件状态。 */
+      async refreshLogArchive() {
+        if (this.#disposed || this.#listLogSessions === null) return null;
+        // 已有请求在飞：把它交出去而不是返回 null。调用方（尤其是清理后记台账那条）
+        // 需要的是「刷新完成」这个事件，不是「我刚发起了一次」。
+        if (this.#archiveIndexLoading) return this.#archiveIndexPromise;
+        this.#archiveIndexLoading = true;
+        this.#onChange();
+        const request = (async () => {
+          let result;
+          try {
+            result = await Promise.resolve(this.#listLogSessions({}));
+          } catch (error) {
+            result = { ok: false, error: { code: 'serialLog/log-sessions-failed', message: error instanceof Error ? error.message : String(error) } };
+          }
+          if (this.#disposed) return null;
+          this.#archiveIndexLoading = false;
+          if (result === null || typeof result !== 'object' || result.ok !== true) {
+            const error = result?.error ?? {};
+            this.#archiveIndexLoaded = false;
+            this.#archiveIndexError = `${error.code ?? 'serialLog/log-sessions-failed'}: ${error.message ?? ''}`.trim();
+            this.#onChange();
+            return null;
+          }
+          const sessions = Array.isArray(result.value?.sessions) ? result.value.sessions : [];
+          const index = {};
+          for (const item of sessions) {
+            if (item === null || typeof item !== 'object') continue;
+            const directoryName = typeof item.directoryName === 'string' && item.directoryName !== ''
+              ? item.directoryName
+              : (typeof item.sessionId === 'string' ? item.sessionId : '');
+            if (directoryName === '') continue;
+            index[directoryName] = Object.freeze({
+              sessionId: typeof item.sessionId === 'string' ? item.sessionId : directoryName,
+              directoryName,
+              directoryIndex: Number.isInteger(item.directoryIndex) ? item.directoryIndex : 0,
+              fileKind: item.fileKind === 'ndjson' || item.fileKind === 'gz' ? item.fileKind : null,
+              bytes: Number.isFinite(item.bytes) ? item.bytes : 0,
+              createdAt: Number.isFinite(item.createdAt) ? item.createdAt : null,
+              closedAt: Number.isFinite(item.closedAt) ? item.closedAt : null,
+            });
+            // 有文件就记住它的字节数与真实 sessionId：之后文件被清掉时，只剩这两条线索。
+            this.#knownSessionIds.set(directoryName, index[directoryName].sessionId);
+            if (index[directoryName].fileKind !== null && index[directoryName].bytes > 0) {
+              this.#knownBytes.set(directoryName, index[directoryName].bytes);
+            }
+          }
+          this.#archiveIndex = Object.freeze(index);
+          this.#archiveIndexLoaded = true;
+          this.#archiveIndexError = null;
+          this.#onChange();
+          return this.#archiveIndex;
+        })();
+        this.#archiveIndexPromise = request;
+        try {
+          return await request;
+        } finally {
+          if (this.#archiveIndexPromise === request) this.#archiveIndexPromise = null;
+        }
+      }
+
+      /**
+       * 面板打开时清一次保留期（`dryRun: false`）。
+       *
+       * `days` 取**用户在设置里存的那个值**（`readRetentionDays()`），不是 Host 的
+       * 生效设置——设置项存在的意义就是覆盖 Host 的构造值。以前这里读的是
+       * `viewer.getSettings()`，于是「界面设 0、Host 构造 3」时仍然按 3 天删，设置项
+       * 是断的。读不到用户设置时**不下发 `days`**（让 Host 用它自己的值），而不是猜一个。
+       *
+       * 结果只留一条汇总，界面据此显示一行提示；失败如实记下错误，不静默。
+       */
+      async runPrune() {
+        if (this.#disposed || this.#pruneLogs === null || this.#pruneRunning) return null;
+        this.#pruneRunning = true;
+        this.#onChange();
+        // 先读一次生效设置：界面要同时显示「你设的」与「Host 在用的」，两者不一致时
+        // 提示才说得清。读不到不影响清理。
+        if (this.#viewer.getSettings() === null) await this.#viewer.refreshSettings();
+        const requestedDays = this.#readRetentionDays();
+        let result;
+        try {
+          result = await Promise.resolve(this.#pruneLogs(
+            Number.isInteger(requestedDays) ? { dryRun: false, days: requestedDays } : { dryRun: false },
+          ));
+        } catch (error) {
+          result = { ok: false, error: { code: 'serialLog/prune-failed', message: error instanceof Error ? error.message : String(error) } };
+        }
+        if (this.#disposed) return null;
+        this.#pruneRunning = false;
+        if (result === null || typeof result !== 'object' || result.ok !== true) {
+          const error = result?.error ?? {};
+          this.#prune = Object.freeze({
+            ok: false,
+            code: typeof error.code === 'string' ? error.code : 'serialLog/prune-failed',
+            message: typeof error.message === 'string' ? error.message : '',
+          });
+          this.#onChange();
+          return this.#prune;
+        }
+        const value = result.value ?? {};
+        // 逐目录原因**只照抄 Host**：旧 Host 没有 `removed` 就是空数组，后续一律记 unknown。
+        const removed = Array.isArray(value.removed)
+          ? Object.freeze(value.removed
+            .filter(item => item !== null && typeof item === 'object'
+              && typeof item.directoryName === 'string' && item.directoryName !== '')
+            .map(item => Object.freeze({
+              directoryName: item.directoryName,
+              reason: normalizeDeletionReason(item.reason),
+            })))
+          : Object.freeze([]);
+        const hostSupportsRemoved = Array.isArray(value.removed);
+        this.#prune = Object.freeze({
+          ok: true,
+          deleted: Number.isInteger(value.deleted) ? value.deleted : 0,
+          // 三种删除原因分开记：保留期到期 / 容量淘汰 / 崩溃残留。`deleted` 是总数
+          // （= 前两者 + crashed），界面不再把崩溃残留算成「过期删除」。
+          expired: Number.isInteger(value.deleted) && Number.isInteger(value.evicted) && Number.isInteger(value.crashed)
+            ? Math.max(0, value.deleted - value.evicted - value.crashed)
+            : (Number.isInteger(value.deleted) && Number.isInteger(value.evicted)
+              ? Math.max(0, value.deleted - value.evicted)
+              : null),
+          evicted: Number.isInteger(value.evicted) ? value.evicted : 0,
+          crashed: Number.isInteger(value.crashed) ? value.crashed : 0,
+          freedBytes: Number.isFinite(value.freedBytes) ? value.freedBytes : 0,
+          keptActive: Number.isInteger(value.keptActive) ? value.keptActive : 0,
+          scanned: Number.isInteger(value.scanned) ? value.scanned : 0,
+          // 逐目录删除原因（Host 判定）；`removedSupported === false` 表示旧 Host，
+          // 界面只能逐目录显示「原因未知」。
+          removed,
+          removedSupported: hostSupportsRemoved,
+          // 界面下发的天数与 Host 实际采用的天数分开：两者不一致时界面要说得清。
+          requestedDays: Number.isInteger(requestedDays) ? requestedDays : null,
+          days: Number.isInteger(value.days) ? value.days : (Number.isInteger(requestedDays) ? requestedDays : null),
+          errors: Array.isArray(value.errors) ? value.errors.length : 0,
+        });
+        // 记下这次删除的目录与原因，供「刷新后仍能区分删除原因」使用。
+        // 它自己开一条异步链（可能还要等一次在飞的 logs/sessions），**不能**让它的
+        // 异常打断 runPrune 的返回——以前这里同步 .then(null) 直接把整次清理吞了。
+        try {
+          this.#recordPruneReasons(this.#prune);
+        } catch {
+          // 台账记不上只是下次分不清原因，清理结果照样要报给界面。
+        }
+        this.#onChange();
+        // 清理可能刚删掉某个目录：状态要立刻重读，否则列表还显示「有文件」。
+        if (this.#prune.deleted > 0) void this.refreshLogArchive();
+        return this.#prune;
+      }
+
+      /** 用户设置里的保留天数；没有设置源或读不出来返回 null（不猜）。 */
+      #readRetentionDays() {
+        if (this.#readRetentionDaysSource === null) return null;
+        let value;
+        try {
+          value = this.#readRetentionDaysSource();
+        } catch {
+          return null;
+        }
+        return Number.isInteger(value) ? value : null;
+      }
+
+      /**
+       * 把这次清理删掉的目录与原因记进**持久化**的删除台账。
+       *
+       * 为什么必须落盘：文件删掉之后 Host 只能说「没有」，刷新页面（或换一个窗口）
+       * 就再也分不清「无文件」和「已按保留期删除」，更分不清是保留期、容量还是崩溃
+       * 残留。台账是唯一还能说话的东西。
+       *
+       * 原因由 Host 的 `removed` 逐目录决定，界面**只照抄**：以前按「崩溃/容量/保留期」
+       * 的剩余额度顺序猜，评审实测 4 个目录里 3 个标错、还有两组原因直接互换。
+       * Host 没有 `removed`（旧版本）时，消失的目录一律记 `unknown`，不编。
+       */
+      #recordPruneReasons(prune) {
+        if (this.#deletedLedger === null || prune === null || prune.ok !== true) return;
+        const before = new Set(Object.keys(this.#archiveIndex));
+        const hostReasons = new Map((Array.isArray(prune.removed) ? prune.removed : [])
+          .map(item => [item.directoryName, normalizeDeletionReason(item.reason)]));
+        void (async () => {
+          // 清理前可能还有一次 logs/sessions 在飞（打开面板那一下发的），它看到的是
+          // **删之前**的目录。先等它落地，再发一次真正的事后快照。
+          if (this.#archiveIndexPromise !== null) await this.#archiveIndexPromise.catch(() => null);
+          if (this.#disposed) return;
+          await this.refreshLogArchive();
+          if (this.#disposed) return;
+          const after = this.#archiveIndex;
+          const gone = [...before].filter((name) => after[name] === undefined);
+          if (gone.length === 0) return;
+          const entries = {};
+          for (const name of gone) {
+            // 对不上 Host 的逐目录原因（旧 Host / 竞争窗口）：明确记 unknown。
+            const reason = hostReasons.has(name) ? hostReasons.get(name) : 'unknown';
+            entries[name] = Object.freeze({
+              reason,
+              bytes: this.#knownBytes.get(name) ?? 0,
+              // sessionId 必须存：目录名可能带 `~n`，只有它能和真实会话对上号。
+              sessionId: this.#knownSessionIds.get(name) ?? baseSessionIdOf(name),
+              at: this.#now(),
+            });
+          }
+          if (typeof this.#deletedLedger.record === 'function') this.#deletedLedger.record(entries);
+          for (const [name, entry] of Object.entries(entries)) {
+            this.#deletedReasons.set(name, entry);
+          }
+          this.#onChange();
+        })();
+      }
+
+      /** 打开某条会话目录的完整日志（分页读第一页）。 */
+      async openLogViewer({ sessionId, directoryName, title } = {}) {
+        if (this.#disposed) return null;
+        await this.#viewer.refreshSettings();
+        const settings = this.#viewer.getSettings();
+        // 生效设置还没到、但 Host 一定有 prune 通道时，补读一次再决定天数：
+        // 宁可多一次只读请求，也不拿前端默认值去删别人的日志。
+        if (settings === null && this.#prune === null) await this.runPrune();
+        return this.#viewer.open({ sessionId, directoryName, title });
+      }
+
+      closeLogViewer() {
+        this.#viewer.close();
+      }
+
+      async loadMoreLogLines() {
+        return this.#viewer.loadMore();
+      }
+
+      setLogSourceFilter(source) {
+        this.#viewer.setSourceFilter(source);
+      }
+
+      setLogLineRange(from, to) {
+        this.#viewer.setLineRange(from, to);
       }
 
       async #load(entry) {
@@ -4149,6 +5360,8 @@ window.__ModuleLoader__.load({
       #settingsStore;
       #settings = SETTINGS_DEFAULTS;
       #settingsDraft = SETTINGS_DEFAULTS;
+      /** 每个设置键的来源（user/missing/invalid/unavailable）；保留天数靠它区分「没设」与「设了 3」。 */
+      #settingsSources = Object.freeze({});
       #settingsStatus = Object.freeze({ type: 'idle', message: '' });
       #settingsError = '';
       #settingsLoadErrors = EMPTY_LINES;
@@ -4194,10 +5407,15 @@ window.__ModuleLoader__.load({
       #projectKey = null;
       #historyStore = null;
       #deviceStore = null;
+      #deletedLedger = null;
       #sshScopeOverride = null;
       #archiveView = null;
       #terminalArchive = null;
       #terminalArchiveNow = null;
+      #logSessionsList = null;
+      #logPrune = null;
+      #logRead = null;
+      #logSettings = null;
       #newSessionOpen = false;
       #newSessionStep = 'choose';
       #newSessionDraft = null;
@@ -4233,6 +5451,10 @@ window.__ModuleLoader__.load({
         this.#terminalActive = typeof options.terminalActive === 'function' ? options.terminalActive : null;
         this.#terminalArchive = typeof options.terminalArchive === 'function' ? options.terminalArchive : null;
         this.#terminalArchiveNow = typeof options.terminalArchiveNow === 'function' ? options.terminalArchiveNow : null;
+        this.#logSessionsList = typeof options.listLogSessions === 'function' ? options.listLogSessions : null;
+        this.#logPrune = typeof options.pruneLogs === 'function' ? options.pruneLogs : null;
+        this.#logRead = typeof options.readLogPage === 'function' ? options.readLogPage : null;
+        this.#logSettings = typeof options.logSettings === 'function' ? options.logSettings : null;
         this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
         this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
         this.#guardGet = typeof options.guardGet === 'function' ? options.guardGet : null;
@@ -4258,6 +5480,17 @@ window.__ModuleLoader__.load({
         });
         this.#sshProfileModel.subscribe(() => this.#publish());
         this.#cardLayout = new CardLayoutState();
+        // 删除台账要在 HistoryBrowserModel 构造**之前**就位：构造时会把已记录的删除
+        // 读进内存，刷新之后「已删除 vs 无记录」才有据可依。
+        // 不传就自己建一个**带 localStorage** 的：传 null 等于台账永远空，刷新后
+        // 又退回「无记录」——那正是评审点名的那个缺陷。
+        this.#deletedLedger = options.deletedLedger ?? new SerialLogDeletedLedger();
+        // 落盘日志的三条 RPC 都带调用方作用域：Host 只认从 `dshSessionId` 推出的项目，
+        // 界面把当前会话 id 一起发过去，所以不传 projectKey 也不会被当成默认项目。
+        const withScope = (payload) => ({
+          ...(payload ?? {}),
+          ...this.#scopeRequest(),
+        });
         this.#historyBrowserModel = new HistoryBrowserModel({
           entries: () => this.#historyBrowserEntries(),
           fetchArchive: this.#terminalArchive,
@@ -4269,6 +5502,22 @@ window.__ModuleLoader__.load({
               this.#historyStore.remove(key);
             }
           },
+          listLogSessions: this.#logSessionsList === null
+            ? null
+            : () => this.#logSessionsList(withScope({})),
+          pruneLogs: this.#logPrune === null
+            ? null
+            : request => this.#logPrune(withScope(request)),
+          viewer: new ArchiveViewerModel({
+            onChange: () => this.#publish(),
+            fetchPage: this.#logRead === null ? null : request => this.#logRead(withScope(request)),
+            fetchSettings: this.#logSettings === null ? null : () => this.#logSettings(withScope({})),
+          }),
+          // 设置项「日志保留天数」的**真实读者**：只有用户显式设置过才下发。
+          // 「键不存在 / 读异常 / 值非法」都不是用户表态，必须返回 null，让 Host 用自己
+          // 生效的值；前端默认 3 绝不能被当成用户设置发出去（评审实测过这个缺陷）。
+          readRetentionDays: () => this.#readRetentionDays(),
+          deletedLedger: this.#deletedLedger,
         });
         this.#historyStore = options.historyStore ?? new SerialLogHistoryStore(null);
         // Devices and session history are separate lifetimes: 设备管理 owns its
@@ -4278,13 +5527,14 @@ window.__ModuleLoader__.load({
         this.#seedDevicesFromHistory();
         if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
         const stored = this.#settingsStore.get() || {};
+        this.#settingsSources = this.#readSettingsSources();
         const settings = Object.freeze({
           ...SETTINGS_DEFAULTS,
           ...stored,
           sendMode: stored.sendMode === 'cli' ? 'cli' : 'composer',
         });
         this.#settings = settings;
-        this.#settingsDraft = Object.freeze({ ...settings });
+        this.#settingsDraft = Object.freeze(this.#draftOf(settings));
         const loadErrors = typeof this.#settingsStore.getErrors === 'function'
           ? this.#settingsStore.getErrors()
           : EMPTY_LINES;
@@ -4297,6 +5547,41 @@ window.__ModuleLoader__.load({
       }
 
       getSnapshot = () => this.#snapshot;
+
+      /**
+       * 从 store 读每个键的来源。老 store 没有 `getSources` 时返回空对象——调用方按
+       * 「不知道来源」处理，绝不把它当成用户设置。
+       */
+      #readSettingsSources() {
+        if (typeof this.#settingsStore.getSources !== 'function') return Object.freeze({});
+        const sources = this.#settingsStore.getSources();
+        return sources !== null && typeof sources === 'object'
+          ? Object.freeze({ ...sources })
+          : Object.freeze({});
+      }
+
+      /** 保留天数的来源：user / unset / invalid / unreadable。 */
+      #retentionSource() {
+        const source = this.#settingsSources.logRetentionDays;
+        if (source === 'user') return 'user';
+        if (source === 'invalid') return 'invalid';
+        if (source === 'unavailable') return 'unreadable';
+        return 'unset';
+      }
+
+      /** 只有用户显式设置过才返回数字；其余一律 null（让 Host 用自己生效的值）。 */
+      #readRetentionDays() {
+        if (this.#retentionSource() !== 'user') return null;
+        const value = this.#settings.logRetentionDays;
+        return Number.isInteger(value) ? value : null;
+      }
+
+      /** 设置草稿：未设置/非法/读不到时，保留天数在框里是空（null），不是一个默认 3。 */
+      #draftOf(settings) {
+        const draft = { ...settings };
+        if (this.#retentionSource() !== 'user') draft.logRetentionDays = null;
+        return draft;
+      }
 
       subscribe = (listener) => {
         if (this.#disposed || typeof listener !== 'function') return () => {};
@@ -7027,6 +8312,28 @@ window.__ModuleLoader__.load({
 
       toggleHistoryHex = (key) => this.#historyBrowserModel.toggleHex(key);
 
+      // ──── 落盘日志查看器（item 27，只读）──────────────────────────────────────────
+
+      /** 面板/查看器打开时读一次生效设置；读不到就显示读不到，不猜默认值。 */
+      refreshLogSettings = () => this.#historyBrowserModel.settingsSource.refreshSettings();
+
+      refreshLogArchive = () => this.#historyBrowserModel.refreshLogArchive();
+
+      pruneLogArchive = () => this.#historyBrowserModel.runPrune();
+
+      openLogViewer = (row) => this.#historyBrowserModel.openLogViewer(row);
+
+      closeLogViewer = () => this.#historyBrowserModel.closeLogViewer();
+
+      loadMoreLogLines = () => this.#historyBrowserModel.loadMoreLogLines();
+
+      setLogSourceFilter = (source) => this.#historyBrowserModel.setLogSourceFilter(source);
+
+      setLogLineRange = (from, to) => this.#historyBrowserModel.setLogLineRange(from, to);
+
+      /** 一行历史 → 它在磁盘上的每个目录及状态（`~n` 各一条）。渲染时直接读，不进快照。 */
+      archiveRowsFor = (entry) => this.#historyBrowserModel.archiveRowsFor(entry);
+
       openNewSession = () => {
         if (this.#disposed) return null;
         if (!this.#newSessionOpen) return this.newSession();
@@ -7443,6 +8750,9 @@ window.__ModuleLoader__.load({
         this.#settingsOpen = open;
         this.#publish();
         if (open && this.#guardGet !== null) void this.refreshGuard();
+        // 打开设置面板就读一次 Host 生效设置：未设置保留天数时，界面要写清
+        // 「按 Host 当前生效值（N 天）」，N 只能来自 logs/settings。
+        if (open) void this.#historyBrowserModel.viewer.refreshSettings();
       };
 
       toggleSettings = () => {
@@ -8386,6 +9696,11 @@ window.__ModuleLoader__.load({
           showTimestamps: booleanValue(draft.showTimestamps),
           showLevel: booleanValue(draft.showLevel),
           sendMode: draft.sendMode === 'cli' ? 'cli' : 'composer',
+          // 保留天数：空输入 = 未设置（显式 null，回到跟随 Host）；0 是「不按天删」这条
+          // 真实语义，不许被空框意外触发。
+          logRetentionDays: draft.logRetentionDays === null || draft.logRetentionDays === undefined || draft.logRetentionDays === ''
+            ? null
+            : numberOrValue(draft.logRetentionDays),
         };
         const result = typeof this.#settingsStore.save === 'function'
           ? this.#settingsStore.save(patch)
@@ -8400,7 +9715,8 @@ window.__ModuleLoader__.load({
           return result;
         }
         this.#settings = result.value ?? (typeof this.#settingsStore.get === 'function' ? this.#settingsStore.get() : this.#settings);
-        this.#settingsDraft = Object.freeze({ ...this.#settings });
+        this.#settingsSources = this.#readSettingsSources();
+        this.#settingsDraft = Object.freeze(this.#draftOf(this.#settings));
         const rawMode = this.#settings.defaultRawMode === true;
         for (const record of this.#sessions.values()) {
           record.autoScroll = true;
@@ -8428,7 +9744,8 @@ window.__ModuleLoader__.load({
           return result;
         }
         this.#settings = result.value ?? (typeof this.#settingsStore.get === 'function' ? this.#settingsStore.get() : this.#settings);
-        this.#settingsDraft = Object.freeze({ ...this.#settings });
+        this.#settingsSources = this.#readSettingsSources();
+        this.#settingsDraft = Object.freeze(this.#draftOf(this.#settings));
         this.#settingsStatus = Object.freeze({ type: 'idle', message: '' });
         this.#settingsError = '';
         this.#settingsLoadErrors = EMPTY_LINES;
@@ -8590,6 +9907,16 @@ window.__ModuleLoader__.load({
           archivedHistory: Object.freeze(this.#visibleArchivedHistory()),
           recentHistory: Object.freeze(this.#visibleHistory()),
           ...this.#historyBrowserModel.getSnapshot(),
+          // 查看器是另一个值对象（自己持有分页状态），快照里单列一块。
+          logViewer: this.#historyBrowserModel.viewer.getSnapshot(),
+          logViewerLines: Object.freeze(this.#historyBrowserModel.viewer.selectVisibleLines()),
+          // 设置里「日志保留天数」：用户显式设置的值、来源、草稿值分开给。
+          // 未设置/非法/读不到时 `logRetentionDays` 是 null（不是前端默认 3），
+          // `logRetentionDaysSource` 让界面能写「未设置，按 Host 生效值」。
+          logRetentionDays: this.#retentionSource() === 'user' ? this.#settings.logRetentionDays : null,
+          logRetentionDaysSource: this.#retentionSource(),
+          logRetentionDaysDraft: this.#settingsDraft.logRetentionDays,
+          logArchiveSettings: this.#historyBrowserModel.viewer.getSettings(),
           reusableDevices: Object.freeze(this.#reusableDevices()),
           archiveView: this.#archiveView,
           activeSessionId: this.#activeSessionId,
@@ -10245,6 +11572,81 @@ window.__ModuleLoader__.load({
     .dsl-history-log .dsl-log-msg { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
     /* Device output reads green, matching the RX marker in the live view. */
     .dsl-history-log .dsl-log-msg-rx { color: var(--dsl-success-ink); }
+    /* ──── 落盘状态与只读查看器（item 27）─────────────────────────────────────── */
+    .dsl-log-status-rows { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; }
+    .dsl-log-status-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .dsl-log-status {
+      flex: 0 0 auto;
+      font: 10px/1.5 var(--dsl-font-mono);
+      padding: 0 4px;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+    .dsl-log-status-archived { color: var(--dsl-success-ink); background: var(--dsl-surface-muted); }
+    .dsl-log-status-none { color: var(--dsl-muted); background: var(--dsl-surface-muted); }
+    .dsl-log-status-deleted { color: var(--dsl-warn-ink); background: var(--dsl-warn-soft); }
+    /* 「无记录」必须和「无文件」长得不一样：一个是「会话没产生内容」，一个是「不知道
+       为什么没有」。用虚线边框 + 更淡的底色，一眼能分。 */
+    .dsl-log-status-unrecorded {
+      color: var(--dsl-faint);
+      background: transparent;
+      border: 1px dashed var(--dsl-border);
+    }
+    /* 查看器的覆盖范围提示：常驻、显眼，不许只进控制台。 */
+    .dsl-log-viewer-warning {
+      margin: 2px 0 4px;
+      padding: 3px 8px;
+      border-left: 3px solid var(--dsl-warn);
+      background: var(--dsl-warn-soft);
+      color: var(--dsl-warn-ink);
+      font-size: 11px;
+      line-height: 1.5;
+    }
+    .dsl-log-status-dir {
+      color: var(--dsl-muted);
+      font: 10px/1.5 var(--dsl-font-mono);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .dsl-prune-notice {
+      margin: 4px 0 0;
+      padding: 2px 0;
+      color: var(--dsl-muted);
+      font-size: 11px;
+    }
+    .dsl-prune-notice.dsl-sheet-error { color: var(--dsl-danger); }
+    .dsl-field-hint { margin: 2px 0 0; color: var(--dsl-muted); font-size: 11px; }
+    .dsl-log-viewer-sheet { width: min(980px, calc(100vw - 40px)); max-height: min(780px, calc(100vh - 70px)); }
+    .dsl-log-viewer-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+    .dsl-log-viewer-filters .dsl-field { flex: 1 1 200px; }
+    .dsl-log-viewer-range { display: flex; align-items: center; gap: 6px; }
+    .dsl-log-viewer-range .dsl-input { width: 90px; }
+    .dsl-log-viewer-sep { color: var(--dsl-muted); }
+    .dsl-log-viewer-meta { color: var(--dsl-muted); font-size: 11px; margin: 4px 0; }
+    .dsl-log-viewer-body {
+      min-height: 200px;
+      max-height: min(520px, calc(100vh - 280px));
+      overflow: auto;
+      border: var(--dsl-hairline) solid var(--dsl-border);
+      border-radius: var(--dsl-radius-md);
+      background: var(--dsl-surface);
+    }
+    /* 查看器里每行是「行号 · 时间 · 来源 · 正文」；正文与实时日志同款 nowrap + 省略号，
+       DOM 里仍是全文（复制拿原文）。 */
+    .dsl-log-viewer-body .dsl-log-row {
+      display: grid;
+      grid-template-columns: 56px 88px 42px minmax(0, 1fr);
+      gap: 8px;
+      padding: 1px 8px;
+    }
+    .dsl-log-viewer-body .dsl-log-index {
+      color: var(--dsl-faint);
+      font: 11px/1.6 var(--dsl-font-mono);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
     .dsl-archive-sheet { width: min(920px, calc(100vw - 40px)); max-height: min(760px, calc(100vh - 80px)); }
     .dsl-archive-meta { color: var(--dsl-muted); font-size: 11px; margin: 2px 0 8px; }
     .dsl-archive-body {
@@ -14238,11 +15640,42 @@ window.__ModuleLoader__.load({
     // Every sheet is a pure render function over the snapshot it is given. They
     // never mutate the model directly; the handlers they build call it.
 
+    /** 字节数 → 「1.5 KB / 2.0 MB」：提示里只给量级，不给一串数字。 */
+    function formatByteSize(value) {
+      const bytes = Number.isFinite(value) && value > 0 ? value : 0;
+      if (bytes < 1024) return `${bytes} B`;
+      if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+      if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+      return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+    }
+
+    /** 保留天数的来源：user（用户设过）/ unset / invalid / unreadable。 */
+    function retentionSourceOf(snapshot) {
+      const source = snapshot?.logRetentionDaysSource;
+      return source === 'user' || source === 'invalid' || source === 'unreadable' ? source : 'unset';
+    }
+
+    /** 「跟随 Host」那句话：N 一律来自 logs/settings，读不到就明说，不写死 3。 */
+    function retentionFollowsHostText(t, source, hostSettings) {
+      const days = hostSettings !== null && hostSettings !== undefined && Number.isInteger(hostSettings.retentionDays)
+        ? hostSettings.retentionDays
+        : null;
+      if (source === 'invalid') {
+        return days === null ? t('settingsLogRetentionInvalidUnknown') : t('settingsLogRetentionInvalid', { days });
+      }
+      if (source === 'unreadable') {
+        return days === null ? t('settingsLogRetentionUnreadableUnknown') : t('settingsLogRetentionUnreadable', { days });
+      }
+      return days === null ? t('settingsLogRetentionUnsetUnknown') : t('settingsLogRetentionUnset', { days });
+    }
+
     function renderSettingsSheet(t, snapshot, logModel) {
       if (snapshot.settingsOpen !== true) return null;
-      const draft = snapshot.settingsDraft ?? SETTINGS_DEFAULTS;
+      // 没有快照草稿时（no-model）：保留天数按「未设置」渲染，绝不拿前端默认 3 冒充。
+      const draft = snapshot.settingsDraft ?? { ...SETTINGS_DEFAULTS, logRetentionDays: null };
       const status = snapshot.settingsStatus ?? { type: 'idle', message: '' };
       const loadErrors = Array.isArray(snapshot.settingsLoadErrors) ? snapshot.settingsLoadErrors : [];
+      const logArchiveSettings = snapshot.logArchiveSettings ?? null;
       const close = () => logModel.setSettingsOpen(false);
       const update = patch => logModel.updateSettingsDraft(patch);
       return h('div', {
@@ -14348,6 +15781,34 @@ window.__ModuleLoader__.load({
                 onChange: event => update({ showLevel: event.target.checked }),
               }),
             ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-settings-retention' }, t('settingsLogRetentionDays')),
+              h('input', {
+                id: 'dsl-settings-retention',
+                className: 'dsl-input',
+                type: 'number',
+                min: 0,
+                max: 36500,
+                // 未设置就是空框（下面有「未设置」提示），不许显示成一个用户没设过的 3。
+                value: draft.logRetentionDays === null || draft.logRetentionDays === undefined ? '' : draft.logRetentionDays,
+                placeholder: t('settingsLogRetentionPlaceholder'),
+                'data-dsl-log-retention': 'true',
+                onChange: event => update({ logRetentionDays: event.target.value }),
+              }),
+            ),
+            // 未设置 / 非法 / 读不到：都要说清「跟随 Host 生效值」，N 来自 logs/settings。
+            retentionSourceOf(snapshot) === 'user'
+              ? null
+              : h('p', {
+                className: 'dsl-field-hint',
+                'data-dsl-log-retention-follows-host': 'true',
+              }, retentionFollowsHostText(t, retentionSourceOf(snapshot), logArchiveSettings)),
+            // 生效值只认 Host：读不到就写「读不到」，绝不显示前端默认值。
+            h('p', { className: 'dsl-field-hint', 'data-dsl-log-retention-effective': 'true' },
+              logArchiveSettings !== null && Number.isInteger(logArchiveSettings.retentionDays)
+                ? t('settingsLogRetentionEffective', { days: logArchiveSettings.retentionDays })
+                : t('settingsLogRetentionUnknown')),
+            h('p', { className: 'dsl-field-hint' }, t('settingsLogRetentionNextOpen')),
             loadErrors.length === 0 ? null : h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, t('settingsLoadWarning', { count: loadErrors.length })),
             status.type === 'error'
               ? h('p', { className: 'dsl-sheet-status dsl-sheet-error' }, `${t('settingsSaveFailed')} ${status.message ?? ''}`)
@@ -14763,6 +16224,128 @@ window.__ModuleLoader__.load({
       return `${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
     }
 
+    /**
+     * 落盘状态的一句话。
+     *
+     * 五种状态各说各的，**不许互相顶替**：
+     * - `有文件`；
+     * - `无文件`：目录在、但会话确实没产生内容；
+     * - `已按保留期删除` / `已按容量淘汰` / `崩溃残留已清理`：台账记得原因；
+     * - `无记录`：Host 里没有、台账里也没有——**如实说不知道**，不猜成上面任何一种。
+     */
+    function logStatusText(t, status) {
+      if (status === null || status === undefined) return t('logStatusUnrecorded');
+      if (status.state === 'archived') return t('logStatusArchived', { size: formatByteSize(status.bytes) });
+      if (status.state === 'deleted') {
+        const size = formatByteSize(status.bytes);
+        if (status.reason === 'retention') return t('logStatusDeletedRetention', { size });
+        if (status.reason === 'capacity') return t('logStatusDeletedCapacity', { size });
+        if (status.reason === 'crash-residue' || status.reason === 'crash') return t('logStatusDeletedCrash', { size });
+        // 台账里有这条、但原因记不清（旧台账/字段缺失）：只说删了，不编原因。
+        return t('logStatusDeletedUnknown', { size });
+      }
+      if (status.state === 'none') return t('logStatusNone');
+      return t('logStatusUnrecorded');
+    }
+
+    function logStatusClass(status) {
+      if (status === null || status === undefined) return 'dsl-log-status dsl-log-status-unrecorded';
+      if (status.state === 'archived') return 'dsl-log-status dsl-log-status-archived';
+      if (status.state === 'deleted') return 'dsl-log-status dsl-log-status-deleted';
+      if (status.state === 'none') return 'dsl-log-status dsl-log-status-none';
+      return 'dsl-log-status dsl-log-status-unrecorded';
+    }
+
+    /**
+     * 面板打开时那次清理的提示：一条汇总，失败也如实显示。
+     *
+     * 三种删除原因**分开列**：保留期到期 / 容量淘汰 / 崩溃残留清理。以前只报一个
+     * `deleted` 总数，把崩溃残留也算成「过期删除」，那是错的。
+     */
+    function renderPruneNotice(t, browser) {
+      const prune = browser.prune ?? null;
+      if (browser.pruneRunning === true) {
+        return h('p', { className: 'dsl-prune-notice', 'data-dsl-prune': 'running' }, t('pruneRunning'));
+      }
+      if (prune === null) return null;
+      if (prune.ok !== true) {
+        return h('p', {
+          className: 'dsl-prune-notice dsl-sheet-error',
+          'data-dsl-prune': 'failed',
+        }, t('pruneFailed', { code: prune.code, message: prune.message }));
+      }
+      const parts = [];
+      if (Number.isInteger(prune.expired) && prune.expired > 0) {
+        parts.push(t('pruneReasonRetention', { count: prune.expired }));
+      }
+      if (prune.evicted > 0) parts.push(t('pruneReasonCapacity', { count: prune.evicted }));
+      if (prune.crashed > 0) parts.push(t('pruneReasonCrash', { count: prune.crashed }));
+      if (parts.length === 0) parts.push(t('pruneReasonNone'));
+      // 界面下发的天数与 Host 实际用的天数不一致时要写清楚，否则「我设了 0 怎么还删了」
+      // 没人解释得清。
+      const days = Number.isInteger(prune.days) ? prune.days : null;
+      const requested = Number.isInteger(prune.requestedDays) ? prune.requestedDays : null;
+      const daysNote = days === null
+        ? t('pruneDaysUnknown')
+        // 0 / 负数 = 不按天删（仍受容量约束）：配置值不进句子，避免「按 -1 天保留」。
+        : (days <= 0
+          ? t('pruneDaysDisabled')
+          : (requested === null
+            // 没下发 days（未设置/读不到）：Host 用它自己的生效值，界面必须明说是哪个值，
+            // 否则用户会以为「按前端默认 3 天」执行。
+            ? t('pruneDaysUnset', { days })
+            : (requested !== days
+              ? t('pruneDaysMismatch', { requested, applied: days })
+              : t('pruneDaysApplied', { days }))));
+      return h('p', {
+        className: 'dsl-prune-notice',
+        'data-dsl-prune': 'done',
+      }, t('pruneDone', {
+        reasons: parts.join(t('pruneReasonSeparator')),
+        size: formatByteSize(prune.freedBytes),
+        daysNote,
+      }));
+    }
+
+    /**
+     * 一条会话在本项目磁盘上的每个目录（`~n` 各一行）。
+     *
+     * 同名会话重启一次就多一个目录，它们**是不同的一次记录**，必须分别显示、分别打开；
+     * 只按 sessionId 合并会把旧的那份藏起来。
+     */
+    function renderLogStatusRows(t, rows, logModel) {
+      if (!Array.isArray(rows) || rows.length === 0) return null;
+      return h('div', { className: 'dsl-log-status-rows', 'data-dsl-log-rows': 'true' },
+        rows.map((row) => {
+          const canOpen = row.status.state === 'archived';
+          return h('div', {
+            key: row.directoryName,
+            className: 'dsl-log-status-row',
+            'data-dsl-log-row': row.directoryName,
+            'data-dsl-log-state': row.status.state,
+          },
+            h('span', { className: logStatusClass(row.status), title: logStatusText(t, row.status) },
+              logStatusText(t, row.status)),
+            h('span', { className: 'dsl-log-status-dir' }, row.directoryName),
+            h('span', { className: 'dsl-spacer' }),
+            canOpen
+              ? h('button', {
+                type: 'button',
+                className: 'dsl-btn dsl-small',
+                'data-dsl-action': 'log-view-open',
+                'data-dsl-log-dir': row.directoryName,
+                onClick: () => { void logModel.openLogViewer({
+                  sessionId: row.sessionId,
+                  directoryName: row.directoryName,
+                  title: row.directoryName,
+                }); },
+              }, t('logViewOpen'))
+              : null,
+          );
+        }),
+      );
+    }
+
     function renderHistorySerialLog(entry, t, hex = false) {
       const lines = Array.isArray(entry.lines) ? entry.lines : [];
       if (lines.length === 0) return h('div', { className: 'dsl-history-empty' }, t('recordEmpty'));
@@ -14827,6 +16410,8 @@ window.__ModuleLoader__.load({
         h('div', { className: 'dsl-history-entry-main' },
           h('b', null, entryTitle(entry)),
           h('span', null, entryMeta(entry)),
+          // 落盘状态直接挂在历史行上：每个目录一行，`~n` 不会被合并掉。
+          renderLogStatusRows(t, logModel.archiveRowsFor?.(entry) ?? [], logModel),
         ),
         h('span', {
           className: 'dsl-history-badge',
@@ -14888,6 +16473,12 @@ window.__ModuleLoader__.load({
               onClick: close,
             }, h(CloseGlyph, { size: 13 })),
           ),
+          // 面板打开时那次清理只留一条汇总（不刷屏）；失败如实显示错误。
+          renderPruneNotice(t, browser),
+          browser.logArchiveError === null || browser.logArchiveError === undefined
+            ? null
+            : h('p', { className: 'dsl-prune-notice dsl-sheet-error', 'data-dsl-log-index-error': 'true' },
+              t('logStatusUnavailable', { message: browser.logArchiveError })),
           h('div', { className: 'dsl-history-layout' },
             h('div', { className: 'dsl-history-list' },
               entries.length === 0
@@ -14927,6 +16518,160 @@ window.__ModuleLoader__.load({
             ),
           ),
           h('div', { className: 'dsl-sheet-actions' },
+            h('span', { className: 'dsl-spacer' }),
+            h('button', { type: 'button', className: 'dsl-btn', onClick: close }, t('recordClose')),
+          ),
+        ),
+      );
+    }
+
+    /**
+     * 只读查看器：分页拉 `logs/read`，按行号区间与来源过滤。
+     *
+     * 三条界面约束：
+     * - 长行**不截断**（`nowrap` + 省略号，与实时日志同款），DOM 里始终是全文，拖选/
+     *   Ctrl+A 复制拿到的就是原文；
+     * - 行号与时间戳是两列，同一行的行号来自文件里的顺序，不随过滤重排；
+     * - 滚动到底部才拉下一页，`eof` 之后不再请求——整份文件永远不在内存里。
+     */
+    function renderLogViewer(t, snapshot, logModel) {
+      const view = snapshot.logViewer;
+      if (view === null || typeof view !== 'object' || view.open !== true) return null;
+      const target = view.target ?? {};
+      const lines = Array.isArray(snapshot.logViewerLines) ? snapshot.logViewerLines : [];
+      const range = view.lineRange ?? { from: 1, to: null };
+      const close = () => logModel.closeLogViewer();
+      const onScroll = (event) => {
+        const element = event !== null && typeof event === 'object' ? event.currentTarget : null;
+        if (element === null || typeof element !== 'object') return;
+        const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+        if (distance > 48) return;
+        if (view.loading === true || view.eof === true) return;
+        void logModel.loadMoreLogLines();
+      };
+      return h('div', {
+        className: 'dsl-scrim',
+        onClick: close,
+        'data-dsl-log-viewer-scrim': 'true',
+      },
+        h('div', {
+          className: 'dsl-sheet dsl-log-viewer-sheet',
+          role: 'dialog',
+          'aria-modal': 'true',
+          'aria-label': t('logViewerHeading'),
+          'data-dsl-log-viewer': target.directoryName ?? '',
+          onClick: event => event.stopPropagation(),
+        },
+          h('div', { className: 'dsl-sheet-head' },
+            h(HistoryGlyph, { size: 16 }),
+            h('span', { className: 'dsl-sheet-title' }, `${t('logViewerHeading')} · ${target.title ?? ''}`),
+            h('span', { className: 'dsl-spacer' }),
+            h('span', { className: 'dsl-history-badge' },
+              t('logViewerProgress', { pages: view.pagesLoaded, lines: lines.length })),
+            h('button', {
+              type: 'button',
+              className: 'dsl-icon-btn',
+              title: t('recordClose'),
+              'aria-label': t('recordClose'),
+              onClick: close,
+            }, h(CloseGlyph, { size: 13 })),
+          ),
+          h('div', { className: 'dsl-log-viewer-filters' },
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-log-viewer-from' }, t('logViewerLineRange')),
+              h('div', { className: 'dsl-log-viewer-range' },
+                h('input', {
+                  id: 'dsl-log-viewer-from',
+                  className: 'dsl-input',
+                  type: 'number',
+                  min: 1,
+                  value: range.from,
+                  'data-dsl-log-range-from': 'true',
+                  onChange: event => logModel.setLogLineRange(Number(event.target.value), range.to),
+                }),
+                h('span', { className: 'dsl-log-viewer-sep' }, '–'),
+                h('input', {
+                  id: 'dsl-log-viewer-to',
+                  className: 'dsl-input',
+                  type: 'number',
+                  min: 1,
+                  value: range.to ?? '',
+                  'data-dsl-log-range-to': 'true',
+                  onChange: event => logModel.setLogLineRange(range.from, Number(event.target.value)),
+                }),
+              ),
+            ),
+            h('div', { className: 'dsl-field' },
+              h('label', { htmlFor: 'dsl-log-viewer-source' }, t('logViewerSource')),
+              h('select', {
+                id: 'dsl-log-viewer-source',
+                className: 'dsl-select',
+                value: view.sourceFilter ?? '',
+                'data-dsl-log-source': 'true',
+                onChange: event => logModel.setLogSourceFilter(event.target.value === '' ? null : event.target.value),
+              },
+                h('option', { value: '' }, t('logViewerSourceAll')),
+                VIEWER_SOURCES.map(source => h('option', { key: source, value: source }, source.toUpperCase())),
+              ),
+            ),
+          ),
+          h('div', { className: 'dsl-log-viewer-meta' },
+            view.settings !== null && view.settings !== undefined
+              ? t('logViewerRetention', { days: view.settings.retentionDays })
+              : t('logViewerRetentionUnknown'),
+            view.badLines > 0 ? ` · ${t('logViewerBadLines', { count: view.badLines })}` : '',
+          ),
+          // 两条「覆盖范围」提示必须常驻可见，不许只写进控制台：让人以为滤了/看了整份
+          // 文件，比不提供过滤更糟。
+          view.filterActive === true
+            ? h('p', {
+              className: 'dsl-log-viewer-warning',
+              'data-dsl-log-viewer-filter-scope': 'true',
+            }, t('logViewerFilterScope', { lines: view.loadedLines }))
+            : null,
+          // 行数闸门与字节闸门共用这一条提示（同一个 key、同一句文案），`kept` 用真实
+          // 驻留行数：字节闸门先触发时它小于 `residentLimit`，不拿上限冒充实际覆盖。
+          view.coverageLimited === true
+            ? h('p', {
+              className: 'dsl-log-viewer-warning',
+              'data-dsl-log-viewer-coverage': 'true',
+            }, t('logViewerCoverageLimited', {
+              kept: view.loadedLines,
+              dropped: view.droppedOldest,
+            }))
+            : null,
+          h('div', {
+            className: 'dsl-log dsl-history-log dsl-log-viewer-body',
+            'data-dsl-log-viewer-body': 'true',
+            onScroll,
+          },
+            view.error !== null && view.error !== undefined
+              ? h('div', { className: 'dsl-archive-empty dsl-sheet-error', 'data-dsl-log-viewer-error': 'true' }, view.error)
+              : null,
+            lines.length === 0
+              ? h('div', { className: 'dsl-archive-empty' }, view.loading === true ? '…' : t('recordEmpty'))
+              : lines.map(line => h('div', {
+                key: `log-viewer-${line.index}`,
+                className: `dsl-log-row dsl-log-row-source-${line.source}`,
+                'data-dsl-line': line.index,
+                'data-dsl-index': line.index,
+                'data-dsl-source': line.source,
+              },
+                h('span', { className: 'dsl-log-index' }, String(line.index)),
+                h('span', { className: 'dsl-log-time' }, formatHostTime(line.hostTime, t('timeUnavailable'))),
+                h('span', { className: `dsl-log-dir dsl-${line.source}` }, line.source.toUpperCase()),
+                // nowrap + 省略号：长行看得见被截（省略号），但 DOM 里是全文。
+                h('span', { className: 'dsl-log-msg dsl-log-clip', 'data-dsl-msg': 'true' }, line.text),
+              )),
+          ),
+          h('div', { className: 'dsl-sheet-actions' },
+            h('button', {
+              type: 'button',
+              className: 'dsl-btn',
+              'data-dsl-action': 'log-view-more',
+              disabled: view.eof === true || view.loading === true,
+              onClick: () => { void logModel.loadMoreLogLines(); },
+            }, view.eof === true ? t('logViewerEof') : t('logViewerMore')),
             h('span', { className: 'dsl-spacer' }),
             h('button', { type: 'button', className: 'dsl-btn', onClick: close }, t('recordClose')),
           ),
@@ -16433,6 +18178,7 @@ window.__ModuleLoader__.load({
           renderFilterSheet(t, logSnapshot, logModel),
           renderArchiveSheet(t, logSnapshot, logModel),
           renderHistoryBrowser(t, logSnapshot, logModel),
+          renderLogViewer(t, logSnapshot, logModel),
         ),
       );
     }
@@ -16506,6 +18252,10 @@ window.__ModuleLoader__.load({
           terminalActive: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/active', request, signal),
           terminalArchive: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/archive', request, signal),
           terminalArchiveNow: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/ssh/terminal/archive-now', request, signal),
+          listLogSessions: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/logs/sessions', request, signal),
+          pruneLogs: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/logs/prune', request, signal),
+          readLogPage: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/logs/read', request, signal),
+          logSettings: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/logs/settings', request, signal),
           closeSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/close', request, signal),
           writeSession: (request, signal) => ctx.connection.rpc.call('/api', 'serialLog/session/write', request, signal),
           openWebSocket: path => ctx.connection.openWebSocket(path),

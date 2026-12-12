@@ -1503,6 +1503,81 @@ export const PANEL_CSS = `.dsl-panel {
 .dsl-history-log .dsl-log-msg { display: block; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* Device output reads green, matching the RX marker in the live view. */
 .dsl-history-log .dsl-log-msg-rx { color: var(--dsl-success-ink); }
+/* ──── 落盘状态与只读查看器（item 27）─────────────────────────────────────── */
+.dsl-log-status-rows { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; }
+.dsl-log-status-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dsl-log-status {
+  flex: 0 0 auto;
+  font: 10px/1.5 var(--dsl-font-mono);
+  padding: 0 4px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.dsl-log-status-archived { color: var(--dsl-success-ink); background: var(--dsl-surface-muted); }
+.dsl-log-status-none { color: var(--dsl-muted); background: var(--dsl-surface-muted); }
+.dsl-log-status-deleted { color: var(--dsl-warn-ink); background: var(--dsl-warn-soft); }
+/* 「无记录」必须和「无文件」长得不一样：一个是「会话没产生内容」，一个是「不知道
+   为什么没有」。用虚线边框 + 更淡的底色，一眼能分。 */
+.dsl-log-status-unrecorded {
+  color: var(--dsl-faint);
+  background: transparent;
+  border: 1px dashed var(--dsl-border);
+}
+/* 查看器的覆盖范围提示：常驻、显眼，不许只进控制台。 */
+.dsl-log-viewer-warning {
+  margin: 2px 0 4px;
+  padding: 3px 8px;
+  border-left: 3px solid var(--dsl-warn);
+  background: var(--dsl-warn-soft);
+  color: var(--dsl-warn-ink);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.dsl-log-status-dir {
+  color: var(--dsl-muted);
+  font: 10px/1.5 var(--dsl-font-mono);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dsl-prune-notice {
+  margin: 4px 0 0;
+  padding: 2px 0;
+  color: var(--dsl-muted);
+  font-size: 11px;
+}
+.dsl-prune-notice.dsl-sheet-error { color: var(--dsl-danger); }
+.dsl-field-hint { margin: 2px 0 0; color: var(--dsl-muted); font-size: 11px; }
+.dsl-log-viewer-sheet { width: min(980px, calc(100vw - 40px)); max-height: min(780px, calc(100vh - 70px)); }
+.dsl-log-viewer-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
+.dsl-log-viewer-filters .dsl-field { flex: 1 1 200px; }
+.dsl-log-viewer-range { display: flex; align-items: center; gap: 6px; }
+.dsl-log-viewer-range .dsl-input { width: 90px; }
+.dsl-log-viewer-sep { color: var(--dsl-muted); }
+.dsl-log-viewer-meta { color: var(--dsl-muted); font-size: 11px; margin: 4px 0; }
+.dsl-log-viewer-body {
+  min-height: 200px;
+  max-height: min(520px, calc(100vh - 280px));
+  overflow: auto;
+  border: var(--dsl-hairline) solid var(--dsl-border);
+  border-radius: var(--dsl-radius-md);
+  background: var(--dsl-surface);
+}
+/* 查看器里每行是「行号 · 时间 · 来源 · 正文」；正文与实时日志同款 nowrap + 省略号，
+   DOM 里仍是全文（复制拿原文）。 */
+.dsl-log-viewer-body .dsl-log-row {
+  display: grid;
+  grid-template-columns: 56px 88px 42px minmax(0, 1fr);
+  gap: 8px;
+  padding: 1px 8px;
+}
+.dsl-log-viewer-body .dsl-log-index {
+  color: var(--dsl-faint);
+  font: 11px/1.6 var(--dsl-font-mono);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 .dsl-archive-sheet { width: min(920px, calc(100vw - 40px)); max-height: min(760px, calc(100vh - 80px)); }
 .dsl-archive-meta { color: var(--dsl-muted); font-size: 11px; margin: 2px 0 8px; }
 .dsl-archive-body {

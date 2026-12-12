@@ -402,49 +402,106 @@ test('2 万行的滚动靠占位高度对位：行号、垫块、提示计数都
   assertViewportFilled(session, tree, '20000-line mid-buffer');
 });
 
-test('2 万行连续滚动 3 秒：单帧 ≤ 8ms，且每帧都有 overscan、视口不缺行', () => {
-  const lineCount = 20000;
+/**
+ * 单帧成本的噪声底座（ms）。
+ *
+ * 中位数本身已经是抗抖动统计量，但计时器在 0.1ms 量级上仍有逐次运行的漂移；体量倍数
+ * 判据要留出这条底座，否则「机器忙」三个字就又回来了。0.25ms 是实测中位数（0.088～
+ * 0.125ms，24 次运行）的两倍多；真正的线性成本在 2 万行上每行多 20ns 就是 +0.4ms，
+ * 一定越得过去，而比这更便宜的线性成本在一帧预算里本来就看不出来。
+ */
+const TIMING_NOISE_FLOOR_MS = 0.25;
+
+test('2 万行连续滚动 3 秒：单帧成本不随缓冲行数增长，且每帧都有 overscan、视口不缺行', () => {
   const viewportHeight = 600;
-  const maxTop = lineCount * LOG_ROW_HEIGHT - viewportHeight;
   const frames = 180; // 60 Hz × 3 s
-  const session = syntheticSession(lineCount, { logFollowing: false, logFollow: false });
-  const times = [];
-  const rowCounts = new Set();
-  for (let frame = 0; frame < frames; frame += 1) {
-    const scrollTop = Math.round((maxTop * frame) / (frames - 1));
-    const scrolled = { ...session, logScrollTop: scrollTop, logViewportHeight: viewportHeight };
-    const started = performance.now();
-    const tree = renderSynthetic(scrolled);
-    times.push(performance.now() - started);
-    const rows = paintedRows(tree);
-    rowCounts.add(rows.length);
-    assertViewportFilled(scrolled, tree, `scroll frame ${frame}`);
-    // overscan 不是装饰：屏幕上下都必须多画几行，否则滚动时会先露一帧空白。
-    const viewportStart = Math.floor(scrollTop / LOG_ROW_HEIGHT);
-    const viewportEnd = Math.min(lineCount, Math.ceil((scrollTop + viewportHeight) / LOG_ROW_HEIGHT));
-    assert.ok(
-      viewportStart === 0 || Number(rows[0].props['data-dsl-index']) < viewportStart,
-      `frame ${frame} starts painting at ${rows[0].props['data-dsl-index']}, the viewport starts at ${viewportStart}: no overscan above`,
-    );
-    assert.ok(
-      viewportEnd >= lineCount || Number(rows.at(-1).props['data-dsl-index']) >= viewportEnd - 1,
-      `frame ${frame} stops painting at ${rows.at(-1).props['data-dsl-index']}, the viewport ends at ${viewportEnd}: no overscan below`,
-    );
-  }
-  const worst = Math.max(...times);
   const visibleRows = Math.ceil(viewportHeight / LOG_ROW_HEIGHT);
-  console.log(`[viewport-bench] 2 万行滚动 180 帧：median ${median(times).toFixed(3)}ms，`
-    + `p95 ${[...times].sort((left, right) => left - right)[Math.ceil(0.95 * times.length) - 1].toFixed(3)}ms，`
-    + `worst ${worst.toFixed(3)}ms`);
+
+  /**
+   * 同一个滚动场景在指定体量上跑一遍。
+   *
+   * 判据不再是「单帧 ≤ 8ms」那种绝对阈值：180 帧里只要有一帧撞上 major GC 或别的进程，
+   * 8ms 就会红，而中位数只有 0.1ms——那是在报「机器忙」，不是在报回归（item 27/28 两轮
+   * 都撞过同一条，工作区与基线副本都能复现，与本卡的 diff 无关）。改成两档：
+   *   ① 一帧预算（8ms）只压中位数与 p95：GC 能打中某几帧，打不动中位数；
+   *   ② 视口渲染真正的承诺——成本与缓冲行数无关——用本机基准的倍数来判：4000 行与
+   *      2 万行各跑一遍同样的滚动，每帧都只画 30 行。常量成本比值≈1，线性成本≈5。
+   */
+  const measureScroll = lineCount => {
+    const session = syntheticSession(lineCount, { logFollowing: false, logFollow: false });
+    const maxTop = lineCount * LOG_ROW_HEIGHT - viewportHeight;
+    const scrolledTo = frame => {
+      const scrollTop = Math.round((maxTop * frame) / (frames - 1));
+      return { ...session, logScrollTop: scrollTop, logViewportHeight: viewportHeight };
+    };
+    renderSynthetic(scrolledTo(0)); // 预热，别把 JIT 当成本
+    const times = [];
+    const rowCounts = new Set();
+    for (let frame = 0; frame < frames; frame += 1) {
+      const scrolled = scrolledTo(frame);
+      const scrollTop = scrolled.logScrollTop;
+      const started = performance.now();
+      const tree = renderSynthetic(scrolled);
+      times.push(performance.now() - started);
+      const rows = paintedRows(tree);
+      rowCounts.add(rows.length);
+      assertViewportFilled(scrolled, tree, `${lineCount} 行 scroll frame ${frame}`);
+      // overscan 不是装饰：屏幕上下都必须多画几行，否则滚动时会先露一帧空白。
+      const viewportStart = Math.floor(scrollTop / LOG_ROW_HEIGHT);
+      const viewportEnd = Math.min(lineCount, Math.ceil((scrollTop + viewportHeight) / LOG_ROW_HEIGHT));
+      assert.ok(
+        viewportStart === 0 || Number(rows[0].props['data-dsl-index']) < viewportStart,
+        `${lineCount} 行 frame ${frame} starts painting at ${rows[0].props['data-dsl-index']}, the viewport starts at ${viewportStart}: no overscan above`,
+      );
+      assert.ok(
+        viewportEnd >= lineCount || Number(rows.at(-1).props['data-dsl-index']) >= viewportEnd - 1,
+        `${lineCount} 行 frame ${frame} stops painting at ${rows.at(-1).props['data-dsl-index']}, the viewport ends at ${viewportEnd}: no overscan below`,
+      );
+    }
+    const sorted = [...times].sort((left, right) => left - right);
+    return {
+      lineCount,
+      rowCounts,
+      median: sorted[Math.floor(sorted.length / 2)],
+      p95: sorted[Math.ceil(0.95 * sorted.length) - 1],
+      worst: sorted.at(-1),
+    };
+  };
+
+  const small = measureScroll(4000);
+  const large = measureScroll(20000);
+  const ratio = large.median / small.median;
+  console.log(`[viewport-bench] 2 万行滚动 180 帧：median ${large.median.toFixed(3)}ms，`
+    + `p95 ${large.p95.toFixed(3)}ms，worst ${large.worst.toFixed(3)}ms；`
+    + `4000 行 median ${small.median.toFixed(3)}ms，p95 ${small.p95.toFixed(3)}ms；`
+    + `中位数比值 ${ratio.toFixed(2)}`);
+
+  // ① 一帧预算（60 Hz）压在中位数与 p95 上：worst 只打印、不判红——它就是个 GC 探针。
   assert.ok(
-    worst <= FRAME_BUDGET_MS,
-    `worst scroll frame ${worst.toFixed(2)}ms over ${frames} frames exceeds ${FRAME_BUDGET_MS}ms`,
+    large.median <= FRAME_BUDGET_MS,
+    `20000 行滚动中位数 ${large.median.toFixed(2)}ms 超过一帧预算 ${FRAME_BUDGET_MS}ms`,
   );
-  for (const count of rowCounts) {
-    assert.ok(
-      count <= visibleRows + 1 + 2 * LOG_OVERSCAN_ROWS && count >= visibleRows,
-      `painted ${count} rows per frame, expected about ${visibleRows + 2 * LOG_OVERSCAN_ROWS}`,
-    );
+  assert.ok(
+    large.p95 <= FRAME_BUDGET_MS,
+    `20000 行滚动 p95 ${large.p95.toFixed(2)}ms 超过一帧预算 ${FRAME_BUDGET_MS}ms`,
+  );
+
+  // ② 成本不随行数增长：行数 ×5、每帧画的行数不变，中位数只许留在「1.5 倍 + 噪声底座」内。
+  //    「1.5 倍」管相对、「+0.25ms」管计时噪声；线性成本在 2 万行上每行多 20ns 就是 +0.4ms，
+  //    两个上界同时越线（变异 M2 实测：0.678ms 对 0.218ms，比值 3.12）。
+  assert.ok(
+    large.median <= small.median * 1.5 + TIMING_NOISE_FLOOR_MS,
+    `20000 行单帧中位数 ${large.median.toFixed(3)}ms、4000 行 ${small.median.toFixed(3)}ms`
+    + `（比值 ${ratio.toFixed(2)}，上限 1.5 倍 + ${TIMING_NOISE_FLOOR_MS}ms）：成本随缓冲行数增长`,
+  );
+
+  for (const run of [small, large]) {
+    for (const count of run.rowCounts) {
+      assert.ok(
+        count <= visibleRows + 1 + 2 * LOG_OVERSCAN_ROWS && count >= visibleRows,
+        `${run.lineCount} 行 painted ${count} rows per frame, expected about ${visibleRows + 2 * LOG_OVERSCAN_ROWS}`,
+      );
+    }
   }
 });
 

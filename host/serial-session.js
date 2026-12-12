@@ -236,6 +236,15 @@ export class SerialSession {
   #onlineAnnounced = false;
   #lastErrorCode = null;
   #onlineWaiters = new Set();
+  // 落盘写入器（由 SerialLogService 注入）。收数据从此只依赖磁盘：每装配出一行
+  // 就同步入队，界面订不订阅、消费快不快都不影响它。
+  #linePersister = null;
+  #enqueuedLines = 0;
+  // 落盘失败的行数：它们最终只活在内存环形缓冲里，重载就没了，所以照实算进
+  // dropped 总账，不许看起来像「都记下来了」。
+  #persistRejectedLines = 0;
+  #persistFailure = null;
+  #persistFailureAnnounced = false;
 
   constructor({
     id,
@@ -378,6 +387,92 @@ export class SerialSession {
       currentBufferBytes: buffer.bytes,
       droppedLines: this.#droppedLinesTotal(buffer.droppedLines),
     };
+  }
+
+  /**
+   * 挂上落盘写入器。
+   *
+   * 写入器是同步入队的：`#appendLines` 调它不会把串口读取路径变成异步，也不等
+   * 界面消费。队列满时写入器通过 `holdReading` 按住串口读（回压），而不是丢行。
+   *
+   * @param {{
+   *   appendLines: (lines: Array<object>) => { accepted?: number, rejected?: number },
+   *   stats?: () => { linesAccepted?: number, linesPersisted?: number, linesDurable?: number, queuedBytes?: number },
+   * } | null} persister
+   */
+  setLinePersister(persister) {
+    if (persister === null || persister === undefined) {
+      this.#linePersister = null;
+      return;
+    }
+    if (typeof persister.appendLines !== 'function') {
+      throw new TypeError('line persister must provide appendLines()');
+    }
+    this.#linePersister = persister;
+  }
+
+  /**
+   * 落盘诊断（三个口径 + 崩溃窗口）：
+   * - `acceptedLines`：已交给写队列（同步入队成功）；
+   * - `persistedLines`：已写进文件（还没 fsync，断电可能丢）；
+   * - `durableLines`：已 fsync 过（断电后能读回的那部分）；
+   * - `crashWindowMs`：**崩溃最多丢最近这么多毫秒**（= fsync 间隔，默认 1000）。
+   *
+   * 只有 `durableLines` 能叫「已经持久化」。
+   */
+  getPersistenceStats() {
+    const writer = typeof this.#linePersister?.stats === 'function' ? this.#linePersister.stats() : null;
+    return {
+      attached: this.#linePersister !== null,
+      acceptedLines: Number.isInteger(writer?.linesAccepted) ? writer.linesAccepted : this.#enqueuedLines,
+      persistedLines: Number.isInteger(writer?.linesPersisted) ? writer.linesPersisted : 0,
+      durableLines: Number.isInteger(writer?.linesDurable) ? writer.linesDurable : 0,
+      rejectedLines: this.#persistRejectedLines,
+      queuedBytes: Number.isInteger(writer?.queuedBytes) ? writer.queuedBytes : 0,
+      maxQueuedBytes: Number.isInteger(writer?.maxQueuedBytes) ? writer.maxQueuedBytes : 0,
+      fsyncIntervalMs: Number.isInteger(writer?.fsyncIntervalMs) ? writer.fsyncIntervalMs : 0,
+      crashWindowMs: Number.isInteger(writer?.crashWindowMs) ? writer.crashWindowMs : 0,
+      drainTimedOut: writer?.drainTimedOut === true,
+      failure: this.#persistFailure === null ? null : { ...this.#persistFailure },
+    };
+  }
+
+  /**
+   * 落盘失败的上报口。
+   *
+   * 复用既有 `dropped` 帧口径，只新增 `cause: 'persist-failed'`：面板的「已丢弃
+   * N 行」提示会亮，不会静默降级成「只在内存里跑」。只报第一下，之后的行数持续
+   * 累进 `droppedLines` 总账，避免磁盘满时每 33ms 刷一帧。
+   *
+   * 行为选择：上报后**继续读**，不为此暂停串口。理由在自测记录里：磁盘满/权限
+   * 是外部状态，暂停读取只会让设备端堆到溢出、把「没落盘」变成「连界面也看不到」，
+   * 与本卡要解决的问题相反。
+   *
+   * @param {{ code?: string, message?: string }} failure
+   * @param {number} [lines] 这一下确认没能落盘的行数
+   */
+  notePersistFailure(failure, lines = 0) {
+    const code = typeof failure?.code === 'string' && failure.code !== '' ? failure.code : 'logs/write-failed';
+    const message = typeof failure?.message === 'string' && failure.message !== ''
+      ? failure.message
+      : '日志落盘失败';
+    if (this.#persistFailure === null) this.#persistFailure = { code, message };
+    const count = Number.isInteger(lines) && lines > 0 ? lines : 0;
+    // 写入器报来的 `lostLines` 是「到目前为止一共丢了多少」的权威值（累加计数），
+    // 所以这里取较大值而不是相加：相加会把同一批行算两遍（评审的 4001 vs 4000）。
+    if (count > this.#persistRejectedLines) this.#persistRejectedLines = count;
+    if (this.#persistFailureAnnounced) return;
+    this.#persistFailureAnnounced = true;
+    // 先送掉已攒的界面帧，保证 dropped 帧排在它讲的那些行之后。
+    this.#flushDataFrame();
+    this.#emit({
+      type: 'dropped',
+      cause: 'persist-failed',
+      code,
+      count,
+      total: this.#droppedLinesTotal(),
+      message: `日志落盘失败，已停止写盘：${message}`,
+    });
   }
 
   /**
@@ -1005,32 +1100,66 @@ export class SerialSession {
   }
 
   /**
-   * 暂停太久、驱动缓冲已经吃不下：必须如实告警，不许静默。
+   * 暂停到达安全窗口上限：读取闸门已经**先放行**，这里负责把这件事说清楚。
    *
-   * 操作系统不会透出「溢出丢了多少字节」的计数，所以这里按码率推算超出安全
-   * 窗口的那一段最坏丢了多少字节，再按本会话实测的平均行长折成行数，并明确
-   * 标成估算（`estimated: true`）。这条告警走既有的 `dropped` 帧口径，客户端
-   * 的「已丢弃 N 行」提示会亮起来，而且这些行重载也补不回。
+   * 丢字节怎么算：不是「暂停比安全窗口晚了几毫秒」（那只是迟到量），而是
+   * **这一段的到达量 − 真正读走的字节 − 起点还空着的容量**。闸门给的区间起点有两种：
+   * - 上一段是自动放行：起点就是放行那一刻，那时驱动是满的（余量 0），所以
+   *   `intervalReadBytes` 里包含了放行窗口里真正交货的字节。驱动**排不空**时
+   *   （resume 之后一个字节都没交货）放行窗口里丢的那批也会被算进来。
+   * - 否则：区间就是这段暂停，起点按「驱动已排空」给整个吸收容量。
+   *
+   * 为什么 0 就报 0：正常放行时公式是 `到达 ≈ 容量 + 放行窗口的新字节`、
+   * `读走 = 容量 + 放行窗口的新字节`，差出来只剩迟到那几毫秒，通常算成 0 字节。
+   * 这时如实报 0，不许凑成 1 行——凑出来的数会让「已丢弃 N 行」在放行之后还一直
+   * 涨，把「晚一点到、能补上」冤枉成「丢了、补不回」，这正好是这张卡要消灭的误判。
+   * 反过来，排不空时这个公式算出来的就是真丢，不会重新少报。
+   *
+   * 告警仍然要发：上限确实被按到了（`pausedMs >= safePauseMs`），这一个事实本身
+   * 就该留痕；只是文案必须写明「已先放行、此后分批放行」，不能只说一句「溢出」。
    */
-  #reportReadOverflow({ pausedMs, safePauseMs: safeMs, excessMs }) {
+  #reportReadOverflow({
+    pausedMs,
+    safePauseMs: safeMs,
+    releasedMs,
+    intervalMs = pausedMs,
+    intervalReadBytes = 0,
+    freeCapacityBytes = PAUSED_READ_CAPACITY_BYTES,
+  }) {
     const bytesPerSecond = this.#estimateBytesPerSecond();
-    const lostBytes = Math.round((bytesPerSecond * excessMs) / 1000);
-    const estimatedLines = this.#linesForBytes(lostBytes);
+    const arrivedBytes = Math.max(0, Math.round((bytesPerSecond * Math.max(0, intervalMs)) / 1000));
+    const readBytes = Math.max(0, Math.round(intervalReadBytes));
+    const freeBytes = Math.max(0, Math.round(freeCapacityBytes));
+    const lostBytes = Math.max(0, arrivedBytes - readBytes - freeBytes);
+    const estimatedLines = lostBytes > 0 ? this.#linesForBytes(lostBytes) : 0;
     this.#readOverflowLines += estimatedLines;
+    const estimateNote = `（估算基准 ${Math.round(bytesPerSecond)} B/s、实测平均行长 ${this.#averageLineBytes().toFixed(1)} B）`;
     this.#emit({
       type: 'dropped',
       count: estimatedLines,
       total: this.#droppedLinesTotal(),
       cause: 'read-paused-overflow',
       estimated: true,
+      // 到点先放行是这个事件的语义本身：看到这条的人要知道「已经救回来了」，
+      // 而不是照着老文案以为口子还按着、字节还在丢。
+      released: true,
+      releasedMs,
       pausedMs,
       safePauseMs: safeMs,
+      // 记账的三个原始量都带上，便于复核这条估算是不是站得住。
+      intervalMs: Math.round(intervalMs),
+      arrivedBytes,
+      readBytes,
+      freeCapacityBytes: freeBytes,
       estimatedBytes: lostBytes,
       bytesPerSecond,
       averageLineBytes: this.#averageLineBytes(),
-      message: `读取已暂停 ${Math.round(pausedMs)}ms，超过驱动缓冲可吸收的 ${Math.round(safeMs)}ms，`
-        + `超出安全窗口的这段时间内约 ${estimatedLines} 行已在设备/驱动侧丢弃`
-        + `（估算基准 ${Math.round(bytesPerSecond)} B/s、实测平均行长 ${this.#averageLineBytes().toFixed(1)} B）`,
+      message: `读取已暂停 ${Math.round(pausedMs)}ms，达到驱动缓冲能吸收的安全窗口上限 ${Math.round(safeMs)}ms；`
+        + `已先放行读取 ${releasedMs}ms 再发本条告警，此后按「安全窗口 + ${releasedMs}ms 放行」分批放行、不再无限期按住读取；`
+        + `自上次放行起 ${Math.round(intervalMs)}ms 内到达约 ${arrivedBytes} B、读走 ${readBytes} B、起点余量 ${freeBytes} B，`
+        + (estimatedLines > 0
+          ? `约 ${estimatedLines} 行已在设备/驱动侧丢弃${estimateNote}`
+          : `没有可算的驱动侧丢字节${estimateNote}`),
     });
   }
 
@@ -1115,9 +1244,46 @@ export class SerialSession {
     return Math.max(1, Math.ceil(Math.max(0, bytes) / this.#averageLineBytes()));
   }
 
-  /** 丢行总账：环形缓冲挤出 + 读取暂停溢出 + 暂停中关闭 purge，都「重载也补不回」。 */
+  /** 丢行总账：环形缓冲挤出 + 读取暂停溢出 + 暂停中关闭 purge + 落盘失败，都「重载也补不回」。 */
   #droppedLinesTotal(bufferDroppedLines = this.#buffer.getStats().droppedLines) {
-    return bufferDroppedLines + this.#readOverflowLines + this.#readPurgedLines;
+    return bufferDroppedLines + this.#readOverflowLines + this.#readPurgedLines + this.#persistRejectedLines;
+  }
+
+  /**
+   * 把这一批行交给写入器。
+   *
+   * 位置在 `#queueDataFrame` **之前**、并且与界面消费完全无关：这就是「存和推」
+   * 解耦的落点。
+   *
+   * 计数只有一个来源：写入器的 `linesLost` 通过 `onFailure` 报过来（作为基数），
+   * 之后**没有被写入器计入**的拒绝才由这里补加（`reported: false`）。
+   * 第一批被拒的行在两种来源里都出现，所以必须只算一次——否则会话总账会比
+   * 写入器多出正好「首批被拒行数」（评审实测 4001 vs 4000、3 vs 2）。
+   */
+  #persistLines(lines) {
+    const persister = this.#linePersister;
+    if (persister === null || lines.length === 0) return;
+    let rejected = 0;
+    let accepted = 0;
+    let reported = false;
+    try {
+      const result = persister.appendLines(lines);
+      rejected = Number.isInteger(result?.rejected) ? result.rejected : 0;
+      accepted = Number.isInteger(result?.accepted) ? result.accepted : (rejected > 0 ? 0 : lines.length);
+      reported = result?.reported === true;
+    } catch (error) {
+      rejected = lines.length;
+      // 走到这里说明写入器连「拒绝」都抛了：它没记过这一批，会话侧自己记。
+      if (this.#persistFailureAnnounced) this.#persistRejectedLines += rejected;
+      else this.notePersistFailure({ code: 'logs/write-failed', message: errorMessage(error) }, rejected);
+      return;
+    }
+    this.#enqueuedLines += accepted;
+    if (rejected <= 0) return;
+    // 写入器已经把这一批算进 `linesLost` 并通过 onFailure 报过来了：不许再加一次。
+    if (reported) return;
+    if (this.#persistFailureAnnounced) this.#persistRejectedLines += rejected;
+    else this.notePersistFailure(this.#persistFailure ?? { code: 'logs/write-failed', message: '日志落盘失败' }, rejected);
   }
 
   #handleData(chunk) {
@@ -1570,6 +1736,8 @@ export class SerialSession {
   }
 
   #appendLines(lines, { coalesce = false } = {}) {
+    // 落盘先行：这一行能不能留下，只取决于磁盘，不取决于后面有没有人订阅。
+    this.#persistLines(lines);
     const bytes = [];
     for (const line of lines) bytes.push(Buffer.byteLength(line.text, 'utf8'));
     let total = 0;

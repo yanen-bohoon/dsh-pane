@@ -132,6 +132,10 @@ export const CLIENT_REGIONS = Object.freeze([
     file: 'client-src/model/serial-log-history-store.js',
   }),
   Object.freeze({
+    id: 'model/serial-log-deleted-ledger',
+    file: 'client-src/model/serial-log-deleted-ledger.js',
+  }),
+  Object.freeze({
     id: 'model/serial-log-device-store',
     file: 'client-src/model/serial-log-device-store.js',
   }),
@@ -154,6 +158,10 @@ export const CLIENT_REGIONS = Object.freeze([
   Object.freeze({
     id: 'model/ssh-profile-model',
     file: 'client-src/model/ssh-profile-model.js',
+  }),
+  Object.freeze({
+    id: 'model/archive-viewer-model',
+    file: 'client-src/model/archive-viewer-model.js',
   }),
   Object.freeze({
     id: 'model/history-browser-model',

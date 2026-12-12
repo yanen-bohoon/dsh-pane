@@ -9,7 +9,7 @@ import { PANEL_CSS } from '../lib/panel-css.js';
 import { beginReorderDrag, deviceTitleForSerial, renderAppbar, renderSessionCard, truncateTabName } from './cards.js';
 import { CloseGlyph, PlusGlyph, TerminalGlyph } from './glyphs.js';
 import { connectionErrorInfo, copyLogText, dotClassForState, downloadLogText, eventTargetIsTerminal, kindLabel, observeLogResize, shortcutTargetIsEditable, syncLogScrollWriteBacks } from './log-view.js';
-import { renderArchiveSheet, renderFilterSheet, renderHistoryBrowser, renderSettingsSheet } from './sheets.js';
+import { renderArchiveSheet, renderFilterSheet, renderHistoryBrowser, renderLogViewer, renderSettingsSheet } from './sheets.js';
 import { renderTerminalPane, syncPaneActionRows } from './terminal-view.js';
 import { activeSearchInput } from './ui-state.js';
 
@@ -574,6 +574,7 @@ function SerialLogPanel(props) {
       renderFilterSheet(t, logSnapshot, logModel),
       renderArchiveSheet(t, logSnapshot, logModel),
       renderHistoryBrowser(t, logSnapshot, logModel),
+      renderLogViewer(t, logSnapshot, logModel),
     ),
   );
 }

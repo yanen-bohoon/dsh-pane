@@ -30,6 +30,26 @@ export const READ_BACKPRESSURE_POLL_MS = 100;
  */
 export const PAUSED_READ_CAPACITY_BYTES = 68 * 1024;
 
+/**
+ * 到安全窗口上限时一次放行多久。
+ *
+ * 到点必须放行：安全窗口本来就是「驱动缓冲在暂停中还能吸收多久」，按过它之后多
+ * 出来的字节是在设备/驱动侧丢的——丢了就没了，不在任何一方手里，重载也补不回。
+ * 但放行不能一次全放开：消费者还在停摆，突发灌进去的字节会直接顶到 8 MiB 兜底
+ * 闸门，把「晚一点到」换成「成片丢帧」。所以按窗口放行——放 100 ms，消费者还按着
+ * 就再按回去，下一个安全窗口到点再放一次。
+ *
+ * 100 ms 够不够，取决于「resume 之后传输层多久把驱动队列交出来」，而这条只在
+ * **Windows + serialport→Duplex** 上观察过：本机 `resume()` 到首个 `data` 回调是
+ * 个位数毫秒。**跨平台没验证**；要判断某平台够不够，就量这个指标——超过 100 ms
+ * 说明每批放行不完整，下一段暂停会从半满的驱动开始（那条路径的少报已被
+ * `test/source-backpressure.test.mjs` 的「排不空」用例钉住，不会静默）。
+ *
+ * 放行窗口内新到的字节 = 码率 × 0.1 s，最坏 5 Mbaud 下也才 50 KB，小于 68 KiB 的
+ * 吸收容量——所以每一批都是「一个容量以内」的量，不会越放越大。
+ */
+export const READ_SAFE_WINDOW_RELEASE_MS = 100;
+
 /** 8N1：每字节 10 bit。 */
 export function readBytesPerSecond(baudRate) {
   const rate = Number.isFinite(baudRate) && baudRate > 0 ? baudRate : 115200;
@@ -74,12 +94,13 @@ export class ReadBackpressureGate {
   #bytesRead;
   #now;
   #onOverflow;
-  #overflowRepeatMs;
   #holds = new Set();
   #paused = false;
   #pausedAt = 0;
   #bytesAtPause = 0;
   #overflowTimer = null;
+  #releaseTimer = null;
+  #releaseInterval = null;
   #pauses = 0;
   #overflows = 0;
   #reportedExcessMs = 0;
@@ -93,7 +114,6 @@ export class ReadBackpressureGate {
    *   bytesRead?: () => number,
    *   now?: () => number,
    *   onOverflow?: ((info: object) => void) | null,
-   *   overflowRepeatMs?: number,
    * }} options
    *
    * `bytesRead` 必须是**原始字节**（`onData` 收到的 chunk 长度），不是「已装配成
@@ -107,7 +127,6 @@ export class ReadBackpressureGate {
     bytesRead = () => 0,
     now = Date.now,
     onOverflow = null,
-    overflowRepeatMs = 30000,
   } = {}) {
     if (typeof pause !== 'function' || typeof resume !== 'function') {
       throw new TypeError('ReadBackpressureGate requires pause and resume functions');
@@ -118,7 +137,6 @@ export class ReadBackpressureGate {
     this.#bytesRead = bytesRead;
     this.#now = now;
     this.#onOverflow = onOverflow;
-    this.#overflowRepeatMs = Number.isFinite(overflowRepeatMs) && overflowRepeatMs > 0 ? overflowRepeatMs : 30000;
   }
 
   get paused() {
@@ -147,7 +165,8 @@ export class ReadBackpressureGate {
 
   /** 端口换了/没了：清暂停状态，但保留 hold——新端口连上后还要接着按住。 */
   detach() {
-    this.#clearOverflowTimer();
+    this.#clearWindowTimers();
+    this.#releaseInterval = null;
     this.#paused = false;
     this.#pausedAt = 0;
   }
@@ -212,8 +231,12 @@ export class ReadBackpressureGate {
 
   #resumeNow(reason) {
     const wasPaused = this.#paused;
-    this.#clearOverflowTimer();
+    this.#clearWindowTimers();
     this.#paused = false;
+    // 除了自动放行，任何一次恢复都算「读了一整段」：下一段暂停的起点按「驱动已
+    // 排空」算（起点余量 = 整个吸收容量）。只有自动放行的 100 ms 窗口可能排不空，
+    // 那段时间的账由 `#releaseInterval` 单独记。
+    if (reason !== 'safe-window') this.#releaseInterval = null;
     if (!wasPaused) return false;
     const resumedAt = this.#now();
     // 暂停期间读到的字节：正常是 0 或几十字节的收尾帧，不是 0 就说明数据确实
@@ -243,35 +266,105 @@ export class ReadBackpressureGate {
     }
   }
 
+  /**
+   * 安全窗口到点：**先放行，再告警**。
+   *
+   * 旧行为是「到点只告警、口子照按」。可安全窗口算的就是「驱动缓冲在暂停中还能
+   * 吸收多久」，按过它的每一毫秒都是在设备/驱动侧丢字节：设备侧缓冲溢出后那批
+   * 字节不在 Host 手里、也不在客户端手里，重载补不回，也没有任何一方能数出它们。
+   * 用「可恢复的闸门丢帧」（停在驱动里、晚一点到）换掉「不可恢复的驱动侧丢字节」
+   * 是这条链路唯一划得来的交换，所以到点先放行。
+   *
+   * 放行只放一个窗口，消费者还按着就再按回去（见 `#releaseAtSafeWindow`）：一次全
+   * 放开会把突发字节直接顶到 8 MiB 兜底闸门，那又变回成片丢帧了。
+   */
   #armOverflowTimer(delayMs) {
-    this.#clearOverflowTimer();
+    this.#clearWindowTimers();
     const safeMs = this.#safeMs();
     const timer = setTimeout(() => {
       this.#overflowTimer = null;
       if (!this.#paused) return;
-      const pausedMs = Math.max(0, this.#now() - this.#pausedAt);
+      const now = this.#now();
+      const pausedMs = Math.max(0, now - this.#pausedAt);
       const excessMs = Math.max(0, pausedMs - safeMs);
-      // 只报「这一次新增的」超出部分：每 30 s 补报一次时按增量算，不把上一份
-      // 已经报过的时长再算一遍。
       const incrementMs = Math.max(0, excessMs - this.#reportedExcessMs);
       this.#reportedExcessMs = excessMs;
       this.#overflows += 1;
+      // 记「丢了多少」的区间不能从这段暂停开始算——要看上一段是不是自动放行。
+      //
+      // - 上一段是自动放行（`#releaseInterval` 在）：放行那一刻驱动是满的，吸收
+      //   容量已经用光，所以起点余量是 0，区间从放行那一刻起算。**驱动没排空时**
+      //   （resume 之后一个字节都没交货）放行窗口里丢的那批也会被算进来；只按
+      //   「暂停比窗口晚了多少毫秒」算的话，这一批就没人记账了。
+      // - 否则：区间就是这段暂停，起点是消费者刚按住、驱动已排空的时刻，余量 = 整个
+      //   吸收容量。
+      const releaseInterval = this.#releaseInterval;
+      const intervalMs = releaseInterval === null ? pausedMs : Math.max(0, now - releaseInterval.at);
+      const intervalReadBytes = Math.max(
+        0,
+        this.#bytesRead() - (releaseInterval === null ? this.#bytesAtPause : releaseInterval.bytes),
+      );
+      const freeCapacityBytes = releaseInterval === null ? PAUSED_READ_CAPACITY_BYTES : 0;
+      this.#releaseInterval = null;
+      // 顺序是这个事件的全部要点：先放行，再告警。放行本身失败（端口没了）不许
+      // 影响告警——告警说的是「曾按住到上限」，那件事已经发生了。
+      this.#releaseAtSafeWindow();
       try {
-        this.#onOverflow?.({ pausedMs, safePauseMs: safeMs, excessMs: incrementMs, totalExcessMs: excessMs });
+        this.#onOverflow?.({
+          pausedMs,
+          safePauseMs: safeMs,
+          excessMs: incrementMs,
+          releasedMs: READ_SAFE_WINDOW_RELEASE_MS,
+          intervalMs,
+          intervalReadBytes,
+          freeCapacityBytes,
+        });
       } catch {
         // 告警不该把暂停本身弄坏。
       }
-      // 还在暂停就继续报：长时间停摆每 30 s 一份，证明还在丢，而不是只报一次。
-      if (this.#paused) this.#armOverflowTimer(this.#overflowRepeatMs);
     }, Math.max(0, delayMs));
     timer.unref?.();
     this.#overflowTimer = timer;
   }
 
-  #clearOverflowTimer() {
+  /**
+   * 放开读取一个窗口；窗口结束、消费者还按着就重新按住，等下一个安全窗口。
+   *
+   * 走 `#resumeNow` 而不是直接调 `#resume()`：这段暂停要按正常收尾记进
+   * `lastEpisode`（reason 标成 `safe-window`），否则「按住多久、放行了多久」
+   * 在快照里查不到，下一班人只能靠猜。
+   */
+  #releaseAtSafeWindow() {
+    // 起点必须在 `resume()` 之前钉住：恢复可能**同步**交货（真传输层也可能在
+    // 同一次 tick 里回一帧），那批字节属于「放行之后读走的」，要能抵消到达量，
+    // 不能被当成「放行前就已经不在驱动里」而漏掉。
+    const at = this.#now();
+    const bytes = this.#bytesRead();
+    this.#resumeNow('safe-window');
+    this.#releaseInterval = { at, bytes };
+    // 没有安全窗口（`safePauseMs` 没给，回 0）时分批没有意义：0 ms 窗口会把
+    // 「放行→按回」变成一个每秒十几次的抖动循环，反而放大抖动。这种情况放一次
+    // 就交给水位闸门。
+    if (this.#safeMs() <= 0) return;
+    const timer = setTimeout(() => {
+      this.#releaseTimer = null;
+      // 放行窗口里消费者可能已经走了：那就该一直读到下一次按住，别再按回去。
+      if (this.#holds.size === 0) return;
+      this.#tryPause();
+    }, READ_SAFE_WINDOW_RELEASE_MS);
+    timer.unref?.();
+    this.#releaseTimer = timer;
+  }
+
+  /** 安全窗口这套状态机用到的两个定时器必须一起清掉，否则会互相踩状态。 */
+  #clearWindowTimers() {
     if (this.#overflowTimer !== null) {
       clearTimeout(this.#overflowTimer);
       this.#overflowTimer = null;
+    }
+    if (this.#releaseTimer !== null) {
+      clearTimeout(this.#releaseTimer);
+      this.#releaseTimer = null;
     }
   }
 }

@@ -27,9 +27,11 @@ import { buildSessionView, lineId, visibleLines } from './session-view.js';
 import { SshProfileModel } from './ssh-profile-model.js';
 import { CardLayoutState } from './card-layout-state.js';
 import { HistoryBrowserModel } from './history-browser-model.js';
+import { ArchiveViewerModel } from './archive-viewer-model.js';
 import { SerialLogDeviceStore } from './serial-log-device-store.js';
 import { SerialLogHistoryStore } from './serial-log-history-store.js';
 import { SerialLogSettingsStore } from './serial-log-settings-store.js';
+import { SerialLogDeletedLedger } from './serial-log-deleted-ledger.js';
 
 /**
  * The Client state layer for the workbench.
@@ -109,6 +111,8 @@ export class SerialLogModel {
   #settingsStore;
   #settings = SETTINGS_DEFAULTS;
   #settingsDraft = SETTINGS_DEFAULTS;
+  /** 每个设置键的来源（user/missing/invalid/unavailable）；保留天数靠它区分「没设」与「设了 3」。 */
+  #settingsSources = Object.freeze({});
   #settingsStatus = Object.freeze({ type: 'idle', message: '' });
   #settingsError = '';
   #settingsLoadErrors = EMPTY_LINES;
@@ -154,10 +158,15 @@ export class SerialLogModel {
   #projectKey = null;
   #historyStore = null;
   #deviceStore = null;
+  #deletedLedger = null;
   #sshScopeOverride = null;
   #archiveView = null;
   #terminalArchive = null;
   #terminalArchiveNow = null;
+  #logSessionsList = null;
+  #logPrune = null;
+  #logRead = null;
+  #logSettings = null;
   #newSessionOpen = false;
   #newSessionStep = 'choose';
   #newSessionDraft = null;
@@ -193,6 +202,10 @@ export class SerialLogModel {
     this.#terminalActive = typeof options.terminalActive === 'function' ? options.terminalActive : null;
     this.#terminalArchive = typeof options.terminalArchive === 'function' ? options.terminalArchive : null;
     this.#terminalArchiveNow = typeof options.terminalArchiveNow === 'function' ? options.terminalArchiveNow : null;
+    this.#logSessionsList = typeof options.listLogSessions === 'function' ? options.listLogSessions : null;
+    this.#logPrune = typeof options.pruneLogs === 'function' ? options.pruneLogs : null;
+    this.#logRead = typeof options.readLogPage === 'function' ? options.readLogPage : null;
+    this.#logSettings = typeof options.logSettings === 'function' ? options.logSettings : null;
     this.#listSessions = typeof options.listSessions === 'function' ? options.listSessions : null;
     this.#getCurrentSession = typeof options.getCurrentSession === 'function' ? options.getCurrentSession : null;
     this.#guardGet = typeof options.guardGet === 'function' ? options.guardGet : null;
@@ -218,6 +231,17 @@ export class SerialLogModel {
     });
     this.#sshProfileModel.subscribe(() => this.#publish());
     this.#cardLayout = new CardLayoutState();
+    // 删除台账要在 HistoryBrowserModel 构造**之前**就位：构造时会把已记录的删除
+    // 读进内存，刷新之后「已删除 vs 无记录」才有据可依。
+    // 不传就自己建一个**带 localStorage** 的：传 null 等于台账永远空，刷新后
+    // 又退回「无记录」——那正是评审点名的那个缺陷。
+    this.#deletedLedger = options.deletedLedger ?? new SerialLogDeletedLedger();
+    // 落盘日志的三条 RPC 都带调用方作用域：Host 只认从 `dshSessionId` 推出的项目，
+    // 界面把当前会话 id 一起发过去，所以不传 projectKey 也不会被当成默认项目。
+    const withScope = (payload) => ({
+      ...(payload ?? {}),
+      ...this.#scopeRequest(),
+    });
     this.#historyBrowserModel = new HistoryBrowserModel({
       entries: () => this.#historyBrowserEntries(),
       fetchArchive: this.#terminalArchive,
@@ -229,6 +253,22 @@ export class SerialLogModel {
           this.#historyStore.remove(key);
         }
       },
+      listLogSessions: this.#logSessionsList === null
+        ? null
+        : () => this.#logSessionsList(withScope({})),
+      pruneLogs: this.#logPrune === null
+        ? null
+        : request => this.#logPrune(withScope(request)),
+      viewer: new ArchiveViewerModel({
+        onChange: () => this.#publish(),
+        fetchPage: this.#logRead === null ? null : request => this.#logRead(withScope(request)),
+        fetchSettings: this.#logSettings === null ? null : () => this.#logSettings(withScope({})),
+      }),
+      // 设置项「日志保留天数」的**真实读者**：只有用户显式设置过才下发。
+      // 「键不存在 / 读异常 / 值非法」都不是用户表态，必须返回 null，让 Host 用自己
+      // 生效的值；前端默认 3 绝不能被当成用户设置发出去（评审实测过这个缺陷）。
+      readRetentionDays: () => this.#readRetentionDays(),
+      deletedLedger: this.#deletedLedger,
     });
     this.#historyStore = options.historyStore ?? new SerialLogHistoryStore(null);
     // Devices and session history are separate lifetimes: 设备管理 owns its
@@ -238,13 +278,14 @@ export class SerialLogModel {
     this.#seedDevicesFromHistory();
     if (typeof this.#settingsStore.load === 'function') this.#settingsStore.load();
     const stored = this.#settingsStore.get() || {};
+    this.#settingsSources = this.#readSettingsSources();
     const settings = Object.freeze({
       ...SETTINGS_DEFAULTS,
       ...stored,
       sendMode: stored.sendMode === 'cli' ? 'cli' : 'composer',
     });
     this.#settings = settings;
-    this.#settingsDraft = Object.freeze({ ...settings });
+    this.#settingsDraft = Object.freeze(this.#draftOf(settings));
     const loadErrors = typeof this.#settingsStore.getErrors === 'function'
       ? this.#settingsStore.getErrors()
       : EMPTY_LINES;
@@ -257,6 +298,41 @@ export class SerialLogModel {
   }
 
   getSnapshot = () => this.#snapshot;
+
+  /**
+   * 从 store 读每个键的来源。老 store 没有 `getSources` 时返回空对象——调用方按
+   * 「不知道来源」处理，绝不把它当成用户设置。
+   */
+  #readSettingsSources() {
+    if (typeof this.#settingsStore.getSources !== 'function') return Object.freeze({});
+    const sources = this.#settingsStore.getSources();
+    return sources !== null && typeof sources === 'object'
+      ? Object.freeze({ ...sources })
+      : Object.freeze({});
+  }
+
+  /** 保留天数的来源：user / unset / invalid / unreadable。 */
+  #retentionSource() {
+    const source = this.#settingsSources.logRetentionDays;
+    if (source === 'user') return 'user';
+    if (source === 'invalid') return 'invalid';
+    if (source === 'unavailable') return 'unreadable';
+    return 'unset';
+  }
+
+  /** 只有用户显式设置过才返回数字；其余一律 null（让 Host 用自己生效的值）。 */
+  #readRetentionDays() {
+    if (this.#retentionSource() !== 'user') return null;
+    const value = this.#settings.logRetentionDays;
+    return Number.isInteger(value) ? value : null;
+  }
+
+  /** 设置草稿：未设置/非法/读不到时，保留天数在框里是空（null），不是一个默认 3。 */
+  #draftOf(settings) {
+    const draft = { ...settings };
+    if (this.#retentionSource() !== 'user') draft.logRetentionDays = null;
+    return draft;
+  }
 
   subscribe = (listener) => {
     if (this.#disposed || typeof listener !== 'function') return () => {};
@@ -2987,6 +3063,28 @@ toggleSession = (cardId) => {
 
   toggleHistoryHex = (key) => this.#historyBrowserModel.toggleHex(key);
 
+  // ──── 落盘日志查看器（item 27，只读）──────────────────────────────────────────
+
+  /** 面板/查看器打开时读一次生效设置；读不到就显示读不到，不猜默认值。 */
+  refreshLogSettings = () => this.#historyBrowserModel.settingsSource.refreshSettings();
+
+  refreshLogArchive = () => this.#historyBrowserModel.refreshLogArchive();
+
+  pruneLogArchive = () => this.#historyBrowserModel.runPrune();
+
+  openLogViewer = (row) => this.#historyBrowserModel.openLogViewer(row);
+
+  closeLogViewer = () => this.#historyBrowserModel.closeLogViewer();
+
+  loadMoreLogLines = () => this.#historyBrowserModel.loadMoreLogLines();
+
+  setLogSourceFilter = (source) => this.#historyBrowserModel.setLogSourceFilter(source);
+
+  setLogLineRange = (from, to) => this.#historyBrowserModel.setLogLineRange(from, to);
+
+  /** 一行历史 → 它在磁盘上的每个目录及状态（`~n` 各一条）。渲染时直接读，不进快照。 */
+  archiveRowsFor = (entry) => this.#historyBrowserModel.archiveRowsFor(entry);
+
   openNewSession = () => {
     if (this.#disposed) return null;
     if (!this.#newSessionOpen) return this.newSession();
@@ -3403,6 +3501,9 @@ toggleSession = (cardId) => {
     this.#settingsOpen = open;
     this.#publish();
     if (open && this.#guardGet !== null) void this.refreshGuard();
+    // 打开设置面板就读一次 Host 生效设置：未设置保留天数时，界面要写清
+    // 「按 Host 当前生效值（N 天）」，N 只能来自 logs/settings。
+    if (open) void this.#historyBrowserModel.viewer.refreshSettings();
   };
 
   toggleSettings = () => {
@@ -4346,6 +4447,11 @@ toggleSession = (cardId) => {
       showTimestamps: booleanValue(draft.showTimestamps),
       showLevel: booleanValue(draft.showLevel),
       sendMode: draft.sendMode === 'cli' ? 'cli' : 'composer',
+      // 保留天数：空输入 = 未设置（显式 null，回到跟随 Host）；0 是「不按天删」这条
+      // 真实语义，不许被空框意外触发。
+      logRetentionDays: draft.logRetentionDays === null || draft.logRetentionDays === undefined || draft.logRetentionDays === ''
+        ? null
+        : numberOrValue(draft.logRetentionDays),
     };
     const result = typeof this.#settingsStore.save === 'function'
       ? this.#settingsStore.save(patch)
@@ -4360,7 +4466,8 @@ toggleSession = (cardId) => {
       return result;
     }
     this.#settings = result.value ?? (typeof this.#settingsStore.get === 'function' ? this.#settingsStore.get() : this.#settings);
-    this.#settingsDraft = Object.freeze({ ...this.#settings });
+    this.#settingsSources = this.#readSettingsSources();
+    this.#settingsDraft = Object.freeze(this.#draftOf(this.#settings));
     const rawMode = this.#settings.defaultRawMode === true;
     for (const record of this.#sessions.values()) {
       record.autoScroll = true;
@@ -4388,7 +4495,8 @@ toggleSession = (cardId) => {
       return result;
     }
     this.#settings = result.value ?? (typeof this.#settingsStore.get === 'function' ? this.#settingsStore.get() : this.#settings);
-    this.#settingsDraft = Object.freeze({ ...this.#settings });
+    this.#settingsSources = this.#readSettingsSources();
+    this.#settingsDraft = Object.freeze(this.#draftOf(this.#settings));
     this.#settingsStatus = Object.freeze({ type: 'idle', message: '' });
     this.#settingsError = '';
     this.#settingsLoadErrors = EMPTY_LINES;
@@ -4550,6 +4658,16 @@ toggleSession = (cardId) => {
       archivedHistory: Object.freeze(this.#visibleArchivedHistory()),
       recentHistory: Object.freeze(this.#visibleHistory()),
       ...this.#historyBrowserModel.getSnapshot(),
+      // 查看器是另一个值对象（自己持有分页状态），快照里单列一块。
+      logViewer: this.#historyBrowserModel.viewer.getSnapshot(),
+      logViewerLines: Object.freeze(this.#historyBrowserModel.viewer.selectVisibleLines()),
+      // 设置里「日志保留天数」：用户显式设置的值、来源、草稿值分开给。
+      // 未设置/非法/读不到时 `logRetentionDays` 是 null（不是前端默认 3），
+      // `logRetentionDaysSource` 让界面能写「未设置，按 Host 生效值」。
+      logRetentionDays: this.#retentionSource() === 'user' ? this.#settings.logRetentionDays : null,
+      logRetentionDaysSource: this.#retentionSource(),
+      logRetentionDaysDraft: this.#settingsDraft.logRetentionDays,
+      logArchiveSettings: this.#historyBrowserModel.viewer.getSettings(),
       reusableDevices: Object.freeze(this.#reusableDevices()),
       archiveView: this.#archiveView,
       activeSessionId: this.#activeSessionId,

@@ -7,7 +7,10 @@ import {
   PAUSED_READ_CAPACITY_BYTES,
   READ_BACKPRESSURE_HIGH_WATERMARK_BYTES,
   READ_BACKPRESSURE_LOW_WATERMARK_BYTES,
+  READ_SAFE_WINDOW_RELEASE_MS,
+  ReadBackpressureGate,
   readBackpressureTransition,
+  readBytesPerSecond,
   safeReadPauseMs,
 } from '../host/read-backpressure.js';
 
@@ -47,8 +50,11 @@ function chunkOf(prefix, count) {
  * 判「暂停期间一个字节都没读」会把半行漏掉。
  */
 class DriverBufferedTransport {
-  constructor({ driverCapacityBytes = 4 * 1024 * 1024 } = {}) {
+  constructor({ driverCapacityBytes = 4 * 1024 * 1024, resumeHoldMs = 0 } = {}) {
     this.driverCapacityBytes = driverCapacityBytes;
+    // 模拟「resume 了但驱动排不空」：恢复之后这么久之内一个字节都不交货。
+    this.resumeHoldMs = resumeHoldMs;
+    this.deliveryHeldUntil = 0;
     this.opened = false;
     this.paused = false;
     this.pauseCount = 0;
@@ -119,6 +125,8 @@ class DriverBufferedTransport {
     this.paused = false;
     this.resumeCount += 1;
     this.resumedAt = Date.now();
+    // 排不空：读口子放开了，但传输层在 `resumeHoldMs` 之内一个字节都交不出来。
+    this.deliveryHeldUntil = this.resumeHoldMs > 0 ? Date.now() + this.resumeHoldMs : 0;
     this.#pump();
   }
 
@@ -152,6 +160,7 @@ class DriverBufferedTransport {
 
   #pump() {
     if (this.paused || this.pendingBytes === 0) return;
+    if (Date.now() < this.deliveryHeldUntil) return;
     const all = Buffer.concat(this.driver, this.pendingBytes);
     this.driver = [];
     this.pendingBytes = 0;
@@ -241,11 +250,12 @@ class FakeWebSocketServer {
 async function createLink({
   baudRate = 115200,
   driverCapacityBytes = 4 * 1024 * 1024,
+  resumeHoldMs = 0,
   paths = ['COM3'],
   statsIntervalMs = null,
   autoReconnect = false,
 } = {}) {
-  const transports = new Map(paths.map((path) => [path, new DriverBufferedTransport({ driverCapacityBytes })]));
+  const transports = new Map(paths.map((path) => [path, new DriverBufferedTransport({ driverCapacityBytes, resumeHoldMs })]));
   const service = new SerialLogService({
     catalog: { list: async () => [] },
     createSession: (options) => new SerialSession({
@@ -368,6 +378,21 @@ function pump(session, transport, prefix, count, expected = null) {
   if (expected !== null) expected.push(...lines);
   transport.deviceWrite(Buffer.from(`${lines.join('\r\n')}\r\n`, 'utf8'));
   session.flushPendingData();
+}
+
+/**
+ * 按「经过时间 × 码率」给假设备补字节，返回累计已发字节数。
+ *
+ * 为什么不能按 tick 数发：Windows 的定时器粒度会把 `sleep(10)` 睡成 15 ms 左右，
+ * 按 tick 数灌字节的真实码率只有标称的六成；而告警的估算基准就是「码率 × 时间」，
+ * 于是会把「到达量」估高 1.5 倍、把没丢的算成丢了。按时间补量才是真的在这档码率。
+ */
+function paceDevice(transport, rate, startedAt, sentBytes, prefix) {
+  const ideal = Math.floor((rate * (Date.now() - startedAt)) / 1000);
+  const lines = Math.floor((ideal - sentBytes) / 82);
+  if (lines <= 0) return sentBytes;
+  transport.deviceWrite(chunkOf(`${prefix}-${sentBytes}`, lines));
+  return sentBytes + lines * 82;
 }
 
 test('源头回压: 消费者停摆时暂停串口读取，停摆期间一行都没丢，恢复后行序列一字不差', async () => {
@@ -839,42 +864,293 @@ test('源头回压: 同一条 ws 跨「会话关闭→重开」还能重新按�
   await link.cleanup();
 });
 
-test('源头回压: 暂停太久、驱动缓冲溢出时必须告警（走既有 dropped 帧口径，不静默）', async () => {
+test('源头回压: 暂停到安全窗口上限时先放行再告警，驱动侧不再无限期丢字节（分批放行）', async () => {
   // 5 Mbaud ⇒ 500 KB/s ⇒ 68 KiB 的链路容量只能吸收 ≈139 ms。这样用例里能真的
-  // 触发「暂停超出安全窗口」，而不必等真实码率下的好几秒。
-  const link = await createLink({ baudRate: 5000000, driverCapacityBytes: 1024 });
+  // 走到「安全窗口上限」，而不必等真实码率下的好几秒。
+  // 驱动缓冲按真实容量给：给 1 KiB 的话任何暂停都溢出，就分不出「旧行为在丢」
+  // 和「新行为没丢」了，用例也就证不了这张卡。
+  const link = await createLink({ baudRate: 5000000, driverCapacityBytes: PAUSED_READ_CAPACITY_BYTES });
   const session = link.sessionOf('COM3');
   const transport = link.transportOf('COM3');
   const ws = await link.openStream(session.id);
 
-  let batch = 0;
+  const rate = readBytesPerSecond(5000000);
+  // 按真实码率把发送缓冲灌到高水位：瞬时灌 1 MiB 会让「实测吞吐」高出码率两三倍，
+  // 而告警的到达量估算用的就是这个实测值——真实设备不可能瞬吐 1 MiB，用例也不能。
+  const fillStartedAt = Date.now();
+  let sentBytes = 0;
   while (ws.bufferedAmount < READ_BACKPRESSURE_HIGH_WATERMARK_BYTES) {
-    pump(session, transport, `overflow-${batch}`, 1000);
-    batch += 1;
+    sentBytes = paceDevice(transport, rate, fillStartedAt, sentBytes, 'overflow');
+    session.flushPendingData();
+    assert.equal(Date.now() - fillStartedAt < 8000, true, '8 s 内必须触到高水位，否则水位定得太高');
+    await sleep(5);
   }
+  assert.equal(transport.overflowBytes, 0, '暂停之前一个字节都不该丢');
   assert.equal(transport.paused, true);
-  const warningsBefore = ws.payloads.filter((frame) => frame.cause === 'read-paused-overflow').length;
-  assert.equal(warningsBefore, 0);
+  const safeMs = safeReadPauseMs(5000000);
+  assert.equal(
+    ws.payloads.filter((frame) => frame.cause === 'read-paused-overflow').length,
+    0,
+    '还没到安全窗口上限，不许提前告警',
+  );
 
-  // 停摆不结束，设备继续发：1 KiB 的驱动缓冲立刻吃不下。
-  const deadline = Date.now() + 1500;
-  while (Date.now() < deadline && transport.overflowBytes === 0) {
-    transport.deviceWrite(chunkOf('lost', 200));
-    await sleep(10);
+  // 告警送达的那一刻必须「读取已经放开」：这是本卡唯一的行为改动，也是
+  // 「只告警不放开」变异一定会撞上的断言。
+  const atWarning = [];
+  const unsubscribe = session.subscribe((frame) => {
+    if (frame?.cause !== 'read-paused-overflow') return;
+    atWarning.push({ paused: transport.paused, resumeCount: transport.resumeCount, released: frame.released });
+  });
+
+  // 停摆不结束，设备按 5 Mbaud 的真实码率继续发（按经过时间补量，别被定时器粒度拖慢）。
+  const stallMs = 1200;
+  const stallStartedAt = Date.now();
+  const deadline = stallStartedAt + stallMs;
+  sentBytes = 0;
+  while (Date.now() < deadline) {
+    sentBytes = paceDevice(transport, rate, stallStartedAt, sentBytes, 'held');
+    await sleep(5);
   }
-  assert.equal(transport.overflowBytes > 0, true, '用例本身要造出真实的驱动缓冲溢出');
 
-  const warned = await waitFor(() => ws.payloads.some((frame) => frame.cause === 'read-paused-overflow'));
-  assert.equal(warned, true, '溢出必须告警，不许静默');
-  const warning = ws.payloads.find((frame) => frame.cause === 'read-paused-overflow');
+  const warnings = ws.payloads.filter((frame) => frame.cause === 'read-paused-overflow');
+  // 顺序先看「到点做了什么」，再看「做了几次」：两张变异的红点才会分开。
+  assert.equal(warnings.length >= 1, true, '到点必须告警，放行不是闭嘴的理由');
+  assert.equal(atWarning.length, warnings.length, '每次到点都要发告警：放行不是闭嘴的理由');
+  assert.equal(atWarning[0].paused, false, '告警发出时读取必须已经放开（先放行、后告警）');
+  assert.equal(atWarning[0].released, true, '告警要标明「已先放行」这个语义');
+  assert.equal(atWarning[0].resumeCount >= 1, true, '到点那一下确实调了 resume');
+
+  const warning = warnings[0];
   assert.equal(warning.type, 'dropped', '复用背压卡已有的 dropped 帧口径');
   assert.equal(warning.estimated, true, '行数是按码率估算的，要如实标出来');
-  assert.equal(warning.count > 0, true, '告警必须给出一个至少 1 行的数');
-  assert.equal(warning.total >= warning.count, true, '累计账要和既有 dropped 口径一致');
+  assert.equal(warning.released, true);
+  assert.equal(warning.releasedMs, READ_SAFE_WINDOW_RELEASE_MS, '文案里的放行窗口要和实际放行一致');
+  assert.equal(warning.safePauseMs, safeMs);
+  assert.equal(warning.pausedMs >= safeMs - 1, true, '放行发生在安全窗口到点之后，不是提前');
   assert.equal(typeof warning.message, 'string', '要有能读的说明');
+  assert.equal(/已先放行/.test(warning.message), true, '文案要说清「已放行」');
+  assert.equal(/分批放行/.test(warning.message), true, '文案要说清后续按窗口分批放行，而不是只放这一次');
   assert.equal(/平均行长/.test(warning.message), true, '文案要公布估算用的分母，便于复核');
-  assert.equal(session.getReadBackpressure().overflows >= 1, true);
-  assert.equal(session.getStats().droppedLines >= warning.count, true, '这笔估算行数进了会话的丢行总账');
+  assert.equal(warning.total >= warning.count, true, '累计账要和既有 dropped 口径一致');
+
+  // 分批放行：放行 → 消费者还按着就按回去 → 下一个安全窗口再放。
+  assert.equal(warnings.length >= 2, true, `停摆 ${stallMs}ms 里应当发生多次「到点放行」，实际 ${warnings.length} 次`);
+  assert.equal(transport.pauseCount >= 2, true, '放行之后必须重新按住，否则等于一次全放开');
+  assert.equal(transport.resumeCount >= 2, true);
+
+  // 改前（只告警不放开）在同样 1.2 s 停摆里会丢 ≈520 KB；改后只丢计时器迟到
+  // 的那几毫秒。两个量级必须分开，否则用例证明不了这张卡。
+  const wouldHaveLost = Math.round((readBytesPerSecond(5000000) * (stallMs - safeMs)) / 1000);
+  assert.equal(wouldHaveLost > 400 * 1024, true, '用例本身要造出「旧行为一定大丢」的量级');
+  // 上限取「一整个安全窗口的容量」：真丢只该是迟到那几毫秒（实测 10~30 KB），
+  // 旧行为是 520 KB，差一个数量级。定时器在忙机器上会迟一点，留出一个窗口的余量。
+  assert.equal(
+    transport.overflowBytes < PAUSED_READ_CAPACITY_BYTES,
+    true,
+    `驱动侧实际丢 ${transport.overflowBytes} B，旧行为会丢 ≈${wouldHaveLost} B（应低一个数量级）`,
+  );
+
+  // 放行窗口里放出来的字节也不能记成「丢」：真丢只剩迟到那几毫秒，累计也不该
+  // 到一个安全窗口的量（整窗全算丢的话，5 批就是 300 KB 以上）。
+  const accountedBytes = warnings.reduce((sum, frame) => sum + (frame.estimatedBytes ?? 0), 0);
+  assert.equal(
+    accountedBytes < 2 * PAUSED_READ_CAPACITY_BYTES,
+    true,
+    `溢出口径累计记了 ${accountedBytes} B，不许把整个安全窗口算成丢弃`,
+  );
+
+  // 消费者恢复：分批剩下的字节全部读出，驱动缓冲不留尾巴。
+  unsubscribe();
+  const drained = await waitFor(() => {
+    ws.drain(ws.bufferedAmount);
+    return transport.pendingBytes === 0
+      && transport.paused === false
+      && session.getReadBackpressure().holdCount === 0;
+  });
+  assert.equal(drained, true, '消费者恢复后驱动缓冲必须被读空');
+  assert.equal(session.getReadBackpressure().paused, false);
+  assert.equal(session.getReadBackpressure().holdCount, 0, '放开之后不许留「永远暂停」');
+  await link.cleanup();
+});
+
+test('源头回压: 921600 与 115200 两档都在安全窗口到点先放行（真实窗口、真实分批节奏）', async () => {
+  // 直接驱动读取闸门（不经串口/WebSocket）：这条用例只问一件事——两档的真实安全
+  // 窗口（756 ms / 6044 ms）到点时，是不是也是「先 resume 再 onOverflow」。
+  function makeGate(baudRate) {
+    const state = {
+      baudRate,
+      paused: false,
+      pauseCount: 0,
+      resumeCount: 0,
+      alerts: [],
+      gate: null,
+    };
+    state.gate = new ReadBackpressureGate({
+      pause: () => {
+        if (state.paused) return false;
+        state.paused = true;
+        state.pauseCount += 1;
+        return true;
+      },
+      resume: () => {
+        state.paused = false;
+        state.resumeCount += 1;
+      },
+      safePauseMs: () => safeReadPauseMs(baudRate),
+      bytesRead: () => 0,
+      onOverflow: (info) => state.alerts.push({
+        ...info,
+        atMs: Date.now(),
+        pausedAtAlert: state.paused,
+        resumeCountAtAlert: state.resumeCount,
+        pauseCountAtAlert: state.pauseCount,
+      }),
+    });
+    return state;
+  }
+
+  const tiers = [makeGate(921600), makeGate(115200)];
+  for (const state of tiers) assert.equal(state.gate.hold('consumer'), true, `${state.baudRate} 必须真的按住`);
+
+  // 两档同时按住，各自等自己的安全窗口：921600 约 0.76 s，115200 约 6.04 s。
+  const alerted = await waitFor(
+    () => tiers.every((state) => state.alerts.length >= 1),
+    { timeoutMs: 12000, stepMs: 10 },
+  );
+  assert.equal(alerted, true, '两档都必须在安全窗口到点时告警（到点不许沉默）');
+
+  for (const state of tiers) {
+    const safeMs = safeReadPauseMs(state.baudRate);
+    const [first] = state.alerts;
+    assert.equal(first.safePauseMs, safeMs, `${state.baudRate} 档的安全窗口必须是算出来的那个`);
+    assert.equal(first.releasedMs, READ_SAFE_WINDOW_RELEASE_MS);
+    // 「只告警不放开」的变异红在这里：告警回调里口子还按着。
+    assert.equal(first.pausedAtAlert, false, `${state.baudRate}：告警发出时读取必须已经放开（先放行、后告警）`);
+    assert.equal(first.resumeCountAtAlert, 1, `${state.baudRate}：到点那一下确实调了 resume`);
+    assert.equal(first.pausedMs >= safeMs - 1, true, `${state.baudRate}：放行在安全窗口到点之后，不是提前`);
+    assert.equal(first.pausedMs <= safeMs + 2000, true, `${state.baudRate}：放行不许比安全窗口晚 2 s 以上`);
+    // 一批放出来的新字节 = 码率 × 放行窗口，必须小于链路吸收容量：批不会越放越大。
+    assert.equal(
+      (readBytesPerSecond(state.baudRate) * READ_SAFE_WINDOW_RELEASE_MS) / 1000 < PAUSED_READ_CAPACITY_BYTES,
+      true,
+      `${state.baudRate}：一个放行窗口的新字节必须小于吸收容量`,
+    );
+    assert.equal(state.gate.snapshot().overflows, state.alerts.length, `${state.baudRate}：每次到点都留一条告警`);
+  }
+
+  // 「一次全放开」的变异红在这里：放行窗口结束后没有按回去。
+  const rePaused = await waitFor(
+    () => tiers.every((state) => state.paused === true && state.pauseCount >= 2),
+    { timeoutMs: 2000, stepMs: 10 },
+  );
+  assert.equal(rePaused, true, '放行窗口结束后必须重新按住（分批放行，不是一次全放开）');
+
+  assert.equal(tiers[0].alerts.length >= 2, true, '921600 档在同一个停摆里应当看到多批（分批，而不是一次全放开）');
+  for (const state of tiers) {
+    const safeMs = safeReadPauseMs(state.baudRate);
+    if (state.alerts.length >= 2) {
+      assert.equal(
+        state.alerts[1].atMs - state.alerts[0].atMs >= safeMs - 50,
+        true,
+        `${state.baudRate}：两批之间要隔一个安全窗口，不许连着放`,
+      );
+    }
+  }
+
+  // 消费者放手：读取保持放开，且不许再被自动按回去。
+  for (const state of tiers) {
+    state.gate.release('consumer');
+    assert.equal(state.gate.holdCount, 0);
+  }
+  await sleep(READ_SAFE_WINDOW_RELEASE_MS + 150);
+  for (const state of tiers) {
+    assert.equal(state.paused, false, `${state.baudRate}：没人按着之后不许再暂停`);
+  }
+});
+
+test('源头回压: 放行窗口里驱动排不空时，下一段暂停的告警仍然如实（不重新少报）', async () => {
+  // 评审指出的未覆盖假设：100 ms 放行之所以能「只记迟到量」，前提是 resume 之后
+  // 驱动真的排空了。这里让传输层在 resume 之后 150 ms 内一个字节都不交货
+  // （> 100 ms 放行窗口），模拟「排不空」：下一段暂停开始时驱动还是满的。
+  const link = await createLink({
+    baudRate: 5000000,
+    driverCapacityBytes: PAUSED_READ_CAPACITY_BYTES,
+    resumeHoldMs: 150,
+  });
+  const session = link.sessionOf('COM3');
+  const transport = link.transportOf('COM3');
+  const ws = await link.openStream(session.id);
+  const rate = readBytesPerSecond(5000000);
+  const safeMs = safeReadPauseMs(5000000);
+
+  let batch = 0;
+  // 同样按真实码率灌：实测吞吐要是被瞬时灌包抬高，估算的到达量会凭空多报。
+  const fillStartedAt = Date.now();
+  let sentBytes = 0;
+  while (ws.bufferedAmount < READ_BACKPRESSURE_HIGH_WATERMARK_BYTES) {
+    sentBytes = paceDevice(transport, rate, fillStartedAt, sentBytes, 'nodrain');
+    session.flushPendingData();
+    assert.equal(Date.now() - fillStartedAt < 8000, true, '8 s 内必须触到高水位');
+    await sleep(5);
+  }
+  assert.equal(transport.paused, true);
+  assert.equal(transport.overflowBytes, 0, '暂停之前一个字节都不该丢');
+
+  // 每个告警到达那一刻，假驱动自己记的真实丢字节（不依赖被测代码的估算）。
+  const alerts = [];
+  const unsubscribe = session.subscribe((frame) => {
+    if (frame?.cause !== 'read-paused-overflow') return;
+    alerts.push({
+      realLostBytes: transport.overflowBytes,
+      estimatedBytes: frame.estimatedBytes,
+      freeCapacityBytes: frame.freeCapacityBytes,
+      intervalMs: frame.intervalMs,
+      pausedMs: frame.pausedMs,
+      message: frame.message,
+    });
+  });
+
+  // 设备按 5 Mbaud 的真实码率发字节（按经过时间补量，见 `paceDevice`）。
+  const startedAt = Date.now();
+  sentBytes = 0;
+  const deadline = startedAt + 1500;
+  while (Date.now() < deadline && alerts.length < 2) {
+    sentBytes = paceDevice(transport, rate, startedAt, sentBytes, 'nd');
+    await sleep(5);
+  }
+  unsubscribe();
+  assert.equal(alerts.length >= 2, true, `要跑出至少两段暂停（放行 + 下一段），实际告警 ${alerts.length} 条`);
+
+  // 第一段暂停：驱动是空的，只该记迟到量。
+  assert.equal(
+    alerts[0].realLostBytes <= 4096,
+    true,
+    `第一段暂停真实丢 ${alerts[0].realLostBytes} B，应当只有迟到量`,
+  );
+  assert.equal(alerts[0].freeCapacityBytes, PAUSED_READ_CAPACITY_BYTES, '第一段暂停的起点余量是整个吸收容量');
+
+  // 第二段：放行窗口里一个字节都没交货 ⇒ 起点余量 0，窗口 + 暂停里的到达量全丢。
+  const realLost = alerts[1].realLostBytes - alerts[0].realLostBytes;
+  assert.equal(transport.resumeCount >= 1, true, '中间确实放行过');
+  assert.equal(alerts[1].freeCapacityBytes, 0, '驱动没排空 ⇒ 下一段暂停的起点余量必须是 0');
+  assert.equal(realLost > 64 * 1024, true, `放行窗口 + 下一段暂停真实丢了 ${realLost} B，用例本身要造出大头`);
+  const tolerance = Math.max(8 * 1024, realLost * 0.25);
+  assert.equal(
+    Math.abs(alerts[1].estimatedBytes - realLost) <= tolerance,
+    true,
+    `告警估 ${alerts[1].estimatedBytes} B，假驱动真实丢 ${realLost} B（容差 ${Math.round(tolerance)} B）：必须如实，不许只按迟到算`,
+  );
+  // 「只在到点那一刻按迟到算」的世界：只有 (pausedMs − 安全窗口) × 码率，量级差 10 倍以上。
+  const latenessOnlyUpperBound = Math.round((rate * Math.max(0, alerts[1].pausedMs - safeMs)) / 1000);
+  assert.equal(
+    alerts[1].estimatedBytes > Math.max(latenessOnlyUpperBound * 4, 16 * 1024),
+    true,
+    `估 ${alerts[1].estimatedBytes} B 必须显著大于「只按迟到算」的 ${latenessOnlyUpperBound} B`,
+  );
+  // 文案要把三个原始量摊开：这一段确实一个字节都没读走。
+  assert.match(alerts[1].message, /起点余量 0 B/);
+  assert.match(alerts[1].message, /读走 0 B/);
+  assert.equal(typeof alerts[1].intervalMs === 'number' && alerts[1].intervalMs >= 200, true, '区间要覆盖放行窗口 + 下一段暂停');
   await link.cleanup();
 });
 
